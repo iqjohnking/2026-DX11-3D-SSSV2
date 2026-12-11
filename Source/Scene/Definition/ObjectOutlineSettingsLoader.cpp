@@ -14,7 +14,7 @@ namespace
 
     // rendering.json の outline 内の鍵名。OutlineEntries と同じ順。
     constexpr std::array<const char*, kSceneObjectTypeCount + 2> kOutlineTypeKeys{
-        "stageGround", "stagePlatform", "stageRamp", "stageCylinder", "lucian", "enemyRobot", "enemyRobotRanged", "goal", "stageBuilding", "stageDoor", "enemyRobotFlying",
+        "stageGround", "stagePlatform", "stageRamp", "stageCylinder", "lucian", "enemyRobot", "enemyRobotRanged", "goal", "stageBuilding", "stageDoor", "enemyRobotFlying", "checkpoint",
         "lucianSword", "lucianDrone"};
 
     std::array<OutlineSettings*, kOutlineTypeKeys.size()> OutlineEntries(ObjectOutlineSettings& settings)
@@ -24,7 +24,7 @@ namespace
             &settings.Get(SceneObjectType::Lucian), &settings.Get(SceneObjectType::EnemyRobot),
             &settings.Get(SceneObjectType::EnemyRobotRanged), &settings.Get(SceneObjectType::Goal),
             &settings.Get(SceneObjectType::StageBuilding), &settings.Get(SceneObjectType::StageDoor),
-            &settings.Get(SceneObjectType::EnemyRobotFlying), &settings.LucianSword, &settings.LucianDrone};
+            &settings.Get(SceneObjectType::EnemyRobotFlying), &settings.Get(SceneObjectType::Checkpoint), &settings.LucianSword, &settings.LucianDrone};
     }
     constexpr std::array<const char*, 6> kOutlineValueKeys{
         "enabled", "color", "nearDistance", "farDistance", "nearExpansion", "farExpansion"};

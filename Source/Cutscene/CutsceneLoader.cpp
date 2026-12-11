@@ -72,6 +72,14 @@ namespace
             {
                 JsonData::Fail(context, "position and target must form a valid camera view.");
             }
+            if (shot.FovDegrees && !(*shot.FovDegrees >= 1.0f && *shot.FovDegrees <= 170.0f))
+            {
+                JsonData::Fail(context + ".fovDegrees", "must be 1 to 170.");
+            }
+            if (!(shot.RollDegrees >= -360.0f && shot.RollDegrees <= 360.0f))
+            {
+                JsonData::Fail(context + ".rollDegrees", "must be -360 to 360.");
+            }
         }
         for (std::size_t index = 0; index < definition.Fades.size(); ++index)
         {
@@ -109,6 +117,9 @@ namespace
             }
             case CutsceneEvent::Kind::BgmDucking:
                 if (!(event.Value >= 0.0f && event.Value <= 1.0f)) JsonData::Fail(context + ".multiplier", "must be 0 to 1.");
+                break;
+            case CutsceneEvent::Kind::SummonEnemies:
+                if (event.Targets.empty()) JsonData::Fail(context + ".enemyIds", "must not be empty.");
                 break;
             }
         }
@@ -160,7 +171,13 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
             }
             else
             {
-                JsonData::CheckKeys(value, {"start", "blendSeconds", "type", "position", "target"}, true, context);
+                JsonData::CheckKeys(value, {"start", "blendSeconds", "type", "position", "target", "fovDegrees", "rollDegrees"}, false, context);
+                for (const char* key : {"start", "blendSeconds", "position", "target"})
+                {
+                    if (!value.contains(key)) JsonData::Fail(context + "." + key, "is required.");
+                }
+                if (value.contains("fovDegrees")) JsonData::Read(value, "fovDegrees", shot.FovDegrees.emplace(), context);
+                JsonData::Read(value, "rollDegrees", shot.RollDegrees, context);
                 JsonData::Read(value, "position", shot.Position, context);
                 JsonData::Read(value, "target", shot.Target, context);
             }
@@ -206,6 +223,18 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
                 JsonData::CheckKeys(value, {"start", "type", "sound"}, true, context);
                 event.Type = CutsceneEvent::Kind::PlaySound;
                 JsonData::Read(value, "sound", event.Name, context);
+            }
+            else if (type == "summonEnemies")
+            {
+                JsonData::CheckKeys(value, {"start", "type", "enemyIds"}, true, context);
+                event.Type = CutsceneEvent::Kind::SummonEnemies;
+                const nlohmann::json& enemies = value.at("enemyIds");
+                if (!enemies.is_array()) JsonData::Fail(context + ".enemyIds", "must be an array of enemy ids.");
+                for (const nlohmann::json& enemy : enemies)
+                {
+                    if (!enemy.is_string()) JsonData::Fail(context + ".enemyIds", "must be an array of enemy ids.");
+                    event.Targets.push_back(enemy.get<std::string>());
+                }
             }
             else if (type == "bgmDucking")
             {
@@ -254,6 +283,8 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
             {
                 value["position"] = JsonData::Numbers(shot.Position);
                 value["target"] = JsonData::Numbers(shot.Target);
+                if (shot.FovDegrees) value["fovDegrees"] = JsonData::Number(*shot.FovDegrees);
+                if (shot.RollDegrees != 0.0f) value["rollDegrees"] = JsonData::Number(shot.RollDegrees);
             }
             shots.push_back(std::move(value));
         }
@@ -285,6 +316,10 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
             case CutsceneEvent::Kind::BgmDucking:
                 value["type"] = "bgmDucking";
                 value["multiplier"] = JsonData::Number(event.Value);
+                break;
+            case CutsceneEvent::Kind::SummonEnemies:
+                value["type"] = "summonEnemies";
+                value["enemyIds"] = event.Targets;
                 break;
             }
             events.push_back(std::move(value));

@@ -4577,6 +4577,7 @@
         },
         {
             "id": "shockwave_court",
+            "flyingEnemyHeight": 0.5,
             "priority": 10,
             "bounds": {
                 "min": [

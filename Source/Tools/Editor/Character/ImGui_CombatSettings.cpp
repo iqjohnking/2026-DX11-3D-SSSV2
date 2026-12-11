@@ -396,7 +396,7 @@ void ImGui_CombatSettings::DrawEnemyRanged(SceneEditor& editor)
     SaveDraft(editor, s_Ranged, action,
         [&data, &shooting](std::string& error) { return EnemyRobotDataLoader::SaveRangedCharacter(data, shooting, error); },
         "Saved ranged robot settings.");
-    ImGui::TextWrapped("The ranged robot keeps its distance and shoots. Too far: it walks closer. Too close: it backs away. In between: it stands, aims, and fires one bullet pattern, then waits for the cooldown.");
+    ImGui::TextWrapped("The ranged robot keeps its distance and shoots. Too far: it walks closer. Too close: it backs away. In between: it circles the player and, when it is its turn, stops, aims, and fires one bullet pattern, then waits for the cooldown.");
     bool isChanged = DrawBody(data);
 
     ImGui::SeparatorText("Movement");

@@ -46,6 +46,8 @@ struct SceneObjectDefinition
     /// 親がある場合は親に対する初期姿勢。親がなければワールド姿勢。
     Transform InitialTransform;
     bool IsActive = true;
+    /// 敵だけ。開始時は隠れて動かず、機関の召喚で初めて現れる。
+    bool IsSummoned = false;
     bool IsCollisionEnabled = true;
     CameraInteractionSettings CameraInteraction{false, false, false, false};
     /// 寸法と Transform の拡大率は別の配置データとして保持する。
@@ -80,21 +82,28 @@ struct StageAreaDefinition
     std::optional<StageWeather> Weather;
     /// 区画に入るときに光源と霧などを切り替える秒数。未指定ならステージの LightingBlendSeconds。
     std::optional<float> LightingBlendSeconds;
+    /// この区画の浮遊型の敵が保つ、真下の地形からの高さ。未指定なら敵の設定（hoverHeightAboveGround）。
+    std::optional<float> FlyingEnemyHeight;
     AreaMovementSettings MovementSettings;
 };
 
-/// 敵の撃破条件を満たしたときに一度だけ扉を開けるか、演出の再生を予約する。
+/// 条件（撃破・検査点への到達）を満たしたときに一度だけ、扉を開く・演出を予約する・敵を召喚する。
 struct StageMechanismDefinition
 {
-    enum class Condition { DefeatCount, DefeatEnemies };
-    enum class Action { OpenDoor, PlayCutscene };
+    enum class Condition { DefeatCount, DefeatEnemies, ReachCheckpoint };
+    enum class Action { OpenDoor, PlayCutscene, SummonEnemies };
 
     std::string Id;
     Condition ConditionType = Condition::DefeatCount;
     int EnemyCount = 0;
     std::vector<std::string> EnemyIds;
+    /// ReachCheckpoint の検査点。
+    std::string CheckpointId;
     Action ActionType = Action::OpenDoor;
+    /// OpenDoor の扉、PlayCutscene の演出。
     std::string TargetId;
+    /// SummonEnemies で現れる、召喚待ちの敵。
+    std::vector<std::string> SummonIds;
     bool operator==(const StageMechanismDefinition&) const = default;
 };
 

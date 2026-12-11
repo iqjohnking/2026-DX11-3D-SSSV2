@@ -48,6 +48,7 @@ namespace
         case SceneObjectType::EnemyRobotRanged: return "EnemyRobotRanged";
         case SceneObjectType::EnemyRobotFlying: return "EnemyRobotFlying";
         case SceneObjectType::Goal: return "Goal";
+        case SceneObjectType::Checkpoint: return "Checkpoint";
         case SceneObjectType::StageBuilding: return "StageBuilding";
         }
         throw std::runtime_error("Invalid V2 object type.");
@@ -208,6 +209,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         {
             objects.back()["collisionEnabled"] = false;
         }
+        if (object.IsSummoned)
+        {
+            objects.back()["summoned"] = true;
+        }
         if (object.Type == SceneObjectType::StageBuilding)
         {
             objects.back()["properties"]["buildingIndex"] = object.BuildingIndex;
@@ -314,6 +319,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         {
             areas.back()["lightingBlendSeconds"] = Number(*area.LightingBlendSeconds);
         }
+        if (area.FlyingEnemyHeight)
+        {
+            areas.back()["flyingEnemyHeight"] = Number(*area.FlyingEnemyHeight);
+        }
     }
     Json document = {{"formatVersion", 2}, {"name", definition.Name}, {"playerId", definition.PlayerId},
         {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
@@ -333,9 +342,18 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {
                 condition = {{"type", "defeatEnemies"}, {"enemyIds", rule.EnemyIds}};
             }
-            const char* action = rule.ActionType == StageMechanismDefinition::Action::OpenDoor ? "openDoor" : "playCutscene";
-            mechanisms.push_back({{"id", rule.Id}, {"condition", std::move(condition)},
-                {"action", {{"type", action}, {"targetId", rule.TargetId}}}});
+            else if (rule.ConditionType == StageMechanismDefinition::Condition::ReachCheckpoint)
+            {
+                condition = {{"type", "reachCheckpoint"}, {"checkpointId", rule.CheckpointId}};
+            }
+            Json action;
+            switch (rule.ActionType)
+            {
+            case StageMechanismDefinition::Action::OpenDoor: action = {{"type", "openDoor"}, {"targetId", rule.TargetId}}; break;
+            case StageMechanismDefinition::Action::PlayCutscene: action = {{"type", "playCutscene"}, {"targetId", rule.TargetId}}; break;
+            case StageMechanismDefinition::Action::SummonEnemies: action = {{"type", "summonEnemies"}, {"enemyIds", rule.SummonIds}}; break;
+            }
+            mechanisms.push_back({{"id", rule.Id}, {"condition", std::move(condition)}, {"action", std::move(action)}});
         }
         document["mechanisms"] = std::move(mechanisms);
     }

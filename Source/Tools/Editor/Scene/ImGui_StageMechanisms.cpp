@@ -70,6 +70,48 @@ namespace
         return found == definition.Objects.end() ? std::string{} : found->Id;
     }
 
+    bool IsSummonedEnemy(const SceneObjectDefinition& object)
+    {
+        return IsActiveEnemy(object) && object.IsSummoned;
+    }
+
+    std::string FirstObject(const SceneDefinition& definition, bool (*isWanted)(const SceneObjectDefinition&))
+    {
+        const auto found = std::find_if(definition.Objects.begin(), definition.Objects.end(), isWanted);
+        return found == definition.Objects.end() ? std::string{} : found->Id;
+    }
+
+    // 条件に合う物件を勾選で選ぶ。最後の一つは外せない。変えたら true。
+    bool EditObjectList(const SceneDefinition& definition, bool (*isListed)(const SceneObjectDefinition&), std::vector<std::string>& ids)
+    {
+        bool isChanged = false;
+        for (const SceneObjectDefinition& object : definition.Objects)
+        {
+            if (!isListed(object)) continue;
+
+            const auto found = std::find(ids.begin(), ids.end(), object.Id);
+            bool isSelected = found != ids.end();
+            if (!ImGui::Checkbox(object.Id.c_str(), &isSelected)) continue;
+
+            if (isSelected)
+            {
+                ids.push_back(object.Id);
+                isChanged = true;
+            }
+            else if (ids.size() > 1)
+            {
+                ids.erase(found);
+                isChanged = true;
+            }
+        }
+        return isChanged;
+    }
+
+    bool IsActiveCheckpoint(const SceneObjectDefinition& object)
+    {
+        return object.IsActive && object.Type == SceneObjectType::Checkpoint;
+    }
+
     // 演出の止め絵に使う、いま画面に映っている視点。
     bool GetCurrentView(Vector3& position, Vector3& target)
     {
@@ -177,6 +219,17 @@ namespace
         {
             CutsceneShot& shot = cutscene.Shots[index];
             ImGui::PushID(static_cast<int>(index));
+            // 鏡頭の長さは持たず、次に始まる鏡頭（無ければ全体の終わり）までになる。
+            float end = cutscene.DurationSeconds;
+            for (std::size_t other = 0; other < cutscene.Shots.size(); ++other)
+            {
+                const float start = cutscene.Shots[other].Start;
+                if (start > shot.Start || (start == shot.Start && other > index)) end = std::min(end, start);
+            }
+            const float seconds = std::max(end - shot.Start, 0.0f);
+            const float moving = std::min(shot.BlendSeconds, seconds);
+            ImGui::Text("Shot %zu: %.2f - %.2f s (lasts %.2f: moving %.2f, holding %.2f)",
+                index + 1, shot.Start, end, seconds, moving, seconds - moving);
             if (DrawRowHeader(shot.Start, cutscene.DurationSeconds))
             {
                 cutscene.Shots.erase(cutscene.Shots.begin() + static_cast<std::ptrdiff_t>(index));
@@ -194,6 +247,20 @@ namespace
             {
                 ImGui::DragFloat3("Position", &shot.Position.x, 0.05f);
                 ImGui::DragFloat3("Target", &shot.Target.x, 0.05f);
+                bool hasFov = shot.FovDegrees.has_value();
+                if (ImGui::Checkbox("Custom FOV", &hasFov))
+                {
+                    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+                    shot.FovDegrees.reset();
+                    if (hasFov && cameras) shot.FovDegrees = DirectX::XMConvertToDegrees(cameras->GetCamera().GetFieldOfView());
+                }
+                ImGui::SetItemTooltip("Off keeps the field of view used before the cutscene.");
+                if (shot.FovDegrees)
+                {
+                    ImGui::SliderFloat("FOV", &*shot.FovDegrees, 10.0f, 120.0f, "%.1f deg", ImGuiSliderFlags_AlwaysClamp);
+                }
+                ImGui::DragFloat("Tilt", &shot.RollDegrees, 0.2f, -360.0f, 360.0f, "%.1f deg", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("Positive tilts the camera to the left.");
             }
             if (shot.Type == CutsceneShot::Kind::Player)
             {
@@ -248,7 +315,7 @@ namespace
     void DrawEvents(SceneEditor& editor, CutsceneDefinition& cutscene)
     {
         ImGui::SeparatorText("Events");
-        constexpr const char* names[] = {"Open door", "Player victory pose", "Play sound", "BGM volume"};
+        constexpr const char* names[] = {"Open door", "Player victory pose", "Play sound", "BGM volume", "Summon enemies"};
         for (std::size_t index = 0; index < cutscene.Events.size(); ++index)
         {
             CutsceneEvent& event = cutscene.Events[index];
@@ -279,6 +346,10 @@ namespace
             case CutsceneEvent::Kind::BgmDucking:
                 ImGui::SliderFloat("BGM volume", &event.Value, 0.0f, 1.0f, "%.2f");
                 break;
+            case CutsceneEvent::Kind::SummonEnemies:
+                EditObjectList(editor.GetDefinition(), IsSummonedEnemy, event.Targets);
+                ImGui::TextDisabled("Appears instantly. Place enemies in the air to drop them in.");
+                break;
             }
             ImGui::Separator();
             ImGui::PopID();
@@ -296,6 +367,15 @@ namespace
         {
             cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::PlaySound});
         }
+        ImGui::SameLine();
+        const std::string summoned = FirstObject(editor.GetDefinition(), IsSummonedEnemy);
+        ImGui::BeginDisabled(summoned.empty());
+        if (ImGui::Button("Add summon"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::SummonEnemies, .Targets = {summoned}});
+        }
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip("Needs an enemy marked \"Wait for summon\".");
         ImGui::SameLine();
         if (ImGui::Button("Add BGM volume"))
         {
@@ -372,21 +452,27 @@ void ImGui_StageMechanisms::DrawRule(SceneEditor& editor)
     }
     bool isChanged = false;
     int condition = static_cast<int>(rule->ConditionType);
-    if (ImGui::Combo("Condition", &condition, "Defeat a number of enemies\0Defeat specific enemies\0"))
+    using Condition = StageMechanismDefinition::Condition;
+    using Action = StageMechanismDefinition::Action;
+    if (ImGui::Combo("Condition", &condition, "Defeat a number of enemies\0Defeat specific enemies\0Player reaches a checkpoint\0"))
     {
-        rule->ConditionType = static_cast<StageMechanismDefinition::Condition>(condition);
-        if (rule->ConditionType == StageMechanismDefinition::Condition::DefeatEnemies)
+        rule->ConditionType = static_cast<Condition>(condition);
+        rule->EnemyCount = 1;
+        rule->EnemyIds.clear();
+        rule->CheckpointId.clear();
+        if (rule->ConditionType == Condition::DefeatEnemies)
         {
-            const auto enemy = std::find_if(next.Objects.begin(), next.Objects.end(), IsActiveEnemy);
-            if (enemy != next.Objects.end()) rule->EnemyIds = {enemy->Id};
+            if (const std::string enemy = FirstObject(next, IsActiveEnemy); !enemy.empty()) rule->EnemyIds = {enemy};
         }
-        else
+        else if (rule->ConditionType == Condition::ReachCheckpoint)
         {
-            rule->EnemyCount = 1;
+            rule->CheckpointId = FirstObject(next, IsActiveCheckpoint);
         }
         isChanged = true;
     }
-    if (rule->ConditionType == StageMechanismDefinition::Condition::DefeatCount)
+    switch (rule->ConditionType)
+    {
+    case Condition::DefeatCount:
     {
         int count = rule->EnemyCount;
         if (ImGui::InputInt("Enemies to defeat", &count, 1, 5, ImGuiInputTextFlags_EnterReturnsTrue) && count > 0 && count != rule->EnemyCount)
@@ -394,39 +480,50 @@ void ImGui_StageMechanisms::DrawRule(SceneEditor& editor)
             rule->EnemyCount = count;
             isChanged = true;
         }
+        break;
     }
-    else
-    {
-        for (const SceneObjectDefinition& object : next.Objects)
+    case Condition::DefeatEnemies:
+        isChanged |= EditObjectList(next, IsActiveEnemy, rule->EnemyIds);
+        break;
+    case Condition::ReachCheckpoint:
+        if (ImGui::BeginCombo("Checkpoint", rule->CheckpointId.c_str()))
         {
-            if (!IsActiveEnemy(object)) continue;
-
-            const auto found = std::find(rule->EnemyIds.begin(), rule->EnemyIds.end(), object.Id);
-            bool isSelected = found != rule->EnemyIds.end();
-            if (ImGui::Checkbox(object.Id.c_str(), &isSelected))
+            for (const SceneObjectDefinition& object : next.Objects)
             {
-                if (isSelected)
+                if (IsActiveCheckpoint(object) && ImGui::Selectable(object.Id.c_str(), object.Id == rule->CheckpointId))
                 {
-                    rule->EnemyIds.push_back(object.Id);
-                    isChanged = true;
-                }
-                else if (rule->EnemyIds.size() > 1)
-                {
-                    rule->EnemyIds.erase(found);
+                    rule->CheckpointId = object.Id;
                     isChanged = true;
                 }
             }
+            ImGui::EndCombo();
         }
+        ImGui::SetItemTooltip("Add a Checkpoint object first. It is invisible in play; show it with F2 Triggers.");
+        break;
     }
     int action = static_cast<int>(rule->ActionType);
-    if (ImGui::Combo("Action", &action, "Open door\0Play cutscene\0"))
+    if (ImGui::Combo("Action", &action, "Open door\0Play cutscene\0Summon enemies\0"))
     {
-        rule->ActionType = static_cast<StageMechanismDefinition::Action>(action);
-        rule->TargetId = rule->ActionType == StageMechanismDefinition::Action::OpenDoor ? FirstDoor(next) :
-            (ListCutscenes().empty() ? std::string{} : ListCutscenes().front());
+        rule->ActionType = static_cast<Action>(action);
+        rule->TargetId.clear();
+        rule->SummonIds.clear();
+        if (rule->ActionType == Action::OpenDoor) rule->TargetId = FirstDoor(next);
+        if (rule->ActionType == Action::PlayCutscene && !ListCutscenes().empty()) rule->TargetId = ListCutscenes().front();
+        if (rule->ActionType == Action::SummonEnemies)
+        {
+            if (const std::string enemy = FirstObject(next, IsSummonedEnemy); !enemy.empty()) rule->SummonIds = {enemy};
+        }
         isChanged = true;
     }
-    isChanged |= SelectTarget("Target", next, rule->ActionType == StageMechanismDefinition::Action::OpenDoor, rule->TargetId);
+    if (rule->ActionType == Action::SummonEnemies)
+    {
+        ImGui::TextDisabled("Enemies marked \"Wait for summon\":");
+        isChanged |= EditObjectList(next, IsSummonedEnemy, rule->SummonIds);
+    }
+    else
+    {
+        isChanged |= SelectTarget("Target", next, rule->ActionType == Action::OpenDoor, rule->TargetId);
+    }
     if (isChanged)
     {
         Apply(editor, next);

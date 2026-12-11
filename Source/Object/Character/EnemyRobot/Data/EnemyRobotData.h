@@ -35,6 +35,18 @@ struct EnemyRobotShootingSettings
     AttackSettings Attack{};
 };
 
+/// 出手を待つ間の動き。地上型だけが読む。距離はワールド単位。
+struct EnemyRobotWaitingSettings
+{
+    // 標的の周りを回る円の半径と、回る速さ。
+    float OrbitRadius = 0.0f;
+    float OrbitSpeed = 0.0f;
+    // 近接型だけ。この距離に入られたら順番を待たずに反撃する。
+    float CounterRange = 0.0f;
+    // 近接型だけ。出手した後、次の順番を取るまでの秒数。射撃型は冷却時間が同じ役目を持つ。
+    float TurnIntervalSeconds = 0.0f;
+};
+
 /// 浮遊型の機体の前後の傾き。角度はラジアン、高さはワールド単位。正の角度は機首を上げる。
 struct EnemyRobotTiltSettings
 {
@@ -86,8 +98,11 @@ struct EnemyRobotData
     EnemyRobotElectricAttackSettings ElectricAttack{};
     EnemyRobotMeleeAISettings MeleeAI{};
     float HoverReturnSpeed = 0.0f;
+    // 浮遊型が保つ、真下の地形からの高さ。区域が別の高さを指定すればそちらを使う。
+    float HoverHeightAboveGround = 0.0f;
     // 浮遊型の減速の強さ。目的地の手前で、速度を残りの距離×この値まで落とす。
     float FlightEaseRate = 0.0f;
     // 浮遊型だけが読む。他の型は傾かない。
     EnemyRobotTiltSettings Tilt{};
+    EnemyRobotWaitingSettings Waiting{};
 };

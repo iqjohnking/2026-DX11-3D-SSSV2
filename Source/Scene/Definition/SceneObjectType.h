@@ -3,7 +3,7 @@
 #include <cstddef>
 
 /// EnemyRobot は近戦ロボット（EnemyRobotMelee）。
-enum class SceneObjectType { StageGround, StagePlatform, StageRamp, StageCylinder, Lucian, EnemyRobot, EnemyRobotRanged, Goal, StageBuilding, StageDoor, EnemyRobotFlying };
+enum class SceneObjectType { StageGround, StagePlatform, StageRamp, StageCylinder, Lucian, EnemyRobot, EnemyRobotRanged, Goal, StageBuilding, StageDoor, EnemyRobotFlying, Checkpoint };
 inline bool IsEnemyType(SceneObjectType type)
 {
     return type == SceneObjectType::EnemyRobot || type == SceneObjectType::EnemyRobotRanged ||
@@ -32,11 +32,11 @@ inline bool AllowsFullRotation(SceneObjectType type, bool hasHeightmap)
     }
 }
 /// カメラの避障と遮蔽の対象にできる種類か。
-/// 主役とゴールはカメラの衝突回避と遮蔽の対象外にする。
+/// 主役とゴール・検査点はカメラの衝突回避と遮蔽の対象外にする。
 /// 場面の読み込みと編集画面が、この一か所の規則を共用する。
 inline bool AllowsCameraQueries(SceneObjectType type)
 {
-    return type != SceneObjectType::Lucian && type != SceneObjectType::Goal;
+    return type != SceneObjectType::Lucian && type != SceneObjectType::Goal && type != SceneObjectType::Checkpoint;
 }
-inline constexpr std::size_t kSceneObjectTypeCount = 11;
-static_assert(static_cast<std::size_t>(SceneObjectType::EnemyRobotFlying) + 1 == kSceneObjectTypeCount);
+inline constexpr std::size_t kSceneObjectTypeCount = 12;
+static_assert(static_cast<std::size_t>(SceneObjectType::Checkpoint) + 1 == kSceneObjectTypeCount);

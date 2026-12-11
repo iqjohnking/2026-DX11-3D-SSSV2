@@ -21,7 +21,8 @@
             "count": 5,
             "spreadDegrees": 40.0,
             "waves": 3,
-            "aim": "lockAtStart"
+            "aim": "lockAtStart",
+            "bulletLifetimeSeconds": 3.0
         },
         "FlyingBurst": {
             "waves": 10,

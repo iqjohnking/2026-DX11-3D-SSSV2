@@ -5,6 +5,7 @@
 #include <random>
 #include <utility>
 #include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
+#include "Object/Character/EnemyRobot/AI/EnemyRobotShooterAI.h"
 #include "Object/Character/EnemyRobot/AI/EnemyTargetMemory.h"
 #include <SimpleMath.h>
 
@@ -14,12 +15,10 @@ class EnemyRobotActionControllerBase;
 struct EnemyRobotShootingSettings;
 struct BulletPatternSettings;
 
-/// 遠距離ロボットの AI。射程まで近づき、近すぎれば後退し、標的へ向いたらパターンを撃つ。
-/// パターンは一波ごとに射撃動作を一回要求し、被弾・死亡・標的の喪失で残りの波を取り消す。
-/// 浮遊型は射程の外か近すぎる時に目的地を一度だけ決め、そこへ飛び切ってから撃つ。
-/// 見失った後は、最後に見た位置へしばらく歩く。
-/// 実行可否と動作の実行は行動層が判断する。
-class EnemyRobotRangedAIController final
+/// 地上の遠距離ロボットの AI。射程まで近づき、近すぎれば後退し、標的へ向いたらパターンを撃つ。
+/// 撃てる距離で順番や冷却を待つ間は、標的の周りを回る。見失った後は、最後に見た位置へしばらく歩く。
+/// 更新は 感知 → 出手中 → 出手 → 走位 の順。実行可否と動作の実行は行動層が判断する。
+class EnemyRobotRangedAIController final : public EnemyRobotShooterAI
 {
 public:
     using State = EnemyRobotActionState;
@@ -27,28 +26,30 @@ public:
     EnemyRobotRangedAIController(const EnemyRobotBase& character, EnemyRobotActionControllerBase& action,
         const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
         std::weak_ptr<CharacterBase> target);
-    /// 射程や残りの波を確認して次の行動を選ぶ。行動層の更新より先に呼ぶ。
-    void Update(float deltaTime);
-    /// 間隔指定のパターンで、次の波を撃つ時刻になったら一度だけ true。
-    bool ConsumeTimedShot() { return std::exchange(m_IsShotDue, false); }
-    bool IsShooting() const { return m_WavesRemaining > 0; }
-    /// 射撃動作の "Shoot" 通知で一波を撃った後に呼ぶ。
-    void OnWaveFired();
 
-    bool IsDirectionLocked() const { return m_IsDirectionLocked; }
-    std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const;
-    std::shared_ptr<CharacterBase> GetTarget() const { return m_Target.lock(); }
+    void Update(float deltaTime) override;
+    void OnWaveFired() override;
+    bool ConsumeTimedShot() override { return std::exchange(m_IsShotDue, false); }
+    bool IsShooting() const override { return m_WavesRemaining > 0; }
+    bool IsDirectionLocked() const override { return m_IsDirectionLocked; }
+    std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const override;
+    std::shared_ptr<CharacterBase> GetTarget() const override { return m_Target.lock(); }
 
 private:
-    State SelectAction(const DirectX::SimpleMath::Vector3& toward, float distance) const;
-    // 水平の単位方向へ、許容角度以内で向いているか。
-    bool IsAimed(const DirectX::SimpleMath::Vector3& direction) const;
+    EnemyTargetSight UpdatePerception();
+    // 撃っている間は true。中断した場合は後の手順へ進む。
+    bool UpdateOngoingAttack(const EnemyTargetSight& sight, float deltaTime);
+    bool TryAttack(const EnemyTargetSight& sight);
+    void UpdateMovement(const EnemyTargetSight& sight, float deltaTime);
+    void UpdateOrbit(const EnemyTargetSight& sight);
+    // この向きへ一歩進めるか。壁と、落ちる先を避ける。
+    bool CanStep(const DirectX::SimpleMath::Vector3& direction) const;
     // 撃ち終えたか中断したパターンを閉じ、冷却を始める。
     void EndPattern();
     float PickInterval();
-    // 浮遊型の目的地への移動。移動している間は true。
-    bool UpdateFlight(const DirectX::SimpleMath::Vector3& target, const DirectX::SimpleMath::Vector3& toward,
-        float distance, float deltaTime);
+    // 水平の単位方向へ、許容角度以内で向いているか。
+    bool IsAimed(const DirectX::SimpleMath::Vector3& direction) const;
+
     const EnemyRobotBase& m_Character;
     EnemyRobotActionControllerBase& m_Action;
     const EnemyRobotShootingSettings& m_Shooting;
@@ -56,10 +57,8 @@ private:
     std::weak_ptr<CharacterBase> m_Target;
     EnemyTargetMemory m_Memory;
     float m_CooldownRemaining = 0.0f;
-    // 浮遊型が向かっている目的地。壁などで着けない場合は残り時間で打ち切る。
-    std::optional<DirectX::SimpleMath::Vector3> m_Destination;
-    float m_FlightRemaining = 0.0f;
-    bool m_IsRetreating = false;
+    // 回る向き。+1 か -1。
+    float m_OrbitSign = (std::random_device{}() & 1u) ? 1.0f : -1.0f;
     // 0 ならパターンを撃っていない。
     int m_WavesRemaining = 0;
     // LockAtStart で一波目を撃った後は、向きを変えない。

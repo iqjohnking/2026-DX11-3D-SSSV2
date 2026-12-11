@@ -58,6 +58,7 @@ namespace
         case SceneObjectType::EnemyRobotRanged:
         case SceneObjectType::EnemyRobotFlying:
         case SceneObjectType::Goal:
+        case SceneObjectType::Checkpoint:
             return {.IsNearFadeEnabled = true};
         case SceneObjectType::Lucian:
             return {.IsNearFadeEnabled = true, .IsFarFadeEnabled = true};

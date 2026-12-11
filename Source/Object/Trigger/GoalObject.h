@@ -6,11 +6,12 @@
 
 class PlayableCharacterBase;
 
-/// 箱を描画し、プレイヤーがゴールの判定に触れているかを場面に返す。勝利の判定は場面が行う。
+/// プレイヤーが箱の判定に触れているかを場面に返す。ゴールは箱を描画し、検査点は描画しない（F2 の Triggers で見える）。
+/// 勝利や機関の判定は場面が行う。
 class GoalObject final : public ObjectBase
 {
 public:
-    GoalObject(const DirectX::SimpleMath::Vector3& size, std::weak_ptr<PlayableCharacterBase> player);
+    GoalObject(const DirectX::SimpleMath::Vector3& size, std::weak_ptr<PlayableCharacterBase> player, bool isVisible = true);
     bool Initialize(std::string& error);
     bool SetSize(const DirectX::SimpleMath::Vector3& size, std::string& error);
     void OnTransformApplied() override;
@@ -33,4 +34,5 @@ private:
     std::weak_ptr<PlayableCharacterBase> m_Player;
     ColliderId m_TriggerId = 0;
     bool m_IsPlayerTouching = false;
+    bool m_IsVisible = true;
 };

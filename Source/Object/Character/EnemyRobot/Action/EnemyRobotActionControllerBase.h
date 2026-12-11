@@ -25,6 +25,8 @@ public:
     void SetMoveDirection(const std::optional<DirectX::SimpleMath::Vector3>& direction) { m_MoveDirection = direction; }
     /// 移動先のワールド座標。待機・射撃中はこの位置に向くだけ。目標がなければ std::nullopt。
     void SetMoveTarget(const std::optional<DirectX::SimpleMath::Vector3>& position) { m_MoveTarget = position; }
+    /// 指定すると、移動先を向いたまま移動方向へこの速さで進む（横歩き）。待機中は移動先を向く。
+    void SetStrafeSpeed(const std::optional<float>& speed) { m_StrafeSpeed = speed; }
     virtual void Update(const StageCollisionData& collision, float deltaTime);
     /// 被弾動作を開始する。DamageEnd を受け、ノックバックが終わって接地すると次の行動へ移れる。
     void OnDamaged();
@@ -49,6 +51,7 @@ protected:
     EnemyRobotBase& m_Character;
     std::optional<DirectX::SimpleMath::Vector3> m_MoveTarget;
     std::optional<DirectX::SimpleMath::Vector3> m_MoveDirection;
+    std::optional<float> m_StrafeSpeed;
     State m_State = State::Idle;
     AnimationPlaybackId m_ActionPlaybackId = 0;
     bool m_IsDamageAnimationFinished = false;

@@ -3,7 +3,7 @@
 #include "Object/Character/EnemyRobot/Action/EnemyRobotRangedActionController.h"
 #include "Object/Bullet/Definition/BulletPatternSettings.h"
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
-#include "Object/Character/EnemyRobot/AI/EnemyRobotRangedAIController.h"
+#include "Object/Character/EnemyRobot/AI/EnemyRobotShooterAI.h"
 
 
 /// 距離を保って射撃する遠距離ロボット。設定ファイルは assets/settings/enemy_robot_ranged.json。
@@ -14,6 +14,7 @@ class BulletManager;
 class EnemyRobotRanged final : public EnemyRobotBase
 {
 public:
+    bool IsEngaging() const override { return m_AIController->IsShooting(); }
     /// bullets は同じ世界の弾。世界はこのロボットより長く生きる。
     EnemyRobotRanged(std::weak_ptr<CharacterBase> target, BulletManager& bullets, bool isFlying = false);
 
@@ -37,5 +38,5 @@ private:
     // 浮遊型は一波ごとに左右の腕を交互に使う。
     bool m_IsOtherArm = false;
     // m_ActionController・m_Shooting・m_Pattern を借用するため、その後に宣言する。
-    EnemyRobotRangedAIController m_AIController;
+    std::unique_ptr<EnemyRobotShooterAI> m_AIController;
 };

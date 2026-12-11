@@ -77,7 +77,6 @@
     <Filter Include="Source\Object\Trigger" />
     <Filter Include="Source\Scene\SceneFlow" />
     <Filter Include="Source\Scene\Scenes" />
-    <Filter Include="Source\Scene\Stage\Flow" />
     <Filter Include="Source\Tools\Debug\Gizmos" />
     <Filter Include="Source\Tools\Editor\Character" />
     <Filter Include="Source\Tools\Editor\Rendering" />
@@ -1764,6 +1763,12 @@
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.h">
+      <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotShooterAI.h">
+      <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.h">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClInclude>
@@ -1771,6 +1776,9 @@
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.cpp">
+      <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.cpp">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClCompile>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationController.h">
@@ -2289,11 +2297,8 @@
     <ClCompile Include="Source\Scene\Stage\StageWeatherSystem.cpp">
       <Filter>Source\Scene\Stage</Filter>
     </ClCompile>
-    <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h">
-      <Filter>Source\Scene\Stage\Flow</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\Scene\Stage\Flow\StageMechanismController.h">
-      <Filter>Source\Scene\Stage\Flow</Filter>
+    <ClInclude Include="Source\Scene\Stage\StageMechanismController.h">
+      <Filter>Source\Scene\Stage</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Terrain\BuildingDust.h">
       <Filter>Source\Object\Terrain</Filter>
@@ -2310,11 +2315,8 @@
     <ClCompile Include="Source\Object\Terrain\StageDoor.cpp">
       <Filter>Source\Object\Terrain</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp">
-      <Filter>Source\Scene\Stage\Flow</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\Scene\Stage\Flow\StageMechanismController.cpp">
-      <Filter>Source\Scene\Stage\Flow</Filter>
+    <ClCompile Include="Source\Scene\Stage\StageMechanismController.cpp">
+      <Filter>Source\Scene\Stage</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

@@ -8,9 +8,8 @@
 #include <utility>
 #include "Scene/Stage/Area/StageAreaController.h"
 #include "Cutscene/CutsceneSystem.h"
-#include "Scene/Stage/Flow/StageFlowController.h"
 #include "Scene/Stage/StageProgress.h"
-#include "Scene/Stage/Flow/StageMechanismController.h"
+#include "Scene/Stage/StageMechanismController.h"
 
 class Game;
 class ObjectBase;
@@ -18,7 +17,8 @@ class PlayableCharacterBase;
 class SceneDefinitionApplier;
 class Texture;
 
-/// 遊び中のステージ。オブジェクトの所有と毎フレームの世界更新は Game に残す。
+/// 遊び中のステージ。勝敗を判定し、区域・機関・演出を毎フレームの順に進める。
+/// オブジェクトの所有と毎フレームの世界更新は Game に残す。
 class StageController final
 {
 public:
@@ -53,22 +53,45 @@ public:
     /// 編集中の演出を試しに再生する。遊び中だけ始められる。
     bool PreviewCutscene(const CutsceneDefinition& definition) { return IsGameplayActive() && m_Cutscenes.Play(definition); }
 #endif
-    bool IsGameplayActive() const { return m_FlowController.IsGameplayActive() && !m_Cutscenes.IsPlaying(); }
+    bool IsGameplayActive() const { return m_Outcome == Outcome::Playing && !m_Cutscenes.IsPlaying(); }
     /// 演出中も世界は動かし続ける。敗北・勝利の確認待ちでは止める。
     bool IsWorldRunning() const { return IsGameplayActive() || m_Cutscenes.IsPlaying(); }
-    const StageFlowController& GetFlowController() const { return m_FlowController; }
+    bool IsVictoryActive() const { return m_Outcome == Outcome::Victory || m_Outcome == Outcome::WaitingForConfirm; }
+    bool IsWaitingForConfirm() const { return m_Outcome == Outcome::WaitingForConfirm; }
+    bool IsGameOverActive() const { return m_Outcome == Outcome::GameOver; }
     std::shared_ptr<PlayableCharacterBase> GetPlayer() const;
     const StageAreaDefinition* GetCurrentArea() const;
     const SceneDefinition& GetDefinition() const;
     const std::string& GetSourcePath() const { return m_SourcePath; }
 
 private:
+    // 遊んでいる → 勝利演出 → 確認待ち、または 遊んでいる → 敗北。
+    enum class Outcome { Playing, Victory, WaitingForConfirm, GameOver };
+
     void UpdateGameplay(Game& game);
+
+    // ===== 勝敗 =====
+    // 勝利演出を読み、プレイヤーが決めポーズを再生できるか確かめる。
+    bool LoadVictory(std::string& error);
+    // 死亡は勝利より優先し、死亡演出が終わるまでは Goal を判定しない。
+    // 敗北へ進むかゴール接触で勝利演出を始めた場合は true。開始できなければ次の更新で確認し直す。
+    bool CheckOutcome();
+    // 勝利演出が終わったら確認待ちへ進み、確認待ちの間は止まった世界の中で決めポーズだけ進める。
+    void UpdateOutcome(float realDeltaTime);
+
+    // ===== 区域 =====
     // 適用できた Area の選択を返す。変化がなければ空。
     std::optional<StageAreaSelection> ApplyPlayerAreaSettings(Game& game);
+    void UpdatePlayerArea(Game& game, bool isLightingSnapRequested);
+    // 敵は配置した位置の区域を一度だけ受け取る。演出や編集で後から足した敵もここで拾う。
+    void AssignEnemyAreas(Game& game);
+
     // 配置したキャラクターの被弾を、ヒットストップとカメラの揺れへつなぐ。キャラクター側はどちらも参照しない。
     void BindCharacterFeedback();
-    void UpdateDoors(float deltaTime);
+#if defined(_DEBUG)
+    // F3 の編集を反映する。関卡設定が変わり、光源をすぐ合わせる必要があれば true。
+    bool ApplyEditorChanges();
+#endif
     SceneDefinition m_Definition;
     std::string m_SourcePath = "assets/stage/sandglass_route.json";
     bool m_IsFileLoadPending = true;
@@ -78,7 +101,8 @@ private:
     std::shared_ptr<const Texture> m_GroundIndicatorTexture;
     StageAreaController m_AreaController;
     std::optional<AreaRequest> m_AreaRequest;
-    StageFlowController m_FlowController;
+    Outcome m_Outcome = Outcome::Playing;
+    CutsceneDefinition m_Victory;
     std::shared_ptr<StageProgress> m_Progress;
     StageMechanismController m_Mechanisms;
 #if defined(_DEBUG)

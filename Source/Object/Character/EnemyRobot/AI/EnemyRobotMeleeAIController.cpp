@@ -26,65 +26,122 @@ void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, co
 {
     const State current = m_Action.GetState();
     m_Action.SetMoveDirection(std::nullopt);
+    m_Action.SetStrafeSpeed(std::nullopt);
     m_ThreatRemaining = std::max(0.0f, m_ThreatRemaining - deltaTime);
-    if (current == State::ElectricAttack || current == State::Damaged || current == State::Dead || !m_Character.GetMovement().IsGrounded())
-    {
-        // 攻撃・被弾・落下の静止時間を、移動の失敗として数えない。
-        m_HasProgressPosition = false;
-        m_StuckSeconds = 0.0f;
-        m_WallApproachSeconds = 0.0f;
-        return;
-    }
-    const std::optional<Vector3> alivePosition = FindTargetPosition();
-    const EnemyRobotActionSettings* walk = m_Character.GetActionSettings().Find(State::Walk);
-    const Vector3 position = m_Character.GetWorldPosition();
-    bool isSeen = false;
-    std::optional<Vector3> targetPosition;
-    if (!alivePosition || !walk)
-    {
-        m_Memory.Forget();
-    }
-    else
-    {
-        const Vector3 offset = *alivePosition - position;
-        isSeen = m_Character.CanEngage(*alivePosition) && std::hypot(offset.x, offset.z) <= walk->DetectionRange;
-        if (isSeen)
-        {
-            m_Memory.Remember(*alivePosition);
-        }
-        // 見失った後は、最後に見た位置を標的の代わりにする。
-        targetPosition = isSeen ? alivePosition : m_Memory.Chase(deltaTime);
-    }
-    m_Action.SetMoveTarget(targetPosition);
-    if (!targetPosition)
+    m_TurnRemaining = std::max(0.0f, m_TurnRemaining - deltaTime);
+    if (UpdateOngoingAttack(current)) return;
+
+    const EnemyTargetSight sight = UpdatePerception();
+    // 見失った後は、最後に見た位置を行き先にする。
+    const std::optional<Vector3> goal = sight.IsSeen ? sight.Position : m_Memory.Chase(deltaTime);
+    m_Action.SetMoveTarget(goal);
+    UpdateTurn(sight, deltaTime);
+    if (!goal)
     {
         Reset();
         m_Action.TryStart(State::Idle);
         return;
     }
-    Vector3 toward = *targetPosition - position;
-    toward.y = 0.0f;
-    const float distance = toward.Length();
-    if (distance > 1.0e-6f) toward /= distance;
-    bool isWallBlocked = false;
-    const bool canMoveDirect = distance > 1.0e-6f && CanMove(collision, settings, toward, &isWallBlocked);
-    if (isSeen && IsTargetInElectricRange(*targetPosition))
+    if (TryAttack(sight)) return;
+    if (UpdateRest(settings, deltaTime)) return;
+    UpdateMovement(collision, settings, sight, *goal, current, deltaTime);
+}
+
+// ===== 出手中 =====
+
+bool EnemyRobotMeleeAIController::UpdateOngoingAttack(State current)
+{
+    if (current != State::ElectricAttack && current != State::Damaged && current != State::Dead &&
+        m_Character.GetMovement().IsGrounded()) return false;
+
+    // 放電か被弾で順番を手放し、しばらく次を取らない。
+    if (current == State::ElectricAttack || current == State::Damaged)
     {
-        Segment trace;
-        trace.StartPoint = m_Character.GetBodyCenter();
-        trace.EndPoint = *targetPosition;
-        trace.EndPoint.y = trace.StartPoint.y;
-        float hitT = 1.0f;
-        if (!CollisionSystem::GetInstance()->RaycastStage(trace, hitT) && m_Action.TryStart(State::ElectricAttack))
+        m_HasTurn = false;
+        m_IsEngaging = false;
+        m_TurnRemaining = m_Character.GetWaitingSettings().TurnIntervalSeconds;
+    }
+    // 攻撃・被弾・落下の静止時間を、移動の失敗として数えない。
+    m_HasProgressPosition = false;
+    m_StuckSeconds = 0.0f;
+    m_WallApproachSeconds = 0.0f;
+    return true;
+}
+
+// ===== 感知 =====
+
+// 標的を見つける距離は Walk の detectionRange を使う。
+EnemyTargetSight EnemyRobotMeleeAIController::UpdatePerception()
+{
+    EnemyTargetSight sight;
+    sight.Position = FindTargetPosition();
+    const EnemyRobotActionSettings* walk = m_Character.GetActionSettings().Find(State::Walk);
+    if (!sight.Position || !walk)
+    {
+        m_Memory.Forget();
+        return sight;
+    }
+    Vector3 toward = *sight.Position - m_Character.GetWorldPosition();
+    toward.y = 0.0f;
+    sight.Distance = toward.Length();
+    if (sight.Distance > 1.0e-6f)
+    {
+        sight.Direction = toward / sight.Distance;
+    }
+    sight.IsSeen = m_Character.CanEngage(*sight.Position) && sight.Distance <= walk->DetectionRange;
+    if (sight.IsSeen)
+    {
+        m_Memory.Remember(*sight.Position);
+    }
+    return sight;
+}
+
+// ===== 順番 =====
+
+void EnemyRobotMeleeAIController::UpdateTurn(const EnemyTargetSight& sight, float deltaTime)
+{
+    // 詰め切れないまま順番を持ち続けない秒数。
+    constexpr float kMaxTurnSeconds = 6.0f;
+    if (!sight.IsSeen)
+    {
+        m_HasTurn = false;
+        m_IsEngaging = false;
+        return;
+    }
+    const EnemyRobotWaitingSettings& waiting = m_Character.GetWaitingSettings();
+    if (m_HasTurn)
+    {
+        m_TurnSeconds += deltaTime;
+        if (m_TurnSeconds > kMaxTurnSeconds)
         {
-            Reset();
-            return;
+            m_HasTurn = false;
+            m_TurnRemaining = waiting.TurnIntervalSeconds;
         }
     }
-    if (UpdateWaiting(settings, deltaTime)) return;
-    if (UpdateWallApproach(isWallBlocked, toward, settings, deltaTime)) return;
-    if (UpdateStuck(position, canMoveDirect, settings, deltaTime)) return;
-    UpdateMovement(collision, settings, *targetPosition, position, toward, current, canMoveDirect, deltaTime);
+    else if (m_TurnRemaining <= 0.0f && m_Character.CanTakeTurn())
+    {
+        m_HasTurn = true;
+        m_TurnSeconds = 0.0f;
+    }
+    m_IsEngaging = m_HasTurn || sight.Distance <= waiting.CounterRange;
+}
+
+// ===== 出手 =====
+
+bool EnemyRobotMeleeAIController::TryAttack(const EnemyTargetSight& sight)
+{
+    if (!sight.IsSeen || !IsTargetInElectricRange(*sight.Position)) return false;
+
+    // 壁越しには放電しない。
+    Segment trace;
+    trace.StartPoint = m_Character.GetBodyCenter();
+    trace.EndPoint = *sight.Position;
+    trace.EndPoint.y = trace.StartPoint.y;
+    float hitT = 1.0f;
+    if (CollisionSystem::GetInstance()->RaycastStage(trace, hitT) || !m_Action.TryStart(State::ElectricAttack)) return false;
+
+    Reset();
+    return true;
 }
 
 // ===== 終了 =====
@@ -100,6 +157,7 @@ void EnemyRobotMeleeAIController::Reset()
     m_RetryRemaining = 0.0f;
     m_ThreatRemaining = 0.0f;
     m_Action.SetMoveDirection(std::nullopt);
+    m_Action.SetStrafeSpeed(std::nullopt);
 }
 
 // ===== 細部 =====
@@ -126,7 +184,9 @@ bool EnemyRobotMeleeAIController::CanMove(const StageCollisionData& collision, c
         surface.Normal.y >= CharacterMovementComponent::kWalkableNormalY;
 }
 
-bool EnemyRobotMeleeAIController::UpdateWaiting(const EnemyRobotMeleeAISettings& settings, float deltaTime)
+// ===== 休息 =====
+
+bool EnemyRobotMeleeAIController::UpdateRest(const EnemyRobotMeleeAISettings& settings, float deltaTime)
 {
     if (m_IsWaiting)
     {
@@ -148,6 +208,61 @@ bool EnemyRobotMeleeAIController::UpdateWaiting(const EnemyRobotMeleeAISettings&
         m_DirectionRemaining = 0.0f;
     }
     return false;
+}
+
+// ===== 走位 =====
+
+void EnemyRobotMeleeAIController::UpdateMovement(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings,
+    const EnemyTargetSight& sight, const Vector3& goal, State current, float deltaTime)
+{
+    if (sight.IsSeen && !m_IsEngaging && UpdateOrbit(collision, settings, sight)) return;
+
+    const Vector3 position = m_Character.GetWorldPosition();
+    Vector3 toward = goal - position;
+    toward.y = 0.0f;
+    const float distance = toward.Length();
+    if (distance > 1.0e-6f) toward /= distance;
+    bool isWallBlocked = false;
+    const bool canMoveDirect = distance > 1.0e-6f && CanMove(collision, settings, toward, &isWallBlocked);
+    if (UpdateWallApproach(isWallBlocked, toward, settings, deltaTime)) return;
+    if (UpdateStuck(position, canMoveDirect, settings, deltaTime)) return;
+    UpdateWalk(collision, settings, goal, position, toward, current, canMoveDirect, deltaTime);
+}
+
+bool EnemyRobotMeleeAIController::UpdateOrbit(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings,
+    const EnemyTargetSight& sight)
+{
+    const EnemyRobotWaitingSettings& waiting = m_Character.GetWaitingSettings();
+    if (sight.Distance > waiting.OrbitRadius + 1.0f) return false;
+
+    // 周回中は移動の失敗を数えない。
+    m_HasProgressPosition = false;
+    m_StuckSeconds = 0.0f;
+    m_DetourSeconds = 0.0f;
+    m_WallApproachSeconds = 0.0f;
+    m_DirectionRemaining = 0.0f;
+    m_Action.SetStrafeSpeed(waiting.OrbitSpeed);
+    // 軌道の区域は回れないので、その場で標的を向いて待つ。
+    if (m_Character.GetMovement().GetAreaMovementSettings().RailPathPoints.empty())
+    {
+        for (int attempt = 0; attempt < 2; ++attempt)
+        {
+            // 円の接線に、半径へ戻す分を足した向き。
+            Vector3 direction = Vector3::Up.Cross(-sight.Direction) * m_OrbitSign +
+                sight.Direction * std::clamp(sight.Distance - waiting.OrbitRadius, -1.0f, 1.0f);
+            direction.Normalize();
+            if (CanMove(collision, settings, direction))
+            {
+                m_Action.SetMoveDirection(direction);
+                m_Action.TryStart(State::Walk);
+                return true;
+            }
+            // 壁や崖に当たる向きは反転する。
+            m_OrbitSign = -m_OrbitSign;
+        }
+    }
+    m_Action.TryStart(State::Idle);
+    return true;
 }
 
 bool EnemyRobotMeleeAIController::UpdateWallApproach(bool isWallBlocked, const Vector3& toward,
@@ -208,7 +323,7 @@ bool EnemyRobotMeleeAIController::UpdateStuck(const Vector3& position, bool canM
     return false;
 }
 
-void EnemyRobotMeleeAIController::UpdateMovement(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings,
+void EnemyRobotMeleeAIController::UpdateWalk(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings,
     const Vector3& targetPosition, const Vector3& position, const Vector3& toward, State current, bool canMoveDirect, float deltaTime)
 {
     m_DirectionRemaining = std::max(0.0f, m_DirectionRemaining - deltaTime);

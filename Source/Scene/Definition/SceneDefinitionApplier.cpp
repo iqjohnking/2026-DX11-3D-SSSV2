@@ -59,7 +59,8 @@ namespace
         case SceneObjectType::EnemyRobotRanged:
         case SceneObjectType::EnemyRobotFlying:
             return &static_cast<EnemyRobotBase&>(object).GetModelAppearance();
-        case SceneObjectType::Goal: return &static_cast<GoalObject&>(object).GetModelAppearance();
+        case SceneObjectType::Goal:
+        case SceneObjectType::Checkpoint: return &static_cast<GoalObject&>(object).GetModelAppearance();
         }
         return nullptr;
     }
@@ -126,7 +127,8 @@ namespace
     {
         switch (definition.Type)
         {
-        case SceneObjectType::Goal: return static_cast<GoalObject&>(object).SetSize(definition.Size, error);
+        case SceneObjectType::Goal:
+        case SceneObjectType::Checkpoint: return static_cast<GoalObject&>(object).SetSize(definition.Size, error);
         case SceneObjectType::StageGround:
             return static_cast<StageGround&>(object).SetSize(definition.Size.x, definition.Size.y, definition.Size.z, error);
         case SceneObjectType::StageDoor:
@@ -170,7 +172,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
     {
         for (const SceneObjectDefinition& object : definition.Objects)
         {
-            const bool isAfterPlayer = IsEnemyType(object.Type) || object.Type == SceneObjectType::Goal;
+            const bool isAfterPlayer = IsEnemyType(object.Type) || object.Type == SceneObjectType::Goal || object.Type == SceneObjectType::Checkpoint;
             BuildPhase objectPhase = BuildPhase::Terrain;
             if (object.Type == SceneObjectType::Lucian)
             {
@@ -548,9 +550,9 @@ bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneDefinition
     {
         static_cast<StageTerrainBase&>(*object).SetCollisionEnabled(next.IsCollisionEnabled);
     }
-    if (next.IsActive != previous.IsActive)
+    if (next.IsActive != previous.IsActive || next.IsSummoned != previous.IsSummoned)
     {
-        object->SetActive(next.IsActive);
+        object->SetActive(next.IsActive && !next.IsSummoned);
     }
     if (next.CameraInteraction != previous.CameraInteraction)
     {
@@ -685,8 +687,9 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
         break;
     }
     case SceneObjectType::Goal:
+    case SceneObjectType::Checkpoint:
     {
-        std::shared_ptr<GoalObject> goal = std::make_shared<GoalObject>(definition.Size, GetPlayer());
+        std::shared_ptr<GoalObject> goal = std::make_shared<GoalObject>(definition.Size, GetPlayer(), definition.Type == SceneObjectType::Goal);
         ApplyCameraInteraction(*goal, definition);
         goal->SetWorldTransform(initialWorld);
         if (!goal->Initialize(error)) return false;
@@ -755,7 +758,8 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
     {
         ApplyAppearance(*object, definition.Type, *definition.Appearance);
     }
-    object->SetActive(definition.IsActive);
+    // 召喚待ちの敵は生成だけしておき、機関が呼ぶまで隠す。
+    object->SetActive(definition.IsActive && !definition.IsSummoned);
     if (!IsEnemyType(definition.Type))
     {
         objects.Add(object);

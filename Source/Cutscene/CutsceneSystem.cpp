@@ -1,6 +1,7 @@
 ﻿#include "Cutscene/CutsceneSystem.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 #include <Windows.h>
@@ -16,9 +17,8 @@
 #include "Object/Character/EnemyManager.h"
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/VictoryAnimationSettings.h"
-#include "Object/Terrain/StageDoor.h"
-
 #include "Scene/Definition/SceneDefinitionApplier.h"
+#include "Scene/Stage/StageMechanismController.h"
 
 using DirectX::SimpleMath::Vector3;
 
@@ -34,21 +34,16 @@ namespace
     {
         return seconds <= 0.0f ? 1.0f : std::clamp((time - start) / seconds, 0.0f, 1.0f);
     }
-
-    std::shared_ptr<StageDoor> FindDoor(const SceneDefinitionApplier& objects, const std::string& id)
-    {
-        const std::shared_ptr<StageDoor> door = std::dynamic_pointer_cast<StageDoor>(objects.FindObject(id));
-        return (door && door->IsActive()) ? door : nullptr;
-    }
 }
 
 // ===== 準備 =====
 
-void CutsceneSystem::Initialize(Game& game, const SceneDefinitionApplier& objects)
+void CutsceneSystem::Initialize(Game& game, const SceneDefinitionApplier& objects, StageMechanismController* mechanisms)
 {
     Stop();
     m_Game = &game;
     m_Objects = &objects;
+    m_Mechanisms = mechanisms;
 }
 
 // ===== 開始 =====
@@ -58,12 +53,26 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     const std::shared_ptr<PlayableCharacterBase> player = m_Objects ? m_Objects->GetPlayer() : nullptr;
     if (m_IsPlaying || !m_Game || !player || !cameras) return false;
+    // 途中で対象が見つからず半分だけ動いた状態を残さないよう、始める前に全部確かめる。
+    for (const CutsceneEvent& event : definition.Events)
+    {
+        if (event.Type == CutsceneEvent::Kind::OpenDoor && !(m_Mechanisms && m_Mechanisms->CanOpenDoor(event.Name)))
+        {
+            OutputDebugStringA(("Cutscene door not found: " + definition.Id + " -> " + event.Name + "\n").c_str());
+            return false;
+        }
+        if (event.Type == CutsceneEvent::Kind::SummonEnemies && !(m_Mechanisms && m_Mechanisms->CanSummonEnemies(event.Targets)))
+        {
+            OutputDebugStringA(("Cutscene enemy not found: " + definition.Id + "\n").c_str());
+            return false;
+        }
+    }
 
     // 前の演出が残した結果（勝利のカメラなど）を片付けてから始める。
     Stop();
     if (!cameras->BeginCutscene()) return false;
 
-    m_GameplayView = {cameras->GetCamera().GetPosition(), cameras->GetCamera().GetTarget()};
+    m_GameplayView = {cameras->GetCamera().GetPosition(), cameras->GetCamera().GetTarget(), cameras->GetCamera().GetFieldOfView(), 0.0f};
     m_PlayerWorld = player->GetWorldMatrix();
     m_Definition = definition;
     // 編集中の下書きは並んでいないことがある。
@@ -137,11 +146,7 @@ bool CutsceneSystem::Skip()
         switch (event.Type)
         {
         case CutsceneEvent::Kind::OpenDoor:
-            if (const std::shared_ptr<StageDoor> door = FindDoor(*m_Objects, event.Name))
-            {
-                if (!door->HasStartedOpening()) door->Open();
-                door->FinishOpening();
-            }
+            m_Mechanisms->FinishDoor(event.Name);
             break;
         case CutsceneEvent::Kind::PlayerVictory:
             if (isPending) FireEvent(event);
@@ -151,6 +156,10 @@ bool CutsceneSystem::Skip()
             if (isPending) FireEvent(event);
             break;
         case CutsceneEvent::Kind::PlaySound:
+            break;
+        case CutsceneEvent::Kind::SummonEnemies:
+            // まだ現れていない敵だけが現れる。
+            m_Mechanisms->SummonEnemies(event.Targets);
             break;
         }
     }
@@ -183,14 +192,22 @@ CutsceneSystem::View CutsceneSystem::EvaluateCamera(std::size_t count, float tim
     View to = m_GameplayView;
     if (shot.Type == CutsceneShot::Kind::View)
     {
-        to = {shot.Position, shot.Target};
+        to.Position = shot.Position;
+        to.Target = shot.Target;
     }
     else if (shot.Type == CutsceneShot::Kind::Player)
     {
-        to = {Vector3::Transform(shot.Position, m_PlayerWorld), Vector3::Transform(shot.Target, m_PlayerWorld)};
+        to.Position = Vector3::Transform(shot.Position, m_PlayerWorld);
+        to.Target = Vector3::Transform(shot.Target, m_PlayerWorld);
+    }
+    if (shot.Type != CutsceneShot::Kind::Gameplay)
+    {
+        if (shot.FovDegrees) to.Fov = DirectX::XMConvertToRadians(*shot.FovDegrees);
+        to.Roll = DirectX::XMConvertToRadians(shot.RollDegrees);
     }
     const float blend = SmoothStep(Progress(time, shot.Start, shot.BlendSeconds));
-    return {Vector3::Lerp(from.Position, to.Position, blend), Vector3::Lerp(from.Target, to.Target, blend)};
+    return {Vector3::Lerp(from.Position, to.Position, blend), Vector3::Lerp(from.Target, to.Target, blend),
+        std::lerp(from.Fov, to.Fov, blend), std::lerp(from.Roll, to.Roll, blend)};
 }
 
 float CutsceneSystem::EvaluateOverlay(std::size_t count, float time) const
@@ -215,6 +232,8 @@ void CutsceneSystem::Apply(float time)
 
     const View view = EvaluateCamera(shotCount, time);
     Camera& camera = cameras->GetCamera();
+    camera.SetPerspective(view.Fov, camera.GetNearPlane(), camera.GetFarPlane());
+    camera.SetRoll(view.Roll);
     // 移る途中で注視方向が退化した場合は、前の向きを保つ。
     if (!camera.SetView(view.Position, view.Target))
     {
@@ -227,12 +246,10 @@ bool CutsceneSystem::FireEvent(const CutsceneEvent& event)
     switch (event.Type)
     {
     case CutsceneEvent::Kind::OpenDoor:
-    {
-        const std::shared_ptr<StageDoor> door = FindDoor(*m_Objects, event.Name);
-        if (!door) return false;
-        door->Open();
+        return m_Mechanisms->OpenDoor(event.Name);
+    case CutsceneEvent::Kind::SummonEnemies:
+        m_Mechanisms->SummonEnemies(event.Targets);
         return true;
-    }
     case CutsceneEvent::Kind::PlayerVictory:
     {
         const std::shared_ptr<PlayableCharacterBase> player = m_Objects->GetPlayer();

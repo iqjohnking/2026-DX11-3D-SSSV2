@@ -306,6 +306,7 @@ namespace
         case SceneObjectType::StageDoor:
         case SceneObjectType::StagePlatform:
         case SceneObjectType::Goal:
+        case SceneObjectType::Checkpoint:
             collider.shape = ColliderShape::OBB;
             collider.obb = SetOBB(transform.GetRotation(), position, size.x, size.y, size.z);
             break;

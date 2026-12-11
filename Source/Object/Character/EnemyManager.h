@@ -47,6 +47,9 @@ public:
     /// 名前の敵に行動を始めさせる。敵がいないか、今は始められない行動なら false。
     bool Command(const std::string& id, EnemyRobotBase::ActionState state);
 
+    /// 出手の順番が空いているか。近接と射撃（浮遊を含む）の組ごとに、同時に出手できるのは一体。
+    bool CanTakeTurn(const EnemyRobotBase& self) const;
+
     /// ObjectManager が削除を反映した後に呼び、消えた敵を一覧から外す。
     void EndFrame();
 

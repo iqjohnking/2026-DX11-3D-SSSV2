@@ -168,6 +168,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionControllerBase.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.cpp" />
     <ClCompile Include="Source\Object\Bullet\BulletLibrary.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyManager.cpp" />
     <ClInclude Include="Source\Cutscene\CutsceneDefinition.h" />
@@ -231,6 +232,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionSettings.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotShooterAI.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.h" />
     <ClInclude Include="Source\Object\Bullet\BulletLibrary.h" />
     <ClInclude Include="Source\Object\Bullet\BulletManager.h" />
@@ -1146,10 +1149,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Stage\StageWeather.h" />
     <ClCompile Include="Source\Scene\Stage\StageController.cpp" />
     <ClCompile Include="Source\Scene\Stage\StageWeatherSystem.cpp" />
-    <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h" />
-    <ClInclude Include="Source\Scene\Stage\Flow\StageMechanismController.h" />
-    <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp" />
-    <ClCompile Include="Source\Scene\Stage\Flow\StageMechanismController.cpp" />
+    <ClInclude Include="Source\Scene\Stage\StageMechanismController.h" />
+    <ClCompile Include="Source\Scene\Stage\StageMechanismController.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="assets\settings\enemy_robot_animations.json" />

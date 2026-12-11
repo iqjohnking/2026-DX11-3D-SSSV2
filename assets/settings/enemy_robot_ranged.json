@@ -34,6 +34,10 @@
         "Damaged": {},
         "Dead": {}
     },
+    "waiting": {
+        "orbitRadius": 5.0,
+        "orbitSpeed": 1.0
+    },
     "shooting": {
         "attackRange": 8.0,
         "retreatDistance": 4.0,

@@ -47,6 +47,12 @@
         "groundProbeHeight": 0.5,
         "maxDropHeight": 6.0
     },
+    "waiting": {
+        "orbitRadius": 5.0,
+        "orbitSpeed": 1.0,
+        "counterRange": 2.0,
+        "turnIntervalSeconds": 3.0
+    },
     "electricAttack": {
         "triggerRange": 1.5,
         "radius": 2.0,

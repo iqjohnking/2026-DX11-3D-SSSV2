@@ -78,9 +78,8 @@ void GameScene::Update(Game& game, float deltaTime)
 
 void GameScene::UpdatePresentation(Game& game, float realDeltaTime)
 {
-    const StageFlowController& flow = m_Stage.GetFlowController();
-    const bool isGameOver = flow.IsGameOverActive();
-    const bool isWaitingForConfirm = flow.IsWaitingForConfirm();
+    const bool isGameOver = m_Stage.IsGameOverActive();
+    const bool isWaitingForConfirm = m_Stage.IsWaitingForConfirm();
     const bool isSkipTransitionActive = m_SkipFade != SkipFade::None;
     // 開始フレームは入力がまだ遊び用で、確認キーの押下状態を取得できない。
     if (!m_IsPresentationStartingThisFrame)
@@ -156,11 +155,10 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
     const std::shared_ptr<PlayableCharacterBase> player = m_Stage.GetPlayer();
     if (!player || !player->IsActive()) return;
 
-    const StageFlowController& flow = m_Stage.GetFlowController();
     GameUIState state;
-    state.IsVictoryVisible = flow.IsVictoryActive();
-    state.IsVictoryConfirmVisible = m_SkipFade == SkipFade::None && flow.IsWaitingForConfirm();
-    state.IsGameOverVisible = flow.IsGameOverActive();
+    state.IsVictoryVisible = m_Stage.IsVictoryActive();
+    state.IsVictoryConfirmVisible = m_SkipFade == SkipFade::None && m_Stage.IsWaitingForConfirm();
+    state.IsGameOverVisible = m_Stage.IsGameOverActive();
     state.IsGameOverRetrySelected = m_IsGameOverRetrySelected;
     state.Health = player->GetHealth();
     state.MaxHealth = player->GetMaxHealth();

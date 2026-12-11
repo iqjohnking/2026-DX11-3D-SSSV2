@@ -247,12 +247,21 @@ namespace
         {
             result.Type = SceneObjectType::Goal;
         }
+        else if (type == "Checkpoint")
+        {
+            result.Type = SceneObjectType::Checkpoint;
+        }
         else
         {
             throw std::runtime_error("Unsupported V2 object type: " + type);
         }
         result.IsActive = value.value("active", true);
         const std::string objectContext = "Object " + result.Id;
+        if (value.contains("summoned"))
+        {
+            Require(IsEnemyType(result.Type), objectContext + ".summoned requires an enemy.");
+            JsonData::Read(value, "summoned", result.IsSummoned, objectContext);
+        }
         if (value.contains("collisionEnabled"))
         {
             Require(IsTerrainType(result.Type), objectContext + ".collisionEnabled requires a terrain object.");
@@ -524,6 +533,22 @@ namespace
             context + " must name an active StageDoor.");
     }
 
+    // 召喚の対象は、召喚待ちの印が付いた有効な敵だけ。同じ敵を二度並べない。
+    void ReadSummonIds(const SceneDefinition& definition, const Json& value, std::vector<std::string>& outIds, const std::string& context)
+    {
+        Require(value.is_array() && !value.empty(), context + " must be a non-empty array.");
+        std::set<std::string> ids;
+        for (const Json& item : value)
+        {
+            Require(item.is_string(), context + " must contain enemy ids.");
+            const std::string id = item.get<std::string>();
+            const SceneObjectDefinition* object = definition.FindObject(id);
+            Require(object && object->IsActive && object->IsSummoned && ids.insert(id).second,
+                context + " must name distinct active enemies marked summoned: " + id);
+            outIds.push_back(id);
+        }
+    }
+
     void ReadStageMechanisms(const Json& document, SceneDefinition& result)
     {
         Require(!document.contains("cutscenes"), "Level.cutscenes moved to assets/cutscene files; reference them with playCutscene.");
@@ -566,6 +591,15 @@ namespace
                     rule.EnemyIds.push_back(id);
                 }
             }
+            else if (type == "reachCheckpoint")
+            {
+                JsonData::CheckKeys(condition, {"type", "checkpointId"}, true, conditionContext);
+                rule.ConditionType = StageMechanismDefinition::Condition::ReachCheckpoint;
+                JsonData::Read(condition, "checkpointId", rule.CheckpointId, conditionContext);
+                const SceneObjectDefinition* object = result.FindObject(rule.CheckpointId);
+                Require(object && object->IsActive && object->Type == SceneObjectType::Checkpoint,
+                    conditionContext + ".checkpointId must name an active Checkpoint.");
+            }
             else
             {
                 JsonData::Fail(conditionContext + ".type", "unknown mechanism condition.");
@@ -573,8 +607,16 @@ namespace
 
             const Json& action = JsonData::Object(value, "action", context);
             const std::string actionContext = context + ".action";
-            JsonData::CheckKeys(action, {"type", "targetId"}, true, actionContext);
             JsonData::Read(action, "type", type, actionContext);
+            if (type == "summonEnemies")
+            {
+                JsonData::CheckKeys(action, {"type", "enemyIds"}, true, actionContext);
+                rule.ActionType = StageMechanismDefinition::Action::SummonEnemies;
+                ReadSummonIds(result, action.at("enemyIds"), rule.SummonIds, actionContext + ".enemyIds");
+                result.Mechanisms.push_back(std::move(rule));
+                continue;
+            }
+            JsonData::CheckKeys(action, {"type", "targetId"}, true, actionContext);
             JsonData::Read(action, "targetId", rule.TargetId, actionContext);
             if (type == "openDoor")
             {
@@ -593,6 +635,11 @@ namespace
                         if (event.Type == CutsceneEvent::Kind::OpenDoor)
                         {
                             RequireDoor(result, event.Name, actionContext + ".targetId (" + rule.TargetId + ") openDoor");
+                        }
+                        else if (event.Type == CutsceneEvent::Kind::SummonEnemies)
+                        {
+                            std::vector<std::string> summonIds;
+                            ReadSummonIds(result, event.Targets, summonIds, actionContext + ".targetId (" + rule.TargetId + ") summonEnemies");
                         }
                     }
                 }
@@ -1015,6 +1062,12 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
                 float seconds = 0.0f;
                 JsonData::ReadNonNegative(value, "lightingBlendSeconds", seconds, "stageAreas." + area.Id);
                 area.LightingBlendSeconds = seconds;
+            }
+            if (value.contains("flyingEnemyHeight"))
+            {
+                float height = 0.0f;
+                JsonData::ReadNonNegative(value, "flyingEnemyHeight", height, "stageAreas." + area.Id);
+                area.FlyingEnemyHeight = height;
             }
             area.MovementSettings = ReadMovement(value.value("movementSettings", Json::object()));
             area.RailPathId = value.value("railPathId", "");

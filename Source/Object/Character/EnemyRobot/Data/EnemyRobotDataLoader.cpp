@@ -234,7 +234,7 @@ namespace
     EnemyRobotData DecodeMelee(const Json& document, const std::string& context)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "electricAttack", "meleeAI"},
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "electricAttack", "meleeAI", "waiting"},
             true, context);
         EnemyRobotData data = ReadCharacter(document, context);
         const std::string attackContext = context + ".electricAttack";
@@ -262,6 +262,22 @@ namespace
         {
             JsonData::Fail(attackContext + ".triggerRange", "must be greater than actions.Walk.stopDistance.");
         }
+        const Json& waiting = JsonData::Object(document, "waiting", context);
+        const std::string waitingContext = context + ".waiting";
+        JsonData::CheckKeys(waiting, {"orbitRadius", "orbitSpeed", "counterRange", "turnIntervalSeconds"}, true, waitingContext);
+        JsonData::ReadPositive(waiting, "orbitRadius", data.Waiting.OrbitRadius, waitingContext);
+        JsonData::ReadPositive(waiting, "orbitSpeed", data.Waiting.OrbitSpeed, waitingContext);
+        JsonData::ReadPositive(waiting, "counterRange", data.Waiting.CounterRange, waitingContext);
+        JsonData::ReadPositive(waiting, "turnIntervalSeconds", data.Waiting.TurnIntervalSeconds, waitingContext);
+        // 反撃の範囲で放電を始められ、回る円はその外にあること。
+        if (data.Waiting.CounterRange < data.ElectricAttack.TriggerRange)
+        {
+            JsonData::Fail(waitingContext + ".counterRange", "must not be less than electricAttack.triggerRange.");
+        }
+        if (data.Waiting.OrbitRadius <= data.Waiting.CounterRange)
+        {
+            JsonData::Fail(waitingContext + ".orbitRadius", "must be greater than waiting.counterRange.");
+        }
         return data;
     }
 
@@ -271,17 +287,18 @@ namespace
         if (isFlying)
         {
             JsonData::CheckKeys(document,
-                {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting", "hoverReturnSpeed", "flightEaseRate", "tilt"}, true, context);
+                {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting", "hoverReturnSpeed", "hoverHeightAboveGround", "flightEaseRate", "tilt"}, true, context);
         }
         else
         {
             JsonData::CheckKeys(document,
-                {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting"}, true, context);
+                {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting", "waiting"}, true, context);
         }
         EnemyRobotData data = ReadCharacter(document, context);
         if (isFlying)
         {
             JsonData::ReadPositive(document, "hoverReturnSpeed", data.HoverReturnSpeed, context);
+            JsonData::ReadNonNegative(document, "hoverHeightAboveGround", data.HoverHeightAboveGround, context);
             JsonData::ReadPositive(document, "flightEaseRate", data.FlightEaseRate, context);
             const Json& tilt = JsonData::Object(document, "tilt", context);
             const std::string tiltContext = context + ".tilt";
@@ -302,6 +319,19 @@ namespace
             data.Tilt.AngleSpeed = DirectX::XMConvertToRadians(degreesPerSecond);
         }
         outShooting = ReadShooting(JsonData::Object(document, "shooting", context), context + ".shooting");
+        if (!isFlying)
+        {
+            const Json& waiting = JsonData::Object(document, "waiting", context);
+            const std::string waitingContext = context + ".waiting";
+            JsonData::CheckKeys(waiting, {"orbitRadius", "orbitSpeed"}, true, waitingContext);
+            JsonData::ReadPositive(waiting, "orbitRadius", data.Waiting.OrbitRadius, waitingContext);
+            JsonData::ReadPositive(waiting, "orbitSpeed", data.Waiting.OrbitSpeed, waitingContext);
+            // 回る円は撃てる距離の中にあること。
+            if (data.Waiting.OrbitRadius < outShooting.RetreatDistance || data.Waiting.OrbitRadius > outShooting.AttackRange)
+            {
+                JsonData::Fail(waitingContext + ".orbitRadius", "must be between shooting.retreatDistance and shooting.attackRange.");
+            }
+        }
         // 停止位置から射撃を始められること。
         if (data.Actions.Walk.StopDistance >= outShooting.AttackRange)
         {

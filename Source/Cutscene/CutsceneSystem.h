@@ -9,6 +9,7 @@
 
 class Game;
 class SceneDefinitionApplier;
+class StageMechanismController;
 
 /// 一度に一本の演出を時間軸どおりに再生する。再生中も世界は動き続け、プレイヤーの操作と敵の行動だけを止める。
 /// 開始時に弾を消して戦闘を止め、終了時（whenFinished が restore）にカメラ・BGM・戦闘を演出前へ戻す。
@@ -20,9 +21,11 @@ public:
     CutsceneSystem& operator=(const CutsceneSystem&) = delete;
     ~CutsceneSystem() { Stop(); }
 
-    /// 演出が触る世界と配置を借りる。どちらも場面が終わるまで生きている。
-    void Initialize(Game& game, const SceneDefinitionApplier& objects);
-    /// 再生中なら false。開始時刻 0 の出来事が失敗した場合は戻してから false。
+    /// 演出が触る世界と配置を借りる。どれも場面が終わるまで生きている。
+    /// 扉などの機関は mechanisms を通して動かす。無い場面（標題）では機関の出来事を持つ演出を始めない。
+    void Initialize(Game& game, const SceneDefinitionApplier& objects, StageMechanismController* mechanisms = nullptr);
+    /// 再生中なら false。機関の出来事の対象が無ければ何も変えずに false。
+    /// 開始時刻 0 の出来事が失敗した場合は戻してから false。
     bool Play(const CutsceneDefinition& definition);
     /// 実時間で進め、このフレームで最後まで進んだら true。
     bool Update(float realDeltaTime);
@@ -46,6 +49,9 @@ private:
     {
         DirectX::SimpleMath::Vector3 Position;
         DirectX::SimpleMath::Vector3 Target;
+        // どちらもラジアン。
+        float Fov;
+        float Roll;
     };
     // 先頭 count 枚の構図だけで time の視点を求める。前の構図の到達点から次へ移る。
     View EvaluateCamera(std::size_t count, float time) const;
@@ -57,6 +63,7 @@ private:
 
     Game* m_Game = nullptr;
     const SceneDefinitionApplier* m_Objects = nullptr;
+    StageMechanismController* m_Mechanisms = nullptr;
     std::optional<CutsceneDefinition> m_Definition;
     bool m_IsPlaying = false;
     float m_Time = 0.0f;

@@ -3,6 +3,8 @@
 #include <cmath>
 #include <utility>
 
+#include "Object/Character/EnemyRobot/AI/EnemyRobotFlyingAIController.h"
+#include "Object/Character/EnemyRobot/AI/EnemyRobotRangedAIController.h"
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
 #include "Object/Bullet/BulletManager.h"
 #include "Object/Bullet/Definition/BulletPatternLoader.h"
@@ -14,9 +16,16 @@ using namespace DirectX::SimpleMath;
 // ===== 準備 =====
 
 EnemyRobotRanged::EnemyRobotRanged(std::weak_ptr<CharacterBase> target, BulletManager& bullets, bool isFlying)
-    : EnemyRobotBase(isFlying ? Variant::Flying : Variant::Ranged), m_Bullets(bullets), m_ActionController(*this),
-    m_AIController(*this, GetActionController(), m_Shooting, m_Pattern, std::move(target))
+    : EnemyRobotBase(isFlying ? Variant::Flying : Variant::Ranged), m_Bullets(bullets), m_ActionController(*this)
 {
+    if (isFlying)
+    {
+        m_AIController = std::make_unique<EnemyRobotFlyingAIController>(*this, m_ActionController, m_Shooting, m_Pattern, std::move(target));
+    }
+    else
+    {
+        m_AIController = std::make_unique<EnemyRobotRangedAIController>(*this, m_ActionController, m_Shooting, m_Pattern, std::move(target));
+    }
 }
 
 // ===== 細部 =====
@@ -48,8 +57,8 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
 
 void EnemyRobotRanged::UpdateAI(float deltaTime)
 {
-    m_AIController.Update(deltaTime);
-    if (m_AIController.ConsumeTimedShot())
+    m_AIController->Update(deltaTime);
+    if (m_AIController->ConsumeTimedShot())
     {
         FireWave();
     }
@@ -65,9 +74,9 @@ void EnemyRobotRanged::OnShootEvent()
 
 std::optional<float> EnemyRobotRanged::GetAimPitch() const
 {
-    if (!m_AIController.IsShooting()) return std::nullopt;
+    if (!m_AIController->IsShooting()) return std::nullopt;
 
-    const std::optional<Vector3> target = m_AIController.FindTargetPosition();
+    const std::optional<Vector3> target = m_AIController->FindTargetPosition();
     if (!target) return std::nullopt;
 
     // 銃口の高さから標的を見る角度。
@@ -95,7 +104,7 @@ void EnemyRobotRanged::FireWave()
     Vector3 muzzle = Vector3::Transform(muzzleOffset, GetTiltLocal() * world);
     // 標的が軌道の区域にいて自分も軌道の近くなら、側面視に合わせて弾を軌道の面へ収め、扇を上下に開く。
     bool isRailShot = false;
-    if (const std::shared_ptr<CharacterBase> target = m_AIController.GetTarget())
+    if (const std::shared_ptr<CharacterBase> target = m_AIController->GetTarget())
     {
         // 軌道の区域の幅の半分。これより離れた敵は通常の撃ち方にする。
         constexpr float kMaxRailOffset = 1.75f;
@@ -116,9 +125,9 @@ void EnemyRobotRanged::FireWave()
     }
     if (IsFlying())
     {
-        if (!m_AIController.IsDirectionLocked())
+        if (!m_AIController->IsDirectionLocked())
         {
-            const std::optional<Vector3> target = m_AIController.FindTargetPosition();
+            const std::optional<Vector3> target = m_AIController->FindTargetPosition();
             if (!target) return;
 
             const Vector3 offset = *target - muzzle;
@@ -150,5 +159,5 @@ void EnemyRobotRanged::FireWave()
         bullet.Intensity = m_Pattern.BulletIntensity;
         m_Bullets.Spawn(bullet);
     }
-    m_AIController.OnWaveFired();
+    m_AIController->OnWaveFired();
 }

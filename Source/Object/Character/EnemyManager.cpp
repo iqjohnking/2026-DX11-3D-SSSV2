@@ -40,6 +40,7 @@ std::shared_ptr<EnemyRobotBase> EnemyManager::Spawn(const std::string& id, Enemy
             m_DefeatListener(enemyId, id);
         }
     });
+    enemy->SetTurnQuery([this, self = enemy.get()]() { return CanTakeTurn(*self); });
     m_Objects.Add(enemy);
     m_Entries.push_back({id, enemy});
     return enemy;
@@ -65,6 +66,17 @@ bool EnemyManager::Command(const std::string& id, EnemyRobotBase::ActionState st
 {
     const std::shared_ptr<EnemyRobotBase> enemy = Find(id);
     return enemy && enemy->TryStartAction(state);
+}
+
+bool EnemyManager::CanTakeTurn(const EnemyRobotBase& self) const
+{
+    // 順番は預けず、毎回出手中の敵を数える。倒れた敵や中断した敵は数に入らない。
+    return std::ranges::none_of(m_Entries, [&self](const Entry& entry)
+    {
+        const EnemyRobotBase& other = *entry.Enemy;
+        return &other != &self && other.IsMelee() == self.IsMelee() && !other.IsDestroyRequested() &&
+            other.IsAlive() && other.IsCombatEnabled() && other.IsEngaging();
+    });
 }
 
 // ===== 細部 =====

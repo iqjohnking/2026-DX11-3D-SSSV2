@@ -29,10 +29,14 @@ bool Camera::SetPerspective(float fieldOfView, float nearPlane, float farPlane)
 }
 DirectX::SimpleMath::Matrix Camera::GetViewMatrix() const
 {
+    DirectX::SimpleMath::Vector3 forward = m_Target - m_Position;
+    forward.Normalize();
+    const DirectX::SimpleMath::Vector3 up = DirectX::SimpleMath::Vector3::Transform(
+        DirectX::SimpleMath::Vector3::Up, DirectX::SimpleMath::Quaternion::CreateFromAxisAngle(forward, m_Roll));
     return DirectX::SimpleMath::Matrix(DirectX::XMMatrixLookAtLH(
         m_Position,
         m_Target,
-        DirectX::SimpleMath::Vector3::Up));
+        up));
 }
 DirectX::SimpleMath::Matrix Camera::GetProjectionMatrix(float aspectRatio) const
 {

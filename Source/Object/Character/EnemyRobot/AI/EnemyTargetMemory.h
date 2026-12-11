@@ -3,6 +3,18 @@
 #include <optional>
 #include <SimpleMath.h>
 
+/// このフレームの標的の見え方。三種類の AI の感知が同じ形で返す。
+struct EnemyTargetSight
+{
+    /// 生きている敵対の標的の位置。いなければ空。
+    std::optional<DirectX::SimpleMath::Vector3> Position;
+    /// 探知距離と戦闘範囲の中にいる。
+    bool IsSeen = false;
+    /// 標的への水平の単位方向と距離。Position が空なら 0。
+    DirectX::SimpleMath::Vector3 Direction{};
+    float Distance = 0.0f;
+};
+
 /// 標的を最後に見た位置を、見失ってからしばらく覚えておく。経路は探さず、AI はその位置へ直接向かう。
 class EnemyTargetMemory final
 {

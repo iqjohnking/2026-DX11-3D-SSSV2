@@ -2,6 +2,7 @@
 
 #include <SimpleMath.h>
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,10 @@ struct CutsceneShot
     Kind Type = Kind::View;
     DirectX::SimpleMath::Vector3 Position{};
     DirectX::SimpleMath::Vector3 Target{};
+    /// 縦の視野角（度）。無ければ演出前の視野角のまま。
+    std::optional<float> FovDegrees;
+    /// 視線を軸にした傾き（度）。正でカメラが左へ傾く。
+    float RollDegrees = 0.0f;
 
     bool operator==(const CutsceneShot&) const = default;
 };
@@ -32,7 +37,7 @@ struct CutsceneFade
 /// 時刻 Start に一度だけ起こす出来事。
 struct CutsceneEvent
 {
-    enum class Kind { OpenDoor, PlayerVictory, PlaySound, BgmDucking };
+    enum class Kind { OpenDoor, PlayerVictory, PlaySound, BgmDucking, SummonEnemies };
     float Start = 0.0f;
     Kind Type = Kind::OpenDoor;
     /// OpenDoor は扉の id、PlayerVictory はアニメーション名、PlaySound は音の名前。
@@ -41,6 +46,8 @@ struct CutsceneEvent
     float Value = 0.0f;
     /// PlayerVictory の再生速度。
     float Speed = 1.0f;
+    /// SummonEnemies で現れる敵の id。
+    std::vector<std::string> Targets;
 
     bool operator==(const CutsceneEvent&) const = default;
 };

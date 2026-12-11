@@ -1,0 +1,151 @@
+﻿#include "Scene/Stage/StageMechanismController.h"
+
+#include <algorithm>
+#include <utility>
+
+#include <Windows.h>
+
+#include "Cutscene/CutsceneLoader.h"
+#include "Cutscene/CutsceneSystem.h"
+
+#include "Object/Character/EnemyBase.h"
+#include "Object/Terrain/StageDoor.h"
+#include "Object/Trigger/GoalObject.h"
+#include "Scene/Definition/SceneDefinitionApplier.h"
+#include "Scene/Stage/StageProgress.h"
+
+void StageMechanismController::Initialize(const SceneDefinition& definition, const SceneDefinitionApplier& objects)
+{
+    m_Objects = &objects;
+    m_Rules.clear();
+    m_PendingCutscenes.clear();
+    Rebuild(definition);
+}
+
+void StageMechanismController::Rebuild(const SceneDefinition& definition)
+{
+    std::vector<RuleState> rules;
+    for (const StageMechanismDefinition& rule : definition.Mechanisms)
+    {
+        const bool hasTriggered = std::any_of(m_Rules.begin(), m_Rules.end(),
+            [&rule](const RuleState& old) { return old.HasTriggered && old.Definition == rule; });
+        rules.push_back({rule, hasTriggered});
+    }
+    m_Rules = std::move(rules);
+}
+
+void StageMechanismController::UpdateRules(const StageProgress& progress)
+{
+    for (RuleState& rule : m_Rules)
+    {
+        if (rule.HasTriggered) continue;
+
+        const StageMechanismDefinition& definition = rule.Definition;
+        if (!IsSatisfied(definition, progress)) continue;
+
+        switch (definition.ActionType)
+        {
+        case StageMechanismDefinition::Action::OpenDoor:
+            if (!OpenDoor(definition.TargetId)) continue;
+            break;
+        case StageMechanismDefinition::Action::PlayCutscene:
+            m_PendingCutscenes.push_back(definition.TargetId);
+            break;
+        case StageMechanismDefinition::Action::SummonEnemies:
+            SummonEnemies(definition.SummonIds);
+            break;
+        }
+        rule.HasTriggered = true;
+    }
+}
+
+void StageMechanismController::PlayPendingCutscene(CutsceneSystem& cutscenes)
+{
+    while (!m_PendingCutscenes.empty())
+    {
+        // 再生のたびに読み、編集で保存した内容をすぐ使う。読めない演出は飛ばし、開始できなければ次のフレームで試す。
+        CutsceneDefinition definition;
+        std::string error;
+        const bool isLoaded = CutsceneLoader::Load(m_PendingCutscenes.front(), definition, error);
+        if (!isLoaded) OutputDebugStringA((error + "\n").c_str());
+        if (isLoaded && !cutscenes.Play(definition)) return;
+
+        m_PendingCutscenes.pop_front();
+        if (isLoaded) return;
+    }
+}
+
+void StageMechanismController::UpdateDoors(float deltaTime)
+{
+    for (const SceneObjectDefinition& definition : m_Objects->GetAppliedDefinition().Objects)
+    {
+        if (definition.Type != SceneObjectType::StageDoor) continue;
+
+        if (const std::shared_ptr<StageDoor> door = std::dynamic_pointer_cast<StageDoor>(m_Objects->FindObject(definition.Id)))
+        {
+            door->UpdateOpening(deltaTime);
+        }
+    }
+}
+
+bool StageMechanismController::OpenDoor(const std::string& id)
+{
+    const std::shared_ptr<StageDoor> door = FindDoor(id);
+    if (!door) return false;
+
+    door->Open();
+    return true;
+}
+
+void StageMechanismController::FinishDoor(const std::string& id)
+{
+    const std::shared_ptr<StageDoor> door = FindDoor(id);
+    if (!door) return;
+
+    if (!door->HasStartedOpening()) door->Open();
+    door->FinishOpening();
+}
+
+bool StageMechanismController::CanSummonEnemies(const std::vector<std::string>& ids) const
+{
+    return std::all_of(ids.begin(), ids.end(), [this](const std::string& id) { return FindEnemy(id) != nullptr; });
+}
+
+void StageMechanismController::SummonEnemies(const std::vector<std::string>& ids)
+{
+    for (const std::string& id : ids)
+    {
+        const std::shared_ptr<EnemyBase> enemy = FindEnemy(id);
+        if (enemy && !enemy->IsActive() && enemy->GetHealth() > 0) enemy->SetActive(true);
+    }
+}
+
+bool StageMechanismController::IsSatisfied(const StageMechanismDefinition& rule, const StageProgress& progress) const
+{
+    switch (rule.ConditionType)
+    {
+    case StageMechanismDefinition::Condition::DefeatCount:
+        return progress.GetDefeatedEnemyCount() >= static_cast<std::size_t>(rule.EnemyCount);
+    case StageMechanismDefinition::Condition::DefeatEnemies:
+        return std::all_of(rule.EnemyIds.begin(), rule.EnemyIds.end(),
+            [&progress](const std::string& id) { return progress.HasDefeatedEnemy(id); });
+    case StageMechanismDefinition::Condition::ReachCheckpoint:
+    {
+        const std::shared_ptr<GoalObject> checkpoint = std::dynamic_pointer_cast<GoalObject>(m_Objects->FindObject(rule.CheckpointId));
+        return checkpoint && checkpoint->IsPlayerTouching();
+    }
+    }
+    return false;
+}
+
+std::shared_ptr<EnemyBase> StageMechanismController::FindEnemy(const std::string& id) const
+{
+    const std::shared_ptr<EnemyBase> enemy = std::dynamic_pointer_cast<EnemyBase>(m_Objects->FindObject(id));
+    return (enemy && !enemy->IsDestroyRequested()) ? enemy : nullptr;
+}
+
+std::shared_ptr<StageDoor> StageMechanismController::FindDoor(const std::string& id) const
+{
+    const std::shared_ptr<StageDoor> door = std::dynamic_pointer_cast<StageDoor>(m_Objects->FindObject(id));
+    return (door && door->IsActive()) ? door : nullptr;
+}

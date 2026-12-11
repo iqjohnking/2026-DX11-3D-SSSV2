@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "Camera/Camera.h"
+#include "Collision/CollisionSystem.h"
 #include "Graphics/Device/Renderer.h"
 #include "Object/Character/CharacterBase.h"
 #include "Object/Character/EnemyManager.h"
@@ -18,6 +19,8 @@ namespace
     // 45° 内に候補が無い時だけ使う範囲。反対側の敵へは切り替えない。
     constexpr float kSwitchFallbackDirectionDot = -0.17364818f; // cos(100°)
     constexpr float kSwitchAnglePenalty = 2.0f;
+    // 鎖定できる視野。画面端 (NDC ±1) の外側にこれだけ余白を足す。1.25 で上下左右に画面半分の 1/4 ずつ広い。
+    constexpr float kViewMarginNdc = 1.25f;
 
     std::optional<Vector2> ProjectToNdc(const Vector3& position, const Matrix& viewProjection)
     {
@@ -43,6 +46,12 @@ namespace
         const BoundingCapsule& capsule = targetCharacter.GetMovement().GetCapsule();
         return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
     }
+
+    bool IsStageBetween(const Vector3& from, const Vector3& to)
+    {
+        float hitT = 1.0f;
+        return CollisionSystem::GetInstance()->RaycastStage({from, to}, hitT) && hitT < 1.0f;
+    }
 }
 
 LucianLockOn::LucianLockOn(const CharacterBase& character, const EnemyManager& enemies)
@@ -57,8 +66,8 @@ bool LucianLockOn::Update(const Camera* camera)
     const CharacterBase* target = dynamic_cast<const CharacterBase*>(ObjectManager::GetInstance()->FindObject(m_TargetId));
     if (!target || !target->IsAlive())
     {
-        // 死亡・削除時は通常の取得条件で次の敵を探す。
-        m_TargetId = SelectTarget(camera);
+        // 死亡・削除時は通常の取得条件で次の敵を探す。自動で移るので、壁の向こうの敵は除く。
+        m_TargetId = SelectTarget(camera, std::nullopt, GetLockOnPosition(m_Character));
     }
     else
     {
@@ -119,7 +128,7 @@ std::optional<Vector3> LucianLockOn::GetCandidatePosition(const Camera* camera) 
     return GetLockOnPosition(*candidate);
 }
 
-std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std::optional<Vector2>& switchDirection) const
+std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std::optional<Vector2>& switchDirection, const std::optional<Vector3>& sightOrigin) const
 {
     if (!gameplayCamera) return 0;
 
@@ -147,13 +156,11 @@ std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std
         origin = ProjectToNdc(*currentPosition, viewProjection).value_or(Vector2::Zero);
     }
 
-    Vector3 forward = camera.GetTarget() - camera.GetPosition();
-    forward.Normalize();
     std::uint64_t bestTargetId = 0;
     std::uint64_t bestOnScreenId = 0;
     float bestOnScreenDistanceSquared = std::numeric_limits<float>::infinity();
     float bestCameraDistance = std::numeric_limits<float>::infinity();
-    float bestCenterScore = 0.0f;
+    bool bestIsOffScreen = false;
     float bestSwitchScore = std::numeric_limits<float>::infinity();
     std::uint64_t bestFallbackId = 0;
     float bestFallbackScore = std::numeric_limits<float>::infinity();
@@ -170,11 +177,13 @@ std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std
             continue;
         }
         const Vector3 position = GetLockOnPosition(*enemy);
+        // 画面より少し広い視野の外の敵と、カメラから壁越しになる敵は、取得・切替・予告のどれでも候補にしない。
         const std::optional<Vector2> ndc = ProjectToNdc(position, viewProjection);
+        if (!ndc.has_value() || std::abs(ndc->x) > kViewMarginNdc || std::abs(ndc->y) > kViewMarginNdc) continue;
+        if (IsStageBetween(camera.GetPosition(), position)) continue;
+        if (sightOrigin.has_value() && IsStageBetween(*sightOrigin, position)) continue;
         if (isSwitching)
         {
-            if (!ndc.has_value()) continue;
-
             Vector2 offset = *ndc - origin;
             // 画面上の距離と角度を求めるため、横方向をビューポートの縦横比で補正する。
             offset.x *= aspectRatio;
@@ -198,30 +207,18 @@ std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std
             continue;
         }
 
-        const Vector3 toEnemy = position - camera.GetPosition();
-        const float cameraDistance = toEnemy.Length();
-        if (ndc.has_value() && std::abs(ndc->x) <= 1.0f && std::abs(ndc->y) <= 1.0f)
+        // 画面内の敵を余白の敵より優先し、その中で、切替と同じく横を縦横比で補正した見た目の距離で画面中央に近い敵を選ぶ。
+        const bool isOffScreen = std::abs(ndc->x) > 1.0f || std::abs(ndc->y) > 1.0f;
+        const float cameraDistance = Vector3::Distance(position, camera.GetPosition());
+        const float distanceSquared = Vector2(ndc->x * aspectRatio, ndc->y).LengthSquared();
+        if (bestOnScreenId == 0 || (!isOffScreen && bestIsOffScreen) ||
+            (isOffScreen == bestIsOffScreen && (distanceSquared < bestOnScreenDistanceSquared ||
+                (distanceSquared == bestOnScreenDistanceSquared && cameraDistance < bestCameraDistance))))
         {
-            // 切替と同じく横を縦横比で補正し、見た目の距離で画面中央に近い敵を選ぶ。
-            const float distanceSquared = Vector2(ndc->x * aspectRatio, ndc->y).LengthSquared();
-            if (distanceSquared < bestOnScreenDistanceSquared ||
-                (distanceSquared == bestOnScreenDistanceSquared && cameraDistance < bestCameraDistance))
-            {
-                bestOnScreenDistanceSquared = distanceSquared;
-                bestCameraDistance = cameraDistance;
-                bestOnScreenId = enemy->GetId();
-            }
-        }
-        else if (bestOnScreenId == 0 && cameraDistance >= 1.0e-6f)
-        {
-            const float centerScore = (toEnemy / cameraDistance).Dot(forward);
-            if (centerScore > 0.0f && (centerScore > bestCenterScore ||
-                (centerScore == bestCenterScore && cameraDistance < bestCameraDistance)))
-            {
-                bestCenterScore = centerScore;
-                bestCameraDistance = cameraDistance;
-                bestTargetId = enemy->GetId();
-            }
+            bestIsOffScreen = isOffScreen;
+            bestOnScreenDistanceSquared = distanceSquared;
+            bestCameraDistance = cameraDistance;
+            bestOnScreenId = enemy->GetId();
         }
     }
 

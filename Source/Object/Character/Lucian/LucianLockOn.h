@@ -29,7 +29,7 @@ public:
     std::uint64_t GetTargetId() const { return m_TargetId; }
     std::optional<DirectX::SimpleMath::Vector3> GetTargetPosition() const;
     std::optional<DirectX::SimpleMath::Vector3> GetCandidatePosition(const Camera* camera) const;
-    /// ロック中なら解除する。未ロックなら画面内で中央に最も近い敵を優先し、いなければカメラ前方の敵も探す。
+    /// ロック中なら解除する。未ロックなら画面内で中央に最も近い敵を優先し、いなければ画面より少し広い視野内の敵を探す。
     /// 解除または取得に成功したら true。
     bool Toggle(const Camera* camera);
     /// 画面上の単位方向を受け取る。対象が変わらなかった時は false。
@@ -40,7 +40,9 @@ public:
 
 private:
     bool IsCandidate(const CharacterBase& targetCharacter, float maxDistance) const;
-    std::uint64_t SelectTarget(const Camera* gameplayCamera, const std::optional<DirectX::SimpleMath::Vector2>& switchDirection = std::nullopt) const;
+    // カメラから壁越しの敵は常に外す。sightOrigin があれば、そこから壁越しの敵も外す。
+    std::uint64_t SelectTarget(const Camera* gameplayCamera, const std::optional<DirectX::SimpleMath::Vector2>& switchDirection = std::nullopt,
+        const std::optional<DirectX::SimpleMath::Vector3>& sightOrigin = std::nullopt) const;
     // Lucian の借用。Lucian の生存中は有効。
     const CharacterBase& m_Character;
     const EnemyManager& m_Enemies;

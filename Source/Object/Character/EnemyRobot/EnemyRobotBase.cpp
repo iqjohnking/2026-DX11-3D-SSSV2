@@ -81,7 +81,10 @@ bool EnemyRobotBase::Initialize(std::string& error)
     m_AnimationDefinitions = std::move(animations);
     m_Body = data.Body;
     m_HoverReturnSpeed = data.HoverReturnSpeed;
+    m_DefaultHoverHeight = data.HoverHeightAboveGround;
+    m_HoverHeight = m_DefaultHoverHeight;
     m_Tilt = data.Tilt;
+    m_Waiting = data.Waiting;
     m_FlightEaseRate = data.FlightEaseRate;
     ResetMaxHealth(data.MaxHealth);
     GetMovement().SetLocalBounds({{-m_Body.Radius, 0.0f, -m_Body.Radius}, {m_Body.Radius, m_Body.Height, m_Body.Radius}});
@@ -181,9 +184,10 @@ void EnemyRobotBase::SetCombatEnabled(bool isEnabled)
     }
 }
 
-void EnemyRobotBase::AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds)
+void EnemyRobotBase::AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds, std::optional<float> flyingHeight)
 {
     m_IsAreaAssigned = true;
+    m_HoverHeight = flyingHeight.value_or(m_DefaultHoverHeight);
     m_EngageBounds = std::move(engageBounds);
     CharacterMovementComponent& movement = GetMovement();
     movement.ApplyAreaMovementSettings(settings);
@@ -215,11 +219,10 @@ void EnemyRobotBase::OnTransformApplied()
     // 初期化前は寸法が無い。Initialize が接地と判定の同期を行う。
     if (!m_Model) return;
 
-    // 配置の足元 Y を浮遊の基準にする。地上型は従来通り接地を確かめる。
+    // 浮遊型は置いた高さのまま止め、動き出してから地形からの高さへ移る。地上型は従来通り接地を確かめる。
     CharacterMovementComponent::MoveRequest request;
     if (IsFlying())
     {
-        m_HoverHeight = GetWorldPosition().y;
         request.VerticalVelocity = 0.0f;
     }
     GetMovement().Update(*this, CollisionSystem::GetInstance()->CollectStageCollision(), request, 0.0f);

@@ -8,11 +8,12 @@
 #include "Scene/Definition/SceneDefinition.h"
 
 class CutsceneSystem;
+class EnemyBase;
 class SceneDefinitionApplier;
 class StageDoor;
 class StageProgress;
 
-/// 撃破条件を満たした機関から、扉を開く操作または演出の開始を要求する。
+/// 関卡の機関（扉・敵の召喚）を動かす唯一の窓口。条件を満たした規則と、演出の出来事の両方がここを通す。
 class StageMechanismController final
 {
 public:
@@ -28,8 +29,24 @@ public:
     /// 待機中の演出を一件、assets/cutscene から読んで開始する。開始できなければ次の機会に持ち越す。
     void PlayPendingCutscene(CutsceneSystem& cutscenes);
 
+    /// id が有効な扉を指していれば true。演出は始める前にこれで確かめる。
+    bool CanOpenDoor(const std::string& id) const { return FindDoor(id) != nullptr; }
+    /// 扉を開き始める。見つからなければ false。
+    bool OpenDoor(const std::string& id);
+    /// 扉を開き終えた状態にする。まだ開き始めていなければ開いてから終える。
+    void FinishDoor(const std::string& id);
+    /// 開いている途中の扉を進める。止めたい場面（ポーズなど）では呼ばない。
+    void UpdateDoors(float deltaTime);
+
+    /// どの id も、場面に残っている敵を指していれば true。演出は始める前にこれで確かめる。
+    bool CanSummonEnemies(const std::vector<std::string>& ids) const;
+    /// 隠れている敵を現す。現れた後の動き（落下・浮上）は敵自身が行う。すでに出ている敵と倒された敵は飛ばす。
+    void SummonEnemies(const std::vector<std::string>& ids);
+
 private:
     std::shared_ptr<StageDoor> FindDoor(const std::string& id) const;
+    std::shared_ptr<EnemyBase> FindEnemy(const std::string& id) const;
+    bool IsSatisfied(const StageMechanismDefinition& rule, const StageProgress& progress) const;
 
     struct RuleState
     {

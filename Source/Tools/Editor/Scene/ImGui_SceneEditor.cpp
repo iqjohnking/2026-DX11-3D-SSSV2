@@ -152,6 +152,7 @@ namespace
         case SceneObjectType::EnemyRobotRanged: return "Enemy Robot (Ranged)";
         case SceneObjectType::EnemyRobotFlying: return "Enemy Robot (Flying)";
         case SceneObjectType::Goal: return "Goal";
+        case SceneObjectType::Checkpoint: return "Checkpoint";
         case SceneObjectType::StageBuilding: return "Building";
         }
         return "Unknown";
@@ -422,7 +423,7 @@ namespace
             if (!s_Filter.IsActive())
             {
                 static int s_ObjectType = 0;
-                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0Door\0Enemy Robot (Flying)\0");
+                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0Door\0Enemy Robot (Flying)\0Checkpoint\0");
                 static int s_BuildingIndex = 1;
                 if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, StageBuilding::kModelCount);
                 // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
@@ -457,7 +458,7 @@ namespace
             }
             for (const SceneObjectDefinition& object : definition.Objects)
             {
-                Item(editor, Kind::Object, object.Id, object.Id + " (" + ObjectTypeName(object.Type) + ")" + ((object.IsActive) ? "" : " [inactive]"));
+                Item(editor, Kind::Object, object.Id, object.Id + " (" + ObjectTypeName(object.Type) + ")" + ((object.IsActive) ? "" : " [inactive]") + (object.IsSummoned ? " [summon]" : ""));
             }
             ImGui::TreePop();
         }
@@ -1072,6 +1073,11 @@ namespace
         std::string error;
         isChanged |= ImGui::Checkbox("Active", &object.IsActive);
         ImGui::EndDisabled();
+        if (IsEnemyType(object.Type))
+        {
+            isChanged |= ImGui::Checkbox("Wait for summon", &object.IsSummoned);
+            ImGui::SetItemTooltip("Hidden at the start. Appears when a mechanism rule or a cutscene summons it.\nPlace it in the air to drop it in.");
+        }
         if (isPlayer)
         {
             ImGui::TextWrapped("One active player is required; it cannot be duplicated, deleted or disabled.");
@@ -1136,6 +1142,7 @@ namespace
         case SceneObjectType::StageDoor:
         case SceneObjectType::StagePlatform:
         case SceneObjectType::Goal:
+        case SceneObjectType::Checkpoint:
             isChanged |= ImGui::DragFloat3("Width / height / depth", &object.Size.x, 0.05f, 0.01f, 10000.0f);
             break;
         case SceneObjectType::StageCylinder:
@@ -1184,7 +1191,7 @@ namespace
         ImGui::SeparatorText("Camera interaction");
         ImGui::PushID("CameraInteraction");
         CameraInteractionSettings& interaction = object.CameraInteraction;
-        const bool isGoal = object.Type == SceneObjectType::Goal;
+        const bool isGoal = object.Type == SceneObjectType::Goal || object.Type == SceneObjectType::Checkpoint;
         ImGui::BeginDisabled(!AllowsCameraQueries(object.Type) || !object.IsCollisionEnabled);
         isChanged |= ImGui::Checkbox("Camera collision", &interaction.IsCollisionEnabled);
         isChanged |= ImGui::Checkbox("Fade when occluding player", &interaction.IsOcclusionFadeEnabled);
@@ -1198,7 +1205,7 @@ namespace
         }
         if (isGoal)
         {
-            ImGui::TextDisabled("The goal sensor is ignored by the camera.");
+            ImGui::TextDisabled("This sensor is ignored by the camera.");
         }
         AlphaDitherParams ditherDefaults;
         if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
@@ -1418,6 +1425,17 @@ namespace
             isChanged |= ImGui::DragFloat("Lighting blend seconds", &*area.LightingBlendSeconds, 0.05f, 0.0f, 30.0f, "%.2f",
                 ImGuiSliderFlags_AlwaysClamp);
             ImGui::SetItemTooltip("この Area に入った時、光源と霧をこの秒数かけて移す。0 で即時。");
+        }
+        bool hasFlyingHeight = area.FlyingEnemyHeight.has_value();
+        if (ImGui::Checkbox("Own flying enemy height", &hasFlyingHeight))
+        {
+            area.FlyingEnemyHeight = hasFlyingHeight ? std::optional<float>(0.5f) : std::nullopt;
+            isChanged = true;
+        }
+        ImGui::SetItemTooltip("Flying enemies placed in this area hover this high above the ground below them.\nOff uses hoverHeightAboveGround in enemy_robot_flying.json.");
+        if (area.FlyingEnemyHeight)
+        {
+            isChanged |= ImGui::DragFloat("Flying enemy height", &*area.FlyingEnemyHeight, 0.05f, 0.0f, 50.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         }
         isChanged |= DrawMovement(area.MovementSettings, !area.RailPathId.empty());
         if (area.MovementSettings.Mode == AreaMovementMode::Rail)

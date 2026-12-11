@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Collision/CollisionSystem.h"
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 
 using namespace DirectX::SimpleMath;
@@ -22,16 +23,22 @@ EnemyRobotActionControllerBase::EnemyRobotActionControllerBase(EnemyRobotBase& c
 void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision, float deltaTime)
 {
     const Vector3 velocity = UpdateState(deltaTime);
-    // 浮遊型は外力が切れたら配置の高さに戻る。死亡後は他の型と同じ重力で落ちる。
+    // 浮遊型は真下の地形から決めた高さへ上下だけで移る（空から現れた時も同じ）。真下に地形が無ければ高さを保つ。
+    // 死亡後は他の型と同じ重力で落ちる。
     CharacterMovementComponent::MoveRequest request;
     request.HorizontalVelocity = velocity;
     if (m_Character.IsFlying() && m_Character.IsAlive())
     {
-        const float heightDelta = m_Character.m_HoverHeight - m_Character.GetWorldPosition().y;
-        const float returnSpeed = m_Character.m_HoverReturnSpeed;
         request.VerticalVelocity = 0.0f;
-        if (deltaTime > 0.0f)
+        const Vector3 position = m_Character.GetWorldPosition();
+        constexpr float kGroundSearchDistance = 100.0f;
+        float hitT = 1.0f;
+        if (deltaTime > 0.0f &&
+            CollisionSystem::GetInstance()->RaycastStage({position, position - Vector3(0.0f, kGroundSearchDistance, 0.0f)}, hitT))
         {
+            const float ground = position.y - kGroundSearchDistance * hitT;
+            const float heightDelta = ground + m_Character.m_HoverHeight - position.y;
+            const float returnSpeed = m_Character.m_HoverReturnSpeed;
             request.VerticalVelocity = std::clamp(heightDelta / deltaTime, -returnSpeed, returnSpeed);
         }
     }
@@ -75,6 +82,7 @@ void EnemyRobotActionControllerBase::Interrupt()
 
     m_MoveDirection.reset();
     m_MoveTarget.reset();
+    m_StrafeSpeed.reset();
     ChangeState(State::Idle);
 }
 
@@ -142,7 +150,13 @@ Vector3 EnemyRobotActionControllerBase::UpdateState(float deltaTime)
         // その場で標的へ向く。旋回速度 0 の設定では向きを変えない。射撃は ShootEnd の通知で終わる。
         if (const EnemyRobotActionSettings* settings = m_Character.GetActionSettings().Find(m_State))
         {
-            FaceMoveTarget(settings->TurnSpeed * deltaTime);
+            float turnSpeed = settings->TurnSpeed;
+            // 待機中の旋回が 0 の型も、順番待ちでは標的を向き続ける。
+            if (m_State == State::Idle && m_StrafeSpeed)
+            {
+                turnSpeed = m_Character.GetActionSettings().Walk.TurnSpeed;
+            }
+            FaceMoveTarget(turnSpeed * deltaTime);
         }
         return Vector3::Zero;
     }
@@ -181,6 +195,12 @@ bool EnemyRobotActionControllerBase::CanFinishDamage() const
 Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime)
 {
     if ((!m_MoveTarget && !m_MoveDirection) || deltaTime <= 0.0f) return Vector3::Zero;
+
+    if (m_StrafeSpeed && m_MoveDirection)
+    {
+        FaceMoveTarget(settings.TurnSpeed * deltaTime);
+        return *m_MoveDirection * *m_StrafeSpeed;
+    }
 
     Vector3 toward = m_MoveDirection ? *m_MoveDirection : *m_MoveTarget - m_Character.GetWorldPosition();
     toward.y = 0.0f;

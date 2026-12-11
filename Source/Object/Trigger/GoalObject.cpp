@@ -6,8 +6,8 @@
 
 using namespace DirectX::SimpleMath;
 
-GoalObject::GoalObject(const Vector3& size, std::weak_ptr<PlayableCharacterBase> player)
-    : m_Visual(size.x, size.y, size.z), m_Player(std::move(player))
+GoalObject::GoalObject(const Vector3& size, std::weak_ptr<PlayableCharacterBase> player, bool isVisible)
+    : m_Visual(size.x, size.y, size.z), m_Player(std::move(player)), m_IsVisible(isVisible)
 {
     RequireUprightTransform();
     Collider trigger;
@@ -51,11 +51,15 @@ bool GoalObject::GetEditorModelBounds(BoundingBoxAABB& outBounds, Matrix& outWor
 
 void GoalObject::Draw()
 {
+    if (!m_IsVisible) return;
+
     m_Visual.DrawAt(GetWorldMatrix(), FindCollider(m_TriggerId));
 }
 
 void GoalObject::DrawShadow()
 {
+    if (!m_IsVisible) return;
+
     m_Visual.DrawShadowAt(GetWorldMatrix());
 }
 

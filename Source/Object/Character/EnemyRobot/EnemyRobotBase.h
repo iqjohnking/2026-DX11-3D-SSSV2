@@ -43,11 +43,19 @@ public:
     bool IsCombatEnabled() const { return m_IsCombatEnabled; }
     /// 配置した区域の移動設定と戦闘範囲を受け取る。軌道の経路があれば線上へ寄せ、以後の移動と吹き飛びを経路に沿わせる。
     /// engageBounds は標的を見つけられる範囲。空なら制限しない。
-    void AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds);
+    /// flyingHeight は浮遊型が保つ地形からの高さ。空なら設定ファイルの値。
+    void AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds, std::optional<float> flyingHeight = std::nullopt);
     /// 位置が戦闘範囲の中か。
     bool CanEngage(const DirectX::SimpleMath::Vector3& position) const;
     /// 生成か配置の編集の後、まだ区域の設定を受け取っていなければ false。
     bool IsAreaAssigned() const { return m_IsAreaAssigned; }
+    bool IsMelee() const { return m_Variant == Variant::Melee; }
+    /// 出手中か、出手のために詰めている。順番の数え方に使う。
+    virtual bool IsEngaging() const { return false; }
+    /// 出手の順番が空いているかの問い合わせ先。未設定なら常に空いている。
+    void SetTurnQuery(std::function<bool()> query) { m_TurnQuery = std::move(query); }
+    bool CanTakeTurn() const { return !m_TurnQuery || m_TurnQuery(); }
+    const EnemyRobotWaitingSettings& GetWaitingSettings() const { return m_Waiting; }
     EnemyRobotAnimationController& GetAnimationController() { return m_Animation; }
     const EnemyRobotAnimationController& GetAnimationController() const { return m_Animation; }
     // Initialize が設定ファイルから読み込む。再初期化は復活や再読込には使わない。
@@ -93,12 +101,16 @@ protected:
 
 private:
     std::function<void(std::uint64_t)> m_DefeatListener;
+    std::function<bool()> m_TurnQuery;
+    EnemyRobotWaitingSettings m_Waiting{};
     friend class EnemyRobotActionControllerBase;
     void UpdateBodyAndHurtColliders();
     void FinishDeath();
     void UpdateTilt(float deltaTime);
     CameraInteractionState m_CameraInteraction;
     const Variant m_Variant;
+    // 浮遊型が保つ、真下の地形からの高さ。設定ファイルの値を区域が上書きする。
+    float m_DefaultHoverHeight = 0.0f;
     float m_HoverHeight = 0.0f;
     float m_HoverReturnSpeed = 0.0f;
     float m_FlightEaseRate = 0.0f;
