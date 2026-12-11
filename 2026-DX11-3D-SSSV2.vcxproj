@@ -1018,6 +1018,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\UI\HUD\CutsceneSkipUI.h" />
     <ClInclude Include="Source\UI\HUD\CounterWarningUI.h" />
     <ClInclude Include="Source\UI\HUD\VictoryUI.h" />
+    <ClInclude Include="Source\UI\HUD\BannerUI.h" />
     <ClInclude Include="Source\UI\HUD\GameOverUI.h" />
     <ClCompile Include="Source\UI\HUD\ActionHintsDataLoader.cpp" />
     <ClCompile Include="Source\UI\HUD\ActionHintsUI.cpp" />
@@ -1030,6 +1031,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\UI\HUD\CutsceneSkipUI.cpp" />
     <ClCompile Include="Source\UI\HUD\CounterWarningUI.cpp" />
     <ClCompile Include="Source\UI\HUD\VictoryUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\BannerUI.cpp" />
     <ClCompile Include="Source\UI\HUD\GameOverUI.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Hints.cpp" />
     <None Include="assets\settings\action_hints.json" />

@@ -266,6 +266,11 @@ namespace
             {
                 ImGui::TextDisabled("Offsets from the player when the cutscene starts (+Z is forward).");
             }
+            if (shot.Type == CutsceneShot::Kind::Gameplay)
+            {
+                ImGui::Checkbox("Behind the player", &shot.IsBehindPlayer);
+                ImGui::SetItemTooltip("On ends behind the player. Off keeps the direction of the previous shot.");
+            }
             if (shot.Type == CutsceneShot::Kind::View && ImGui::Button("Use current view"))
             {
                 GetCurrentView(shot.Position, shot.Target);
@@ -315,7 +320,7 @@ namespace
     void DrawEvents(SceneEditor& editor, CutsceneDefinition& cutscene)
     {
         ImGui::SeparatorText("Events");
-        constexpr const char* names[] = {"Open door", "Player victory pose", "Play sound", "BGM volume", "Summon enemies"};
+        constexpr const char* names[] = {"Open door", "Player victory pose", "Play sound", "BGM volume", "Summon enemies", "Show banner"};
         for (std::size_t index = 0; index < cutscene.Events.size(); ++index)
         {
             CutsceneEvent& event = cutscene.Events[index];
@@ -350,6 +355,10 @@ namespace
                 EditObjectList(editor.GetDefinition(), IsSummonedEnemy, event.Targets);
                 ImGui::TextDisabled("Appears instantly. Place enemies in the air to drop them in.");
                 break;
+            case CutsceneEvent::Kind::ShowBanner:
+                EditName("Banner", event.Name);
+                ImGui::SetItemTooltip("Banner name in game_ui.json banners. Press Enter to apply. Its motion timing is set there.");
+                break;
             }
             ImGui::Separator();
             ImGui::PopID();
@@ -380,6 +389,11 @@ namespace
         if (ImGui::Button("Add BGM volume"))
         {
             cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::BgmDucking, .Value = 0.5f});
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Add banner"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::ShowBanner, .Name = "ready"});
         }
         ImGui::BeginDisabled(!cutscene.IsResultKept);
         if (ImGui::Button("Add victory pose"))

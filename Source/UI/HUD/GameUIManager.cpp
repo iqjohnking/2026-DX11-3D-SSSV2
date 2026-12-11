@@ -21,7 +21,7 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
     m_IsHealthFailureReported = false;
     GameUISettings settings;
     if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error) ||
-        !m_CounterWarningUI.Initialize(settings.CounterWarning, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error)) return false;
+        !m_CounterWarningUI.Initialize(settings.CounterWarning, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error) || !m_BannerUI.Initialize(settings.Banners, error)) return false;
 
     ApplySettings(settings, texts);
     return true;
@@ -30,7 +30,8 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
 #if defined(_DEBUG)
 bool GameUIManager::ApplyEditorSettings(const GameUISettings& settings, const UiTextData& texts, std::string& error)
 {
-    if (!m_LockOnUI.ApplyEditorSettings(settings.LockOn, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error)) return false;
+    if (!m_LockOnUI.ApplyEditorSettings(settings.LockOn, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error) ||
+        !m_BannerUI.Initialize(settings.Banners, error)) return false;
     ApplySettings(settings, texts);
     return true;
 }
@@ -58,6 +59,10 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
     }
     m_CutsceneSkipUI.DrawPrompt(renderer, icons, texts, scale, state.SkipPromptElapsed, state.IsSkipAllowed,
         state.SkipHoldProgress, state.SkipDeniedElapsed);
+    if (!state.BannerName.empty())
+    {
+        m_BannerUI.Draw(renderer, state.BannerName, state.BannerElapsed, scale);
+    }
     if (state.IsVictoryVisible)
     {
         m_VictoryUI.Draw(renderer, icons, texts, scale, state.IsVictoryConfirmVisible);

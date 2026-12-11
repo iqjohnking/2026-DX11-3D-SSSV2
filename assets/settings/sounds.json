@@ -243,6 +243,26 @@
             "minSpeed": 0.7,
             "maxSpeed": 1.2
         },
+        "BannerReady": {
+            "files": [
+                "assets/sound/se/voice/sandritschka123-ready-reverb-609578.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.6,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "BannerGo": {
+            "files": [
+                "assets/sound/se/voice/sandritschka123-female-voice-go-498456.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.6,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "Victory": {
             "files": [
                 "assets/sound/se/victory.wav"

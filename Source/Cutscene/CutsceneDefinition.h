@@ -20,6 +20,8 @@ struct CutsceneShot
     std::optional<float> FovDegrees;
     /// 視線を軸にした傾き（度）。正でカメラが左へ傾く。
     float RollDegrees = 0.0f;
+    /// Gameplay だけが使う。true なら前の構図の向きを引き継がず、主役の周りを回って背後へ戻す。
+    bool IsBehindPlayer = false;
 
     bool operator==(const CutsceneShot&) const = default;
 };
@@ -37,10 +39,10 @@ struct CutsceneFade
 /// 時刻 Start に一度だけ起こす出来事。
 struct CutsceneEvent
 {
-    enum class Kind { OpenDoor, PlayerVictory, PlaySound, BgmDucking, SummonEnemies };
+    enum class Kind { OpenDoor, PlayerVictory, PlaySound, BgmDucking, SummonEnemies, ShowBanner };
     float Start = 0.0f;
     Kind Type = Kind::OpenDoor;
-    /// OpenDoor は扉の id、PlayerVictory はアニメーション名、PlaySound は音の名前。
+    /// OpenDoor は扉の id、PlayerVictory はアニメーション名、PlaySound は音の名前、ShowBanner は game_ui.json の字卡名。
     std::string Name;
     /// PlayerVictory の切り替え秒数、BgmDucking の倍率（0〜1）。
     float Value = 0.0f;

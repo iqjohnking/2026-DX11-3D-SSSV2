@@ -113,5 +113,56 @@
             0.2,
             1.0
         ]
+    },
+    "banners": {
+        "ready": {
+            "letters": [
+                "assets/texture/ui/banner/ready_R.png",
+                "assets/texture/ui/banner/ready_E.png",
+                "assets/texture/ui/banner/ready_A.png",
+                "assets/texture/ui/banner/ready_D.png",
+                "assets/texture/ui/banner/ready_Y.png"
+            ],
+            "letterHeight": 200.0,
+            "letterSpacing": -12.0,
+            "centerRatio": 0.5,
+            "enterSeconds": 0.7,
+            "letterDelay": 0.12,
+            "enterDistance": 900.0,
+            "enterSpread": 120.0,
+            "holdSeconds": 1.2,
+            "exitSeconds": 0.6,
+            "exitDistance": 1800.0,
+            "bandColor": [0.2, 0.12, 0.07, 0.6],
+            "bandHeightRatio": 0.42,
+            "bandFadeSeconds": 0.3,
+            "bandLingerSeconds": 1.0,
+            "noiseColor": [1.0, 1.0, 1.0, 0.85],
+            "noiseCount": 18,
+            "noiseSeconds": 1.2,
+            "noiseRate": 20.0,
+            "noiseThickness": 4.0,
+            "noiseMinLength": 60.0,
+            "noiseMaxLength": 260.0
+        },
+        "go": {
+            "style": "burst",
+            "letters": [
+                "assets/texture/ui/banner/go_G.png",
+                "assets/texture/ui/banner/go_O.png"
+            ],
+            "letterHeight": 220.0,
+            "letterSpacing": -10.0,
+            "centerRatio": 0.5,
+            "holdSeconds": 0.3,
+            "bandColor": [0.2, 0.12, 0.07, 0.6],
+            "bandHeightRatio": 0.42,
+            "fadeSeconds": 0.35,
+            "echoCount": 3,
+            "echoInterval": 0.1,
+            "echoSeconds": 0.45,
+            "echoScale": 1.8,
+            "echoAlpha": 0.6
+        }
     }
 }

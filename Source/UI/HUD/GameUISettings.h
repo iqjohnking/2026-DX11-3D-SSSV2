@@ -1,6 +1,8 @@
 ﻿#pragma once
 
+#include <map>
 #include <string>
+#include <vector>
 #include <SimpleMath.h>
 
 /// 対象をロックする時のマーカーの素材、色、サイズと遷移時間。
@@ -98,6 +100,58 @@ struct CutsceneSkipUISettings
     float ShakeFrequency = 0.0f;
 };
 
+/// 演出が出す字卡。長さは基準解像度のピクセル、時間は字卡を出してからの秒数。
+/// Slide は画面中央の帯に、字母の画像を右から一つずつ飛び込ませ、止めてから左へ流す。
+/// Burst は中央に出した語から、放大しながら淡くなる残影を間隔を空けて出し、最後に本体も放大して淡く消す。
+struct BannerUISettings
+{
+    enum class Style { Slide, Burst };
+    Style Type = Style::Slide;
+    // 左から並べる字母の画像。高さをそろえて描く。
+    std::vector<std::string> Letters;
+    float LetterHeight = 0.0f;
+    // 止まった時の字母の間隔。負なら重ねる。
+    float LetterSpacing = 0.0f;
+    // 帯と字母の中心の、画面の高さに対する位置。
+    float CenterRatio = 0.5f;
+    // Slide はそろってから流れ出すまで、Burst は本体が消え始めるまでの秒数。
+    float HoldSeconds = 0.0f;
+    // 字母の後ろの帯。Burst は前の字卡の帯を引き継ぐ前提で最初から出し、本体と一緒に消す。
+    DirectX::SimpleMath::Color BandColor{0.0f, 0.0f, 0.0f, 0.0f};
+    float BandHeightRatio = 0.0f;
+
+    // ===== Burst =====
+    // 本体が EchoScale 倍まで放大しながら消える秒数。
+    float FadeSeconds = 0.0f;
+    // 残影 EchoCount 枚を EchoInterval 秒ごとに出す。各残影は不透明度 EchoAlpha から EchoSeconds かけて EchoScale 倍へ放大しつつ消える。
+    int EchoCount = 0;
+    float EchoInterval = 0.0f;
+    float EchoSeconds = 0.0f;
+    float EchoScale = 1.0f;
+    float EchoAlpha = 0.0f;
+
+    // ===== Slide =====
+    // 字母ごとに LetterDelay 遅れて、止まる位置の EnterDistance + 番号×EnterSpread 右から EnterSeconds かけて減速して止まる。
+    float EnterSeconds = 0.0f;
+    float LetterDelay = 0.0f;
+    float EnterDistance = 0.0f;
+    float EnterSpread = 0.0f;
+    // 全部そろって止まった後、まとめて ExitDistance 左へ加速して流れる。
+    float ExitSeconds = 0.0f;
+    float ExitDistance = 0.0f;
+    float BandFadeSeconds = 0.0f;
+    // 字母が流れ去った後も帯を残す秒数。
+    float BandLingerSeconds = 0.0f;
+    // 出始めの NoiseSeconds の間、画面に横線の雑訊を NoiseRate 回／秒で置き直す。
+    DirectX::SimpleMath::Color NoiseColor{0.0f, 0.0f, 0.0f, 0.0f};
+    int NoiseCount = 0;
+    float NoiseSeconds = 0.0f;
+    float NoiseRate = 0.0f;
+    float NoiseThickness = 0.0f;
+    float NoiseMinLength = 0.0f;
+    float NoiseMaxLength = 0.0f;
+};
+
 /// 共通の基準解像度と、各 HUD の外観。調整値の正本は JSON とする。
 struct GameUISettings
 {
@@ -110,4 +164,6 @@ struct GameUISettings
     GameOverUISettings GameOver;
     JustEvadeUISettings JustEvade;
     CutsceneSkipUISettings CutsceneSkip;
+    // 鍵は演出の showBanner が指す名前。
+    std::map<std::string, BannerUISettings> Banners;
 };

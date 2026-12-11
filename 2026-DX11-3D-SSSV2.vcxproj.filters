@@ -2094,6 +2094,9 @@
     <ClInclude Include="Source\UI\HUD\VictoryUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
+    <ClInclude Include="Source\UI\HUD\BannerUI.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
     <ClInclude Include="Source\UI\HUD\GameOverUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
@@ -2128,6 +2131,9 @@
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\VictoryUI.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\BannerUI.cpp">
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\GameOverUI.cpp">

@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <deque>
 #include <optional>
+#include <string>
+#include <string_view>
 #include "Audio/AudioSource.h"
 #include "Cutscene/CutsceneDefinition.h"
 
@@ -44,6 +46,10 @@ public:
     /// 再生中か、終了後も結果を残している演出。なければ nullptr。
     const CutsceneDefinition* GetDefinition() const { return m_Definition ? &*m_Definition : nullptr; }
     float GetTime() const { return m_Time; }
+    /// 再生中の演出が出している字卡の名前（game_ui.json の banners の鍵）。無ければ空。
+    std::string_view GetBannerName() const { return m_IsPlaying ? std::string_view(m_BannerName) : std::string_view(); }
+    /// 字卡を出してからの秒数。
+    float GetBannerElapsed() const { return m_Time - m_BannerStart; }
 
 private:
     struct View
@@ -77,6 +83,8 @@ private:
     bool m_IsBgmDucked = false;
     bool m_IsMusicClock = false;
     float m_OverlayAlpha = 0.0f;
+    std::string m_BannerName;
+    float m_BannerStart = 0.0f;
     AudioSource m_Music;
     // AudioSource は移動できないので、追加しても位置の変わらない deque に置く。
     std::deque<AudioSource> m_Sounds;

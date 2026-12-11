@@ -107,6 +107,15 @@ bool StageController::Initialize(Game& game, std::string& error)
     m_AreaRequest = AreaRequest{
         selection ? selection->LightingSettings : definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f,
         selection ? selection->Weather : definition.DefaultWeather };
+
+    // 登場演出。終わるまで操作と敵の行動を止める。
+    CutsceneDefinition intro;
+    if (!CutsceneLoader::Load("stage_intro", intro, error)) return false;
+    if (!m_Cutscenes.Play(intro))
+    {
+        error = "StageController: assets/cutscene/stage_intro.json could not be started.";
+        return false;
+    }
     return true;
 }
 

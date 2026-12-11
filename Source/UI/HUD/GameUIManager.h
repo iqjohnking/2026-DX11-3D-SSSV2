@@ -3,7 +3,9 @@
 #include <span>
 #include <string>
 #include <optional>
+#include <string_view>
 #include "UI/HUD/ActionHintsUI.h"
+#include "UI/HUD/BannerUI.h"
 #include "UI/HUD/CutsceneSkipUI.h"
 #include "UI/HUD/LockOnUI.h"
 #include "UI/HUD/HealthUI.h"
@@ -40,6 +42,9 @@ struct GameUIState
     float SkipHoldProgress = 0.0f;
     std::optional<float> SkipDeniedElapsed;
     float SkipFadeAlpha = 0.0f;
+    // 演出が出している字卡。空なら無し。
+    std::string_view BannerName;
+    float BannerElapsed = 0.0f;
 #if defined(_DEBUG)
     std::optional<float> LockOnPreviewProgress;
 #endif
@@ -66,6 +71,7 @@ private:
     VictoryUI m_VictoryUI;
     GameOverUI m_GameOverUI;
     CutsceneSkipUI m_CutsceneSkipUI;
+    BannerUI m_BannerUI;
     JustEvadeUISettings m_JustEvadeSettings;
     DirectX::SimpleMath::Vector2 m_ReferenceSize{0.0f, 0.0f};
     bool m_IsActionHintsFailureReported = false;

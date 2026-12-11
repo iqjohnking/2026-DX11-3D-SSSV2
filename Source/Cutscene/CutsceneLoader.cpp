@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "Audio/SoundDefinitionsLoader.h"
+#include "UI/HUD/GameUISettingsLoader.h"
 
 #include "File/AssetPath.h"
 #include "File/JsonData.h"
@@ -89,6 +91,8 @@ namespace
             if (!std::isfinite(fade.Seconds) || fade.Seconds < 0.0f) JsonData::Fail(context + ".seconds", "must not be negative.");
             if (!(fade.Alpha >= 0.0f && fade.Alpha <= 1.0f)) JsonData::Fail(context + ".alpha", "must be 0 to 1.");
         }
+        // 字卡を使う演出だけが HUD の設定を読む。
+        std::optional<GameUISettings> uiSettings;
         for (std::size_t index = 0; index < definition.Events.size(); ++index)
         {
             const std::string context = Indexed(path + ".events", index);
@@ -120,6 +124,16 @@ namespace
                 break;
             case CutsceneEvent::Kind::SummonEnemies:
                 if (event.Targets.empty()) JsonData::Fail(context + ".enemyIds", "must not be empty.");
+                break;
+            case CutsceneEvent::Kind::ShowBanner:
+                if (!uiSettings)
+                {
+                    if (!GameUISettingsLoader::Load(uiSettings.emplace(), error)) JsonData::Fail(path, error);
+                }
+                if (!uiSettings->Banners.contains(event.Name))
+                {
+                    JsonData::Fail(context + ".banner", std::string("must name a banner in ") + GameUISettingsLoader::kPath + ".banners.");
+                }
                 break;
             }
         }
@@ -167,7 +181,12 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
                 {{"view", CutsceneShot::Kind::View}, {"player", CutsceneShot::Kind::Player}, {"gameplay", CutsceneShot::Kind::Gameplay}}, context);
             if (shot.Type == CutsceneShot::Kind::Gameplay)
             {
-                JsonData::CheckKeys(value, {"start", "blendSeconds", "type"}, true, context);
+                JsonData::CheckKeys(value, {"start", "blendSeconds", "type", "behindPlayer"}, false, context);
+                for (const char* key : {"start", "blendSeconds"})
+                {
+                    if (!value.contains(key)) JsonData::Fail(context + "." + key, "is required.");
+                }
+                JsonData::Read(value, "behindPlayer", shot.IsBehindPlayer, context);
             }
             else
             {
@@ -242,6 +261,12 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
                 event.Type = CutsceneEvent::Kind::BgmDucking;
                 JsonData::Read(value, "multiplier", event.Value, context);
             }
+            else if (type == "showBanner")
+            {
+                JsonData::CheckKeys(value, {"start", "type", "banner"}, true, context);
+                event.Type = CutsceneEvent::Kind::ShowBanner;
+                JsonData::Read(value, "banner", event.Name, context);
+            }
             else
             {
                 JsonData::Fail(context + ".type", "unknown cutscene event.");
@@ -286,6 +311,10 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
                 if (shot.FovDegrees) value["fovDegrees"] = JsonData::Number(*shot.FovDegrees);
                 if (shot.RollDegrees != 0.0f) value["rollDegrees"] = JsonData::Number(shot.RollDegrees);
             }
+            else if (shot.IsBehindPlayer)
+            {
+                value["behindPlayer"] = true;
+            }
             shots.push_back(std::move(value));
         }
         nlohmann::ordered_json fades = nlohmann::ordered_json::array();
@@ -320,6 +349,10 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
             case CutsceneEvent::Kind::SummonEnemies:
                 value["type"] = "summonEnemies";
                 value["enemyIds"] = event.Targets;
+                break;
+            case CutsceneEvent::Kind::ShowBanner:
+                value["type"] = "showBanner";
+                value["banner"] = event.Name;
                 break;
             }
             events.push_back(std::move(value));

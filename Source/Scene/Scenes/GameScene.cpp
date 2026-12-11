@@ -163,6 +163,8 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
     state.Health = player->GetHealth();
     state.MaxHealth = player->GetMaxHealth();
     state.SkipFadeAlpha = std::max(m_SkipFadeAlpha, m_Stage.GetCutsceneOverlayAlpha());
+    state.BannerName = m_Stage.GetCutsceneBannerName();
+    state.BannerElapsed = m_Stage.GetCutsceneBannerElapsed();
     if (m_SkipFade == SkipFade::None && m_Stage.IsCutscenePlaying())
     {
         state.IsSkipAllowed = m_Stage.CanSkipCutscene();

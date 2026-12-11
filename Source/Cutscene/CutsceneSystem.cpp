@@ -81,6 +81,7 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
     m_IsPlaying = true;
     m_Time = 0.0f;
     m_NextEvent = 0;
+    m_BannerName.clear();
     m_Game->GetBullets().Clear();
     m_WasCombatEnabled = m_Game->GetEnemies().IsCombatEnabled();
     m_Game->GetEnemies().SetCombatEnabled(false);
@@ -157,6 +158,7 @@ bool CutsceneSystem::Skip()
             if (isPending) FireEvent(event);
             break;
         case CutsceneEvent::Kind::PlaySound:
+        case CutsceneEvent::Kind::ShowBanner:
             break;
         case CutsceneEvent::Kind::SummonEnemies:
             // まだ現れていない敵だけが現れる。
@@ -207,7 +209,19 @@ CutsceneSystem::View CutsceneSystem::EvaluateCamera(std::size_t count, float tim
         to.Roll = DirectX::XMConvertToRadians(shot.RollDegrees);
     }
     const float blend = SmoothStep(Progress(time, shot.Start, shot.BlendSeconds));
-    return {Vector3::Lerp(from.Position, to.Position, blend), Vector3::Lerp(from.Target, to.Target, blend),
+    Vector3 position = Vector3::Lerp(from.Position, to.Position, blend);
+    if (shot.IsBehindPlayer)
+    {
+        // 背後へ回る時は直線だと主役を突き抜けるので、開始時の主役を中心に水平角・距離・高さを補間して近い側から回り込む。
+        const Vector3 pivot = m_PlayerWorld.Translation();
+        const Vector3 start = from.Position - pivot;
+        const Vector3 end = to.Position - pivot;
+        const float startYaw = std::atan2(start.x, start.z);
+        const float yaw = startYaw + std::remainder(std::atan2(end.x, end.z) - startYaw, DirectX::XM_2PI) * blend;
+        const float radius = std::lerp(std::hypot(start.x, start.z), std::hypot(end.x, end.z), blend);
+        position = pivot + Vector3{std::sin(yaw) * radius, std::lerp(start.y, end.y, blend), std::cos(yaw) * radius};
+    }
+    return {position, Vector3::Lerp(from.Target, to.Target, blend),
         std::lerp(from.Fov, to.Fov, blend), std::lerp(from.Roll, to.Roll, blend)};
 }
 
@@ -234,8 +248,18 @@ void CutsceneSystem::Apply(float time)
     // 通常の追従へ戻る構図は、始まった時点の主役の位置と直前の向きで、演出前の位置へ回り込まない到達点を一度だけ決める。
     if (shotCount > 0 && shots[shotCount - 1].Type == CutsceneShot::Kind::Gameplay && !m_ReturnViews[shotCount - 1])
     {
-        const View from = EvaluateCamera(shotCount - 1, shots[shotCount - 1].Start);
+        View from = EvaluateCamera(shotCount - 1, shots[shotCount - 1].Start);
         View to = m_GameplayView;
+        const std::shared_ptr<PlayableCharacterBase> player = m_Objects->GetPlayer();
+        if (shots[shotCount - 1].IsBehindPlayer && player)
+        {
+            // 追従カメラの回正と同じ角度（役者の向き + 180 度）で、主役の前方を見る視線を渡す。
+            const float yaw = player->GetWorldRotation().y + DirectX::XM_PI;
+            const Vector3 look{std::sin(yaw), 0.0f, std::cos(yaw)};
+            const Vector3 at = player->GetWorldPosition();
+            from.Position = at - look * 2.0f;
+            from.Target = at + look * 3.0f;
+        }
         if (const std::optional<Camera> placed = cameras->PlaceGameplayCamera(from.Position, from.Target))
         {
             to.Position = placed->GetPosition();
@@ -278,6 +302,11 @@ bool CutsceneSystem::FireEvent(const CutsceneEvent& event)
             return true;
         }
         return false;
+    case CutsceneEvent::Kind::ShowBanner:
+        // 次の字卡が前の字卡を置き換える。演出が終われば消える。
+        m_BannerName = event.Name;
+        m_BannerStart = event.Start;
+        return true;
     }
     return false;
 }

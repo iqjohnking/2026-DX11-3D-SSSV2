@@ -49,6 +49,9 @@ public:
     void SkipCutscene();
     /// 演出の覆い（0〜1）。
     float GetCutsceneOverlayAlpha() const { return m_Cutscenes.GetOverlayAlpha(); }
+    /// 演出が出している字卡の名前と、出してからの秒数。名前が空なら無し。
+    std::string_view GetCutsceneBannerName() const { return m_Cutscenes.GetBannerName(); }
+    float GetCutsceneBannerElapsed() const { return m_Cutscenes.GetBannerElapsed(); }
 #if defined(_DEBUG)
     /// 編集中の演出を試しに再生する。遊び中だけ始められる。
     bool PreviewCutscene(const CutsceneDefinition& definition) { return IsGameplayActive() && m_Cutscenes.Play(definition); }

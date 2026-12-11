@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "File/JsonData.h"
 
@@ -23,7 +25,7 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
 GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
 {
     const std::string path = kPath;
-    JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade", "counterWarning", "cutsceneSkip"}, true, path);
+    JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade", "counterWarning", "cutsceneSkip", "banners"}, true, path);
     JsonData::RequireFormatVersion(document, 1, path);
     GameUISettings settings;
     JsonData::ReadPositive(document, "referenceWidth", settings.ReferenceWidth, path);
@@ -170,6 +172,81 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     if (skipSettings.RingEmptyOpacity > 1.0f)
     {
         JsonData::Fail(skipPath + ".ringEmptyOpacity", "must be 0 to 1.");
+    }
+
+    const nlohmann::json& banners = JsonData::Object(document, "banners", path);
+    for (const auto& [name, banner] : banners.items())
+    {
+        const std::string bannerPath = path + ".banners." + name;
+        if (!banner.is_object()) JsonData::Fail(bannerPath, "must be an object.");
+        BannerUISettings& out = settings.Banners[name];
+        if (banner.contains("style"))
+        {
+            JsonData::ReadEnum(banner, "style", out.Type, {{"slide", BannerUISettings::Style::Slide}, {"burst", BannerUISettings::Style::Burst}}, bannerPath);
+        }
+        std::vector<const char*> keys{"style", "letters", "letterHeight", "letterSpacing", "centerRatio", "holdSeconds", "bandColor", "bandHeightRatio"};
+        if (out.Type == BannerUISettings::Style::Burst)
+        {
+            keys.insert(keys.end(), {"fadeSeconds", "echoCount", "echoInterval", "echoSeconds", "echoScale", "echoAlpha"});
+        }
+        else
+        {
+            keys.insert(keys.end(), {"enterSeconds", "letterDelay", "enterDistance", "enterSpread", "exitSeconds", "exitDistance",
+                "bandFadeSeconds", "bandLingerSeconds", "noiseColor", "noiseCount", "noiseSeconds", "noiseRate",
+                "noiseThickness", "noiseMinLength", "noiseMaxLength"});
+        }
+        JsonData::CheckKeys(banner, keys, false, bannerPath);
+        for (const char* key : keys)
+        {
+            if (std::string_view(key) != "style" && !banner.contains(key)) JsonData::Fail(bannerPath + "." + key, "is required.");
+        }
+        const nlohmann::json& letters = banner.at("letters");
+        if (!letters.is_array() || letters.empty()) JsonData::Fail(bannerPath + ".letters", "must be a non-empty array of texture paths.");
+        for (const nlohmann::json& letter : letters)
+        {
+            if (!letter.is_string() || letter.get<std::string>().empty())
+            {
+                JsonData::Fail(bannerPath + ".letters", "must be a non-empty array of texture paths.");
+            }
+            out.Letters.push_back(letter.get<std::string>());
+        }
+        JsonData::ReadPositive(banner, "letterHeight", out.LetterHeight, bannerPath);
+        JsonData::Read(banner, "letterSpacing", out.LetterSpacing, bannerPath);
+        JsonData::ReadNonNegative(banner, "centerRatio", out.CenterRatio, bannerPath);
+        JsonData::ReadNonNegative(banner, "holdSeconds", out.HoldSeconds, bannerPath);
+        JsonData::ReadColor01(banner, "bandColor", out.BandColor, bannerPath);
+        JsonData::ReadNonNegative(banner, "bandHeightRatio", out.BandHeightRatio, bannerPath);
+        if (out.CenterRatio > 1.0f) JsonData::Fail(bannerPath + ".centerRatio", "must be 0 to 1.");
+        if (out.BandHeightRatio > 1.0f) JsonData::Fail(bannerPath + ".bandHeightRatio", "must be 0 to 1.");
+        if (out.Type == BannerUISettings::Style::Burst)
+        {
+            JsonData::ReadPositive(banner, "fadeSeconds", out.FadeSeconds, bannerPath);
+            JsonData::Read(banner, "echoCount", out.EchoCount, bannerPath);
+            JsonData::ReadNonNegative(banner, "echoInterval", out.EchoInterval, bannerPath);
+            JsonData::ReadPositive(banner, "echoSeconds", out.EchoSeconds, bannerPath);
+            JsonData::ReadPositive(banner, "echoScale", out.EchoScale, bannerPath);
+            JsonData::ReadNonNegative(banner, "echoAlpha", out.EchoAlpha, bannerPath);
+            if (out.EchoCount < 0 || out.EchoCount > 16) JsonData::Fail(bannerPath + ".echoCount", "must be 0 to 16.");
+            if (out.EchoAlpha > 1.0f) JsonData::Fail(bannerPath + ".echoAlpha", "must be 0 to 1.");
+            continue;
+        }
+        JsonData::ReadPositive(banner, "enterSeconds", out.EnterSeconds, bannerPath);
+        JsonData::ReadNonNegative(banner, "letterDelay", out.LetterDelay, bannerPath);
+        JsonData::ReadNonNegative(banner, "enterDistance", out.EnterDistance, bannerPath);
+        JsonData::ReadNonNegative(banner, "enterSpread", out.EnterSpread, bannerPath);
+        JsonData::ReadPositive(banner, "exitSeconds", out.ExitSeconds, bannerPath);
+        JsonData::ReadNonNegative(banner, "exitDistance", out.ExitDistance, bannerPath);
+        JsonData::ReadPositive(banner, "bandFadeSeconds", out.BandFadeSeconds, bannerPath);
+        JsonData::ReadNonNegative(banner, "bandLingerSeconds", out.BandLingerSeconds, bannerPath);
+        JsonData::ReadColor01(banner, "noiseColor", out.NoiseColor, bannerPath);
+        JsonData::Read(banner, "noiseCount", out.NoiseCount, bannerPath);
+        JsonData::ReadNonNegative(banner, "noiseSeconds", out.NoiseSeconds, bannerPath);
+        JsonData::ReadPositive(banner, "noiseRate", out.NoiseRate, bannerPath);
+        JsonData::ReadPositive(banner, "noiseThickness", out.NoiseThickness, bannerPath);
+        JsonData::ReadPositive(banner, "noiseMinLength", out.NoiseMinLength, bannerPath);
+        JsonData::ReadPositive(banner, "noiseMaxLength", out.NoiseMaxLength, bannerPath);
+        if (out.NoiseCount < 0 || out.NoiseCount > 256) JsonData::Fail(bannerPath + ".noiseCount", "must be 0 to 256.");
+        if (out.NoiseMaxLength < out.NoiseMinLength) JsonData::Fail(bannerPath + ".noiseMaxLength", "must be at least noiseMinLength.");
     }
     return settings;
 }
