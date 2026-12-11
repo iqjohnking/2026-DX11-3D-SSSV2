@@ -119,6 +119,8 @@ struct GameplayCameraController::ResetFlags
     bool IsReset = false;
     // 角度を更新する前に取る。回正の最終フレームも Arm の位置遅延を旋回に重ねない。
     bool IsResetRotating = false;
+    // SnapToAngles の予約。Arm を補間せずに置く。
+    bool IsSnap = false;
 };
 
 struct GameplayCameraController::FramingResult
@@ -196,6 +198,24 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
     m_ShotYawRadians = 0.0f;
     ResetMouseTurn();
     m_Arm.ResetState();
+}
+
+void GameplayCameraController::SnapToAngles(float yaw, float pitch)
+{
+    // 玩家が視角を回せない区域では、演出の向きを残すと戻せなくなるので演出前の角度を保つ。
+    if (m_AreaSettings.Mode == AreaCameraMode::Orbit && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
+    {
+        m_Yaw = std::remainder(yaw, DirectX::XM_2PI);
+        m_Pitch = std::clamp(pitch, DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
+            DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
+    }
+    m_IsSnapPending = true;
+    m_IsResetBehindTarget = false;
+    m_IsResetTransition = false;
+    m_IsLockLookTransition = false;
+    m_LockLookOffset = Vector2::Zero;
+    m_LockArmLengthOffset = 0.0f;
+    ResetMouseTurn();
 }
 
 // ===== 毎フレーム =====
@@ -288,6 +308,13 @@ GameplayCameraController::ResetFlags GameplayCameraController::PrepareReset(
     }
     // 回正の角度は曲線で決め済みなので、Arm の位置遅延を旋回に重ねない。
     reset.IsResetRotating = m_IsResetTransition && m_AreaSettings.Mode != AreaCameraMode::FixedAngle;
+    if (m_IsSnapPending)
+    {
+        // 角度固定の区域は区域の向きへ即座に戻す（IsReset がそれを行う）。それ以外は SnapToAngles の角度を使う。
+        reset.IsSnap = true;
+        reset.IsReset = !frame.IsLocked && m_AreaSettings.Mode == AreaCameraMode::FixedAngle;
+        m_IsSnapPending = false;
+    }
     return reset;
 }
 
@@ -295,10 +322,12 @@ bool GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
     const FrameInputs& frame, const ResetFlags& reset, float deltaTime)
 {
     const bool canOrbit = !frame.IsLocked && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit;
-    if (!canOrbit || reset.IsReset || m_IsResetTransition)
+    if (!canOrbit || reset.IsReset || m_IsResetTransition || reset.IsSnap)
     {
         ResetMouseTurn();
     }
+    // 置く瞬間は SnapToAngles の角度をそのまま使う。
+    if (reset.IsSnap && !reset.IsReset) return false;
 
     if (reset.IsReset)
     {
@@ -555,7 +584,7 @@ GameplayCameraController::ArmResult GameplayCameraController::UpdateArm(const Pl
     // マウス旋回は角度で補間済み。先端を直線で補間すると軌道の内側に入り、主役に近づく。
     const bool isRotationDirect = reset.IsResetRotating || isMouseTurnApplied;
     m_Arm.Update(framingResult.TargetPosition, m_Yaw + m_ShotYawRadians, armPitch, m_Objects, &player, deltaTime,
-        reset.IsReset, armLength, !is2D, isRotationDirect);
+        reset.IsReset || reset.IsSnap, armLength, !is2D, isRotationDirect);
     Vector3 position = m_Arm.GetEndPosition();
     // 運鏡の位置・注視点のずらしは水平基準座標：x は右、z は視線の水平な前方、y は世界の上。
     // 俯角に引きずられないので、高い俯角でも「上」は本当に上へ動く。真上・真下を向く場合は位置と注視点をずらさない。

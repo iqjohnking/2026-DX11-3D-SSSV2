@@ -69,6 +69,8 @@ private:
     float m_Time = 0.0f;
     std::size_t m_NextEvent = 0;
     View m_GameplayView{};
+    // 「通常の追従へ戻る」構図ごとの到達点。その構図が始まった時に、直前の向きから主役の背後へ置いて決める。
+    std::vector<std::optional<View>> m_ReturnViews;
     DirectX::SimpleMath::Matrix m_PlayerWorld;
     bool m_WasCombatEnabled = true;
     bool m_IsBgmDucked = false;

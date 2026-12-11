@@ -77,6 +77,7 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
     m_Definition = definition;
     // 編集中の下書きは並んでいないことがある。
     SortByStart(*m_Definition);
+    m_ReturnViews.assign(m_Definition->Shots.size(), std::nullopt);
     m_IsPlaying = true;
     m_Time = 0.0f;
     m_NextEvent = 0;
@@ -189,7 +190,7 @@ CutsceneSystem::View CutsceneSystem::EvaluateCamera(std::size_t count, float tim
 
     const CutsceneShot& shot = m_Definition->Shots[count - 1];
     const View from = EvaluateCamera(count - 1, shot.Start);
-    View to = m_GameplayView;
+    View to = m_ReturnViews[count - 1].value_or(m_GameplayView);
     if (shot.Type == CutsceneShot::Kind::View)
     {
         to.Position = shot.Position;
@@ -230,6 +231,18 @@ void CutsceneSystem::Apply(float time)
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!cameras) return;
 
+    // 通常の追従へ戻る構図は、始まった時点の主役の位置と直前の向きで、演出前の位置へ回り込まない到達点を一度だけ決める。
+    if (shotCount > 0 && shots[shotCount - 1].Type == CutsceneShot::Kind::Gameplay && !m_ReturnViews[shotCount - 1])
+    {
+        const View from = EvaluateCamera(shotCount - 1, shots[shotCount - 1].Start);
+        View to = m_GameplayView;
+        if (const std::optional<Camera> placed = cameras->PlaceGameplayCamera(from.Position, from.Target))
+        {
+            to.Position = placed->GetPosition();
+            to.Target = placed->GetTarget();
+        }
+        m_ReturnViews[shotCount - 1] = to;
+    }
     const View view = EvaluateCamera(shotCount, time);
     Camera& camera = cameras->GetCamera();
     camera.SetPerspective(view.Fov, camera.GetNearPlane(), camera.GetFarPlane());

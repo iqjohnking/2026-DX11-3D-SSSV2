@@ -10,6 +10,7 @@
 #include "Camera/CameraCollisionQuery.h"
 #include "Camera/CameraInteractionState.h"
 #include "Camera/GameplayCameraController.h"
+#include "Graphics/Device/Renderer.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/ObjectManager.h"
@@ -278,8 +279,58 @@ void CameraManager::EndCutscene()
 {
     if (!m_SavedCutsceneCamera) return;
 
-    m_Camera = *m_SavedCutsceneCamera;
+    // 演出が最後に見ていた物と主役が一緒に映る位置へ置く（無理なら演出前の角度）。視野角と傾きは演出前へ戻す。
+    const std::optional<Camera> placed = PlaceGameplayCamera(m_Camera.GetPosition(), m_Camera.GetTarget());
+    m_Camera = placed ? *placed : *m_SavedCutsceneCamera;
     m_SavedCutsceneCamera.reset();
+}
+
+std::optional<Camera> CameraManager::PlaceGameplayCamera(const Vector3& position, const Vector3& target)
+{
+    GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get());
+    if (!m_SavedCutsceneCamera || !gameplay) return std::nullopt;
+
+    const float previousYaw = gameplay->GetYaw();
+    const float previousPitch = gameplay->GetPitch();
+    const auto place = [this, gameplay](float yaw, float pitch)
+    {
+        Camera camera = *m_SavedCutsceneCamera;
+        gameplay->SnapToAngles(yaw, pitch);
+        gameplay->SetShotOffset({});
+        gameplay->Update(camera, 0.0f);
+        return camera;
+    };
+
+    // 主役・見せていた物・カメラが一直線に並ぶ向き。見せていた物が主役自身なら、演出の視線の向きを使う。
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    Vector3 forward = target - position;
+    if (player)
+    {
+        constexpr float kMinFocusDistance = 1.0f;
+        const Vector3 toTarget = target - player->GetWorldPosition();
+        if (toTarget.x * toTarget.x + toTarget.z * toTarget.z > kMinFocusDistance * kMinFocusDistance) forward = toTarget;
+    }
+    if (player && renderer && forward.x * forward.x + forward.z * forward.z > 1.0e-6f)
+    {
+        const float width = static_cast<float>(renderer->GetWidth());
+        const float height = static_cast<float>(renderer->GetHeight());
+        const float yaw = std::atan2(forward.x, forward.z);
+        const float minPitch = DirectX::XMConvertToRadians(gameplay->GetSettings().MinPitchDegrees);
+        constexpr float kPitchStep = DirectX::XMConvertToRadians(5.0f);
+        // 映るまで俯角を浅くしていく（視線を見せていた物の側へ上げる）。
+        for (float pitch = previousPitch; ; pitch = std::max(pitch - kPitchStep, minPitch))
+        {
+            const Camera camera = place(yaw, pitch);
+            if (camera.ProjectToScreen(target, width, height) && camera.ProjectToScreen(player->GetWorldPosition(), width, height))
+            {
+                return camera;
+            }
+            if (pitch <= minPitch) break;
+        }
+    }
+    // 一緒に映せない時は、演出前の角度へ戻す。
+    return place(previousYaw, previousPitch);
 }
 
 // ===== 細部 =====

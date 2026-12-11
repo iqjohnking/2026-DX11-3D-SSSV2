@@ -88,7 +88,7 @@ namespace
         {InputAction::MenuResetItem, "menuResetItem", {'R', 0}, {InputAPI::GameInputGamepadY, kNoGamepadButton}},
         {InputAction::MenuResetPage, "menuResetPage", {'T', 0}, {InputAPI::GameInputGamepadX, kNoGamepadButton}},
         // 攻撃と同じ割り当て。左クリックは SetActionButtons で足す。
-        {InputAction::CutsceneSkip, "cutsceneSkip", {'H', 0}, {InputAPI::GameInputGamepadX, kNoGamepadButton}},
+        {InputAction::CutsceneSkip, "cutsceneSkip", {VK_SPACE, 0}, {InputAPI::GameInputGamepadX, kNoGamepadButton}},
         {InputAction::MenuToggleHud, "menuToggleHud", {'H', 0}, {InputAPI::GameInputGamepadY, kNoGamepadButton}},
     };
     // 複数の操作を 1 つの提示にまとめる名前。画像は各操作の割り当てから求める。

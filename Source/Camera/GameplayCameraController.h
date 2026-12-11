@@ -33,6 +33,10 @@ public:
     const GameplayCameraControllerSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(const GameplayCameraControllerSettings& settings);
     float GetYaw() const { return m_Yaw; }
+    float GetPitch() const { return m_Pitch; }
+    /// 次の Update で、水平角 yaw・俯角 pitch の向きに主役の背後へ即座に置く（演出の終わり用）。
+    /// 壁の回避は通常どおり Arm が行う。角度固定の区域では区域の向き、視角を回せない区域では今の角度に置く。
+    void SnapToAngles(float yaw, float pitch);
 
 private:
     // ===== 細部 =====
@@ -70,6 +74,8 @@ private:
     float m_MouseTurnElapsedSeconds = 0.0f;
     float m_MouseIdleSeconds = 0.0f;
     bool m_IsResetBehindTarget = true;
+    // SnapToAngles の予約。次の Update で Arm を即座に置き、角度は入力で動かさない。
+    bool m_IsSnapPending = false;
     // ボタンによる回正の途中。この間は視線の入力を受けず、開始時の角度から背後の角度へ補間する。
     bool m_IsResetTransition = false;
     float m_ResetElapsedSeconds = 0.0f;
