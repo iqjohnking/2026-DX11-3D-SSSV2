@@ -212,7 +212,7 @@ namespace
         return ImGui::SmallButton("Remove");
     }
 
-    void DrawShots(CutsceneDefinition& cutscene)
+    void DrawShots(SceneEditor& editor, CutsceneDefinition& cutscene)
     {
         ImGui::SeparatorText("Camera");
         for (std::size_t index = 0; index < cutscene.Shots.size(); ++index)
@@ -237,9 +237,10 @@ namespace
                 break;
             }
             int type = static_cast<int>(shot.Type);
-            if (ImGui::Combo("Shot", &type, "Fixed view\0Around the player\0Back to gameplay\0"))
+            if (ImGui::Combo("Shot", &type, "Fixed view\0Around the player\0Back to gameplay\0Around an enemy\0"))
             {
                 shot.Type = static_cast<CutsceneShot::Kind>(type);
+                if (shot.Type == CutsceneShot::Kind::Enemy && shot.EnemyId.empty()) shot.EnemyId = FirstObject(editor.GetDefinition(), IsActiveEnemy);
             }
             ImGui::DragFloat("Blend seconds", &shot.BlendSeconds, 0.01f, 0.0f, 30.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             ImGui::SetItemTooltip("0 cuts to the shot. Otherwise moves from the previous shot.");
@@ -265,6 +266,18 @@ namespace
             if (shot.Type == CutsceneShot::Kind::Player)
             {
                 ImGui::TextDisabled("Offsets from the player when the cutscene starts (+Z is forward).");
+            }
+            if (shot.Type == CutsceneShot::Kind::Enemy)
+            {
+                if (ImGui::BeginCombo("Enemy", shot.EnemyId.c_str()))
+                {
+                    for (const SceneObjectDefinition& object : editor.GetDefinition().Objects)
+                    {
+                        if (IsActiveEnemy(object) && ImGui::Selectable(object.Id.c_str(), object.Id == shot.EnemyId)) shot.EnemyId = object.Id;
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::TextDisabled("Offsets from the enemy when the cutscene starts (-Z is its front).");
             }
             if (shot.Type == CutsceneShot::Kind::Gameplay)
             {
@@ -320,7 +333,8 @@ namespace
     void DrawEvents(SceneEditor& editor, CutsceneDefinition& cutscene)
     {
         ImGui::SeparatorText("Events");
-        constexpr const char* names[] = {"Open door", "Player victory pose", "Play sound", "BGM volume", "Summon enemies", "Show banner"};
+        constexpr const char* names[] = {"Open door", "Player victory pose", "Play sound", "BGM volume", "Summon enemies", "Show banner",
+            "Camera shake", "Enemy animation", "Change BGM", "Radial blur"};
         for (std::size_t index = 0; index < cutscene.Events.size(); ++index)
         {
             CutsceneEvent& event = cutscene.Events[index];
@@ -359,6 +373,26 @@ namespace
                 EditName("Banner", event.Name);
                 ImGui::SetItemTooltip("Banner name in game_ui.json banners. Press Enter to apply. Its motion timing is set there.");
                 break;
+            case CutsceneEvent::Kind::CameraShake:
+                ImGui::DragFloat("Degrees", &event.Value, 0.05f, 0.1f, 30.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::DragFloat("Seconds", &event.Seconds, 0.01f, 0.05f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::DragFloat("Cycles", &event.Cycles, 0.1f, 0.0f, 20.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::TextDisabled("Shakes up and down, fading out.");
+                break;
+            case CutsceneEvent::Kind::EnemyAnimation:
+                EditObjectList(editor.GetDefinition(), IsActiveEnemy, event.Targets);
+                EditName("Animation", event.Name);
+                ImGui::SetItemTooltip("Non-looping name in enemy_robot_animations.json, e.g. ElectricDischarge. Press Enter to apply.");
+                break;
+            case CutsceneEvent::Kind::ChangeBgm:
+                EditName("BGM", event.Name);
+                ImGui::SetItemTooltip("BGM name in sounds.json. Keeps playing after the cutscene. Press Enter to apply.");
+                break;
+            case CutsceneEvent::Kind::RadialBlur:
+                ImGui::SliderFloat("Strength", &event.Value, 0.01f, 0.5f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::DragFloat("Seconds", &event.Seconds, 0.01f, 0.05f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::TextDisabled("Strongest at the start, then fades out.");
+                break;
             }
             ImGui::Separator();
             ImGui::PopID();
@@ -394,6 +428,28 @@ namespace
         if (ImGui::Button("Add banner"))
         {
             cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::ShowBanner, .Name = "ready"});
+        }
+        if (ImGui::Button("Add camera shake"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::CameraShake, .Value = 2.0f, .Seconds = 0.5f, .Cycles = 4.0f});
+        }
+        ImGui::SameLine();
+        const std::string enemy = FirstObject(editor.GetDefinition(), IsActiveEnemy);
+        ImGui::BeginDisabled(enemy.empty());
+        if (ImGui::Button("Add enemy animation"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::EnemyAnimation, .Name = "ElectricDischarge", .Targets = {enemy}});
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Add BGM change"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::ChangeBgm, .Name = "Bgm"});
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Add radial blur"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::RadialBlur, .Value = 0.1f, .Seconds = 0.8f});
         }
         ImGui::BeginDisabled(!cutscene.IsResultKept);
         if (ImGui::Button("Add victory pose"))
@@ -516,7 +572,7 @@ void ImGui_StageMechanisms::DrawRule(SceneEditor& editor)
         break;
     }
     int action = static_cast<int>(rule->ActionType);
-    if (ImGui::Combo("Action", &action, "Open door\0Play cutscene\0Summon enemies\0"))
+    if (ImGui::Combo("Action", &action, "Open door\0Play cutscene\0Summon enemies\0Win the stage\0"))
     {
         rule->ActionType = static_cast<Action>(action);
         rule->TargetId.clear();
@@ -533,6 +589,10 @@ void ImGui_StageMechanisms::DrawRule(SceneEditor& editor)
     {
         ImGui::TextDisabled("Enemies marked \"Wait for summon\":");
         isChanged |= EditObjectList(next, IsSummonedEnemy, rule->SummonIds);
+    }
+    else if (rule->ActionType == Action::Victory)
+    {
+        ImGui::TextDisabled("Plays the victory cutscene, same as touching a goal.");
     }
     else
     {
@@ -593,7 +653,7 @@ void ImGui_StageMechanisms::DrawCutscene(SceneEditor& editor)
     {
         cutscene.IsResultKept = finish == 1;
     }
-    DrawShots(cutscene);
+    DrawShots(editor, cutscene);
     DrawFades(cutscene);
     DrawEvents(editor, cutscene);
 

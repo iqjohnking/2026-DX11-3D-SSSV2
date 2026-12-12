@@ -9,9 +9,9 @@
             "active": true,
             "transform": {
                 "position": [
+                    19.0,
                     0.0,
-                    0.0,
-                    -2.0
+                    -8.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -84,9 +84,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    -160.0,
+                    -141.0,
                     0.0,
-                    158.0
+                    152.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -159,9 +159,9 @@
             "active": true,
             "transform": {
                 "position": [
+                    19.0,
                     0.0,
-                    0.0,
-                    158.0
+                    152.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -234,9 +234,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    160.0,
+                    179.0,
                     0.0,
-                    158.0
+                    152.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -309,9 +309,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    -160.0,
+                    -141.0,
                     0.0,
-                    -2.0
+                    -8.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -384,9 +384,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    160.0,
+                    179.0,
                     0.0,
-                    -2.0
+                    -8.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -459,9 +459,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    -160.0,
+                    -141.0,
                     0.0,
-                    -162.0
+                    -168.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -534,9 +534,9 @@
             "active": true,
             "transform": {
                 "position": [
+                    19.0,
                     0.0,
-                    0.0,
-                    -162.0
+                    -168.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -609,9 +609,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    160.0,
+                    179.0,
                     0.0,
-                    -162.0
+                    -168.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -686,7 +686,7 @@
                 "position": [
                     -24.0,
                     2.0,
-                    -49.5
+                    -52.75
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -701,9 +701,9 @@
             },
             "properties": {
                 "size": [
-                    20.0,
+                    30.0,
                     6.0,
-                    13.0
+                    19.5
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -738,9 +738,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    -9.0,
+                    -4.0,
                     0.55,
-                    -52.0
+                    -56.5
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1143,66 +1143,12 @@
             }
         },
         {
-            "id": "east_recovery",
-            "type": "StagePlatform",
-            "active": true,
-            "transform": {
-                "position": [
-                    -0.5,
-                    0.0,
-                    -14.0
-                ],
-                "rotationDegrees": [
-                    0.0,
-                    0.0,
-                    0.0
-                ],
-                "scale": [
-                    1.0,
-                    1.0,
-                    1.0
-                ]
-            },
-            "properties": {
-                "size": [
-                    25.0,
-                    4.95,
-                    3.5
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
-                "platformAtlas": {
-                    "top": [
-                        4,
-                        2,
-                        4,
-                        2
-                    ],
-                    "sides": [
-                        5,
-                        0,
-                        5,
-                        0
-                    ],
-                    "unitsPerCell": 1.0
-                }
-            },
-            "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            }
-        },
-        {
             "id": "east_corner_landing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
                 "position": [
-                    18.0,
+                    68.0,
                     2.1,
                     -14.0
                 ],
@@ -1256,7 +1202,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    0.0,
+                    25.0,
                     3.4,
                     -11.0
                 ],
@@ -1273,7 +1219,7 @@
             },
             "properties": {
                 "size": [
-                    24.0,
+                    74.0,
                     8.8,
                     1.2
                 ],
@@ -1310,7 +1256,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    18.2,
+                    68.2,
                     7.0,
                     -14.9
                 ],
@@ -1350,7 +1296,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    18.9,
+                    68.9,
                     7.0,
                     -14.2
                 ],
@@ -1390,9 +1336,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    18.0,
-                    1.55,
-                    -3.0
+                    68.0,
+                    3.704453,
+                    0.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1409,7 +1355,7 @@
                 "size": [
                     3.5,
                     5.1,
-                    12.0
+                    18.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1444,9 +1390,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    18.0,
+                    64.0,
                     1.3589928,
-                    6.0
+                    12.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1461,7 +1407,7 @@
             },
             "properties": {
                 "size": [
-                    8.0,
+                    16.0,
                     6.4,
                     4.0
                 ],
@@ -1498,9 +1444,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    18.0,
-                    1.5567923,
-                    3.5
+                    68.0,
+                    2.6416638,
+                    9.5
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1552,9 +1498,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    16.5,
+                    45.5,
                     2.2,
-                    15.0
+                    9.75
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1569,9 +1515,9 @@
             },
             "properties": {
                 "size": [
-                    23.0,
+                    21.0,
                     6.4,
-                    14.0
+                    34.5
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1606,9 +1552,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    4.5,
+                    45.5,
                     3.35,
-                    15.0
+                    -8.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1623,9 +1569,9 @@
             },
             "properties": {
                 "size": [
-                    1.0,
+                    21.0,
                     8.7,
-                    14.0
+                    1.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1660,9 +1606,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    28.5,
+                    45.5,
                     3.35,
-                    15.0
+                    27.5
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1677,9 +1623,9 @@
             },
             "properties": {
                 "size": [
-                    1.0,
+                    21.0,
                     8.7,
-                    14.0
+                    1.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1714,9 +1660,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    10.5,
+                    34.5,
                     3.5,
-                    22.5
+                    1.74
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1731,9 +1677,9 @@
             },
             "properties": {
                 "size": [
-                    13.0,
+                    1.0,
                     8.3,
-                    1.0
+                    20.48
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1768,9 +1714,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    29.0,
+                    34.5,
                     3.15,
-                    22.5
+                    23.01
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1785,9 +1731,9 @@
             },
             "properties": {
                 "size": [
-                    12.0,
+                    1.0,
                     8.3,
-                    1.0
+                    9.98
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1822,9 +1768,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    20.0,
+                    34.5,
                     8.35,
-                    22.5
+                    15.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1839,9 +1785,9 @@
             },
             "properties": {
                 "size": [
-                    6.04,
+                    1.3,
                     6.0,
-                    1.3
+                    6.04
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1855,19 +1801,19 @@
                     "smokeEffect": "TrainingGateSmoke",
                     "smokePositions": [
                         [
-                            18.0,
+                            35.35,
                             5.48,
-                            21.65
+                            13.0
                         ],
                         [
-                            20.0,
+                            35.35,
                             5.48,
-                            21.65
+                            15.0
                         ],
                         [
-                            22.0,
+                            35.35,
                             5.48,
-                            21.65
+                            17.0
                         ]
                     ]
                 },
@@ -1908,9 +1854,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    20.0,
+                    23.0,
                     2.2,
-                    24.0
+                    15.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1925,9 +1871,9 @@
             },
             "properties": {
                 "size": [
-                    6.0,
+                    24.0,
                     6.4,
-                    4.0
+                    6.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1962,9 +1908,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    26.0,
+                    6.0,
                     7.5,
-                    31.0
+                    21.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1979,9 +1925,9 @@
             },
             "properties": {
                 "size": [
-                    6.0,
+                    8.0,
                     17.0,
-                    8.0
+                    6.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2016,13 +1962,13 @@
             "active": true,
             "transform": {
                 "position": [
-                    20.0,
+                    6.5,
                     5.4,
-                    30.5
+                    15.0
                 ],
                 "rotationDegrees": [
                     0.0,
-                    0.0,
+                    -90.0,
                     0.0
                 ],
                 "scale": [
@@ -2078,9 +2024,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    20.0,
+                    -1.0,
                     3.25,
-                    38.0
+                    15.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2132,13 +2078,13 @@
             "active": true,
             "transform": {
                 "position": [
-                    26.0,
+                    -1.0,
                     7.5,
-                    38.0
+                    21.0
                 ],
                 "rotationDegrees": [
                     0.0,
-                    90.0,
+                    0.0,
                     0.0
                 ],
                 "scale": [
@@ -2194,9 +2140,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    32.0,
+                    -1.0,
                     4.3,
-                    38.0
+                    27.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2248,13 +2194,13 @@
             "active": true,
             "transform": {
                 "position": [
-                    32.0,
+                    6.5,
                     9.6,
-                    30.5
+                    27.0
                 ],
                 "rotationDegrees": [
                     0.0,
-                    180.0,
+                    90.0,
                     0.0
                 ],
                 "scale": [
@@ -2310,9 +2256,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    34.0,
+                    14.0,
                     5.35,
-                    23.0
+                    29.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2327,9 +2273,9 @@
             },
             "properties": {
                 "size": [
-                    10.0,
+                    6.0,
                     12.7,
-                    6.0
+                    10.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2364,9 +2310,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    41.5,
+                    14.0,
                     5.35,
-                    23.0
+                    36.5
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2381,9 +2327,9 @@
             },
             "properties": {
                 "size": [
-                    5.0,
+                    6.0,
                     12.7,
-                    6.0
+                    5.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2418,9 +2364,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    56.0,
+                    10.25,
                     5.35,
-                    25.5
+                    57.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2435,9 +2381,9 @@
             },
             "properties": {
                 "size": [
-                    24.0,
+                    31.5,
                     12.7,
-                    21.0
+                    36.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2472,9 +2418,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    68.0,
+                    10.25,
                     7.5,
-                    25.5
+                    75.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2489,9 +2435,9 @@
             },
             "properties": {
                 "size": [
-                    2.0,
+                    31.5,
                     17.0,
-                    21.0
+                    2.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2526,9 +2472,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    56.0,
+                    -6.5,
                     7.0,
-                    37.0
+                    57.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2543,9 +2489,9 @@
             },
             "properties": {
                 "size": [
-                    24.0,
+                    2.0,
                     16.0,
-                    2.0
+                    36.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2580,9 +2526,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    56.0,
+                    27.0,
                     7.0,
-                    14.0
+                    57.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2597,9 +2543,9 @@
             },
             "properties": {
                 "size": [
-                    24.0,
+                    2.0,
                     16.0,
-                    2.0
+                    36.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2634,9 +2580,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    43.0,
+                    21.5,
                     7.0,
-                    17.5
+                    38.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2651,9 +2597,9 @@
             },
             "properties": {
                 "size": [
-                    2.0,
+                    9.0,
                     16.0,
-                    5.0
+                    2.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2688,9 +2634,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    43.0,
+                    2.75,
                     7.0,
-                    31.0
+                    38.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2705,9 +2651,9 @@
             },
             "properties": {
                 "size": [
-                    2.0,
+                    16.5,
                     16.0,
-                    10.0
+                    2.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2742,7 +2688,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    14.65,
+                    63.65,
                     0.7,
                     -14.0
                 ],
@@ -2759,8 +2705,8 @@
             },
             "properties": {
                 "size": [
-                    5.3,
-                    6.2,
+                    7.0,
+                    6.0,
                     3.5
                 ],
                 "radius": 1.0,
@@ -2796,7 +2742,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    18.0,
+                    68.0,
                     2.1,
                     -11.15
                 ],
@@ -2925,18 +2871,18 @@
             }
         },
         {
-            "id": "north_funnel_west_barrier",
+            "id": "north_funnel_north_barrier",
             "type": "StagePlatform",
             "active": true,
             "transform": {
                 "position": [
-                    14.950685,
+                    64.0,
                     7.0,
-                    5.901948
+                    14.2
                 ],
                 "rotationDegrees": [
                     0.0,
-                    -29.357754,
+                    0.0,
                     0.0
                 ],
                 "scale": [
@@ -2947,9 +2893,9 @@
             },
             "properties": {
                 "size": [
-                    0.4,
+                    16.0,
                     6.0,
-                    4.98939
+                    0.4
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2970,13 +2916,13 @@
             "active": true,
             "transform": {
                 "position": [
-                    21.049314,
+                    72.2,
                     7.0,
-                    5.901948
+                    12.0
                 ],
                 "rotationDegrees": [
                     0.0,
-                    29.357754,
+                    0.0,
                     0.0
                 ],
                 "scale": [
@@ -2989,7 +2935,7 @@
                 "size": [
                     0.4,
                     6.0,
-                    4.98939
+                    4.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -3011,7 +2957,7 @@
             "transform": {
                 "position": [
                     60.0,
-                    5.75,
+                    3.74,
                     -60.0
                 ],
                 "rotationDegrees": [
@@ -3044,14 +2990,14 @@
             }
         },
         {
-            "id": "goal",
-            "type": "Goal",
+            "id": "boss_entrance_checkpoint",
+            "type": "Checkpoint",
             "active": true,
             "transform": {
                 "position": [
-                    64.0,
-                    12.85,
-                    25.0
+                    10.25,
+                    13.2,
+                    46.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3066,9 +3012,9 @@
             },
             "properties": {
                 "size": [
-                    2.4,
-                    2.8,
-                    2.4
+                    31.5,
+                    3.0,
+                    1.5
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -3080,14 +3026,6 @@
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
-            },
-            "appearance": {
-                "tint": [
-                    1.0,
-                    0.8,
-                    0.1,
-                    1.0
-                ]
             }
         },
         {
@@ -3096,9 +3034,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    -29.0,
+                    -31.5,
                     7.0,
-                    -55.0
+                    -61.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3150,9 +3088,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    -24.8,
+                    -25.2,
                     6.122,
-                    -43.7
+                    -44.05
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3189,9 +3127,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    -22.0,
+                    -21.0,
                     9.979319,
-                    -52.0
+                    -56.5
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3306,9 +3244,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    16.0,
+                    47.0,
                     14.05,
-                    14.0
+                    9.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3345,9 +3283,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    24.0,
+                    45.5,
                     10.65,
-                    15.0
+                    21.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3384,9 +3322,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    18.0,
+                    45.5,
                     11.05,
-                    15.0
+                    12.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3423,9 +3361,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    24.0,
+                    39.5,
                     9.4,
-                    19.0
+                    21.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3462,13 +3400,13 @@
             "active": true,
             "transform": {
                 "position": [
-                    49.0,
-                    13.0,
-                    34.0
+                    10.25,
+                    30.0,
+                    57.0
                 ],
                 "rotationDegrees": [
                     0.0,
-                    0.0,
+                    -11.159997,
                     0.0
                 ],
                 "scale": [
@@ -3488,6 +3426,7 @@
                 "topLength": 1.0,
                 "topPosition": 1.0
             },
+            "summoned": true,
             "cameraInteraction": {
                 "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
@@ -3502,7 +3441,7 @@
             "transform": {
                 "position": [
                     -1.0,
-                    5.2,
+                    9.4697075,
                     -14.0
                 ],
                 "rotationDegrees": [
@@ -3541,7 +3480,7 @@
             "transform": {
                 "position": [
                     8.0,
-                    5.2,
+                    10.436808,
                     -14.0
                 ],
                 "rotationDegrees": [
@@ -3574,14 +3513,248 @@
             }
         },
         {
-            "id": "object_16",
+            "id": "object_17",
+            "type": "EnemyRobot",
+            "active": true,
+            "transform": {
+                "position": [
+                    24.0,
+                    9.351004,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_18",
+            "type": "EnemyRobot",
+            "active": true,
+            "transform": {
+                "position": [
+                    49.0,
+                    4.73741,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_19",
+            "type": "EnemyRobotRanged",
+            "active": true,
+            "transform": {
+                "position": [
+                    33.0,
+                    9.800264,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_20",
+            "type": "EnemyRobotRanged",
+            "active": true,
+            "transform": {
+                "position": [
+                    58.0,
+                    4.209607,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_21",
             "type": "EnemyRobotFlying",
             "active": true,
             "transform": {
                 "position": [
-                    53.0,
-                    7.0,
-                    -60.0
+                    3.0,
+                    10.985735,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_22",
+            "type": "EnemyRobotFlying",
+            "active": true,
+            "transform": {
+                "position": [
+                    29.5,
+                    11.235824,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_23",
+            "type": "EnemyRobotFlying",
+            "active": true,
+            "transform": {
+                "position": [
+                    46.0,
+                    5.671095,
+                    -14.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3619,7 +3792,7 @@
             "transform": {
                 "position": [
                     -4.0,
-                    -37.086,
+                    -35.796,
                     -45.0
                 ],
                 "rotationDegrees": [
@@ -3658,9 +3831,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    56.0,
-                    0.95,
-                    -60.0
+                    17.0,
+                    5.6034074,
+                    -72.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3712,6 +3885,263 @@
                     1.0,
                     1.0
                 ]
+            }
+        },
+        {
+            "id": "object_10",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -118.0,
+                    4.329,
+                    -107.1
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    34.999996,
+                    -6.0
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 1
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_11",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -103.6,
+                    1.3632855,
+                    -40.0
+                ],
+                "rotationDegrees": [
+                    13.499992,
+                    66.499985,
+                    1.5
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 1
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_16",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -101.6,
+                    4.0677743,
+                    21.0
+                ],
+                "rotationDegrees": [
+                    13.499992,
+                    137.0,
+                    1.5
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 1
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_24",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    41.0,
+                    -4.406213,
+                    -17.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    4.5
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 6
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_25",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -0.5,
+                    -3.259,
+                    -19.0
+                ],
+                "rotationDegrees": [
+                    -4.999998,
+                    -180.0,
+                    4.5
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 7
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_26",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    16.4,
+                    -0.3696674,
+                    -15.55
+                ],
+                "rotationDegrees": [
+                    -0.49999982,
+                    -0.49999982,
+                    19.5
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.1
+                ]
+            },
+            "properties": {
+                "size": [
+                    10.3,
+                    5.75,
+                    6.3
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        2
+                    ],
+                    "unitsPerCell": 1.5
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
             }
         }
     ],
@@ -3804,7 +4234,7 @@
             "side": {
                 "mode": "FixedAngle",
                 "inputMode": "LookAhead",
-                "fieldOfViewDegrees": 40.0,
+                "fieldOfViewDegrees": 30.0,
                 "yawDegrees": 0.0,
                 "pitchDegrees": 12.0,
                 "angleSmoothSpeed": 8.0,
@@ -3825,7 +4255,7 @@
                     0.0
                 ],
                 "arm": {
-                    "length": 10.0,
+                    "length": 20.0,
                     "targetOffset": [
                         0.0,
                         1.0,
@@ -3833,7 +4263,7 @@
                     ],
                     "socketOffset": [
                         0.0,
-                        1.0,
+                        0.0,
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
@@ -3853,7 +4283,7 @@
             "side_corner": {
                 "mode": "FixedAngle",
                 "inputMode": "LookAhead",
-                "fieldOfViewDegrees": 40.0,
+                "fieldOfViewDegrees": 30.0,
                 "yawDegrees": 0.0,
                 "pitchDegrees": 24.0,
                 "angleSmoothSpeed": 8.0,
@@ -3874,7 +4304,7 @@
                     0.0
                 ],
                 "arm": {
-                    "length": 10.0,
+                    "length": 20.0,
                     "targetOffset": [
                         0.0,
                         1.0,
@@ -3882,7 +4312,7 @@
                     ],
                     "socketOffset": [
                         0.0,
-                        1.0,
+                        0.0,
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
@@ -3915,7 +4345,7 @@
             "side_north": {
                 "mode": "FixedAngle",
                 "inputMode": "LookAhead",
-                "fieldOfViewDegrees": 40.0,
+                "fieldOfViewDegrees": 30.0,
                 "yawDegrees": -90.0,
                 "pitchDegrees": 12.0,
                 "angleSmoothSpeed": 8.0,
@@ -3936,7 +4366,7 @@
                     0.0
                 ],
                 "arm": {
-                    "length": 10.0,
+                    "length": 18.0,
                     "targetOffset": [
                         0.0,
                         1.0,
@@ -3944,7 +4374,7 @@
                     ],
                     "socketOffset": [
                         0.0,
-                        1.0,
+                        0.0,
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
@@ -4125,9 +4555,9 @@
                         1.0
                     ],
                     "direction": [
-                        -0.81907225,
+                        -0.5406417,
                         -0.5735764,
-                        -0.011437179
+                        0.6153996
                     ]
                 },
                 "toon": {
@@ -4298,9 +4728,9 @@
             "priority": 10,
             "bounds": {
                 "min": [
-                    -38.0,
+                    -42.0,
                     -100.0,
-                    -65.0
+                    -66.0
                 ],
                 "max": [
                     -19.0,
@@ -4383,7 +4813,7 @@
                     -15.75
                 ],
                 "max": [
-                    17.3,
+                    67.3,
                     100.0,
                     -12.25
                 ]
@@ -4419,12 +4849,12 @@
             "priority": 10,
             "bounds": {
                 "min": [
-                    17.3,
+                    67.3,
                     -100.0,
                     -14.7
                 ],
                 "max": [
-                    18.7,
+                    68.7,
                     100.0,
                     -13.3
                 ]
@@ -4460,14 +4890,14 @@
             "priority": 10,
             "bounds": {
                 "min": [
-                    16.25,
+                    66.25,
                     -100.0,
                     -13.3
                 ],
                 "max": [
-                    19.75,
+                    69.75,
                     100.0,
-                    4.0
+                    10.0
                 ]
             },
             "cameraProfileId": "side_north",
@@ -4501,18 +4931,18 @@
             "priority": 10,
             "bounds": {
                 "min": [
-                    14.0,
+                    64.0,
                     -100.0,
-                    4.0
+                    10.0
                 ],
                 "max": [
-                    22.0,
+                    72.0,
                     100.0,
-                    8.0
+                    14.0
                 ]
             },
-            "cameraProfileId": "side_north",
-            "lightingProfileId": "side",
+            "cameraProfileId": "top_down",
+            "lightingProfileId": "top_down",
             "movementSettings": {
                 "mode": "Free3D",
                 "moveAxis": [
@@ -4541,14 +4971,14 @@
             "priority": 10,
             "bounds": {
                 "min": [
-                    5.0,
+                    35.0,
                     -100.0,
-                    8.0
+                    -8.5
                 ],
                 "max": [
-                    29.0,
+                    64.0,
                     100.0,
-                    22.0
+                    28.0
                 ]
             },
             "cameraProfileId": "top_down",
@@ -4582,14 +5012,14 @@
             "priority": 10,
             "bounds": {
                 "min": [
-                    15.0,
+                    -6.0,
                     -100.0,
-                    22.0
+                    10.0
                 ],
                 "max": [
-                    39.0,
+                    35.0,
                     100.0,
-                    43.0
+                    34.0
                 ]
             },
             "cameraProfileId": "maintenance",
@@ -4622,14 +5052,14 @@
             "priority": 10,
             "bounds": {
                 "min": [
-                    39.0,
+                    -10.0,
                     9.0,
-                    14.0
+                    34.0
                 ],
                 "max": [
-                    70.0,
+                    27.5,
                     100.0,
-                    39.0
+                    78.0
                 ]
             },
             "cameraProfileId": "third_person",
@@ -4689,6 +5119,42 @@
                 "type": "playCutscene",
                 "targetId": "show_shockwave_gate"
             }
+        },
+        {
+            "id": "boss_entrance",
+            "condition": {
+                "type": "reachCheckpoint",
+                "checkpointId": "boss_entrance_checkpoint"
+            },
+            "action": {
+                "type": "playCutscene",
+                "targetId": "boss_intro"
+            }
+        },
+        {
+            "id": "boss_defeat_cutscene",
+            "condition": {
+                "type": "defeatEnemies",
+                "enemyIds": [
+                    "boss"
+                ]
+            },
+            "action": {
+                "type": "playCutscene",
+                "targetId": "boss_defeat"
+            }
+        },
+        {
+            "id": "boss_defeated",
+            "condition": {
+                "type": "defeatEnemies",
+                "enemyIds": [
+                    "boss"
+                ]
+            },
+            "action": {
+                "type": "victory"
+            }
         }
     ],
     "railPaths": {
@@ -4699,14 +5165,14 @@
                 -14.0
             ],
             [
-                18.0,
+                68.0,
                 5.2,
                 -14.0
             ],
             [
-                18.0,
+                68.0,
                 5.4,
-                4.6
+                10.6
             ]
         ]
     },

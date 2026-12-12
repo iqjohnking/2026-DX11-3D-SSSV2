@@ -42,6 +42,8 @@ public:
     bool CanSummonEnemies(const std::vector<std::string>& ids) const;
     /// 隠れている敵を現す。現れた後の動き（落下・浮上）は敵自身が行う。すでに出ている敵と倒された敵は飛ばす。
     void SummonEnemies(const std::vector<std::string>& ids);
+    /// 勝利の規則が成立したら true。勝敗は場面が決める。
+    bool IsVictoryRequested() const { return m_IsVictoryRequested; }
 
 private:
     std::shared_ptr<StageDoor> FindDoor(const std::string& id) const;
@@ -56,4 +58,5 @@ private:
     const SceneDefinitionApplier* m_Objects = nullptr;
     std::vector<RuleState> m_Rules;
     std::deque<std::string> m_PendingCutscenes;
+    bool m_IsVictoryRequested = false;
 };

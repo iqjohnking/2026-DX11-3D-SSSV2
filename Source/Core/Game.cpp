@@ -43,6 +43,7 @@
 #include "Core/JustEvadeFeedback.h"
 #include "Core/JustEvadeFeedbackSettingsLoader.h"
 #include "Core/SwordKillFeedback.h"
+#include "Cutscene/CutsceneSystem.h"
 #include "Core/SwordKillFeedbackSettingsLoader.h"
 #include "Graphics/Text/TextRenderer.h"
 #include "UI/Preferences/PlayerPreferences.h"
@@ -1076,7 +1077,7 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
     m_PostProcess.GetRipplePass().SetParameters(IsPaused() ? RippleParameters{} :
         JustEvadeFeedback::GetRipple(camera, static_cast<float>(m_Renderer->GetWidth()), static_cast<float>(m_Renderer->GetHeight())));
     m_PostProcess.GetRadialBlurPass().SetStrength(IsPaused() ? 0.0f :
-        std::max(SwordKillFeedback::GetBlurStrength(), JustEvadeFeedback::GetBlurStrength()));
+        std::max({SwordKillFeedback::GetBlurStrength(), JustEvadeFeedback::GetBlurStrength(), CutsceneSystem::GetBlurStrength()}));
     return m_PostProcess.Execute(*m_Renderer);
 }
 

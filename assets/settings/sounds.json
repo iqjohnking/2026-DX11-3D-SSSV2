@@ -41,6 +41,26 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "BossRoar": {
+            "files": [
+                "assets/sound/se/freesound_community-robot-tiger-roar-96261.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "BossBgm": {
+            "files": [
+                "assets/sound/bgm/maou_loop_bgm_cyber15.wav"
+            ],
+            "category": "BGM",
+            "loop": true,
+            "volume": 0.08,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "AttackA": {
             "files": [
                 "assets/sound/se/sword_01.wav"

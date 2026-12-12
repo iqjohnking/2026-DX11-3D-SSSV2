@@ -145,7 +145,12 @@ bool CameraManager::BeginCutscene()
 // 現在の制御に従ってカメラの視点を更新する。
 void CameraManager::Update(float deltaTime)
 {
-    if (m_SavedCutsceneCamera) return;
+    if (m_SavedCutsceneCamera)
+    {
+        // 視点は演出に任せ、演出が始めた揺れだけを進める。
+        AdvanceDirectionalShake(deltaTime);
+        return;
+    }
 
     if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
     {
@@ -167,14 +172,7 @@ void CameraManager::Update(float deltaTime)
     {
         m_DollyZoomElapsedSeconds = std::min(m_DollyZoomElapsedSeconds + deltaTime, m_DollyZoomSeconds);
     }
-    if (m_DirectionalShakeSeconds > 0.0f)
-    {
-        m_DirectionalShakeElapsedSeconds += deltaTime;
-        if (m_DirectionalShakeElapsedSeconds >= m_DirectionalShakeSeconds)
-        {
-            m_DirectionalShakeSeconds = 0.0f;
-        }
-    }
+    AdvanceDirectionalShake(deltaTime);
     if (m_ActiveHitShake != HitStrength::None)
     {
         m_HitShakeElapsedSeconds += deltaTime;
@@ -485,9 +483,20 @@ void CameraManager::StartDollyZoom(float seconds, float fieldOfViewScale)
     m_DollyZoomFieldOfViewScale = fieldOfViewScale;
 }
 
+void CameraManager::AdvanceDirectionalShake(float deltaTime)
+{
+    if (m_DirectionalShakeSeconds <= 0.0f || !std::isfinite(deltaTime) || deltaTime < 0.0f) return;
+
+    m_DirectionalShakeElapsedSeconds += deltaTime;
+    if (m_DirectionalShakeElapsedSeconds >= m_DirectionalShakeSeconds)
+    {
+        m_DirectionalShakeSeconds = 0.0f;
+    }
+}
+
 void CameraManager::StartDirectionalShake(const Vector3& worldDirection, float amplitudeDegrees, float seconds, float cycles)
 {
-    if (!IsGameplayCameraActive() || IsPhotoModeActive()) return;
+    if ((!IsGameplayCameraActive() && !m_SavedCutsceneCamera) || IsPhotoModeActive()) return;
     if (!std::isfinite(seconds) || seconds <= 0.0f || !std::isfinite(amplitudeDegrees) || amplitudeDegrees <= 0.0f ||
         !std::isfinite(cycles) || worldDirection.LengthSquared() <= 1.0e-8f) return;
 

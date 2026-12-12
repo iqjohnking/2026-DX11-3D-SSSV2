@@ -9,11 +9,14 @@
 /// 時刻 Start から BlendSeconds かけて移る構図。0 秒は切り替え。
 struct CutsceneShot
 {
-    enum class Kind { View, Player, Gameplay };
+    enum class Kind { View, Player, Gameplay, Enemy };
     float Start = 0.0f;
     float BlendSeconds = 0.0f;
-    /// View は世界座標、Player は開始時のプレイヤーから見た座標。Gameplay は演出前の視点へ戻すので使わない。
+    /// View は世界座標、Player は開始時のプレイヤー、Enemy は開始時の EnemyId の敵から見た座標。
+    /// Gameplay は演出前の視点へ戻すので使わない。
     Kind Type = Kind::View;
+    /// Enemy の基準にする敵の id。
+    std::string EnemyId;
     DirectX::SimpleMath::Vector3 Position{};
     DirectX::SimpleMath::Vector3 Target{};
     /// 縦の視野角（度）。無ければ演出前の視野角のまま。
@@ -39,16 +42,20 @@ struct CutsceneFade
 /// 時刻 Start に一度だけ起こす出来事。
 struct CutsceneEvent
 {
-    enum class Kind { OpenDoor, PlayerVictory, PlaySound, BgmDucking, SummonEnemies, ShowBanner };
+    enum class Kind { OpenDoor, PlayerVictory, PlaySound, BgmDucking, SummonEnemies, ShowBanner, CameraShake, EnemyAnimation, ChangeBgm, RadialBlur };
     float Start = 0.0f;
     Kind Type = Kind::OpenDoor;
-    /// OpenDoor は扉の id、PlayerVictory はアニメーション名、PlaySound は音の名前、ShowBanner は game_ui.json の字卡名。
+    /// OpenDoor は扉の id、PlayerVictory と EnemyAnimation はアニメーション名、PlaySound は音の名前、
+    /// ShowBanner は game_ui.json の字卡名、ChangeBgm は演出後も流し続ける BGM の名前。
     std::string Name;
-    /// PlayerVictory の切り替え秒数、BgmDucking の倍率（0〜1）。
+    /// PlayerVictory の切り替え秒数、BgmDucking の倍率（0〜1）、CameraShake の振れ幅（度）、RadialBlur の最大の強さ。
     float Value = 0.0f;
     /// PlayerVictory の再生速度。
     float Speed = 1.0f;
-    /// SummonEnemies で現れる敵の id。
+    /// CameraShake と RadialBlur の秒数、CameraShake の往復回数。
+    float Seconds = 0.0f;
+    float Cycles = 0.0f;
+    /// SummonEnemies で現れる敵、EnemyAnimation で動く敵の id。
     std::vector<std::string> Targets;
 
     bool operator==(const CutsceneEvent&) const = default;

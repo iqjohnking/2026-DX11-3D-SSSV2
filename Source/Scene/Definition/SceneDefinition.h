@@ -91,7 +91,7 @@ struct StageAreaDefinition
 struct StageMechanismDefinition
 {
     enum class Condition { DefeatCount, DefeatEnemies, ReachCheckpoint };
-    enum class Action { OpenDoor, PlayCutscene, SummonEnemies };
+    enum class Action { OpenDoor, PlayCutscene, SummonEnemies, Victory };
 
     std::string Id;
     Condition ConditionType = Condition::DefeatCount;

@@ -50,6 +50,8 @@ public:
     std::string_view GetBannerName() const { return m_IsPlaying ? std::string_view(m_BannerName) : std::string_view(); }
     /// 字卡を出してからの秒数。
     float GetBannerElapsed() const { return m_Time - m_BannerStart; }
+    /// 演出が出している放射ぼかしの強さ。0 なら描かない。演出は同時に一つしか流れない。
+    static float GetBlurStrength() { return s_BlurStrength; }
 
 private:
     struct View
@@ -79,12 +81,19 @@ private:
     // 「通常の追従へ戻る」構図ごとの到達点。その構図が始まった時に、直前の構図の注視点と主役が一緒に映る位置に決める。
     std::vector<std::optional<View>> m_ReturnViews;
     DirectX::SimpleMath::Matrix m_PlayerWorld;
+    // 構図ごとの、開始時の基準の敵のワールド行列。Enemy 以外は使わない。
+    std::vector<DirectX::SimpleMath::Matrix> m_ShotWorlds;
     bool m_WasCombatEnabled = true;
     bool m_IsBgmDucked = false;
     bool m_IsMusicClock = false;
     float m_OverlayAlpha = 0.0f;
     std::string m_BannerName;
     float m_BannerStart = 0.0f;
+    // 最後に始めた放射ぼかし。秒数 0 なら出していない。
+    float m_BlurStart = 0.0f;
+    float m_BlurSeconds = 0.0f;
+    float m_BlurPeak = 0.0f;
+    static inline float s_BlurStrength = 0.0f;
     AudioSource m_Music;
     // AudioSource は移動できないので、追加しても位置の変わらない deque に置く。
     std::deque<AudioSource> m_Sounds;

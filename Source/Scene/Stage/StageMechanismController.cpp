@@ -19,6 +19,7 @@ void StageMechanismController::Initialize(const SceneDefinition& definition, con
     m_Objects = &objects;
     m_Rules.clear();
     m_PendingCutscenes.clear();
+    m_IsVictoryRequested = false;
     Rebuild(definition);
 }
 
@@ -53,6 +54,9 @@ void StageMechanismController::UpdateRules(const StageProgress& progress)
             break;
         case StageMechanismDefinition::Action::SummonEnemies:
             SummonEnemies(definition.SummonIds);
+            break;
+        case StageMechanismDefinition::Action::Victory:
+            m_IsVictoryRequested = true;
             break;
         }
         rule.HasTriggered = true;

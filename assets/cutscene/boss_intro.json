@@ -1,0 +1,130 @@
+{
+    "formatVersion": 1,
+    "skippable": true,
+    "durationSeconds": 5.2,
+    "whenFinished": "restore",
+    "shots": [
+        {
+            "start": 0.0,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                17.5,
+                12.6,
+                42.5
+            ],
+            "target": [
+                10.25,
+                17.0,
+                57.0
+            ],
+            "fovDegrees": 55.0
+        },
+        {
+            "start": 2.2,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                12.7,
+                12.2,
+                50.8
+            ],
+            "target": [
+                10.25,
+                14.3,
+                57.0
+            ],
+            "fovDegrees": 40.0
+        },
+        {
+            "start": 2.25,
+            "blendSeconds": 2.0,
+            "type": "view",
+            "position": [
+                12.0,
+                12.4,
+                52.1
+            ],
+            "target": [
+                10.25,
+                14.6,
+                57.0
+            ],
+            "fovDegrees": 36.0
+        },
+        {
+            "start": 4.4,
+            "blendSeconds": 0.8,
+            "type": "gameplay",
+            "behindPlayer": true
+        }
+    ],
+    "fades": [],
+    "events": [
+        {
+            "start": 0.0,
+            "type": "bgmDucking",
+            "multiplier": 0.2
+        },
+        {
+            "start": 0.6,
+            "type": "summonEnemies",
+            "enemyIds": [
+                "boss"
+            ]
+        },
+        {
+            "start": 1.85,
+            "type": "playSound",
+            "sound": "AirHeavyLand"
+        },
+        {
+            "start": 1.85,
+            "type": "cameraShake",
+            "amplitudeDegrees": 2.5,
+            "seconds": 0.7,
+            "cycles": 6.0
+        },
+        {
+            "start": 2.3,
+            "type": "enemyAnimation",
+            "enemyIds": [
+                "boss"
+            ],
+            "animation": "ElectricDischarge"
+        },
+        {
+            "start": 2.3,
+            "type": "cameraShake",
+            "amplitudeDegrees": 1.2,
+            "seconds": 1.0,
+            "cycles": 10.0
+        },
+        {
+            "start": 2.3,
+            "type": "radialBlur",
+            "strength": 0.12,
+            "seconds": 1.0
+        },
+        {
+            "start": 2.3,
+            "type": "playSound",
+            "sound": "BossRoar"
+        },
+        {
+            "start": 2.4,
+            "type": "changeBgm",
+            "bgm": "BossBgm"
+        },
+        {
+            "start": 2.4,
+            "type": "bgmDucking",
+            "multiplier": 1.0
+        },
+        {
+            "start": 2.6,
+            "type": "showBanner",
+            "banner": "boss"
+        }
+    ]
+}

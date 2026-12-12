@@ -216,20 +216,20 @@ bool StageController::CheckOutcome()
         m_Outcome = Outcome::GameOver;
         return true;
     }
+    // ゴールに触れるか、勝利の規則（ボス撃破など）が成立したら勝つ。
+    bool isWon = m_Mechanisms.IsVictoryRequested();
     for (const SceneObjectDefinition& definition : GetDefinition().Objects)
     {
+        if (isWon) break;
         if (definition.Type != SceneObjectType::Goal) continue;
 
         const std::shared_ptr<GoalObject> goal = std::dynamic_pointer_cast<GoalObject>(m_DefinitionApplier->FindObject(definition.Id));
-        if (goal && goal->IsPlayerTouching())
-        {
-            if (!player || !player->IsAlive() || !m_Cutscenes.Play(m_Victory)) return false;
-
-            m_Outcome = Outcome::Victory;
-            return true;
-        }
+        isWon = goal && goal->IsPlayerTouching();
     }
-    return false;
+    if (!isWon || !player || !player->IsAlive() || !m_Cutscenes.Play(m_Victory)) return false;
+
+    m_Outcome = Outcome::Victory;
+    return true;
 }
 
 void StageController::UpdateOutcome(float realDeltaTime)

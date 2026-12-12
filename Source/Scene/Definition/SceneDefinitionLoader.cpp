@@ -620,6 +620,13 @@ namespace
                 result.Mechanisms.push_back(std::move(rule));
                 continue;
             }
+            if (type == "victory")
+            {
+                JsonData::CheckKeys(action, {"type"}, true, actionContext);
+                rule.ActionType = StageMechanismDefinition::Action::Victory;
+                result.Mechanisms.push_back(std::move(rule));
+                continue;
+            }
             JsonData::CheckKeys(action, {"type", "targetId"}, true, actionContext);
             JsonData::Read(action, "targetId", rule.TargetId, actionContext);
             if (type == "openDoor")
@@ -634,6 +641,14 @@ namespace
                     CutsceneDefinition cutscene;
                     std::string error;
                     Require(CutsceneLoader::Load(rule.TargetId, cutscene, error), actionContext + ".targetId: " + error);
+                    for (const CutsceneShot& shot : cutscene.Shots)
+                    {
+                        if (shot.Type != CutsceneShot::Kind::Enemy) continue;
+
+                        const SceneObjectDefinition* object = result.FindObject(shot.EnemyId);
+                        Require(object && object->IsActive && IsEnemyType(object->Type),
+                            actionContext + ".targetId (" + rule.TargetId + ") enemy shot must name an active enemy: " + shot.EnemyId);
+                    }
                     for (const CutsceneEvent& event : cutscene.Events)
                     {
                         if (event.Type == CutsceneEvent::Kind::OpenDoor)
@@ -644,6 +659,15 @@ namespace
                         {
                             std::vector<std::string> summonIds;
                             ReadSummonIds(result, event.Targets, summonIds, actionContext + ".targetId (" + rule.TargetId + ") summonEnemies");
+                        }
+                        else if (event.Type == CutsceneEvent::Kind::EnemyAnimation)
+                        {
+                            for (const std::string& id : event.Targets)
+                            {
+                                const SceneObjectDefinition* object = result.FindObject(id);
+                                Require(object && object->IsActive && IsEnemyType(object->Type),
+                                    actionContext + ".targetId (" + rule.TargetId + ") enemyAnimation must name active enemies: " + id);
+                            }
                         }
                     }
                 }

@@ -52,7 +52,7 @@ public:
     /// 注視点を保ったまま、seconds（実時間）かけて視野角を fieldOfViewScale 倍へ狭め、同じ大きさに映るよう引く。
     /// 終わった後もその構図を保ち、Reset で戻す。描画用の写しだけに掛ける。
     void StartDollyZoom(float seconds, float fieldOfViewScale);
-    /// worldDirection を画面へ写した向きに沿って、seconds（実時間）かけて往復しながら弱まる揺れ。被弾の揺れは止める。
+    /// worldDirection を画面へ写した向きに沿って、seconds（実時間）かけて往復しながら弱まる揺れ。被弾の揺れは止める。演出中も使える。
     void StartDirectionalShake(const DirectX::SimpleMath::Vector3& worldDirection, float amplitudeDegrees, float seconds, float cycles);
     /// 動作の運鏡を始める。計時はゲーム時間で、Game が UpdateShots で進める。
     void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false) { m_Shots.StartShot(shot, isHeldThroughRun); }
@@ -86,6 +86,7 @@ private:
     // 現在の設定を引き継ぎ、ゲーム用コントローラーを作る。
     bool SelectCameraController();
     const CameraShakeSettings::Profile& GetHitShakeProfile(HitStrength strength) const;
+    void AdvanceDirectionalShake(float deltaTime);
 
     Camera m_Camera;
     GameplayCameraSettings m_GameplayCameraSettings{};

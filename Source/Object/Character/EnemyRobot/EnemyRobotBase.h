@@ -64,6 +64,10 @@ public:
     EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() { return m_AnimationDefinitions; }
     const EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() const { return m_AnimationDefinitions; }
     const EnemyRobotActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
+    /// 演出で使える動作か。素材を持ち、繰り返さない動作だけ。
+    bool CanPlayPresentationAnimation(EnemyRobotAnimationState state) const;
+    /// 演出用に動作だけを再生する。行動は待機のまま変えず、再生し終えると待機の動作へ戻る。待機中でなければ false。
+    bool PlayPresentationAnimation(EnemyRobotAnimationState state);
     /// 足元から体の高さの半分だけ上の位置。
     DirectX::SimpleMath::Vector3 GetBodyCenter() const;
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);
@@ -123,6 +127,8 @@ private:
     std::shared_ptr<const Shader> m_Shader;
     EnemyRobotAnimationDefinitionSet m_AnimationDefinitions;
     EnemyRobotAnimationController m_Animation;
+    // 演出で始めた再生。終わったら待機の動作へ戻す目印。
+    AnimationPlaybackId m_PresentationPlaybackId = 0;
     EnemyRobotActionSettingsSet m_ActionSettings;
     SkinningPalette m_SkinningPalette;
     ModelAppearance m_Appearance;

@@ -177,6 +177,22 @@ void EnemyRobotBase::SetActive(bool isActive)
     }
 }
 
+bool EnemyRobotBase::CanPlayPresentationAnimation(EnemyRobotAnimationState state) const
+{
+    // 繰り返す動作は終わらず、待機へ戻れない。
+    const EnemyRobotAnimationDefinition* definition = m_AnimationDefinitions.Find(state);
+    return definition && !definition->IsLooping && m_Animation.HasClip(state);
+}
+
+bool EnemyRobotBase::PlayPresentationAnimation(EnemyRobotAnimationState state)
+{
+    if (!IsAlive() || GetActionState() != ActionState::Idle || !CanPlayPresentationAnimation(state)) return false;
+
+    m_Animation.TransitionTo(state, true);
+    m_PresentationPlaybackId = m_Animation.GetPlaybackId();
+    return true;
+}
+
 void EnemyRobotBase::SetCombatEnabled(bool isEnabled)
 {
     m_IsCombatEnabled = isEnabled;
@@ -266,6 +282,12 @@ void EnemyRobotBase::Update(float deltaTime)
     for (const AnimationPlaybackEvent& event : events)
     {
         GetActionController().OnAnimationEvent(event);
+        // 行動が別の動作へ切り替えていなければ、演出の動作から待機の動作へ戻す。
+        if (event.Kind == AnimationPlaybackEventKind::Finished && event.PlaybackId == m_PresentationPlaybackId &&
+            event.PlaybackId == m_Animation.GetPlaybackId() && GetActionState() == ActionState::Idle)
+        {
+            m_Animation.TransitionTo(EnemyRobotAnimationState::Idle);
+        }
     }
     if (IsDestroyRequested()) return;
 

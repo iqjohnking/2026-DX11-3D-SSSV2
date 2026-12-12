@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Audio/SoundDefinitionsLoader.h"
+#include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
 #include "UI/HUD/GameUISettingsLoader.h"
 
 #include "File/AssetPath.h"
@@ -135,6 +136,31 @@ namespace
                     JsonData::Fail(context + ".banner", std::string("must name a banner in ") + GameUISettingsLoader::kPath + ".banners.");
                 }
                 break;
+            case CutsceneEvent::Kind::CameraShake:
+                if (!(event.Value > 0.0f && event.Value <= 30.0f)) JsonData::Fail(context + ".amplitudeDegrees", "must be above 0 and at most 30.");
+                if (!(event.Seconds > 0.0f && std::isfinite(event.Seconds))) JsonData::Fail(context + ".seconds", "must be positive.");
+                if (!(event.Cycles >= 0.0f && std::isfinite(event.Cycles))) JsonData::Fail(context + ".cycles", "must not be negative.");
+                break;
+            case CutsceneEvent::Kind::EnemyAnimation:
+                if (event.Targets.empty()) JsonData::Fail(context + ".enemyIds", "must not be empty.");
+                if (!FindEnemyRobotAnimationState(event.Name))
+                {
+                    JsonData::Fail(context + ".animation", "must name an animation in enemy_robot_animations.json.");
+                }
+                break;
+            case CutsceneEvent::Kind::RadialBlur:
+                if (!(event.Value > 0.0f && event.Value <= 1.0f)) JsonData::Fail(context + ".strength", "must be above 0 and at most 1.");
+                if (!(event.Seconds > 0.0f && std::isfinite(event.Seconds))) JsonData::Fail(context + ".seconds", "must be positive.");
+                break;
+            case CutsceneEvent::Kind::ChangeBgm:
+            {
+                const SoundDefinition* music = findSound(event.Name);
+                if (!music || music->Settings.Category != SoundCategory::BGM)
+                {
+                    JsonData::Fail(context + ".bgm", "must name a BGM in sounds.json.");
+                }
+                break;
+            }
             }
         }
     }
@@ -178,7 +204,8 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
             const nlohmann::json& value = shots[index];
             CutsceneShot shot;
             JsonData::ReadEnum(value, "type", shot.Type,
-                {{"view", CutsceneShot::Kind::View}, {"player", CutsceneShot::Kind::Player}, {"gameplay", CutsceneShot::Kind::Gameplay}}, context);
+                {{"view", CutsceneShot::Kind::View}, {"player", CutsceneShot::Kind::Player}, {"gameplay", CutsceneShot::Kind::Gameplay},
+                 {"enemy", CutsceneShot::Kind::Enemy}}, context);
             if (shot.Type == CutsceneShot::Kind::Gameplay)
             {
                 JsonData::CheckKeys(value, {"start", "blendSeconds", "type", "behindPlayer"}, false, context);
@@ -190,10 +217,18 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
             }
             else
             {
-                JsonData::CheckKeys(value, {"start", "blendSeconds", "type", "position", "target", "fovDegrees", "rollDegrees"}, false, context);
+                const bool isEnemy = shot.Type == CutsceneShot::Kind::Enemy;
+                std::vector<const char*> keys{"start", "blendSeconds", "type", "position", "target", "fovDegrees", "rollDegrees"};
+                if (isEnemy) keys.push_back("enemyId");
+                JsonData::CheckKeys(value, keys, false, context);
                 for (const char* key : {"start", "blendSeconds", "position", "target"})
                 {
                     if (!value.contains(key)) JsonData::Fail(context + "." + key, "is required.");
+                }
+                if (isEnemy)
+                {
+                    JsonData::Read(value, "enemyId", shot.EnemyId, context);
+                    if (shot.EnemyId.empty()) JsonData::Fail(context + ".enemyId", "must not be empty.");
                 }
                 if (value.contains("fovDegrees")) JsonData::Read(value, "fovDegrees", shot.FovDegrees.emplace(), context);
                 JsonData::Read(value, "rollDegrees", shot.RollDegrees, context);
@@ -243,10 +278,19 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
                 event.Type = CutsceneEvent::Kind::PlaySound;
                 JsonData::Read(value, "sound", event.Name, context);
             }
-            else if (type == "summonEnemies")
+            else if (type == "summonEnemies" || type == "enemyAnimation")
             {
-                JsonData::CheckKeys(value, {"start", "type", "enemyIds"}, true, context);
-                event.Type = CutsceneEvent::Kind::SummonEnemies;
+                if (type == "summonEnemies")
+                {
+                    JsonData::CheckKeys(value, {"start", "type", "enemyIds"}, true, context);
+                    event.Type = CutsceneEvent::Kind::SummonEnemies;
+                }
+                else
+                {
+                    JsonData::CheckKeys(value, {"start", "type", "enemyIds", "animation"}, true, context);
+                    event.Type = CutsceneEvent::Kind::EnemyAnimation;
+                    JsonData::Read(value, "animation", event.Name, context);
+                }
                 const nlohmann::json& enemies = value.at("enemyIds");
                 if (!enemies.is_array()) JsonData::Fail(context + ".enemyIds", "must be an array of enemy ids.");
                 for (const nlohmann::json& enemy : enemies)
@@ -254,6 +298,27 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
                     if (!enemy.is_string()) JsonData::Fail(context + ".enemyIds", "must be an array of enemy ids.");
                     event.Targets.push_back(enemy.get<std::string>());
                 }
+            }
+            else if (type == "cameraShake")
+            {
+                JsonData::CheckKeys(value, {"start", "type", "amplitudeDegrees", "seconds", "cycles"}, true, context);
+                event.Type = CutsceneEvent::Kind::CameraShake;
+                JsonData::Read(value, "amplitudeDegrees", event.Value, context);
+                JsonData::Read(value, "seconds", event.Seconds, context);
+                JsonData::Read(value, "cycles", event.Cycles, context);
+            }
+            else if (type == "radialBlur")
+            {
+                JsonData::CheckKeys(value, {"start", "type", "strength", "seconds"}, true, context);
+                event.Type = CutsceneEvent::Kind::RadialBlur;
+                JsonData::Read(value, "strength", event.Value, context);
+                JsonData::Read(value, "seconds", event.Seconds, context);
+            }
+            else if (type == "changeBgm")
+            {
+                JsonData::CheckKeys(value, {"start", "type", "bgm"}, true, context);
+                event.Type = CutsceneEvent::Kind::ChangeBgm;
+                JsonData::Read(value, "bgm", event.Name, context);
             }
             else if (type == "bgmDucking")
             {
@@ -301,11 +366,12 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
         nlohmann::ordered_json shots = nlohmann::ordered_json::array();
         for (const CutsceneShot& shot : sorted.Shots)
         {
-            constexpr const char* types[] = {"view", "player", "gameplay"};
+            constexpr const char* types[] = {"view", "player", "gameplay", "enemy"};
             nlohmann::ordered_json value = {{"start", JsonData::Number(shot.Start)}, {"blendSeconds", JsonData::Number(shot.BlendSeconds)},
                 {"type", types[static_cast<int>(shot.Type)]}};
             if (shot.Type != CutsceneShot::Kind::Gameplay)
             {
+                if (shot.Type == CutsceneShot::Kind::Enemy) value["enemyId"] = shot.EnemyId;
                 value["position"] = JsonData::Numbers(shot.Position);
                 value["target"] = JsonData::Numbers(shot.Target);
                 if (shot.FovDegrees) value["fovDegrees"] = JsonData::Number(*shot.FovDegrees);
@@ -353,6 +419,26 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
             case CutsceneEvent::Kind::ShowBanner:
                 value["type"] = "showBanner";
                 value["banner"] = event.Name;
+                break;
+            case CutsceneEvent::Kind::CameraShake:
+                value["type"] = "cameraShake";
+                value["amplitudeDegrees"] = JsonData::Number(event.Value);
+                value["seconds"] = JsonData::Number(event.Seconds);
+                value["cycles"] = JsonData::Number(event.Cycles);
+                break;
+            case CutsceneEvent::Kind::EnemyAnimation:
+                value["type"] = "enemyAnimation";
+                value["enemyIds"] = event.Targets;
+                value["animation"] = event.Name;
+                break;
+            case CutsceneEvent::Kind::RadialBlur:
+                value["type"] = "radialBlur";
+                value["strength"] = JsonData::Number(event.Value);
+                value["seconds"] = JsonData::Number(event.Seconds);
+                break;
+            case CutsceneEvent::Kind::ChangeBgm:
+                value["type"] = "changeBgm";
+                value["bgm"] = event.Name;
                 break;
             }
             events.push_back(std::move(value));

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 
 #include <Windows.h>
 
@@ -66,6 +67,27 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
             OutputDebugStringA(("Cutscene enemy not found: " + definition.Id + "\n").c_str());
             return false;
         }
+        if (event.Type == CutsceneEvent::Kind::EnemyAnimation)
+        {
+            const std::optional<EnemyRobotAnimationState> animation = FindEnemyRobotAnimationState(event.Name);
+            for (const std::string& id : event.Targets)
+            {
+                const std::shared_ptr<EnemyRobotBase> enemy = m_Game->GetEnemies().Find(id);
+                if (animation && enemy && enemy->CanPlayPresentationAnimation(*animation)) continue;
+
+                OutputDebugStringA(("Cutscene enemy animation unavailable: " + definition.Id + " -> " + id + " " + event.Name + "\n").c_str());
+                return false;
+            }
+        }
+    }
+
+    for (const CutsceneShot& shot : definition.Shots)
+    {
+        if (shot.Type == CutsceneShot::Kind::Enemy && !m_Game->GetEnemies().Find(shot.EnemyId))
+        {
+            OutputDebugStringA(("Cutscene shot enemy not found: " + definition.Id + " -> " + shot.EnemyId + "\n").c_str());
+            return false;
+        }
     }
 
     // 前の演出が残した結果（勝利のカメラなど）を片付けてから始める。
@@ -78,10 +100,18 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
     // 編集中の下書きは並んでいないことがある。
     SortByStart(*m_Definition);
     m_ReturnViews.assign(m_Definition->Shots.size(), std::nullopt);
+    // 倒れて消える敵もいるので、基準は始めた時に写しておく。
+    m_ShotWorlds.clear();
+    for (const CutsceneShot& shot : m_Definition->Shots)
+    {
+        const std::shared_ptr<EnemyRobotBase> enemy = (shot.Type == CutsceneShot::Kind::Enemy) ? m_Game->GetEnemies().Find(shot.EnemyId) : nullptr;
+        m_ShotWorlds.push_back(enemy ? enemy->GetWorldMatrix() : DirectX::SimpleMath::Matrix::Identity);
+    }
     m_IsPlaying = true;
     m_Time = 0.0f;
     m_NextEvent = 0;
     m_BannerName.clear();
+    m_BlurSeconds = 0.0f;
     m_Game->GetBullets().Clear();
     m_WasCombatEnabled = m_Game->GetEnemies().IsCombatEnabled();
     m_Game->GetEnemies().SetCombatEnabled(false);
@@ -155,10 +185,14 @@ bool CutsceneSystem::Skip()
             if (player) player->FinishVictory();
             break;
         case CutsceneEvent::Kind::BgmDucking:
+        case CutsceneEvent::Kind::ChangeBgm:
             if (isPending) FireEvent(event);
             break;
         case CutsceneEvent::Kind::PlaySound:
         case CutsceneEvent::Kind::ShowBanner:
+        case CutsceneEvent::Kind::CameraShake:
+        case CutsceneEvent::Kind::EnemyAnimation:
+        case CutsceneEvent::Kind::RadialBlur:
             break;
         case CutsceneEvent::Kind::SummonEnemies:
             // まだ現れていない敵だけが現れる。
@@ -198,10 +232,11 @@ CutsceneSystem::View CutsceneSystem::EvaluateCamera(std::size_t count, float tim
         to.Position = shot.Position;
         to.Target = shot.Target;
     }
-    else if (shot.Type == CutsceneShot::Kind::Player)
+    else if (shot.Type == CutsceneShot::Kind::Player || shot.Type == CutsceneShot::Kind::Enemy)
     {
-        to.Position = Vector3::Transform(shot.Position, m_PlayerWorld);
-        to.Target = Vector3::Transform(shot.Target, m_PlayerWorld);
+        const DirectX::SimpleMath::Matrix& world = (shot.Type == CutsceneShot::Kind::Player) ? m_PlayerWorld : m_ShotWorlds[count - 1];
+        to.Position = Vector3::Transform(shot.Position, world);
+        to.Target = Vector3::Transform(shot.Target, world);
     }
     if (shot.Type != CutsceneShot::Kind::Gameplay)
     {
@@ -241,6 +276,9 @@ void CutsceneSystem::Apply(float time)
     const std::size_t shotCount = static_cast<std::size_t>(std::count_if(shots.begin(), shots.end(), started));
     const std::vector<CutsceneFade>& fades = m_Definition->Fades;
     m_OverlayAlpha = EvaluateOverlay(static_cast<std::size_t>(std::count_if(fades.begin(), fades.end(), started)), time);
+    // 出した瞬間が最も強く、急に引いていく。
+    const float blurRemaining = 1.0f - Progress(time, m_BlurStart, m_BlurSeconds);
+    s_BlurStrength = (m_BlurSeconds > 0.0f) ? m_BlurPeak * blurRemaining * blurRemaining : 0.0f;
 
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!cameras) return;
@@ -307,6 +345,37 @@ bool CutsceneSystem::FireEvent(const CutsceneEvent& event)
         m_BannerName = event.Name;
         m_BannerStart = event.Start;
         return true;
+    case CutsceneEvent::Kind::CameraShake:
+        // 着地などの縦の衝撃に使うので、上下に揺らす。
+        if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+        {
+            cameras->StartDirectionalShake(Vector3::Up, event.Value, event.Seconds, event.Cycles);
+            return true;
+        }
+        return false;
+    case CutsceneEvent::Kind::EnemyAnimation:
+    {
+        const std::optional<EnemyRobotAnimationState> animation = FindEnemyRobotAnimationState(event.Name);
+        bool isPlayed = animation.has_value();
+        for (const std::string& id : event.Targets)
+        {
+            // 一体が動けなくても、残りは動かす。
+            const std::shared_ptr<EnemyRobotBase> enemy = m_Game->GetEnemies().Find(id);
+            if (!animation || !enemy || !enemy->PlayPresentationAnimation(*animation)) isPlayed = false;
+        }
+        return isPlayed;
+    }
+    case CutsceneEvent::Kind::RadialBlur:
+        m_BlurStart = event.Start;
+        m_BlurSeconds = event.Seconds;
+        m_BlurPeak = event.Value;
+        return true;
+    case CutsceneEvent::Kind::ChangeBgm:
+    {
+        // 演出の曲や音量の調整とは別に、場面の BGM を差し替える。演出が終わっても戻さない。
+        std::string error;
+        return m_Game->PlayBackgroundMusic(event.Name, error);
+    }
     }
     return false;
 }
@@ -314,6 +383,9 @@ bool CutsceneSystem::FireEvent(const CutsceneEvent& event)
 void CutsceneSystem::Finish()
 {
     m_IsPlaying = false;
+    // 結果を残す演出でも、ぼかしは残さない。
+    m_BlurSeconds = 0.0f;
+    s_BlurStrength = 0.0f;
     if (m_Definition->IsResultKept) return;
 
     Restore();
@@ -342,4 +414,6 @@ void CutsceneSystem::Restore()
     m_Music.Stop();
     m_IsMusicClock = false;
     m_OverlayAlpha = 0.0f;
+    m_BlurSeconds = 0.0f;
+    s_BlurStrength = 0.0f;
 }

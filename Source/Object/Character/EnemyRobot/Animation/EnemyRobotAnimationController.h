@@ -14,6 +14,8 @@ public:
     void Update(float deltaTime) { m_Animator.Update(deltaTime); }
     void TransitionTo(State state, bool isRestart = false);
     State GetState() const { return m_State; }
+    /// 状態の素材を読んであるか。放電は持たない型がある。
+    bool HasClip(State state) const { return FindClip(state) != nullptr; }
     AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }
     std::span<const AnimationPlaybackEvent> GetTriggeredEvents() const { return m_Animator.GetTriggeredEvents(); }
     float GetNormalizedTime() const { return m_Animator.GetNormalizedTime(); }

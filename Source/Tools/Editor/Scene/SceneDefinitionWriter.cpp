@@ -353,6 +353,7 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             case StageMechanismDefinition::Action::OpenDoor: action = {{"type", "openDoor"}, {"targetId", rule.TargetId}}; break;
             case StageMechanismDefinition::Action::PlayCutscene: action = {{"type", "playCutscene"}, {"targetId", rule.TargetId}}; break;
             case StageMechanismDefinition::Action::SummonEnemies: action = {{"type", "summonEnemies"}, {"enemyIds", rule.SummonIds}}; break;
+            case StageMechanismDefinition::Action::Victory: action = {{"type", "victory"}}; break;
             }
             mechanisms.push_back({{"id", rule.Id}, {"condition", std::move(condition)}, {"action", std::move(action)}});
         }

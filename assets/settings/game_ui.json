@@ -117,11 +117,11 @@
     "banners": {
         "ready": {
             "letters": [
-                "assets/texture/ui/banner/ready_R.png",
-                "assets/texture/ui/banner/ready_E.png",
-                "assets/texture/ui/banner/ready_A.png",
-                "assets/texture/ui/banner/ready_D.png",
-                "assets/texture/ui/banner/ready_Y.png"
+                "assets/texture/ui/banner/letter_R.png",
+                "assets/texture/ui/banner/letter_E.png",
+                "assets/texture/ui/banner/letter_A.png",
+                "assets/texture/ui/banner/letter_D.png",
+                "assets/texture/ui/banner/letter_Y.png"
             ],
             "letterHeight": 200.0,
             "letterSpacing": -12.0,
@@ -148,8 +148,8 @@
         "go": {
             "style": "burst",
             "letters": [
-                "assets/texture/ui/banner/go_G.png",
-                "assets/texture/ui/banner/go_O.png"
+                "assets/texture/ui/banner/letter_G.png",
+                "assets/texture/ui/banner/letter_O.png"
             ],
             "letterHeight": 220.0,
             "letterSpacing": -10.0,
@@ -163,6 +163,45 @@
             "echoSeconds": 0.45,
             "echoScale": 1.8,
             "echoAlpha": 0.6
+        },
+        "boss": {
+            "letters": [
+                "assets/texture/ui/banner/letter_R.png",
+                "assets/texture/ui/banner/letter_E.png",
+                "assets/texture/ui/banner/letter_D.png",
+                "assets/texture/ui/banner/letter_space.png",
+                "assets/texture/ui/banner/letter_M.png",
+                "assets/texture/ui/banner/letter_E.png",
+                "assets/texture/ui/banner/letter_C.png",
+                "assets/texture/ui/banner/letter_H.png",
+                "assets/texture/ui/banner/letter_A.png",
+                "assets/texture/ui/banner/letter_space.png",
+                "assets/texture/ui/banner/letter_B.png",
+                "assets/texture/ui/banner/letter_O.png",
+                "assets/texture/ui/banner/letter_S.png",
+                "assets/texture/ui/banner/letter_S.png"
+            ],
+            "letterHeight": 170.0,
+            "letterSpacing": -12.0,
+            "centerRatio": 0.72,
+            "enterSeconds": 0.35,
+            "letterDelay": 0.06,
+            "enterDistance": 900.0,
+            "enterSpread": 120.0,
+            "holdSeconds": 1.0,
+            "exitSeconds": 0.4,
+            "exitDistance": 1800.0,
+            "bandColor": [0.25, 0.05, 0.05, 0.6],
+            "bandHeightRatio": 0.3,
+            "bandFadeSeconds": 0.2,
+            "bandLingerSeconds": 0.5,
+            "noiseColor": [1.0, 0.85, 0.85, 0.85],
+            "noiseCount": 18,
+            "noiseSeconds": 0.8,
+            "noiseRate": 20.0,
+            "noiseThickness": 4.0,
+            "noiseMinLength": 60.0,
+            "noiseMaxLength": 260.0
         }
     }
 }

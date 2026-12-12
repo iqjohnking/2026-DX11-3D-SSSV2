@@ -1,5 +1,26 @@
 ﻿#pragma once
 
+#include <optional>
+#include <string_view>
+#include <utility>
+
 /// 行動の状態と、表示するアニメーションを別々に管理する。
 enum class EnemyRobotActionState { Idle, Walk, WalkBack, Run, Shoot, ElectricAttack, Damaged, Dead };
 enum class EnemyRobotAnimationState { Idle, Walk, WalkBack, Run, Shoot, ElectricDischarge, Damage, Death };
+
+/// 演出が名前で動作を指すときに使う。名前は enemy_robot_animations.json の animations の鍵と同じ。
+inline std::optional<EnemyRobotAnimationState> FindEnemyRobotAnimationState(std::string_view name)
+{
+    constexpr std::pair<std::string_view, EnemyRobotAnimationState> kNames[] =
+    {
+        {"Idle", EnemyRobotAnimationState::Idle}, {"Walk", EnemyRobotAnimationState::Walk},
+        {"WalkBack", EnemyRobotAnimationState::WalkBack}, {"Run", EnemyRobotAnimationState::Run},
+        {"Shoot", EnemyRobotAnimationState::Shoot}, {"ElectricDischarge", EnemyRobotAnimationState::ElectricDischarge},
+        {"Damage", EnemyRobotAnimationState::Damage}, {"Death", EnemyRobotAnimationState::Death},
+    };
+    for (const auto& [key, state] : kNames)
+    {
+        if (key == name) return state;
+    }
+    return std::nullopt;
+}
