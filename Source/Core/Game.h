@@ -182,6 +182,7 @@ private:
     std::shared_ptr<InputManager> m_InputManager;
     std::shared_ptr<InputActions> m_InputActions;
     std::shared_ptr<SceneManager> m_SceneManager;
+    bool m_IsSceneClockResetRequested = false;
     std::shared_ptr<ResourceManager> m_ResourceManager;
     std::shared_ptr<SoundManager> m_SoundManager;
     AudioSource m_BackgroundMusic;

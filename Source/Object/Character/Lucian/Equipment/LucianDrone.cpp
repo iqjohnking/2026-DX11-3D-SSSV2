@@ -160,6 +160,13 @@ void LucianDrone::SetSpawnPositionAboveHead(const Vector3& headPosition)
     m_Pose.SetWorldPosition(ClampToWall(headPosition, spawnPosition));
 }
 
+void LucianDrone::SnapToFollowPosition(const Vector3& characterPosition, float characterYaw)
+{
+    m_IsCatchUpActive = false;
+    const Vector3 targetPosition = UpdateFollowTarget(characterPosition, Vector3::Zero, characterYaw, 0.0f);
+    m_Pose.SetWorldPosition(targetPosition);
+}
+
 // ===== 毎フレーム =====
 
 void LucianDrone::Update(const Vector3& characterPosition, const Vector3& characterVelocity,

@@ -227,8 +227,6 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     }
     else if (kind == LucianActionEventKind::Footstep)
     {
-        if (m_Character.IsActionPresentationActive()) return;
-
         m_Character.QueueFootstep(GetLucianActionEventResourceName(name), event.FootstepDust);
     }
     else if (kind == LucianActionEventKind::Sound)

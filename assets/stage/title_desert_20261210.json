@@ -1,6 +1,6 @@
 {
     "formatVersion": 2,
-    "name": "Title",
+    "name": "Sandglass Station - Desert Watch",
     "playerId": "player",
     "objects": [
         {
@@ -9,9 +9,9 @@
             "active": true,
             "transform": {
                 "position": [
+                    19.0,
                     0.0,
-                    0.0,
-                    0.0
+                    -8.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -72,20 +72,31 @@
                 }
             },
             "cameraInteraction": {
-                "collisionEnabled": true,
+                "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
+                "nearFadeEnabled": false,
                 "farFadeEnabled": false
             }
         },
         {
             "id": "ground_x_negative_z_positive",
             "type": "StageGround",
+            "active": true,
             "transform": {
                 "position": [
-                    -160.0,
+                    -141.0,
                     0.0,
-                    160.0
+                    152.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
                 ]
             },
             "properties": {
@@ -94,6 +105,10 @@
                     14.0,
                     160.0
                 ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -131,21 +146,33 @@
                     }
                 }
             },
+            "collisionEnabled": false,
             "cameraInteraction": {
-                "collisionEnabled": true,
+                "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
+                "nearFadeEnabled": false,
                 "farFadeEnabled": false
             }
         },
         {
             "id": "ground_x_center_z_positive",
             "type": "StageGround",
+            "active": true,
             "transform": {
                 "position": [
+                    19.0,
+                    0.0,
+                    152.0
+                ],
+                "rotationDegrees": [
                     0.0,
                     0.0,
-                    160.0
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
                 ]
             },
             "properties": {
@@ -154,6 +181,10 @@
                     14.0,
                     160.0
                 ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -191,21 +222,33 @@
                     }
                 }
             },
+            "collisionEnabled": false,
             "cameraInteraction": {
-                "collisionEnabled": true,
+                "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
+                "nearFadeEnabled": false,
                 "farFadeEnabled": false
             }
         },
         {
             "id": "ground_x_positive_z_positive",
             "type": "StageGround",
+            "active": true,
             "transform": {
                 "position": [
-                    160.0,
+                    179.0,
                     0.0,
-                    160.0
+                    152.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
                 ]
             },
             "properties": {
@@ -214,6 +257,10 @@
                     14.0,
                     160.0
                 ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -251,21 +298,33 @@
                     }
                 }
             },
+            "collisionEnabled": false,
             "cameraInteraction": {
-                "collisionEnabled": true,
+                "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
+                "nearFadeEnabled": false,
                 "farFadeEnabled": false
             }
         },
         {
             "id": "ground_x_negative_z_center",
             "type": "StageGround",
+            "active": true,
             "transform": {
                 "position": [
-                    -160.0,
+                    -141.0,
+                    0.0,
+                    -8.0
+                ],
+                "rotationDegrees": [
+                    0.0,
                     0.0,
                     0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
                 ]
             },
             "properties": {
@@ -274,6 +333,10 @@
                     14.0,
                     160.0
                 ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -311,21 +374,33 @@
                     }
                 }
             },
+            "collisionEnabled": false,
             "cameraInteraction": {
-                "collisionEnabled": true,
+                "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
+                "nearFadeEnabled": false,
                 "farFadeEnabled": false
             }
         },
         {
             "id": "ground_x_positive_z_center",
             "type": "StageGround",
+            "active": true,
             "transform": {
                 "position": [
-                    160.0,
+                    179.0,
+                    0.0,
+                    -8.0
+                ],
+                "rotationDegrees": [
+                    0.0,
                     0.0,
                     0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
                 ]
             },
             "properties": {
@@ -334,6 +409,10 @@
                     14.0,
                     160.0
                 ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -371,21 +450,33 @@
                     }
                 }
             },
+            "collisionEnabled": false,
             "cameraInteraction": {
-                "collisionEnabled": true,
+                "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
+                "nearFadeEnabled": false,
                 "farFadeEnabled": false
             }
         },
         {
             "id": "ground_x_negative_z_negative",
             "type": "StageGround",
+            "active": true,
             "transform": {
                 "position": [
-                    -160.0,
+                    -141.0,
                     0.0,
-                    -160.0
+                    -168.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
                 ]
             },
             "properties": {
@@ -394,6 +485,10 @@
                     14.0,
                     160.0
                 ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -431,21 +526,33 @@
                     }
                 }
             },
+            "collisionEnabled": false,
             "cameraInteraction": {
-                "collisionEnabled": true,
+                "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
+                "nearFadeEnabled": false,
                 "farFadeEnabled": false
             }
         },
         {
             "id": "ground_x_center_z_negative",
             "type": "StageGround",
+            "active": true,
             "transform": {
                 "position": [
+                    19.0,
+                    0.0,
+                    -168.0
+                ],
+                "rotationDegrees": [
                     0.0,
                     0.0,
-                    -160.0
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
                 ]
             },
             "properties": {
@@ -454,6 +561,10 @@
                     14.0,
                     160.0
                 ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -491,21 +602,33 @@
                     }
                 }
             },
+            "collisionEnabled": false,
             "cameraInteraction": {
-                "collisionEnabled": true,
+                "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
+                "nearFadeEnabled": false,
                 "farFadeEnabled": false
             }
         },
         {
             "id": "ground_x_positive_z_negative",
             "type": "StageGround",
+            "active": true,
             "transform": {
                 "position": [
-                    160.0,
+                    179.0,
                     0.0,
-                    -160.0
+                    -168.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
                 ]
             },
             "properties": {
@@ -514,6 +637,10 @@
                     14.0,
                     160.0
                 ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -551,10 +678,2078 @@
                     }
                 }
             },
+            "collisionEnabled": false,
             "cameraInteraction": {
-                "collisionEnabled": true,
+                "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "training_court",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -24.0,
+                    2.0,
+                    -52.75
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    30.0,
+                    6.0,
+                    19.5
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "training_court_east_ramp",
+            "type": "StageRamp",
+            "active": true,
+            "transform": {
+                "position": [
+                    -4.0,
+                    0.55,
+                    -56.5
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -90.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.0,
+                    4.45,
+                    10.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 10.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "training_court_gate",
+            "type": "StageDoor",
+            "active": true,
+            "transform": {
+                "position": [
+                    -24.0,
+                    7.8,
+                    -43.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    10.08,
+                    5.6,
+                    1.35
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "door": {
+                    "openSeconds": 2.6,
+                    "dropDistance": 5.9,
+                    "shakeDistance": 0.085,
+                    "shakeFrequency": 9.0,
+                    "smokeEffect": "TrainingGateSmoke",
+                    "smokePositions": [
+                        [
+                            -27.3,
+                            5.12,
+                            -43.86
+                        ],
+                        [
+                            -24.0,
+                            5.12,
+                            -43.86
+                        ],
+                        [
+                            -20.7,
+                            5.12,
+                            -43.86
+                        ]
+                    ]
+                },
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.66,
+                    0.58,
+                    0.5,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "forward_run",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -24.0,
+                    2.0,
+                    -26.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    10.0,
+                    6.0,
+                    33.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "run_left_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -30.0,
+                    3.5,
+                    -25.5
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    2.0,
+                    9.0,
+                    35.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "run_right_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -18.0,
+                    3.5,
+                    -30.5
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    2.0,
+                    9.0,
+                    25.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "north_end_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -21.5,
+                    4.5,
+                    -9.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    19.0,
+                    11.0,
+                    2.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "first_turn",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -15.5,
+                    2.0,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    7.0,
+                    6.0,
+                    8.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "east_corner_landing",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    68.0,
+                    2.1,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.4,
+                    6.2,
+                    1.4
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "arcade_back_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    25.0,
+                    3.4,
+                    -11.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    74.0,
+                    8.8,
+                    1.2
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "north_recovery",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    68.0,
+                    3.704453,
+                    0.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    3.5,
+                    5.1,
+                    18.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        4,
+                        2,
+                        4,
+                        2
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        2
+                    ],
+                    "unitsPerCell": 1.4
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "north_exit_landing",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    64.0,
+                    1.3589928,
+                    12.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    16.0,
+                    6.4,
+                    4.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "north_exit_skirt",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    68.0,
+                    2.6416638,
+                    9.5
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    3.5,
+                    5.5,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        4,
+                        2,
+                        4,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "shockwave_arena",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    45.5,
+                    2.2,
+                    9.75
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    21.0,
+                    6.4,
+                    34.5
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "arena_west_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    45.5,
+                    3.35,
+                    -8.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    21.0,
+                    8.7,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "arena_east_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    45.5,
+                    3.35,
+                    27.5
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    21.0,
+                    8.7,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "arena_north_wall_west",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    34.5,
+                    3.5,
+                    1.74
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    8.3,
+                    20.48
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "arena_north_wall_east",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    34.5,
+                    3.15,
+                    23.01
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    8.3,
+                    9.98
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "shockwave_court_gate",
+            "type": "StageDoor",
+            "active": true,
+            "transform": {
+                "position": [
+                    34.5,
+                    8.35,
+                    15.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.3,
+                    6.0,
+                    6.04
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "door": {
+                    "openSeconds": 2.6,
+                    "dropDistance": 6.1,
+                    "shakeDistance": 0.085,
+                    "shakeFrequency": 9.0,
+                    "smokeEffect": "TrainingGateSmoke",
+                    "smokePositions": [
+                        [
+                            35.35,
+                            5.48,
+                            13.0
+                        ],
+                        [
+                            35.35,
+                            5.48,
+                            15.0
+                        ],
+                        [
+                            35.35,
+                            5.48,
+                            17.0
+                        ]
+                    ]
+                },
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.66,
+                    0.58,
+                    0.5,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "service_entrance",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    23.0,
+                    2.2,
+                    15.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    24.0,
+                    6.4,
+                    6.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "tower_core",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    6.0,
+                    7.5,
+                    21.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    8.0,
+                    17.0,
+                    6.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "west_service_ramp",
+            "type": "StageRamp",
+            "active": true,
+            "transform": {
+                "position": [
+                    6.5,
+                    5.4,
+                    15.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -90.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.0,
+                    2.1,
+                    9.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 9.0,
+                "topLength": 0.35,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.76,
+                    0.68,
+                    0.57,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "northwest_landing",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -1.0,
+                    3.25,
+                    15.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.0,
+                    8.5,
+                    6.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "north_service_ramp",
+            "type": "StageRamp",
+            "active": true,
+            "transform": {
+                "position": [
+                    -1.0,
+                    7.5,
+                    21.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.0,
+                    2.1,
+                    6.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 6.0,
+                "topLength": 0.35,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.76,
+                    0.68,
+                    0.57,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "northeast_landing",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -1.0,
+                    4.3,
+                    27.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.0,
+                    10.6,
+                    6.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "east_service_ramp",
+            "type": "StageRamp",
+            "active": true,
+            "transform": {
+                "position": [
+                    6.5,
+                    9.6,
+                    27.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    90.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.0,
+                    2.1,
+                    9.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 9.0,
+                "topLength": 0.35,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.76,
+                    0.68,
+                    0.57,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "upper_service_exit",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    14.0,
+                    5.35,
+                    29.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.0,
+                    12.7,
+                    10.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "arena_bridge",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    14.0,
+                    5.35,
+                    36.5
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.0,
+                    12.7,
+                    5.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "boss_arena",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    10.25,
+                    5.35,
+                    57.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    31.5,
+                    12.7,
+                    36.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "boss_back_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    10.25,
+                    7.5,
+                    75.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    31.5,
+                    17.0,
+                    2.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "boss_north_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -6.5,
+                    7.0,
+                    57.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    2.0,
+                    16.0,
+                    36.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "boss_south_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    27.0,
+                    7.0,
+                    57.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    2.0,
+                    16.0,
+                    36.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "boss_entry_south_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    21.5,
+                    7.0,
+                    38.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    9.0,
+                    16.0,
+                    2.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "boss_entry_north_wall",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    2.75,
+                    7.0,
+                    38.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    16.5,
+                    16.0,
+                    2.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "east_corner_approach",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    63.65,
+                    0.7,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    7.0,
+                    6.0,
+                    3.5
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "north_corner_departure",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    68.0,
+                    2.1,
+                    -11.15
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    3.5,
+                    6.2,
+                    4.3
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
                 "farFadeEnabled": false
             }
         },
@@ -564,13 +2759,13 @@
             "active": true,
             "transform": {
                 "position": [
-                    0.0,
-                    0.0,
-                    -3.0
+                    64.0,
+                    1.81,
+                    -55.0
                 ],
                 "rotationDegrees": [
                     0.0,
-                    629.99976,
+                    90.0,
                     0.0
                 ],
                 "scale": [
@@ -595,6 +2790,2720 @@
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": true
+            }
+        },
+        {
+            "id": "object_1",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -31.5,
+                    7.0,
+                    -61.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    4.55,
+                    4.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        2,
+                        0,
+                        3,
+                        1
+                    ],
+                    "unitsPerCell": 2.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "roof_sentinel",
+            "type": "EnemyRobot",
+            "active": true,
+            "transform": {
+                "position": [
+                    -29.129,
+                    42.58,
+                    90.197
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -31.999989,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "court_lookout",
+            "type": "EnemyRobotRanged",
+            "active": true,
+            "transform": {
+                "position": [
+                    49.0,
+                    5.45,
+                    9.4
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    30.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "court_scout",
+            "type": "EnemyRobotRanged",
+            "active": true,
+            "transform": {
+                "position": [
+                    42.0,
+                    5.45,
+                    13.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -27.999996,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "court_leader",
+            "type": "EnemyRobot",
+            "active": true,
+            "transform": {
+                "position": [
+                    45.4,
+                    5.45,
+                    8.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -12.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_12",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -4.0,
+                    -35.796,
+                    -45.0
+                ],
+                "rotationDegrees": [
+                    25.499985,
+                    11.499995,
+                    0.0
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 11
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_13",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    17.0,
+                    5.6034074,
+                    -72.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    24.999996
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.16,
+                    11.5,
+                    14.05
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        0,
+                        1,
+                        1,
+                        2
+                    ],
+                    "unitsPerCell": 1.2
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "object_10",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -118.0,
+                    4.329,
+                    -107.1
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    34.999996,
+                    -6.0
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 1
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_11",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -103.6,
+                    1.3632855,
+                    -40.0
+                ],
+                "rotationDegrees": [
+                    13.499992,
+                    66.499985,
+                    1.5
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 1
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_16",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -101.6,
+                    4.0677743,
+                    21.0
+                ],
+                "rotationDegrees": [
+                    13.499992,
+                    137.0,
+                    1.5
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 1
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_24",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    41.0,
+                    -4.406213,
+                    -17.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    4.5
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 6
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_25",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -0.5,
+                    -3.259,
+                    -19.0
+                ],
+                "rotationDegrees": [
+                    -4.999998,
+                    -180.0,
+                    4.5
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 7
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_26",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    16.4,
+                    -0.3696674,
+                    -15.55
+                ],
+                "rotationDegrees": [
+                    -0.49999982,
+                    -0.49999982,
+                    19.5
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.1
+                ]
+            },
+            "properties": {
+                "size": [
+                    10.3,
+                    5.75,
+                    6.3
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        2
+                    ],
+                    "unitsPerCell": 1.5
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "west_beacon",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -67.0,
+                    3.1,
+                    -59.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    13.999998,
+                    -6.999999
+                ],
+                "scale": [
+                    0.85,
+                    0.85,
+                    0.85
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 12
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "western_terminal",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -65.0,
+                    2.4,
+                    -92.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -16.999992,
+                    9.0
+                ],
+                "scale": [
+                    0.49,
+                    0.49,
+                    0.49
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 4
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "buried_transit_hall",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    39.0,
+                    1.3,
+                    -78.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    6.0,
+                    -4.999998
+                ],
+                "scale": [
+                    0.34,
+                    0.34,
+                    0.34
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 9
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "fallen_watchtower",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    44.0,
+                    -3.25,
+                    -39.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    3.9999986,
+                    52.999992
+                ],
+                "scale": [
+                    0.38,
+                    0.38,
+                    0.38
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 12
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "south_signal_house",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    3.0,
+                    1.4,
+                    -78.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -13.999998,
+                    7.999997
+                ],
+                "scale": [
+                    0.56,
+                    0.56,
+                    0.56
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 8
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "checkpoint_annex",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -31.0,
+                    2.8,
+                    -84.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    7.999997,
+                    -6.0
+                ],
+                "scale": [
+                    0.39,
+                    0.39,
+                    0.39
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 3
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "approach_mast",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    29.0,
+                    5.85,
+                    -65.8
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -7.999997,
+                    -9.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.65,
+                    9.8,
+                    2.15
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "approach_mast_stub",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    29.5,
+                    3.3,
+                    -48.1
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    3.9999986,
+                    12.999995
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.76,
+                    6.9,
+                    2.24
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "approach_broken_span",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    28.3,
+                    10.68,
+                    -63.2
+                ],
+                "rotationDegrees": [
+                    9.0,
+                    -3.9999986,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.21,
+                    1.17,
+                    7.6
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "approach_sunken_span",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    29.2,
+                    2.48,
+                    -47.1
+                ],
+                "rotationDegrees": [
+                    28.999989,
+                    15.999994,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.3,
+                    1.21,
+                    9.2
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "checkpoint_west_housing",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -30.55,
+                    6.1,
+                    -43.35
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    2.8,
+                    10.78,
+                    3.1
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "checkpoint_east_housing",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -17.45,
+                    6.14,
+                    -43.35
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    2.8,
+                    10.14,
+                    3.1
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "checkpoint_lintel",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -24.0,
+                    11.35,
+                    -43.34
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    15.25,
+                    1.24,
+                    2.1
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "west_concourse",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -50.0,
+                    1.9,
+                    -29.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    1.9999993,
+                    7.999997
+                ],
+                "scale": [
+                    0.42,
+                    0.42,
+                    0.42
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 11
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "east_concourse",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -9.0,
+                    -1.3,
+                    -32.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -9.0,
+                    -12.0
+                ],
+                "scale": [
+                    0.38,
+                    0.38,
+                    0.38
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 8
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "run_broken_overpass",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -28.65,
+                    11.9,
+                    -28.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    -6.999999
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    7.4,
+                    1.5,
+                    4.8
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "run_overpass_support",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -31.43,
+                    6.21,
+                    -28.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    2.54,
+                    13.7,
+                    3.1
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "rail_depot",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -6.0,
+                    -2.85,
+                    1.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    6.999999,
+                    3.0
+                ],
+                "scale": [
+                    0.46,
+                    0.46,
+                    0.46
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 8
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "rail_exchange",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    17.0,
+                    -6.3,
+                    1.5
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    10.999998,
+                    -9.0
+                ],
+                "scale": [
+                    0.41,
+                    0.41,
+                    0.41
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 12
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "rail_substation",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    28.0,
+                    0.15,
+                    1.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -6.999999,
+                    7.999997
+                ],
+                "scale": [
+                    0.43,
+                    0.43,
+                    0.43
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 13
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "east_signal_tower",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    83.0,
+                    1.5,
+                    25.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -18.0,
+                    -10.999998
+                ],
+                "scale": [
+                    0.66,
+                    0.66,
+                    0.66
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 12
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "east_terminal",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    108.0,
+                    2.4,
+                    -21.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    7.999997,
+                    -6.999999
+                ],
+                "scale": [
+                    0.57,
+                    0.57,
+                    0.57
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 4
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "east_sunken_district",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    90.0,
+                    -7.2,
+                    80.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    12.0,
+                    6.0
+                ],
+                "scale": [
+                    0.47,
+                    0.47,
+                    0.47
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 2
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "viaduct_west",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -7.0,
+                    7.35,
+                    -10.12
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.86,
+                    14.7,
+                    1.74
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "viaduct_centre",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    12.0,
+                    6.7,
+                    -10.12
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.86,
+                    13.4,
+                    1.74
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "viaduct_fracture",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    26.0,
+                    5.45,
+                    -10.12
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.86,
+                    10.9,
+                    1.74
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "viaduct_east",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    53.0,
+                    4.775,
+                    -10.12
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.86,
+                    9.55,
+                    1.74
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "viaduct_west_deck",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    1.3,
+                    13.72,
+                    -10.02
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    -3.5999997
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    22.5,
+                    1.33,
+                    2.48
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "viaduct_broken_deck",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    30.45,
+                    9.85,
+                    -10.09
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    -8.699997
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    12.7,
+                    1.26,
+                    2.42
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "court_south_baffle",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    40.1,
+                    5.82,
+                    -2.85
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -16.999992,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    5.6,
+                    2.95,
+                    1.36
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "court_north_baffle",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    51.3,
+                    5.68,
+                    23.15
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    24.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.46,
+                    2.73,
+                    4.88
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "service_gate_drive",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    34.26,
+                    6.32,
+                    10.52
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    2.45,
+                    11.03,
+                    2.73
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "service_gate_counterweight",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    34.76,
+                    5.41,
+                    19.53
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.5,
+                    9.64,
+                    2.8
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "tower_west_bank",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -23.0,
+                    -1.2,
+                    22.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    12.999995,
+                    6.999999
+                ],
+                "scale": [
+                    0.46,
+                    0.46,
+                    0.46
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 5
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "tower_outer_stack",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -25.0,
+                    -4.2,
+                    51.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    6.0,
+                    12.0
+                ],
+                "scale": [
+                    0.53,
+                    0.53,
+                    0.53
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 12
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "tower_crown",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    6.0,
+                    16.21,
+                    21.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    7.84,
+                    1.29,
+                    5.81
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "tower_antenna",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    4.53,
+                    19.1,
+                    20.93
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.73,
+                    8.17,
+                    2.35
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "tower_broken_antenna",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    7.85,
+                    17.61,
+                    21.33
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    -12.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.71,
+                    4.04,
+                    2.31
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "bridge_west_pylon",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    9.86,
+                    9.2,
+                    37.48
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.98,
+                    19.1,
+                    2.45
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "bridge_east_pylon",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    18.14,
+                    9.21,
+                    37.48
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.98,
+                    19.08,
+                    2.45
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "citadel_spire",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    10.25,
+                    2.7,
+                    104.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    9.0,
+                    0.0
+                ],
+                "scale": [
+                    1.22,
+                    1.22,
+                    1.22
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 12
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "citadel_west",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -31.0,
+                    1.95,
+                    99.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -12.0,
+                    0.0
+                ],
+                "scale": [
+                    0.58,
+                    0.58,
+                    0.58
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 14
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "citadel_east",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    49.0,
+                    1.6,
+                    92.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    15.999994,
+                    -6.0
+                ],
+                "scale": [
+                    0.48,
+                    0.48,
+                    0.48
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 11
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "citadel_generator",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    42.0,
+                    3.7,
+                    47.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    10.999998,
+                    -3.9999986
+                ],
+                "scale": [
+                    0.77,
+                    0.77,
+                    0.77
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 13
+            },
+            "collisionEnabled": false,
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
             }
         }
     ],
@@ -622,23 +5531,23 @@
     },
     "camera": {
         "position": [
-            4.0,
-            2.3,
-            -7.0
+            65.0,
+            3.7,
+            -48.0
         ],
         "target": [
-            0.0,
-            0.9,
-            -3.0
+            63.1,
+            4.05,
+            -55.0
         ],
         "nearPlane": 0.1,
         "farPlane": 1000.0,
         "defaultProfileId": "third_person",
         "profiles": {
-            "side": {
-                "mode": "FixedAngle",
-                "inputMode": "LookAhead",
-                "fieldOfViewDegrees": 40.0,
+            "maintenance": {
+                "mode": "Orbit",
+                "inputMode": "Orbit",
+                "fieldOfViewDegrees": 50.0,
                 "yawDegrees": 0.0,
                 "pitchDegrees": 12.0,
                 "angleSmoothSpeed": 8.0,
@@ -646,6 +5555,7 @@
                 "yawSpeedDegrees": 120.0,
                 "pitchSpeedDegrees": 90.0,
                 "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.06,
                 "minPitchDegrees": -75.0,
                 "maxPitchDegrees": 75.0,
                 "initialPitchDegrees": 12.0,
@@ -658,7 +5568,7 @@
                     0.0
                 ],
                 "arm": {
-                    "length": 9.0,
+                    "length": 6.0,
                     "targetOffset": [
                         0.0,
                         1.0,
@@ -667,6 +5577,55 @@
                     "socketOffset": [
                         0.0,
                         1.0,
+                        0.0
+                    ],
+                    "positionLagSpeed": 8.0,
+                    "deadZoneRadius": 0.5,
+                    "focusCentering": 0.9,
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15,
+                    "recoverSpeed": 8.0
+                },
+                "lookAheadSpace": "CameraLocal",
+                "lookAheadMaxOffset": [
+                    2.0,
+                    1.0
+                ],
+                "lookAheadSmoothSpeed": 6.0
+            },
+            "side": {
+                "mode": "FixedAngle",
+                "inputMode": "LookAhead",
+                "fieldOfViewDegrees": 30.0,
+                "yawDegrees": 0.0,
+                "pitchDegrees": 12.0,
+                "angleSmoothSpeed": 8.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "yawSpeedDegrees": 120.0,
+                "pitchSpeedDegrees": 90.0,
+                "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.0,
+                "minPitchDegrees": -75.0,
+                "maxPitchDegrees": 75.0,
+                "initialPitchDegrees": 12.0,
+                "resetSeconds": 0.25,
+                "invertX": false,
+                "invertY": false,
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "arm": {
+                    "length": 20.0,
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "socketOffset": [
+                        0.0,
+                        0.0,
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
@@ -679,7 +5638,118 @@
                 "lookAheadSpace": "CameraLocal",
                 "lookAheadMaxOffset": [
                     2.0,
-                    1.0
+                    0.6
+                ],
+                "lookAheadSmoothSpeed": 6.0
+            },
+            "side_corner": {
+                "mode": "FixedAngle",
+                "inputMode": "LookAhead",
+                "fieldOfViewDegrees": 30.0,
+                "yawDegrees": 0.0,
+                "pitchDegrees": 24.0,
+                "angleSmoothSpeed": 8.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "yawSpeedDegrees": 120.0,
+                "pitchSpeedDegrees": 90.0,
+                "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.0,
+                "minPitchDegrees": -75.0,
+                "maxPitchDegrees": 75.0,
+                "initialPitchDegrees": 12.0,
+                "resetSeconds": 0.25,
+                "invertX": false,
+                "invertY": false,
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "arm": {
+                    "length": 20.0,
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "socketOffset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "positionLagSpeed": 8.0,
+                    "deadZoneRadius": 0.0,
+                    "focusCentering": 0.0,
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15,
+                    "recoverSpeed": 8.0
+                },
+                "lookAheadSpace": "CameraLocal",
+                "lookAheadMaxOffset": [
+                    1.0,
+                    0.4
+                ],
+                "lookAheadSmoothSpeed": 6.0,
+                "positionYaw": {
+                    "start": [
+                        17.3,
+                        0.0,
+                        -14.0
+                    ],
+                    "end": [
+                        18.0,
+                        0.0,
+                        -13.3
+                    ],
+                    "endYawDegrees": -90.0
+                }
+            },
+            "side_north": {
+                "mode": "FixedAngle",
+                "inputMode": "LookAhead",
+                "fieldOfViewDegrees": 30.0,
+                "yawDegrees": -90.0,
+                "pitchDegrees": 12.0,
+                "angleSmoothSpeed": 8.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "yawSpeedDegrees": 120.0,
+                "pitchSpeedDegrees": 90.0,
+                "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.0,
+                "minPitchDegrees": -75.0,
+                "maxPitchDegrees": 75.0,
+                "initialPitchDegrees": 12.0,
+                "resetSeconds": 0.25,
+                "invertX": false,
+                "invertY": false,
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "arm": {
+                    "length": 18.0,
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "socketOffset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "positionLagSpeed": 8.0,
+                    "deadZoneRadius": 0.0,
+                    "focusCentering": 0.0,
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15,
+                    "recoverSpeed": 8.0
+                },
+                "lookAheadSpace": "CameraLocal",
+                "lookAheadMaxOffset": [
+                    2.0,
+                    0.6
                 ],
                 "lookAheadSmoothSpeed": 6.0
             },
@@ -703,7 +5773,7 @@
                 "invertY": false,
                 "lookAtOffset": [
                     0.0,
-                    1.0,
+                    1.65,
                     0.0
                 ],
                 "arm": {
@@ -735,14 +5805,15 @@
             "top_down": {
                 "mode": "FixedAngle",
                 "inputMode": "LookAhead",
-                "fieldOfViewDegrees": 50.0,
+                "fieldOfViewDegrees": 57.0,
                 "yawDegrees": 0.0,
-                "pitchDegrees": 75.0,
+                "pitchDegrees": 72.0,
                 "angleSmoothSpeed": 8.0,
                 "fieldOfViewSmoothSpeed": 2.0,
                 "yawSpeedDegrees": 120.0,
                 "pitchSpeedDegrees": 90.0,
                 "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.0,
                 "minPitchDegrees": -75.0,
                 "maxPitchDegrees": 75.0,
                 "initialPitchDegrees": 12.0,
@@ -755,7 +5826,7 @@
                     0.0
                 ],
                 "arm": {
-                    "length": 12.0,
+                    "length": 18.0,
                     "targetOffset": [
                         0.0,
                         1.0,
@@ -786,32 +5857,32 @@
         "defaultProfileId": "default",
         "blendSeconds": 1.0,
         "profiles": {
-            "default": {
+            "boss_dusk": {
                 "directional": {
                     "ambient": [
-                        0.24,
-                        0.19,
-                        0.16,
+                        0.13,
+                        0.1,
+                        0.12,
                         1.0
                     ],
                     "diffuse": [
-                        1.0,
-                        0.9,
-                        0.78,
+                        0.3,
+                        0.22,
+                        0.19,
                         1.0
                     ],
                     "direction": [
-                        -0.81907225,
-                        -0.5735764,
-                        -0.011437179
+                        -6.2886684e-08,
+                        -0.6946584,
+                        -0.7193398
                     ]
                 },
                 "toon": {
                     "body": {
                         "shadowColor": [
-                            0.45,
-                            0.34,
-                            0.36,
+                            0.0,
+                            0.0,
+                            0.0,
                             1.0
                         ],
                         "shadowThreshold": 0.45,
@@ -820,9 +5891,54 @@
                     },
                     "face": {
                         "shadowColor": [
-                            0.45,
-                            0.34,
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.409,
+                        "shadowSmoothness": 0.0,
+                        "minLight": 0.35
+                    }
+                }
+            },
+            "checkpoint": {
+                "directional": {
+                    "ambient": [
+                        0.21,
+                        0.185,
+                        0.175,
+                        1.0
+                    ],
+                    "diffuse": [
+                        0.86,
+                        0.705,
+                        0.53,
+                        1.0
+                    ],
+                    "direction": [
+                        -0.5406417,
+                        -0.5735764,
+                        0.6153996
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "shadowColor": [
+                            0.5,
                             0.36,
+                            0.34,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.45,
+                        "shadowSmoothness": 0.04,
+                        "minLight": 0.25
+                    },
+                    "face": {
+                        "shadowColor": [
+                            0.5,
+                            0.36,
+                            0.34,
                             1.0
                         ],
                         "shadowThreshold": 0.406,
@@ -831,18 +5947,63 @@
                     }
                 }
             },
-            "side": {
+            "default": {
                 "directional": {
                     "ambient": [
-                        0.21,
-                        0.17,
-                        0.14,
+                        0.15,
+                        0.18,
+                        0.25,
                         1.0
                     ],
                     "diffuse": [
-                        0.98,
-                        0.9,
-                        0.8,
+                        1.0,
+                        0.92,
+                        0.86,
+                        1.0
+                    ],
+                    "direction": [
+                        0.59222,
+                        -0.5735764,
+                        0.56593776
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "shadowColor": [
+                            0.26327342,
+                            0.2956998,
+                            0.5225216,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.45,
+                        "shadowSmoothness": 0.04,
+                        "minLight": 0.25
+                    },
+                    "face": {
+                        "shadowColor": [
+                            0.26327342,
+                            0.2956998,
+                            0.5225216,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.0,
+                        "shadowSmoothness": 0.0,
+                        "minLight": 0.35
+                    }
+                }
+            },
+            "side": {
+                "directional": {
+                    "ambient": [
+                        0.16,
+                        0.18,
+                        0.27,
+                        1.0
+                    ],
+                    "diffuse": [
+                        0.7,
+                        0.76,
+                        0.95,
                         1.0
                     ],
                     "direction": [
@@ -854,9 +6015,9 @@
                 "toon": {
                     "body": {
                         "shadowColor": [
-                            0.45,
-                            0.34,
-                            0.36,
+                            0.3,
+                            0.33,
+                            0.52,
                             1.0
                         ],
                         "shadowThreshold": 0.45,
@@ -865,9 +6026,9 @@
                     },
                     "face": {
                         "shadowColor": [
-                            0.45,
-                            0.34,
-                            0.36,
+                            0.3,
+                            0.33,
+                            0.52,
                             1.0
                         ],
                         "shadowThreshold": 0.411,
@@ -879,29 +6040,29 @@
             "top_down": {
                 "directional": {
                     "ambient": [
-                        0.26,
-                        0.2,
-                        0.16,
+                        0.36,
+                        0.33,
+                        0.28,
                         1.0
                     ],
                     "diffuse": [
                         1.0,
-                        0.88,
-                        0.76,
+                        0.97,
+                        0.9,
                         1.0
                     ],
                     "direction": [
-                        -0.81914705,
-                        -0.5735764,
-                        -0.0028593352
+                        -0.25018772,
+                        -0.96072084,
+                        -0.120090105
                     ]
                 },
                 "toon": {
                     "body": {
                         "shadowColor": [
-                            0.45,
-                            0.34,
-                            0.36,
+                            0.52,
+                            0.4,
+                            0.32,
                             1.0
                         ],
                         "shadowThreshold": 0.45,
@@ -910,12 +6071,57 @@
                     },
                     "face": {
                         "shadowColor": [
-                            0.45,
-                            0.34,
-                            0.36,
+                            0.52,
+                            0.4,
+                            0.32,
                             1.0
                         ],
                         "shadowThreshold": 0.403,
+                        "shadowSmoothness": 0.0,
+                        "minLight": 0.35
+                    }
+                }
+            },
+            "tower": {
+                "directional": {
+                    "ambient": [
+                        0.12,
+                        0.1,
+                        0.14,
+                        1.0
+                    ],
+                    "diffuse": [
+                        0.52,
+                        0.42,
+                        0.42,
+                        1.0
+                    ],
+                    "direction": [
+                        -0.8190909,
+                        -0.5735764,
+                        -0.0100075025
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "shadowColor": [
+                            0.22,
+                            0.17,
+                            0.28,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.45,
+                        "shadowSmoothness": 0.04,
+                        "minLight": 0.25
+                    },
+                    "face": {
+                        "shadowColor": [
+                            0.22,
+                            0.17,
+                            0.28,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.411,
                         "shadowSmoothness": 0.0,
                         "minLight": 0.35
                     }
@@ -931,41 +6137,49 @@
         1.0
     ],
     "skyboxTexture": "assets/texture/sky/desert_sky_13.dds",
+    "visualEffects": {
+        "skybox": true,
+        "distanceFog": true,
+        "fogDust": true,
+        "dustVeil": true,
+        "windParticles": true,
+        "footprints": true,
+        "terrainTextureBlend": true,
+        "terrainDistanceDetail": true,
+        "terrainSlopeShade": true,
+        "terrainColorVariation": true,
+        "buildingDust": {
+            "sideStrength": 60.0,
+            "topStrength": 70.0,
+            "width": 8.8,
+            "height": 6.0
+        }
+    },
     "distanceFog": {
-        "start": 5.0,
-        "end": 60.0,
-        "strength": 0.14,
+        "start": 16.0,
+        "end": 225.0,
+        "strength": 0.47,
         "dust": {
             "strength": 1.0,
             "scale": 0.08,
             "speed": 7.0
         }
     },
-    "wind": {
-        "directionDegrees": 25.0,
-        "effect": "DesertSandDrift"
-    },
     "dustVeil": {
         "color": [
-            0.78,
-            0.62,
-            0.46
+            0.20098037,
+            0.121179335,
+            0.041378316
         ],
-        "strength": 0.45,
+        "strength": 0.26,
         "height": 5.0,
         "start": 6.0,
         "streakScale": 0.04,
         "speed": 10.0
     },
-    "boundary": {
-        "min": [
-            -160.0,
-            -160.0
-        ],
-        "max": [
-            160.0,
-            160.0
-        ]
-    },
-    "defaultWeather": "sand"
+    "defaultWeather": "sand",
+    "wind": {
+        "directionDegrees": 25.0,
+        "effect": "DesertSandDrift"
+    }
 }

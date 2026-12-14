@@ -857,19 +857,21 @@ Matrix LucianCharacter::GetDroneHoldGripShakeOffset(const Matrix& hitWorld) cons
 
 void LucianCharacter::QueueFootstep(std::string_view sound, const std::string& dust)
 {
+    if (m_IsActionPresentationActive && !m_PresentationInput.IsWalkRequested) return;
     m_FootstepEvents.push_back({std::string(sound), dust});
 }
 
 void LucianCharacter::HandleFootsteps(const Vector3& position, const FootprintStepSettings& settings, FootprintMap* map)
 {
     if (m_FootstepEvents.empty()) return;
-    if (m_AnimationController.IsPreviewing() || m_IsActionPresentationActive)
+    if (m_AnimationController.IsPreviewing())
     {
         m_FootstepEvents.clear();
         return;
     }
 
-    const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
+    // タイトルの歩行は足跡だけを残し、足音と砂煙は出さない。
+    const std::shared_ptr<SoundManager> sounds = m_IsActionPresentationActive ? nullptr : SoundManager::GetInstance();
     for (const FootstepEvent& event : m_FootstepEvents)
     {
         if (sounds)
@@ -880,6 +882,11 @@ void LucianCharacter::HandleFootsteps(const Vector3& position, const FootprintSt
         {
             map->AddStamp({DirectX::SimpleMath::Vector2(position.x, position.z), settings.Radius, settings.Strength});
         }
+        if (m_IsActionPresentationActive)
+        {
+            continue;
+        }
+
         if (ParticleEffect* dust = m_ActionEffects.FindFootstepDust(event.Dust))
         {
             EmitGroundDust(*dust, position);
@@ -1004,7 +1011,8 @@ Vector3 LucianCharacter::GetMoveDirection(const Vector3& input) const
 
 Vector3 LucianCharacter::GetLocomotionMoveDirection(const Vector3& inputDirection) const
 {
-    if (!IsInputEnabled() || !IsAlive()) return Vector3::Zero;
+    // 操作を止めているタイトルでも、演出から渡された歩行方向は使う。
+    if (!IsAlive() || (!IsInputEnabled() && !m_IsActionPresentationActive)) return Vector3::Zero;
 
     const CharacterMovementComponent& movement = GetMovement();
     if (m_DirectionHoldRemaining > 0.0f && !movement.GetAreaMovementSettings().RailPathPoints.empty())
@@ -1711,6 +1719,19 @@ void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 bool LucianCharacter::CanBeginVictory(const VictoryAnimationSettings& settings) const
 {
     return m_AnimationController.IsVictoryAnimationAvailable(settings.Name);
+}
+
+void LucianCharacter::SetPresentationWalkEnabled(bool isEnabled)
+{
+    m_PresentationInput = {};
+    if (!isEnabled) return;
+
+    // タイトルのループ時に子機だけが前の終点から飛んでこないようにする。
+    const float yaw = GetWorldRotation().y;
+    m_Drone.SnapToFollowPosition(GetWorldPosition(), yaw);
+    const Matrix rotation = Matrix::CreateRotationY(yaw);
+    m_PresentationInput.Direction = Vector3::TransformNormal(Vector3::Forward, rotation);
+    m_PresentationInput.IsWalkRequested = true;
 }
 
 void LucianCharacter::ResetActionPresentation(const Transform& transform)

@@ -29,9 +29,9 @@ public:
     bool IsPreloadRequired() const override { return true; }
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
     bool Initialize(Game& game, std::string& error) override;
-    /// 操作は受け付けないが、演出中と同じく世界は動かす。
+    /// 導入の文字が終わってから歩行とカメラを同時に進める。
     bool IsGameplayActive() const override { return false; }
-    bool IsWorldRunning() const override { return true; }
+    bool IsWorldRunning() const override { return !m_UIManager.IsIntroPlaying(); }
     void Update(Game& game, float deltaTime) override;
     void UpdateUI(float realDeltaTime) override { m_UIManager.Update(realDeltaTime); }
     void UpdatePresentation(Game& game, float realDeltaTime) override;
@@ -52,6 +52,7 @@ public:
 #endif
 
 private:
+    bool PlayTitle(const CutsceneDefinition& shots);
     const SceneDefinition& GetDefinition() const;
 
     std::string m_SourcePath = "assets/stage/title_desert_20261210.json";

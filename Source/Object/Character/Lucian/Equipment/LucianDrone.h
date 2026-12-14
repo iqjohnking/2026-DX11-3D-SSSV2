@@ -99,6 +99,7 @@ public:
     bool Initialize(const LucianDroneSettings& settings, std::string& error);
 
     void SetSpawnPositionAboveHead(const DirectX::SimpleMath::Vector3& headPosition);
+    void SnapToFollowPosition(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw);
     /// 遮蔽と照準線から追従する側を選ぶ。目標位置は正後方を通る円弧上を移動し、子機は壁を避けながらそこへ向かう。
     void Update(const DirectX::SimpleMath::Vector3& characterPosition, const DirectX::SimpleMath::Vector3& characterVelocity,
         float characterYaw, float deltaTime, const DirectX::SimpleMath::Vector3* aimPosition = nullptr);

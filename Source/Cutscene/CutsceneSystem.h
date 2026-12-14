@@ -63,7 +63,7 @@ private:
         float Roll;
     };
     // 先頭 count 枚の構図だけで time の視点を求める。前の構図の到達点から次へ移る。
-    View EvaluateCamera(std::size_t count, float time) const;
+    View EvaluateCamera(std::size_t count, float time, const DirectX::SimpleMath::Vector3& playerPosition) const;
     float EvaluateOverlay(std::size_t count, float time) const;
     void Apply(float time);
     bool FireEvent(const CutsceneEvent& event);

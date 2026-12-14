@@ -1,0 +1,120 @@
+{
+    "formatVersion": 1,
+    "frames": [
+        "assets/texture/title_climax/00_normal.png",
+        "assets/texture/title_climax/01_a_before.png",
+        "assets/texture/title_climax/01_b_peak.png",
+        "assets/texture/title_climax/01_c_after.png",
+        "assets/texture/title_climax/02_a_before.png",
+        "assets/texture/title_climax/02_b_peak.png",
+        "assets/texture/title_climax/02_c_after.png",
+        "assets/texture/title_climax/03_a_before.png",
+        "assets/texture/title_climax/03_b_peak.png",
+        "assets/texture/title_climax/03_c_after.png",
+        "assets/texture/title_climax/04_a_before.png",
+        "assets/texture/title_climax/04_b_peak.png",
+        "assets/texture/title_climax/04_c_after.png",
+        "assets/texture/title_climax/05_a_before.png",
+        "assets/texture/title_climax/05_b_peak.png",
+        "assets/texture/title_climax/05_c_after.png",
+        "assets/texture/title_climax/06_a_before.png",
+        "assets/texture/title_climax/06_b_peak.png",
+        "assets/texture/title_climax/06_c_after.png"
+    ],
+    "widthRatio": 0.79,
+    "centerYRatio": 0.32,
+    "openingFadeInSeconds": 1.5,
+    "initialDelayMs": 850,
+    "maxStepMs": 60,
+    "maxBurst": 3,
+    "beforeMs": {
+        "min": 24,
+        "max": 45
+    },
+    "peakMs": {
+        "min": 36,
+        "max": 83
+    },
+    "afterMs": {
+        "min": 21,
+        "max": 45
+    },
+    "gapMs": {
+        "min": 20,
+        "max": 103
+    },
+    "idleMs": {
+        "min": 540,
+        "max": 2780
+    },
+    "intro": {
+        "texture": "assets/texture/title_climax/intro.png",
+        "sound": "PlayerHitLight",
+        "frames": [
+            {
+                "ms": 165,
+                "sound": false
+            },
+            {
+                "ms": 270,
+                "sound": false
+            },
+            {
+                "ms": 92,
+                "sound": true
+            },
+            {
+                "ms": 70,
+                "sound": false
+            },
+            {
+                "ms": 88,
+                "sound": false
+            },
+            {
+                "ms": 120,
+                "sound": false
+            },
+            {
+                "ms": 75,
+                "sound": false
+            },
+            {
+                "ms": 108,
+                "sound": false
+            },
+            {
+                "ms": 270,
+                "sound": false
+            },
+            {
+                "ms": 70,
+                "sound": true
+            },
+            {
+                "ms": 115,
+                "sound": false
+            },
+            {
+                "ms": 72,
+                "sound": false
+            },
+            {
+                "ms": 100,
+                "sound": false
+            },
+            {
+                "ms": 155,
+                "sound": false
+            },
+            {
+                "ms": 235,
+                "sound": false
+            },
+            {
+                "ms": 95,
+                "sound": false
+            }
+        ]
+    }
+}

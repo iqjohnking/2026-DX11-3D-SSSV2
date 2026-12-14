@@ -420,9 +420,15 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
     m_SoundManager->Update();
     UpdateInput(realDeltaTime);
 
+    // 読み込み画面や次のシーンの準備・初回描画にかかった時間を、フェードや演出に含めない。
+    if (std::exchange(m_IsSceneClockResetRequested, false))
+    {
+        realDeltaTime = 0.0f;
+    }
     bool isSceneChanged = false;
     const bool isLoading = UpdateSceneLoading(realDeltaTime, isSceneChanged, outSceneLoadError);
     SceneBase* scene = m_SceneManager->GetCurrentScene();
+    m_IsSceneClockResetRequested = isSceneChanged;
     const bool isGameplayActive = !scene || scene->IsGameplayActive();
     // 前の場面が暗くなる間は世界を進めたまま、主役の操作とポーズを止める。
     const bool isChangePending = m_SceneManager->IsChangePending();

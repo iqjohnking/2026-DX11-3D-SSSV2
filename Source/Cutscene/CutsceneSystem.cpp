@@ -220,17 +220,23 @@ void CutsceneSystem::Stop()
 
 // ===== 細部 =====
 
-CutsceneSystem::View CutsceneSystem::EvaluateCamera(std::size_t count, float time) const
+CutsceneSystem::View CutsceneSystem::EvaluateCamera(std::size_t count, float time, const Vector3& playerPosition) const
 {
     if (count == 0) return m_GameplayView;
 
     const CutsceneShot& shot = m_Definition->Shots[count - 1];
-    const View from = EvaluateCamera(count - 1, shot.Start);
+    // 補間の両端で同じフレームの位置を使い、移動中も主役を追う。
+    const View from = EvaluateCamera(count - 1, shot.Start, playerPosition);
     View to = m_ReturnViews[count - 1].value_or(m_GameplayView);
     if (shot.Type == CutsceneShot::Kind::View)
     {
         to.Position = shot.Position;
         to.Target = shot.Target;
+    }
+    else if (shot.Type == CutsceneShot::Kind::FollowPlayer)
+    {
+        to.Position = playerPosition + shot.Position;
+        to.Target = playerPosition + shot.Target;
     }
     else if (shot.Type == CutsceneShot::Kind::Player || shot.Type == CutsceneShot::Kind::Enemy)
     {
@@ -283,20 +289,21 @@ void CutsceneSystem::Apply(float time)
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!cameras) return;
 
+    const std::shared_ptr<PlayableCharacterBase> player = m_Objects->GetPlayer();
+    const Vector3 playerPosition = player ? player->GetWorldPosition() : m_PlayerWorld.Translation();
+
     // 通常の追従へ戻る構図は、始まった時点の主役の位置と直前の向きで、演出前の位置へ回り込まない到達点を一度だけ決める。
     if (shotCount > 0 && shots[shotCount - 1].Type == CutsceneShot::Kind::Gameplay && !m_ReturnViews[shotCount - 1])
     {
-        View from = EvaluateCamera(shotCount - 1, shots[shotCount - 1].Start);
+        View from = EvaluateCamera(shotCount - 1, shots[shotCount - 1].Start, playerPosition);
         View to = m_GameplayView;
-        const std::shared_ptr<PlayableCharacterBase> player = m_Objects->GetPlayer();
         if (shots[shotCount - 1].IsBehindPlayer && player)
         {
             // 追従カメラの回正と同じ角度（役者の向き + 180 度）で、主役の前方を見る視線を渡す。
             const float yaw = player->GetWorldRotation().y + DirectX::XM_PI;
             const Vector3 look{std::sin(yaw), 0.0f, std::cos(yaw)};
-            const Vector3 at = player->GetWorldPosition();
-            from.Position = at - look * 2.0f;
-            from.Target = at + look * 3.0f;
+            from.Position = playerPosition - look * 2.0f;
+            from.Target = playerPosition + look * 3.0f;
         }
         if (const std::optional<Camera> placed = cameras->PlaceGameplayCamera(from.Position, from.Target))
         {
@@ -305,7 +312,7 @@ void CutsceneSystem::Apply(float time)
         }
         m_ReturnViews[shotCount - 1] = to;
     }
-    const View view = EvaluateCamera(shotCount, time);
+    const View view = EvaluateCamera(shotCount, time, playerPosition);
     Camera& camera = cameras->GetCamera();
     camera.SetPerspective(view.Fov, camera.GetNearPlane(), camera.GetFarPlane());
     camera.SetRoll(view.Roll);

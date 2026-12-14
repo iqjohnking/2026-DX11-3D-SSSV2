@@ -309,7 +309,7 @@ namespace
                 break;
             }
             int type = static_cast<int>(shot.Type);
-            if (ImGui::Combo("Shot", &type, "Fixed view\0Around the player\0Back to gameplay\0Around an enemy\0"))
+            if (ImGui::Combo("Shot", &type, "Fixed view\0Around the player\0Back to gameplay\0Around an enemy\0Follow player\0"))
             {
                 shot.Type = static_cast<CutsceneShot::Kind>(type);
                 if (shot.Type == CutsceneShot::Kind::Enemy && shot.EnemyId.empty()) shot.EnemyId = FirstObject(editor.GetDefinition(), IsActiveEnemy);
@@ -338,6 +338,10 @@ namespace
             if (shot.Type == CutsceneShot::Kind::Player)
             {
                 ImGui::TextDisabled("Offsets from the player when the cutscene starts (+Z is forward).");
+            }
+            if (shot.Type == CutsceneShot::Kind::FollowPlayer)
+            {
+                ImGui::TextDisabled("World-axis offsets from the player's current position.");
             }
             if (shot.Type == CutsceneShot::Kind::Enemy)
             {

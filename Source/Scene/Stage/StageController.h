@@ -96,7 +96,7 @@ private:
     bool ApplyEditorChanges();
 #endif
     SceneDefinition m_Definition;
-    std::string m_SourcePath = "assets/stage/sandglass_route_20261201.json";
+    std::string m_SourcePath;
     bool m_IsFileLoadPending = true;
     // Game が持つ配置の対応表を借りる。ステージ自身は世界オブジェクトを所有しない。
     SceneDefinitionApplier* m_DefinitionApplier = nullptr;

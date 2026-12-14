@@ -9,7 +9,8 @@
 /// 時刻 Start から BlendSeconds かけて移る構図。0 秒は切り替え。
 struct CutsceneShot
 {
-    enum class Kind { View, Player, Gameplay, Enemy };
+    /// FollowPlayer は毎フレームの主役の位置から、世界軸に沿った差分で追従する。
+    enum class Kind { View, Player, Gameplay, Enemy, FollowPlayer };
     float Start = 0.0f;
     float BlendSeconds = 0.0f;
     /// View は世界座標、Player は開始時のプレイヤー、Enemy は開始時の EnemyId の敵から見た座標。

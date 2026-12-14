@@ -78,6 +78,8 @@ public:
     ActionResult UpdateActionPresentation(const LucianActionController::Input& input,
         std::optional<ActionState> action, const Vector3& direction, float deltaTime);
     void ResetActionPresentation(const Transform& transform);
+    /// 通常の世界更新で、配置した向きへ歩かせる。
+    void SetPresentationWalkEnabled(bool isEnabled);
     bool IsActionPresentationActive() const { return m_IsActionPresentationActive; }
     void SetPresentationOpacity(float opacity) { m_PresentationOpacity = std::clamp(opacity, 0.0f, 1.0f); }
     ActionResult TryInteract();

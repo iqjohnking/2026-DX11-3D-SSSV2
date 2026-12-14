@@ -205,7 +205,7 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
             CutsceneShot shot;
             JsonData::ReadEnum(value, "type", shot.Type,
                 {{"view", CutsceneShot::Kind::View}, {"player", CutsceneShot::Kind::Player}, {"gameplay", CutsceneShot::Kind::Gameplay},
-                 {"enemy", CutsceneShot::Kind::Enemy}}, context);
+                 {"enemy", CutsceneShot::Kind::Enemy}, {"followPlayer", CutsceneShot::Kind::FollowPlayer}}, context);
             if (shot.Type == CutsceneShot::Kind::Gameplay)
             {
                 JsonData::CheckKeys(value, {"start", "blendSeconds", "type", "behindPlayer"}, false, context);
@@ -366,7 +366,7 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
         nlohmann::ordered_json shots = nlohmann::ordered_json::array();
         for (const CutsceneShot& shot : sorted.Shots)
         {
-            constexpr const char* types[] = {"view", "player", "gameplay", "enemy"};
+            constexpr const char* types[] = {"view", "player", "gameplay", "enemy", "followPlayer"};
             nlohmann::ordered_json value = {{"start", JsonData::Number(shot.Start)}, {"blendSeconds", JsonData::Number(shot.BlendSeconds)},
                 {"type", types[static_cast<int>(shot.Type)]}};
             if (shot.Type != CutsceneShot::Kind::Gameplay)

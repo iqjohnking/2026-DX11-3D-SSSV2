@@ -4,7 +4,7 @@
 #include "Core/Game.h"
 #include "Cutscene/CutsceneLoader.h"
 #include "Input/InputActions.h"
-#include "Object/Character/PlayableCharacterBase.h"
+#include "Object/Character/Lucian/LucianCharacter.h"
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/Definition/SceneDefinitionLoader.h"
 #include "Scene/SceneManager.h"
@@ -15,6 +15,7 @@ bool DesertTitleScene::PreloadResources(const std::atomic_bool& cancelled, std::
 {
     if (m_IsFileLoadPending && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
     if (!CutsceneLoader::Load("title", m_Shots, error)) return false;
+    if (!m_UIManager.PreloadLogo(cancelled, error)) return false;
     return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error) &&
         StageEnvironment::PreloadResources(m_Definition, cancelled, error);
 }
@@ -60,17 +61,35 @@ bool DesertTitleScene::Initialize(Game& game, std::string& error)
     m_Environment.UpdateParticles(definition, player->GetWorldPosition());
 
     m_Cutscenes.Initialize(game, applier);
-    if (!m_Cutscenes.Play(m_Shots))
+    if (!PlayTitle(m_Shots))
     {
         error = "assets/cutscene/title.json: could not be played.";
         return false;
     }
-    if (!m_UIManager.Initialize("assets/texture/title_showcase_overlay.png", 1.5f, error)) return false;
+    if (!m_UIManager.InitializeLogo(error)) return false;
     if (!game.PlayBackgroundMusic("TitleShowcaseBgm", error))
     {
         error = std::string("BGM を再生できませんでした。\nTitleShowcaseBgm\n") + error;
         return false;
     }
+    return true;
+}
+
+// ===== 開始 =====
+
+bool DesertTitleScene::PlayTitle(const CutsceneDefinition& shots)
+{
+    const SceneDefinition& definition = GetDefinition();
+    const SceneObjectDefinition* start = definition.FindObject(definition.PlayerId);
+    const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(m_DefinitionApplier->GetPlayer());
+    if (!start || !player) return false;
+
+    // 一周ごとに配置へ戻し、歩行とカメラを同じ時点から始める。
+    player->ResetActionPresentation(definition.GetObjectWorldTransform(*start));
+    // 砂漠を歩く間は剣を背負う。
+    player->SetMode(LucianCharacter::Mode::Normal);
+    if (!m_Cutscenes.Play(shots)) return false;
+    player->SetPresentationWalkEnabled(true);
     return true;
 }
 
@@ -116,9 +135,9 @@ void DesertTitleScene::UpdatePresentation(Game& game, float realDeltaTime)
 {
     (void)game;
     // 鏡頭の時間表を最後まで流したら、頭から流し直す。
-    if (m_Cutscenes.Update(realDeltaTime))
+    if (!m_UIManager.IsIntroPlaying() && m_Cutscenes.Update(realDeltaTime))
     {
-        m_Cutscenes.Play(m_Shots);
+        PlayTitle(m_Shots);
     }
     if (const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier ? m_DefinitionApplier->GetPlayer() : nullptr)
     {
@@ -139,11 +158,16 @@ void DesertTitleScene::OnEditorModeChanged(bool isEnabled)
     // 演出中は編集カメラへ切り替えられないので、開く前に鏡頭を止める。閉じたら頭から流し直す。
     if (isEnabled)
     {
+        m_UIManager.SkipIntro();
         m_Cutscenes.Stop();
+        if (const auto player = std::dynamic_pointer_cast<LucianCharacter>(m_DefinitionApplier->GetPlayer()))
+        {
+            player->SetPresentationWalkEnabled(false);
+        }
     }
     else
     {
-        m_Cutscenes.Play(m_Shots);
+        PlayTitle(m_Shots);
     }
 }
 
@@ -151,8 +175,9 @@ bool DesertTitleScene::PreviewCutscene(const CutsceneDefinition& definition)
 {
     // 流れている鏡頭を止めて下書きを流す。終われば UpdatePresentation が標題の鏡頭へ戻す。
     m_Cutscenes.Stop();
-    if (m_Cutscenes.Play(definition)) return true;
-    m_Cutscenes.Play(m_Shots);
+    const bool isStarted = (definition.Id == m_Shots.Id) ? PlayTitle(definition) : m_Cutscenes.Play(definition);
+    if (isStarted) return true;
+    PlayTitle(m_Shots);
     return false;
 }
 
@@ -164,7 +189,7 @@ void DesertTitleScene::OnCutsceneSaved(const CutsceneDefinition& definition)
     if (m_Cutscenes.IsPlaying())
     {
         m_Cutscenes.Stop();
-        m_Cutscenes.Play(m_Shots);
+        PlayTitle(m_Shots);
     }
 }
 #endif

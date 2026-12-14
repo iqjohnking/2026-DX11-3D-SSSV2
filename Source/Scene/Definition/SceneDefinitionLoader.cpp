@@ -1114,6 +1114,29 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
     }
 }
 
+bool SceneDefinitionLoader::LoadMainStage(std::string& outPath, SceneDefinition& outDefinition, std::string& error)
+{
+    const std::string path = "assets/settings/main_stage.json";
+    try
+    {
+        const nlohmann::json document = JsonData::LoadAsset(path);
+        JsonData::RequireFormatVersion(document, 1, path);
+        JsonData::CheckKeys(document, {"formatVersion", "stagePath"}, true, path);
+        std::string stagePath;
+        JsonData::Read(document, "stagePath", stagePath, path);
+        if (stagePath.empty()) JsonData::Fail(path + ".stagePath", "must not be empty.");
+        if (!Load(stagePath, outDefinition, error)) return false;
+
+        outPath = stagePath;
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
 bool SceneDefinitionLoader::Load(const std::string& filePath, SceneDefinition& outDefinition, std::string& error)
 {
     std::string resolved;

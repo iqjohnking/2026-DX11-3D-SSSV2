@@ -158,7 +158,7 @@ namespace
     enum class FileAction { None, New, Load, SaveAs, RestoreUntitled };
     struct FileControls
     {
-        std::string Path = "assets/stage/sandglass_route_20261201.json";
+        std::string Path = "assets/stage/new_stage.json";
         std::string Source;
         std::string PendingPath;
         FileAction Pending = FileAction::None;

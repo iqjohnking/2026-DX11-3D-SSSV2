@@ -41,7 +41,7 @@ bool StageController::PreloadResources(const std::atomic_bool& cancelled, std::s
 
     if (m_IsFileLoadPending)
     {
-        if (!SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
+        if (!SceneDefinitionLoader::LoadMainStage(m_SourcePath, m_Definition, error)) return false;
 
         m_IsFileLoadPending = false;
     }
@@ -54,7 +54,7 @@ bool StageController::PreloadResources(const std::atomic_bool& cancelled, std::s
 
 bool StageController::Initialize(Game& game, std::string& error)
 {
-    if (m_IsFileLoadPending && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
+    if (m_IsFileLoadPending && !SceneDefinitionLoader::LoadMainStage(m_SourcePath, m_Definition, error)) return false;
 
     if (!m_GroundIndicatorTexture)
     {
