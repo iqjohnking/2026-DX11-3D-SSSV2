@@ -55,6 +55,8 @@ public:
     void SetEarSpringSettings(const BoneSpringSettings& settings);
     const LucianRunLeanSettings& GetRunLeanSettings() const { return m_RunLeanSettings; }
     void SetRunLeanSettings(const LucianRunLeanSettings& settings);
+    const LucianDroneHoldSwaySettings& GetDroneHoldSwaySettings() const { return m_DroneHoldSwaySettings; }
+    void SetDroneHoldSwaySettings(const LucianDroneHoldSwaySettings& settings) { m_DroneHoldSwaySettings = settings; }
 #endif
 
 private:

@@ -31,6 +31,7 @@ struct CollisionPlane
 {
     Vector3 Point = Vector3(0.0f, 0.0f, 0.0f);
     Vector3 Normal = Vector3(0.0f, 1.0f, 0.0f);
+    bool operator==(const CollisionPlane&) const = default;
 };
 
 struct CollisionBoundingSphere
@@ -58,6 +59,7 @@ struct BoundingBoxOBB
     float LengthX = 0.0f;
     float LengthY = 0.0f;
     float LengthZ = 0.0f;
+    bool operator==(const BoundingBoxOBB&) const = default;
 };
 
 struct BoundingCapsule
@@ -73,6 +75,7 @@ struct BoundingCylinder
     Vector3 Center = Vector3(0.0f, 0.0f, 0.0f);
     float Radius = 0.0f;
     float Height = 0.0f;
+    bool operator==(const BoundingCylinder&) const = default;
 };
 
 /// 法線は相手形状からカプセルへの押し出し方向を表す。
@@ -95,11 +98,13 @@ struct RampCollider
     float TopPosition = 1.0f;
     std::array<Vector3, VertexCount> Vertices{};
     std::array<CollisionPlane, PlaneCount> Planes{};
+    bool operator==(const RampCollider&) const = default;
 };
 
 struct QuadCollider
 {
     std::array<Vector3, 4> Corners{};
+    bool operator==(const QuadCollider&) const = default;
 };
 
 // ===== 形状を作る =====

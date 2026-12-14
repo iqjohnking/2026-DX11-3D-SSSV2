@@ -1,4 +1,4 @@
-﻿#include "Scene/Scenes/SilhouetteTitleScene.h"
+﻿#include "Scene/Scenes/ShowcaseTitleScene.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,14 +18,14 @@ using namespace DirectX::SimpleMath;
 
 // ===== 準備 =====
 
-bool SilhouetteTitleScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+bool ShowcaseTitleScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     if (!TitleShowcaseSettingsLoader::Load(m_Settings, error)) return false;
     if (!SceneDefinitionLoader::Load(m_Settings.StagePath, m_Definition, error)) return false;
     return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error);
 }
 
-bool SilhouetteTitleScene::Initialize(Game& game, std::string& error)
+bool ShowcaseTitleScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error)) return false;
     SceneDefinitionApplier& applier = game.GetSceneDefinitionApplier();
@@ -88,7 +88,7 @@ bool SilhouetteTitleScene::Initialize(Game& game, std::string& error)
 
 // ===== 毎フレーム =====
 
-void SilhouetteTitleScene::Update(Game& game, float deltaTime)
+void ShowcaseTitleScene::Update(Game& game, float deltaTime)
 {
     SceneBase::Update(game, deltaTime);
     if (const std::shared_ptr<InputActions> input = InputActions::GetInstance())
@@ -99,7 +99,7 @@ void SilhouetteTitleScene::Update(Game& game, float deltaTime)
             game.RequestExit();
             return;
         }
-        if (input->IsPressed(InputAction::StartGame))
+        if (input->IsPressed(InputAction::MenuConfirm))
         {
             if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
             {
@@ -109,12 +109,12 @@ void SilhouetteTitleScene::Update(Game& game, float deltaTime)
     }
 }
 
-void SilhouetteTitleScene::UpdateUI(float realDeltaTime)
+void ShowcaseTitleScene::UpdateUI(float realDeltaTime)
 {
     m_UIManager.Update(realDeltaTime);
 }
 
-void SilhouetteTitleScene::UpdatePresentation(Game& game, float realDeltaTime)
+void ShowcaseTitleScene::UpdatePresentation(Game& game, float realDeltaTime)
 {
     const std::shared_ptr<LucianCharacter> player = m_Player.lock();
     if (!player) return;
@@ -168,7 +168,7 @@ void SilhouetteTitleScene::UpdatePresentation(Game& game, float realDeltaTime)
     UpdateCamera(*player, realDeltaTime);
 }
 
-void SilhouetteTitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
+void ShowcaseTitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
 {
     (void)camera;
     (void)input;
@@ -177,7 +177,7 @@ void SilhouetteTitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& 
 
 // ===== 細部 =====
 
-void SilhouetteTitleScene::UpdateLighting(const InputActions& input, float realDeltaTime)
+void ShowcaseTitleScene::UpdateLighting(const InputActions& input, float realDeltaTime)
 {
     // I/K は上下、J/L は左右。カメラや実時間の演出速度は変えない。
     const Vector3 look = input.GetValue(InputAction::CameraLook, false);
@@ -205,7 +205,7 @@ void SilhouetteTitleScene::UpdateLighting(const InputActions& input, float realD
     ApplyPalette();
 }
 
-void SilhouetteTitleScene::ApplyPalette()
+void ShowcaseTitleScene::ApplyPalette()
 {
     const TitleShowcaseSettings::Palette& palette = m_Settings.Palettes[m_PaletteIndex];
     GetDirectionalLight().Diffuse = ColorSpace::SrgbToLinear(palette.LightColor);
@@ -221,7 +221,7 @@ void SilhouetteTitleScene::ApplyPalette()
     }
 }
 
-void SilhouetteTitleScene::BeginPerformance(LucianCharacter& player)
+void ShowcaseTitleScene::BeginPerformance(LucianCharacter& player)
 {
     const std::size_t count = m_Settings.Performances.size();
     if (count > 1 && m_HasPerformance)
@@ -244,7 +244,7 @@ void SilhouetteTitleScene::BeginPerformance(LucianCharacter& player)
     player.SetPresentationOpacity(0.0f);
 }
 
-void SilhouetteTitleScene::UpdateCamera(const LucianCharacter& player, float realDeltaTime)
+void ShowcaseTitleScene::UpdateCamera(const LucianCharacter& player, float realDeltaTime)
 {
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!cameras) return;

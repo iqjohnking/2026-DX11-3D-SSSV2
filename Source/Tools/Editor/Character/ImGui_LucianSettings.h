@@ -1,14 +1,18 @@
 ﻿#pragma once
 
+#include <string>
+
 class LucianSettingsEditor;
 class LucianCharacter;
 class SceneEditor;
 
 /// Debug 専用の Lucian 設定画面。編集中の値を扱い、揺れと走行時の傾きはその場で反映する。
+/// 数値の頁は Settings 窓が、動作・アニメーション・ブレンドは Action Editor が呼ぶ。
 namespace ImGui_LucianSettings
 {
-    // 分頁（Lucian Editor の分頁の順）
-    void DrawCombat(SceneEditor& editor);
+    /// lucian.json の戦闘まわりを主題ごとに分けた頁。編集稿は三頁で一つ。
+    enum class CombatPage { Footsteps, LockOn, JustEvade };
+    void DrawCombat(SceneEditor& editor, CombatPage page);
     void DrawAppearance(SceneEditor& editor);
     void DrawActions(LucianSettingsEditor& editor, LucianCharacter& character);
     void DrawAnimations(LucianSettingsEditor& editor, LucianCharacter& character);
@@ -24,5 +28,10 @@ namespace ImGui_LucianSettings
     /// 剣の軌跡の屈折設定に未保存の変更があれば true。
     bool IsSwordTrailModified();
     bool IsSecondaryMotionModified();
-    void RequestJustEvadeFocus();
+    /// 戦闘まわりの編集稿を保存する。「全部保存」も使う。
+    bool SaveCombat(std::string& message);
+    /// 主役の現在値を保存する。「全部保存」が使う。
+    bool SaveAfterimage(LucianCharacter& character, std::string& message);
+    bool SaveSwordTrail(LucianCharacter& character, std::string& message);
+    bool SaveSecondaryMotion(LucianCharacter& character, std::string& message);
 }

@@ -91,7 +91,7 @@ void GameScene::UpdatePresentation(Game& game, float realDeltaTime)
     {
         ResetCutsceneSkipInput();
     }
-    // 明け切ったフレームも、長押しをリザルト操作へ引き継がない。
+    // 明け切ったフレームも、スキップの押下をリザルト操作へ引き継がない。
     if (m_IsPresentationStartingThisFrame || isSkipTransitionActive || m_SkipFade != SkipFade::None)
     {
         m_IsEndPromptInputArmed = false;
@@ -120,31 +120,16 @@ void GameScene::UpdatePresentation(Game& game, float realDeltaTime)
         {
             m_IsGameOverRetrySelected = false;
         }
-        if (m_IsGameOverRetrySelected)
-        {
-            m_ResultHeldSeconds = 0.0f;
-            if (input->IsPressed(InputAction::MenuConfirm))
-            {
-                // 現在の配置と読み込み元を引き継ぎ、通常の切り替えで世界を作り直す。
-                scenes->ChangeScene(std::make_unique<GameScene>(GetDefinition(), GetSourcePath()));
-            }
-            return;
-        }
     }
+    if (!input->IsPressed(InputAction::MenuConfirm)) return;
 
-    if (!isConfirmHeld)
+    if (isGameOver && m_IsGameOverRetrySelected)
     {
-        m_ResultHeldSeconds = 0.0f;
+        // 現在の配置と読み込み元を引き継ぎ、通常の切り替えで世界を作り直す。
+        scenes->ChangeScene(std::make_unique<GameScene>(GetDefinition(), GetSourcePath()));
         return;
     }
-    // リトライ側で押し始めた入力は、リザルトの長押しに引き継がない。
-    if (m_ResultHeldSeconds <= 0.0f && !input->IsPressed(InputAction::MenuConfirm)) return;
-
-    m_ResultHeldSeconds += realDeltaTime;
-    if (m_ResultHeldSeconds >= game.GetSceneFlowData().ResultHoldSeconds)
-    {
-        scenes->ChangeScene(SceneName::RESULT);
-    }
+    scenes->ChangeScene(SceneName::RESULT);
 }
 
 void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
@@ -162,7 +147,9 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
     state.IsGameOverRetrySelected = m_IsGameOverRetrySelected;
     state.Health = player->GetHealth();
     state.MaxHealth = player->GetMaxHealth();
-    state.SkipFadeAlpha = std::max(m_SkipFadeAlpha, m_Stage.GetCutsceneOverlayAlpha());
+    // スキップの暗転は場面切り替えと同じく、頭と尾をゆっくりにする。
+    const float skipFade = m_SkipFadeAlpha * m_SkipFadeAlpha * (3.0f - 2.0f * m_SkipFadeAlpha);
+    state.SkipFadeAlpha = std::max(skipFade, m_Stage.GetCutsceneOverlayAlpha());
     state.BannerName = m_Stage.GetCutsceneBannerName();
     state.BannerElapsed = m_Stage.GetCutsceneBannerElapsed();
     if (m_SkipFade == SkipFade::None && m_Stage.IsCutscenePlaying())

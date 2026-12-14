@@ -25,6 +25,11 @@ namespace EnemyRobotDataLoader
     /// 元の文書の該当項目だけを書き換える。読み込みと同じ検証を通らなければ保存せず、元ファイルを保持する。
     bool SaveCharacter(const EnemyRobotData& data, std::string& error);
     bool SaveRangedCharacter(const EnemyRobotData& data, const EnemyRobotShootingSettings& shooting, std::string& error);
+    /// 浮遊型。共通の鍵と shooting に加えて、浮遊の高さと傾きを書く。
+    bool SaveFlyingCharacter(const EnemyRobotData& data, const EnemyRobotShootingSettings& shooting, std::string& error);
+    /// 王。共通の鍵、shooting、electricAttack に加えて、被弾動作の強さ・模型の倍率・色・休みを書く。
+    bool SaveBossCharacter(const EnemyRobotData& data, const EnemyRobotShootingSettings& shooting, const EnemyRobotBossSettings& boss,
+        std::string& error);
     bool SaveAnimations(const EnemyRobotAnimationDefinitionSet& animations, std::string& error);
 #endif
 }

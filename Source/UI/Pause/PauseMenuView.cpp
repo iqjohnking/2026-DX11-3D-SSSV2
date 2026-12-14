@@ -13,9 +13,49 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr UiTextId kPageLabels[] = {UiTextId::PauseCamera, UiTextId::PauseAudio, UiTextId::PauseDisplay};
+    constexpr UiTextId kPageLabels[] = {UiTextId::PauseCamera, UiTextId::PauseAudio, UiTextId::PauseDisplay, UiTextId::PauseControls};
     static_assert(std::size(kPageLabels) == static_cast<std::size_t>(PreferencePage::Count));
     constexpr UiTextId kToggleLabels[] = {UiTextId::PauseOff, UiTextId::PauseOn};
+
+    // 操作ページの行。並びは RebindableAction と同じで、見出しの行と固定操作の行を挟む。
+    constexpr UiTextId kActionLabels[] =
+    {
+        UiTextId::PauseControlsLightAttack, UiTextId::PauseControlsHeavyAttack, UiTextId::PauseControlsDash,
+        UiTextId::PauseControlsJump, UiTextId::PauseControlsLockOn, UiTextId::PauseControlsSelfDestruct,
+        UiTextId::PauseControlsInteract, UiTextId::PauseControlsCameraReset, UiTextId::PauseControlsWalk,
+        UiTextId::PauseControlsDroneFire, UiTextId::PauseControlsDroneProgram,
+    };
+    static_assert(std::size(kActionLabels) == static_cast<std::size_t>(RebindableAction::Count));
+    constexpr UiTextId kColumnLabels[] = {UiTextId::PauseControlsKeyboard, UiTextId::PauseControlsMouse, UiTextId::PauseControlsGamepad};
+    static_assert(std::size(kColumnLabels) == static_cast<std::size_t>(BindingDevice::Count));
+    enum class ControlsLineKind { Group, Action, Move, Look };
+    struct ControlsLine
+    {
+        ControlsLineKind Kind;
+        UiTextId Label;
+        RebindableAction Action = RebindableAction::LightAttack;
+    };
+    constexpr ControlsLine kControlsLines[] =
+    {
+        {ControlsLineKind::Group, UiTextId::PauseControlsGroupCombat},
+        {ControlsLineKind::Action, UiTextId::PauseControlsLightAttack, RebindableAction::LightAttack},
+        {ControlsLineKind::Action, UiTextId::PauseControlsHeavyAttack, RebindableAction::HeavyAttack},
+        {ControlsLineKind::Action, UiTextId::PauseControlsDash, RebindableAction::Dash},
+        {ControlsLineKind::Action, UiTextId::PauseControlsJump, RebindableAction::Jump},
+        {ControlsLineKind::Action, UiTextId::PauseControlsLockOn, RebindableAction::LockOn},
+        {ControlsLineKind::Action, UiTextId::PauseControlsSelfDestruct, RebindableAction::SelfDestruct},
+        {ControlsLineKind::Group, UiTextId::PauseControlsGroupGeneral},
+        {ControlsLineKind::Action, UiTextId::PauseControlsInteract, RebindableAction::Interact},
+        {ControlsLineKind::Action, UiTextId::PauseControlsCameraReset, RebindableAction::CameraReset},
+        {ControlsLineKind::Action, UiTextId::PauseControlsWalk, RebindableAction::Walk},
+        {ControlsLineKind::Group, UiTextId::PauseControlsGroupDrone},
+        {ControlsLineKind::Action, UiTextId::PauseControlsDroneFire, RebindableAction::DroneFire},
+        {ControlsLineKind::Action, UiTextId::PauseControlsDroneProgram, RebindableAction::DroneProgram},
+        {ControlsLineKind::Group, UiTextId::PauseControlsGroupFixed},
+        {ControlsLineKind::Move, UiTextId::PauseControlsMove},
+        {ControlsLineKind::Look, UiTextId::PauseControlsLook},
+    };
+    const Color kLockedText(0.45f, 0.45f, 0.45f, 1.0f);
 }
 
 struct PauseMenuView::DrawContext
@@ -75,6 +115,10 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
         else if (state.Screen == PauseMenuScreen::Options)
         {
             DrawOptions(c);
+            if (state.Page == PreferencePage::Controls)
+            {
+                DrawControls(c, icons, false);
+            }
         }
         else
         {
@@ -93,6 +137,10 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
     }
     // 色塊の上にアイコンを描き、文字は Game::Draw の DrawText が最後に重ねる。
     m_Quads.Draw(renderer);
+    if (state.Screen == PauseMenuScreen::Options && state.Page == PreferencePage::Controls)
+    {
+        DrawControls(c, icons, true);
+    }
     DrawPrompts(c, icons);
 }
 
@@ -135,6 +183,19 @@ void PauseMenuView::DrawPrompts(const DrawContext& c, GamepadIcons& icons)
     {
         constexpr UiTextId kPrompts[] = {UiTextId::PromptMove, UiTextId::PromptHeight, UiTextId::PromptLook,
             UiTextId::PromptToggleHud, UiTextId::PromptBackOrPause};
+        icons.DrawInputPrompts(c.TextTarget, style, c.Texts, kPrompts, position, size);
+        return;
+    }
+    if (c.State.Screen == PauseMenuScreen::Options && c.State.Page == PreferencePage::Controls)
+    {
+        if (c.State.IsCapturing)
+        {
+            constexpr UiTextId kPrompts[] = {UiTextId::PromptCancel};
+            icons.DrawInputPrompts(c.TextTarget, style, c.Texts, kPrompts, position, size);
+            return;
+        }
+        constexpr UiTextId kPrompts[] = {UiTextId::PromptSelectDirections, UiTextId::PromptChangeBinding, UiTextId::PromptChangeTab,
+            UiTextId::PromptResetItem, UiTextId::PromptResetTab, UiTextId::PromptBack};
         icons.DrawInputPrompts(c.TextTarget, style, c.Texts, kPrompts, position, size);
         return;
     }
@@ -287,6 +348,139 @@ void PauseMenuView::DrawOptions(const DrawContext& c)
             const std::wstring percent = std::to_wstring(static_cast<int>(std::lround(value * 100.0f))) + L"%";
             Text(c, percent.c_str(), controlLeft + width + w * s.SliderValueGap, controlTop, w * s.SliderValueWidth,
                 controlHeight, s.Text, true);
+        }
+    }
+}
+
+// 色塊と文字の段と、その上に重ねる画像の段で同じ配置を使う。
+void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool isIconPass)
+{
+    const PauseMenuStyle& s = c.Style;
+    const float w = c.Width, h = c.Height;
+    const float left = w * s.OptionLeft;
+    const float labelLeft = left + w * s.LabelInset;
+    const float labelWidth = w * (s.ControlOffset - s.LabelInset);
+    const float controlLeft = left + w * s.ControlOffset;
+    const float cellGap = s.ChoiceGap * (h / s.ReferenceHeight);
+    const int columnCount = static_cast<int>(BindingDevice::Count);
+    const float cellWidth = (w * s.ChoiceWidth - cellGap * static_cast<float>(columnCount - 1)) / static_cast<float>(columnCount);
+    const float cellHeight = h * s.ControlHeight;
+    const float iconSize = cellHeight * 0.9f;
+    const float pitch = h * s.ControlsPitch;
+    const auto cellLeft = [&](int column) { return controlLeft + static_cast<float>(column) * (cellWidth + cellGap); };
+
+    // 見出しの行。左側には直前の変更の結果を出す。
+    const float headerTop = h * s.OptionTop;
+    if (!isIconPass)
+    {
+        for (int column = 0; column < columnCount; ++column)
+        {
+            Text(c, c.Texts.GetText(kColumnLabels[column]).c_str(), cellLeft(column), headerTop, cellWidth, cellHeight, s.Text, true);
+        }
+        const PauseControlsNotice& notice = c.State.ControlsNotice;
+        if (notice.Type == PauseControlsNotice::Kind::Reserved)
+        {
+            Text(c, c.Texts.GetText(UiTextId::PauseControlsReserved).c_str(), labelLeft, headerTop, labelWidth, cellHeight, s.Text);
+        }
+        else if (notice.Type == PauseControlsNotice::Kind::Swapped)
+        {
+            std::wstring message = c.Texts.GetText(UiTextId::PauseControlsSwapped);
+            const std::wstring& swapped = c.Texts.GetText(kActionLabels[static_cast<std::size_t>(notice.SwappedAction)]);
+            if (const std::size_t at = message.find(L"{0}"); at != std::wstring::npos) message.replace(at, 3, swapped);
+            Text(c, message.c_str(), labelLeft, headerTop, labelWidth, cellHeight, s.Text);
+        }
+    }
+
+    // 選択中の行が見える範囲に入るよう送る。
+    const int lineCount = static_cast<int>(std::size(kControlsLines));
+    const float listTop = headerTop + pitch;
+    const int visibleCount = std::max(1, static_cast<int>((h * s.FooterTop - listTop - cellHeight) / pitch) + 1);
+    int selectedLine = 0;
+    for (int line = 0; line < lineCount; ++line)
+    {
+        if (kControlsLines[line].Kind == ControlsLineKind::Action &&
+            static_cast<int>(kControlsLines[line].Action) == c.State.SelectedOption)
+        {
+            selectedLine = line;
+        }
+    }
+    // 先頭の操作を選んだときは、上の見出しも見えるようにする。
+    const int scroll = std::clamp(selectedLine - (visibleCount - 2), 0, std::max(0, lineCount - visibleCount));
+    for (int line = scroll; line < std::min(lineCount, scroll + visibleCount); ++line)
+    {
+        const ControlsLine& entry = kControlsLines[line];
+        const float top = listTop + pitch * static_cast<float>(line - scroll);
+        const std::wstring& label = c.Texts.GetText(entry.Label);
+        if (entry.Kind == ControlsLineKind::Group)
+        {
+            if (!isIconPass) Text(c, label.c_str(), left, top, w * s.ControlOffset, cellHeight, s.Selected);
+            continue;
+        }
+        const bool isSelectedRow = entry.Kind == ControlsLineKind::Action && line == selectedLine;
+        // 未実装の操作は割り当てを見せるだけで、固定の行と同じく灰色にする。
+        const bool isUnimplemented = entry.Kind == ControlsLineKind::Action && ControlBindings::GetAction(entry.Action).IsUnimplemented;
+        if (!isIconPass)
+        {
+            if (isSelectedRow)
+            {
+                Band(c, left - w * s.OptionInset, top - h * s.FocusTopInset,
+                    w * (s.ControlOffset + s.ChoiceWidth + s.RowPadding + s.OptionInset), cellHeight + h * s.FocusHeightExtra, s.Focus);
+            }
+            const bool isActive = entry.Kind == ControlsLineKind::Action && !isUnimplemented;
+            Text(c, label.c_str(), labelLeft, top, labelWidth, cellHeight, isActive ? s.Text : kLockedText);
+        }
+        for (int column = 0; column < columnCount; ++column)
+        {
+            const BindingDevice device = static_cast<BindingDevice>(column);
+            const Vector2 center{cellLeft(column) + cellWidth * 0.5f, top + cellHeight * 0.5f};
+            if (entry.Kind != ControlsLineKind::Action)
+            {
+                // 固定の操作は表示だけ。視点のキーは一枚の画像がないので文字で出す。
+                if (!isIconPass)
+                {
+                    Band(c, cellLeft(column), top, cellWidth, cellHeight, s.Unselected * Color(1.0f, 1.0f, 1.0f, 0.5f));
+                    const bool isLookKeys = entry.Kind == ControlsLineKind::Look && device == BindingDevice::Keyboard;
+                    const bool isEmpty = entry.Kind == ControlsLineKind::Move && device == BindingDevice::Mouse;
+                    if (isLookKeys || isEmpty)
+                    {
+                        Text(c, isLookKeys ? L"I J K L" : L"—", cellLeft(column), top, cellWidth, cellHeight, kLockedText, true);
+                    }
+                    continue;
+                }
+                const float opacity = 0.6f;
+                if (entry.Kind == ControlsLineKind::Move)
+                {
+                    if (device == BindingDevice::Keyboard) icons.Draw(KeyboardMouseControl::Wasd, center, iconSize, opacity);
+                    if (device == BindingDevice::Gamepad) icons.Draw(GamepadControl::LeftStick, center, iconSize, opacity);
+                }
+                else
+                {
+                    // 視点はマウスの右ドラッグ。
+                    if (device == BindingDevice::Mouse) icons.Draw(KeyboardMouseControl::MouseRight, center, iconSize, opacity);
+                    if (device == BindingDevice::Gamepad) icons.Draw(GamepadControl::RightStick, center, iconSize, opacity);
+                }
+                continue;
+            }
+
+            const bool isEditable = !isUnimplemented && ControlBindings::IsEditable(entry.Action, device);
+            const bool isSelectedCell = isSelectedRow && column == c.State.SelectedColumn;
+            const bool isWaiting = isSelectedCell && c.State.IsCapturing;
+            const std::uint32_t value = c.Preferences.Controls.Get(entry.Action, device);
+            if (isIconPass)
+            {
+                if (!isWaiting) icons.DrawBinding(device, value, center, iconSize, isUnimplemented ? 0.6f : 1.0f);
+                continue;
+            }
+            Band(c, cellLeft(column), top, cellWidth, cellHeight,
+                isSelectedCell ? s.Selected : (isEditable ? s.Unselected : s.Unselected * Color(1.0f, 1.0f, 1.0f, 0.5f)));
+            if (isWaiting)
+            {
+                Text(c, c.Texts.GetText(UiTextId::PauseControlsWaiting).c_str(), cellLeft(column), top, cellWidth, cellHeight, s.SelectedText, true);
+            }
+            else if (value == 0 || !ControlBindings::FindName(device, value))
+            {
+                Text(c, L"—", cellLeft(column), top, cellWidth, cellHeight, kLockedText, true);
+            }
         }
     }
 }

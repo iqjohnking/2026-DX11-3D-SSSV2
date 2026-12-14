@@ -889,7 +889,7 @@ bool LucianDataLoader::SaveAfterimagePlayback(const LucianAfterimageSettings& se
 }
 
 bool LucianDataLoader::SaveSecondaryMotionSettings(const LucianSkirtSettings& skirt, const BoneSpringSettings& earSpring,
-    const LucianRunLeanSettings& runLean, std::string& error)
+    const LucianRunLeanSettings& runLean, const LucianDroneHoldSwaySettings& droneHoldSway, std::string& error)
 {
     error.clear();
     try
@@ -931,6 +931,10 @@ bool LucianDataLoader::SaveSecondaryMotionSettings(const LucianSkirtSettings& sk
             lean["returnRatePerSecond"] = JsonData::Number(runLean.ReturnRatePerSecond);
             lean["hipsShare"] = JsonData::Number(runLean.HipsShare);
         }
+        OrderedJson& sway = document["droneHoldSway"];
+        sway["maxDegrees"] = JsonData::Number(droneHoldSway.MaxDegrees);
+        sway["degreesPerSpeed"] = JsonData::Number(droneHoldSway.DegreesPerSpeed);
+        sway["ratePerSecond"] = JsonData::Number(droneHoldSway.RatePerSecond);
         DecodeCharacter(document);
         JsonFile::Save(path, document);
         return true;

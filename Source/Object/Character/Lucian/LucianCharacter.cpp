@@ -1493,7 +1493,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
     // 回転攻撃の間も子機は回転につられず、回転の外側の向きを基準に付いてくる。
     const float followYaw = m_ActionController.GetFollowYaw();
     const AreaMovementSettings& movement = GetMovement().GetAreaMovementSettings();
-    const bool is2D = movement.Mode == AreaMovementMode::SideAxis || movement.Mode == AreaMovementMode::TopDown2D;
+    const bool is2D = movement.Mode != AreaMovementMode::Free3D;
     const Camera* camera = GetGameplayCamera();
     // 3D の子機の付く位置は、主角の向きではなくカメラの視線を基準にする（画面の左右・手前）。
     const Vector3 view = camera ? camera->GetTarget() - camera->GetPosition() : Vector3::Zero;
@@ -1595,9 +1595,14 @@ LucianCharacter::DroneOrbit2D LucianCharacter::MakeDroneOrbit2D(const Vector3& v
     }
     Vector3 planeRight = screenRight;
     Vector3 planeUp = screenRight.Cross(Vector3::Up);
-    if (movement.Mode == AreaMovementMode::SideAxis)
+    if (movement.Mode == AreaMovementMode::SideAxis || movement.Mode == AreaMovementMode::Rail)
     {
-        planeRight = movement.MoveAxis;
+        planeRight = (movement.Mode == AreaMovementMode::Rail) ? movement.RailAxis : movement.MoveAxis;
+        if (!movement.RailPathPoints.empty())
+        {
+            // 経路は曲がるので、いまいる区間の向きを使う。
+            planeRight = GetMovement().GetRailPathDirection(GetWorldPosition(), 1.0f);
+        }
         planeRight.y = 0.0f;
         if (planeRight.LengthSquared() <= 1.0e-6f)
         {

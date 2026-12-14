@@ -22,6 +22,8 @@ namespace ParticleEffectLoader
     {
         std::map<std::string, ParticleEmitterData> Emitters;
         std::map<std::string, EffectDefinition> Effects;
+        // emitterDefaults だけを当てた発射元。編集で白紙の発射元を作るときの元。
+        ParticleEmitterData EmitterDefaults;
     };
 
     /// エフェクトが使う画像・モデル・シェーダーを先に読み込む。
@@ -35,8 +37,8 @@ namespace ParticleEffectLoader
     bool BuildEffect(const Document& document, const std::string& effectName, ParticleEffectData& outData, std::string& error);
     /// 読み込み時と同じ条件で発射元を確認する。
     bool CheckEmitterData(const ParticleEmitterData& emitter, std::string& error);
-    /// 発射元の設定を emitterDefaults との差分で保存し、エフェクトでは loop を更新する。
-    /// エフェクト内の発射元リストは書き換えず、文書から除かれた項目も削除しない。
+    /// 発射元の設定を emitterDefaults との差分で保存し、エフェクトの loop と発射元リストを書く。
+    /// 文書から除かれた発射元とエフェクトはファイルからも消す。
     bool SaveDocument(const Document& document, std::string& error);
     /// 編集パネルの選択肢用。effects に並ぶエフェクト名を名前順で返す。失敗時は false と error を返し、出力を変更しない。
     bool GetEffectNames(std::vector<std::string>& outNames, std::string& error);

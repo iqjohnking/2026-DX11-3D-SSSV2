@@ -19,9 +19,8 @@ class PostProcessPipeline;
 /// 一つの一覧と Inspector が共用する選択対象。
 struct EditorSelection
 {
-    // 配置、区画、カメラや光源の設定、仕掛けと演出はステージの項目。描画などの共通設定も選べる。
-    enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Rendering, HitCameraShake, CameraOcclusion,
-        EnemyMelee, EnemyRanged, EnemyAnimations, Bullets, HitStop, Particles, Footprints, LocalDisplay, Mechanism, Cutscene };
+    // 配置、区画、カメラや光源の設定、仕掛けと演出はステージの項目。共通設定の頁は ImGui_GameSettings が覚える。
+    enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Mechanism };
     Kind Type = Kind::Stage;
     std::string Id;
 };

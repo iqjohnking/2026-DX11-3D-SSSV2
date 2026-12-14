@@ -13,12 +13,12 @@ class SceneDefinitionApplier;
 
 /// 遊びとは別の関卡ファイルを置き、鏡頭の切り替えを演出として繰り返し流すタイトル。
 /// 空・霧・天気は関卡と同じ StageEnvironment で描く。勝敗や区画の切り替えはない。
-class TitleScene final : public SceneBase
+class DesertTitleScene final : public SceneBase
 {
 public:
-    TitleScene() = default;
+    DesertTitleScene() = default;
     /// Editor が検証した配置で、ファイルを読み直さずに作り直す。
-    explicit TitleScene(SceneDefinition definition) : m_Definition(std::move(definition)), m_IsFileLoadPending(false) {}
+    explicit DesertTitleScene(SceneDefinition definition) : m_Definition(std::move(definition)), m_IsFileLoadPending(false) {}
     SceneName GetName() const override { return SceneName::Title; }
     std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return StageEnvironment::GetBackgroundColor(GetDefinition()); }
     const Texture* GetSkyboxTexture() const override { return m_Environment.GetSkyboxTexture(GetDefinition()); }
@@ -44,7 +44,7 @@ public:
     }
     std::unique_ptr<SceneBase> CreateWithDefinition(const SceneDefinition& definition) const override
     {
-        return std::make_unique<TitleScene>(definition);
+        return std::make_unique<DesertTitleScene>(definition);
     }
     void OnEditorModeChanged(bool isEnabled) override;
     bool PreviewCutscene(const CutsceneDefinition& definition) override;
@@ -54,7 +54,7 @@ public:
 private:
     const SceneDefinition& GetDefinition() const;
 
-    std::string m_SourcePath = "assets/stage/title.json";
+    std::string m_SourcePath = "assets/stage/title_desert_20261210.json";
     SceneDefinition m_Definition;
     bool m_IsFileLoadPending = true;
 #if defined(_DEBUG)

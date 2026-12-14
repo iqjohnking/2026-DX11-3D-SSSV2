@@ -9,9 +9,35 @@ namespace ImGui_SettingsBar
     // 未保存の印と、設定の誤りや注意の文で共用する色。
     inline constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
-    /// scope は値が効く範囲（all stages、all Lucian など）、path は保存先。id は同じ頁に複数置くときの区別。
-    inline Action Draw(const char* id, const char* scope, const char* path, bool isModified, bool hasManualApply = false)
+    // Takes effect の決まった言い方。どの頁も同じ言葉で、いつ遊びに効くかを示す。
+    inline constexpr const char* kLive = "Live. Save writes the file.";
+    inline constexpr const char* kOnApply = "On Apply. Save applies and writes the file.";
+    inline constexpr const char* kOnRestart = "When the stage restarts. Save writes the file.";
+    inline constexpr const char* kSavedImmediately = "Immediately, and saved at once.";
+
+    /// 頁の先頭の一行。左に見出し、右に値。
+    inline void Row(const char* label, const char* value)
     {
+        ImGui::TextDisabled("%s", label);
+        ImGui::SameLine(ImGui::GetFontSize() * 7.0f);
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(value);
+        ImGui::PopTextWrapPos();
+    }
+
+    /// 保存先・影響する対象・効く時を三行で示す。保存の釦を持たない頁もこれを使う。
+    inline void DrawInfo(const char* path, const char* affects, const char* effect)
+    {
+        Row("Saved to", path);
+        Row("Affects", affects);
+        Row("Takes effect", effect);
+    }
+
+    /// affects は値が効く対象（All stages、Player など）、path は保存先、effect は kLive などの効く時。id は同じ頁に複数置くときの区別。
+    /// effect が kOnApply のときは Apply の釦も出す。
+    inline Action Draw(const char* id, const char* affects, const char* path, const char* effect, bool isModified)
+    {
+        const bool hasManualApply = effect == kOnApply;
         Action action = Action::None;
         ImGui::PushID(id);
         if (ImGui::Button("Save"))
@@ -66,7 +92,7 @@ namespace ImGui_SettingsBar
             ImGui::TextDisabled("Saved");
         }
         ImGui::PopID();
-        ImGui::TextDisabled("Scope: %s | %s", scope, path);
+        DrawInfo(path, affects, effect);
         return action;
     }
 }

@@ -238,7 +238,11 @@ ImGui_ToolLayout::BarRequests DebugManager::DrawToolLayout(const ImGui_ToolLayou
 {
     if (!m_IsInitialized) return {};
 
-    const ImGui_ToolLayout::BarRequests requests = ImGui_ToolLayout::Draw(m_IsVisible, editor);
+    const ImGui_ToolLayout::BarRequests requests = ImGui_ToolLayout::Draw(m_IsVisible, editor, [this]
+    {
+        ImGui_SceneSwitcher::DrawMenu();
+        ImGui_Gizmos::DrawMenu(*this);
+    });
     if (requests.IsToolsToggled)
     {
         ToggleVisible();
@@ -250,7 +254,8 @@ void DebugManager::DrawContent(
     UINT width,
     UINT height,
     const std::string& adapterName,
-    SceneEditor& editor)
+    SceneEditor& editor,
+    const ShadowMapPass& shadows)
 {
     if (!m_IsInitialized) return;
 
@@ -263,8 +268,6 @@ void DebugManager::DrawContent(
             height,
             adapterName,
             m_CanSaveSettings);
-        ImGui_Gizmos::Draw(*this);
-        ImGui_SceneSwitcher::Draw();
         SceneBase* scene = nullptr;
         if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
         {
@@ -275,17 +278,17 @@ void DebugManager::DrawContent(
         {
             cameras = CameraManager::GetInstance();
         }
-        ImGui_CameraDebug::Draw(cameras.get(), scene, editor);
+        ImGui_CameraDebug::Draw(cameras.get(), scene);
         ImGui_LightingDebug::Draw(scene, editor);
         const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
         if (cameras && renderer)
         {
-            m_DepthView.Draw(*renderer, cameras->GetRenderCamera());
+            m_DepthView.Draw(*renderer, cameras->GetRenderCamera(), shadows);
         }
     }
 #if defined(_DEBUG)
     // shortcut: 稜線で止まる原因を調べる一時的な表示。原因が分かったら削除する。
-    CharacterMovementComponent::DrawDebugWindow();
+    CharacterMovementComponent::DrawDebugWindow(ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::MovementDebug));
 #endif
 }
 

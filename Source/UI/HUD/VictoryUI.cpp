@@ -29,7 +29,7 @@ void VictoryUI::Draw(Renderer& renderer, GamepadIcons& icons, const UiTextData& 
     if (isConfirmVisible)
     {
         style.Size = m_Settings.ConfirmFontSize * scale;
-        constexpr UiTextId kPrompt = UiTextId::PromptHoldForResult;
+        constexpr UiTextId kPrompt = UiTextId::PromptViewResult;
         icons.DrawInputPrompts(*text, style, texts, std::span<const UiTextId>(&kPrompt, 1),
             {0.0f, renderer.GetHeight() * m_Settings.ConfirmTopRatio},
             {static_cast<float>(renderer.GetWidth()), style.Size}, true);

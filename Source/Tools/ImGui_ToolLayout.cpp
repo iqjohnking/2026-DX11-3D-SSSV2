@@ -14,9 +14,10 @@ namespace
     using Panel = ImGui_ToolLayout::Panel;
     constexpr std::array<const char*, static_cast<size_t>(Panel::Count)> kNames = {
         "Scene Contents (F3)", "Inspector (F3)", "Runtime Camera (F3)", "Runtime Lighting (F3)",
-        "Performance (F3)", "Lucian Editor (F3)###Animation Transitions (F3)", "Gizmos (F3)", "Depth Buffer (F3)", "UI (F3)", "Scenes (F3)"
+        "Performance (F3)", "Action Editor (F3)###Animation Transitions (F3)", "Depth Buffer (F3)", "UI (F3)",
+        "Settings (F3)###Game Settings (F3)", "Particle Effects (F3)", "Movement Debug (temporary)", "Cutscene Editor (F3)"
     };
-    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, true, false, false, true};
+    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false, false, false, false, true, false};
     std::array<bool, kNames.size()> s_Open = kDefaultOpen;
     // F3 が閉じている間に選んだ配置の初期化。次に F3 を開いたときに行う。
     bool s_IsLayoutResetPending = false;
@@ -38,13 +39,13 @@ namespace
         if (!ImGui::BeginMenu("Windows")) return;
 
         ImGui::TextDisabled("Editors");
-        for (Panel panel : {Panel::Scenes, Panel::Stage, Panel::Inspector, Panel::Animation, Panel::UI})
+        for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Cutscenes, Panel::GameSettings, Panel::ParticleEffects, Panel::Animation, Panel::UI})
         {
             PanelMenuItem(panel, isToolsVisible, requests);
         }
         ImGui::Separator();
         ImGui::TextDisabled("Runtime inspection");
-        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance, Panel::Gizmos, Panel::Depth})
+        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance, Panel::Depth, Panel::MovementDebug})
         {
             PanelMenuItem(panel, isToolsVisible, requests);
         }
@@ -116,11 +117,13 @@ namespace
         const ImGuiID left = ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.28f, nullptr, &center);
         const ImGuiID right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.45f, nullptr, &center);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Stage), left);
-        ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Scenes), left);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Inspector), right);
+        ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::GameSettings), right);
+        ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::ParticleEffects), right);
+        ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Cutscenes), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Animation), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::UI), right);
-        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance, Panel::Gizmos})
+        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance})
         {
             ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(panel), bottom);
         }
@@ -172,12 +175,13 @@ namespace
 const char* ImGui_ToolLayout::GetName(Panel panel) { return kNames[static_cast<size_t>(panel)]; }
 bool& ImGui_ToolLayout::GetOpenState(Panel panel) { return s_Open[static_cast<size_t>(panel)]; }
 
-ImGui_ToolLayout::BarRequests ImGui_ToolLayout::Draw(bool isToolsVisible, const EditorStatus& editor)
+ImGui_ToolLayout::BarRequests ImGui_ToolLayout::Draw(bool isToolsVisible, const EditorStatus& editor, const std::function<void()>& drawMenus)
 {
     BarRequests requests;
     if ((isToolsVisible || (editor.IsEnabled && editor.IsAvailable)) && ImGui::BeginMainMenuBar())
     {
         DrawWindowsMenu(isToolsVisible, requests);
+        drawMenus();
         DrawModeToggles(isToolsVisible, editor, requests);
         ImGui::EndMainMenuBar();
     }

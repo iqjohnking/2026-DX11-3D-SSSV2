@@ -19,6 +19,22 @@
 
 namespace
 {
+    // 移動が読む形状だけを比べる。写すたびに変わる Collider ID は見ない。
+    bool IsSameTerrain(const Collider& a, const Collider& b)
+    {
+        if (a.shape != b.shape) return false;
+
+        switch (a.shape)
+        {
+        case ColliderShape::Quad: return a.quad == b.quad;
+        case ColliderShape::OBB: return a.obb == b.obb;
+        case ColliderShape::Cylinder: return a.cylinder == b.cylinder;
+        case ColliderShape::Ramp: return a.ramp == b.ramp;
+        case ColliderShape::Heightfield: return a.heightfield == b.heightfield;
+        default: return false;
+        }
+    }
+
     bool IsContactNeeded(const Collider& a, const Collider& b)
     {
         if (a.IsTrigger() || b.IsTrigger()) return true;
@@ -252,6 +268,7 @@ void CollisionSystem::RebuildStageCache() const
     m_CachedStageTransformRevision = ObjectBase::GetStageTransformRevision();
     // 容量を残し、毎回の確保を避ける。
     m_StageColliders.clear();
+    m_PreviousTerrain.swap(m_StageData.Terrain);
     m_StageData.Terrain.clear();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
     {
@@ -277,6 +294,10 @@ void CollisionSystem::RebuildStageCache() const
             }
         }
     }
+    // 変更を通知してもらわず、内容を比べて版を進める。通知の漏れで古い地形が残ることを防ぐ。
+    if (std::ranges::equal(m_PreviousTerrain, m_StageData.Terrain, IsSameTerrain)) return;
+
+    ++m_StageData.Revision;
 #ifdef _DEBUG
     EnvironmentSurfaceQuery::DebugVerifyCastDown(m_StageData);
 #endif

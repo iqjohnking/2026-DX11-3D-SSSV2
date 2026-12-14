@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "Input/InputActions.h"
@@ -30,8 +31,16 @@ public:
     bool DrawInputPrompts(TextRenderer& text, const TextStyle& style, const UiTextData& texts, std::span<const UiTextId> prompts,
         const DirectX::SimpleMath::Vector2& position, const DirectX::SimpleMath::Vector2& size, bool isShadow = false);
     void DrawInputScreenPrompt(Renderer& renderer, const UiTextData& texts, UiTextId prompt, float opacity = 1.0f);
+    /// 割り当てられた入力の画像。value が 0 か画像がなければ描かず false。
+    bool DrawBinding(BindingDevice device, std::uint32_t value, const DirectX::SimpleMath::Vector2& center, float size, float opacity = 1.0f);
+    /// 操作の今の割り当てを描く。キーボード側はマウスの割り当てを優先する。割り当てがなければ描かず false。
+    bool DrawAction(InputAction action, bool isGamepad, const DirectX::SimpleMath::Vector2& center, float size, float opacity = 1.0f);
+    bool HasActionIcon(InputAction action, bool isGamepad);
 
 private:
+    std::shared_ptr<const Texture> FindBindingTexture(BindingDevice device, std::uint32_t value);
+    // 操作の割り当て画像。固定の移動は WASD と左スティック。
+    std::shared_ptr<const Texture> FindActionTexture(InputAction action, bool isGamepad);
     // 提示文を分けた一片。Icon があれば画像、なければ Text を描く。
     struct PromptPiece
     {
@@ -46,6 +55,8 @@ private:
 
     std::array<std::shared_ptr<const Texture>, static_cast<std::size_t>(GamepadControl::Count)> m_Textures{};
     std::array<std::shared_ptr<const Texture>, static_cast<std::size_t>(KeyboardMouseControl::Count)> m_KeyboardMouseTextures{};
+    // 割り当ての画像は変更で何でも選べるため、初めて描くときに読む。
+    std::array<std::unordered_map<std::uint32_t, std::shared_ptr<const Texture>>, static_cast<std::size_t>(BindingDevice::Count)> m_BindingTextures;
     std::unique_ptr<SpriteUI> m_Sprite;
     std::vector<PromptPiece> m_Pieces;
     std::vector<std::size_t> m_PromptEnds;

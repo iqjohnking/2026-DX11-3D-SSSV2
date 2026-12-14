@@ -1,6 +1,7 @@
 ﻿#include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
 
 #include <array>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -503,6 +504,35 @@ namespace
             JsonData::WriteDiff(entry, defaults, "turnSpeed", JsonData::Number(action.TurnSpeed));
         }
     }
+
+    void WriteShooting(OrderedJson& object, const EnemyRobotShootingSettings& shooting)
+    {
+        object["attackRange"] = JsonData::Number(shooting.AttackRange);
+        object["retreatDistance"] = JsonData::Number(shooting.RetreatDistance);
+        object["cooldownSeconds"] = JsonData::Number(shooting.CooldownSeconds);
+        object["aimTolerance"] = JsonData::Number(shooting.AimTolerance);
+        object["muzzleOffset"] = JsonData::Numbers(shooting.MuzzleOffset);
+        object["pattern"] = shooting.Pattern;
+        AttackSettingsLoader::Write(object["attack"], shooting.Attack);
+    }
+
+    void WriteElectricAttack(OrderedJson& electric, const EnemyRobotElectricAttackSettings& attack)
+    {
+        electric["triggerRange"] = JsonData::Number(attack.TriggerRange);
+        electric["radius"] = JsonData::Number(attack.Radius);
+        electric["chargeSeconds"] = JsonData::Number(attack.ChargeSeconds);
+        electric["activeSeconds"] = JsonData::Number(attack.ActiveSeconds);
+        electric["recoverySeconds"] = JsonData::Number(attack.RecoverySeconds);
+        electric["warningColor"] = JsonData::Numbers(attack.WarningColor);
+        CounterWarningSettingsLoader::Write(electric["counterWarning"], attack.CounterWarning);
+        AttackSettingsLoader::Write(electric["attack"], attack.Attack);
+    }
+
+    // ファイルは度。ラジアンから戻した端数（29.999998 など）を残さない。
+    double Degrees(float radians)
+    {
+        return std::round(static_cast<double>(DirectX::XMConvertToDegrees(radians)) * 1000.0) / 1000.0;
+    }
 }
 
 bool EnemyRobotDataLoader::SaveCharacter(const EnemyRobotData& data, std::string& error)
@@ -513,15 +543,7 @@ bool EnemyRobotDataLoader::SaveCharacter(const EnemyRobotData& data, std::string
         const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
         OrderedJson document = JsonFile::LoadOrdered(path);
         WriteCharacter(document, data);
-        OrderedJson& electric = document["electricAttack"];
-        electric["triggerRange"] = JsonData::Number(data.ElectricAttack.TriggerRange);
-        electric["radius"] = JsonData::Number(data.ElectricAttack.Radius);
-        electric["chargeSeconds"] = JsonData::Number(data.ElectricAttack.ChargeSeconds);
-        electric["activeSeconds"] = JsonData::Number(data.ElectricAttack.ActiveSeconds);
-        electric["recoverySeconds"] = JsonData::Number(data.ElectricAttack.RecoverySeconds);
-        electric["warningColor"] = JsonData::Numbers(data.ElectricAttack.WarningColor);
-        CounterWarningSettingsLoader::Write(electric["counterWarning"], data.ElectricAttack.CounterWarning);
-        AttackSettingsLoader::Write(electric["attack"], data.ElectricAttack.Attack);
+        WriteElectricAttack(document["electricAttack"], data.ElectricAttack);
         DecodeMelee(document, kCharacterPath);
         JsonFile::Save(path, document);
         return true;
@@ -541,16 +563,67 @@ bool EnemyRobotDataLoader::SaveRangedCharacter(const EnemyRobotData& data, const
         const std::filesystem::path path = AssetPath::ResolveFilePath(kRangedCharacterPath);
         OrderedJson document = JsonFile::LoadOrdered(path);
         WriteCharacter(document, data);
-        OrderedJson& object = document["shooting"];
-        object["attackRange"] = JsonData::Number(shooting.AttackRange);
-        object["retreatDistance"] = JsonData::Number(shooting.RetreatDistance);
-        object["cooldownSeconds"] = JsonData::Number(shooting.CooldownSeconds);
-        object["aimTolerance"] = JsonData::Number(shooting.AimTolerance);
-        object["muzzleOffset"] = JsonData::Numbers(shooting.MuzzleOffset);
-        object["pattern"] = shooting.Pattern;
-        AttackSettingsLoader::Write(object["attack"], shooting.Attack);
+        WriteShooting(document["shooting"], shooting);
         EnemyRobotShootingSettings checked;
         DecodeRanged(document, kRangedCharacterPath, checked);
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool EnemyRobotDataLoader::SaveFlyingCharacter(const EnemyRobotData& data, const EnemyRobotShootingSettings& shooting, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kFlyingCharacterPath);
+        OrderedJson document = JsonFile::LoadOrdered(path);
+        WriteCharacter(document, data);
+        WriteShooting(document["shooting"], shooting);
+        document["hoverReturnSpeed"] = JsonData::Number(data.HoverReturnSpeed);
+        document["hoverHeightAboveGround"] = JsonData::Number(data.HoverHeightAboveGround);
+        document["flightEaseRate"] = JsonData::Number(data.FlightEaseRate);
+        OrderedJson& tilt = document["tilt"];
+        tilt["maxDegrees"] = Degrees(data.Tilt.MaxAngle);
+        tilt["moveDegrees"] = Degrees(data.Tilt.MoveAngle);
+        tilt["degreesPerSecond"] = Degrees(data.Tilt.AngleSpeed);
+        tilt["pivotHeight"] = JsonData::Number(data.Tilt.PivotHeight);
+        EnemyRobotShootingSettings checked;
+        DecodeRanged(document, kFlyingCharacterPath, checked, true);
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool EnemyRobotDataLoader::SaveBossCharacter(const EnemyRobotData& data, const EnemyRobotShootingSettings& shooting,
+    const EnemyRobotBossSettings& boss, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kBossCharacterPath);
+        OrderedJson document = JsonFile::LoadOrdered(path);
+        WriteCharacter(document, data);
+        WriteShooting(document["shooting"], shooting);
+        WriteElectricAttack(document["electricAttack"], data.ElectricAttack);
+        constexpr const char* kStrengths[] = {"None", "Light", "Medium", "Heavy"};
+        document["staggerStrength"] = kStrengths[static_cast<int>(data.StaggerStrength)];
+        document["modelScale"] = JsonData::Number(data.ModelScale);
+        document["tint"] = JsonData::Numbers(boss.Tint);
+        document["restSeconds"] = JsonData::Number(boss.RestSeconds);
+        EnemyRobotShootingSettings checkedShooting;
+        EnemyRobotBossSettings checkedBoss;
+        DecodeBoss(document, kBossCharacterPath, checkedShooting, checkedBoss);
         JsonFile::Save(path, document);
         return true;
     }

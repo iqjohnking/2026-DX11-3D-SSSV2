@@ -7,6 +7,9 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
+
+#include "Input/ControlBindings.h"
 
 class InputManager;
 
@@ -32,7 +35,7 @@ struct InputHint
 };
 
 /// キー名ではなく、ゲーム内の操作を表す。
-enum class InputAction
+enum class InputAction : int
 {
 #if defined(_DEBUG)
     ToggleEditorMode,
@@ -58,7 +61,6 @@ enum class InputAction
     PodFireToggle,
     // 2D 子機の位置と照準。IJKL または右スティック。
     PodAim,
-    PodRelease,
     Interact,
     LightAttack,
     HeavyAttack,
@@ -79,8 +81,7 @@ enum class InputAction
     ItemSlotRight,
     // ポーズはプレイヤー操作とメニューの両方で使う。
     Pause,
-    // メニュー操作。StartGame から MenuToggleHud までを同じ入力先として扱う。
-    StartGame,
+    // メニュー操作。Quit から MenuToggleHud までを同じ入力先として扱う。
     Quit,
     MenuUp,
     MenuDown,
@@ -92,7 +93,7 @@ enum class InputAction
     MenuNextPage,
     MenuResetItem,
     MenuResetPage,
-    // 演出の長押しスキップ。攻撃と同じ割り当て。
+    // 演出の長押しスキップ。決定と同じ割り当て。
     CutsceneSkip,
     MenuToggleHud,
     Count
@@ -133,11 +134,15 @@ public:
     bool IsReleased(InputAction action) const;
     /// ロック対象の切替キーを押した時か、右スティックがデッドゾーンを越えた時に画面上の単位方向を返す。
     std::optional<DirectX::SimpleMath::Vector2> GetLockTargetSwitchDirection(float stickDeadZone) const;
-    /// 接続状態にかかわらず、表示対応のパッド割り当てを返す。表示用の割り当てがなければ std::nullopt。
-    static std::optional<GamepadControl> GetGamepadHintControl(InputAction action);
-    /// 同じ操作のキーボード・マウス側。マウスボタンがある操作はマウスを優先する。
-    static std::optional<KeyboardMouseControl> GetKeyboardMouseHintControl(InputAction action);
-    /// 提示名から画像を求める。未知の名前は nullopt。名前は startGame などの操作名と、方向・カメラの組み合わせ名。
+    /// プレイヤーの割り当てを使う。以後の Update から反映する。
+    void SetBindings(const ControlBindingsData& bindings);
+    const ControlBindingsData& GetBindings() const { return m_Bindings; }
+    /// この更新で新しく押された、割り当てられる入力。入力モードに関係なく返す。なければ nullopt。
+    std::optional<std::uint32_t> GetPressedBindingInput(BindingDevice device) const
+    {
+        return m_PressedBindingInputs[static_cast<std::size_t>(device)];
+    }
+    /// 提示名から画像を求める。未知の名前は nullopt。名前は menuConfirm などの操作名と、方向・カメラの組み合わせ名。
     static std::optional<InputHint> GetInputHint(std::string_view name);
     /// 最後に有効な入力があった装置がゲームパッドなら true。同時に入力された場合はゲームパッドを優先する。
     bool IsGamepadLastUsed() const { return m_IsGamepadLastUsed; }
@@ -148,7 +153,7 @@ public:
     DirectX::SimpleMath::Vector3 GetValue(InputAction action, bool isGamepadIncluded = true) const;
 
 private:
-    InputActions() = default;
+    InputActions() { SetBindings(m_Bindings); }
     bool IsActionAvailable(InputAction action) const;
     // スティックを大きく倒した方向と、逆向き入力を捨てる残り秒数。スティックごとに持つ。
     struct StickSnapback
@@ -173,7 +178,7 @@ private:
     struct GamepadFrame;
     using PadActionSamples = std::array<InputButtonSample, static_cast<std::size_t>(InputAction::Count)>;
     // Update の手順（呼び出し順）
-    static KeyboardMouseButtons ReadKeyboardMouseButtons(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured);
+    static KeyboardMouseButtons ReadKeyboardMouseButtons(const InputManager& input, bool isMouseCaptured);
 #if defined(_DEBUG)
     void SetDebugShortcuts(const InputManager& input, bool isKeyboardCaptured, const KeyboardMouseButtons& keyboardMouse);
 #endif
@@ -182,9 +187,21 @@ private:
     GamepadFrame ReadGamepad(const InputManager& input, float realDeltaTime);
     PadActionSamples ReadGamepadButtons(const GamepadFrame& gamepad);
     void SetActionButtons(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured,
-        const KeyboardMouseButtons& keyboardMouse, const GamepadFrame& gamepad, const PadActionSamples& padActions);
+        const GamepadFrame& gamepad, const PadActionSamples& padActions);
     void UpdateLastUsedDevice(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured,
         const KeyboardMouseButtons& keyboardMouse, const GamepadFrame& gamepad);
+    void UpdatePressedBindingInputs(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured, const GamepadFrame& gamepad);
+    // Button を Modifier と同時に押すと Action になる。Modifier が 0 なら単独。
+    struct GamepadBinding
+    {
+        InputAction Action;
+        std::uint32_t Button;
+        std::uint32_t Modifier;
+    };
+    ControlBindingsData m_Bindings = ControlBindings::GetDefaults();
+    // 固定の割り当てと m_Bindings から作る。組み合わせを先に並べる。
+    std::vector<GamepadBinding> m_GamepadBindings;
+    std::array<std::optional<std::uint32_t>, static_cast<std::size_t>(BindingDevice::Count)> m_PressedBindingInputs{};
     std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> m_States{};
     // Update の開始時点の状態。SetButton が押下の変化を求めるために使う。
     std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> m_PreviousStates{};

@@ -11,13 +11,20 @@ struct CutsceneSkipSettings
     float FadeInSeconds = 0.0f;
 };
 
+/// 場面を切り替える時の暗転。前の場面が暗くなる時間と、次の場面が明ける時間。
+struct SceneTransitionSettings
+{
+    float FadeOutSeconds = 0.0f;
+    float FadeInSeconds = 0.0f;
+};
+
 /// 場面の進行と読み込み画面で使う設定。
 struct SceneFlowData
 {
     std::string TitleTexture;
     std::string ResultTexture;
     std::string BackgroundMusic;
-    float ResultHoldSeconds = 0.0f;
+    SceneTransitionSettings Transition;
     CutsceneSkipSettings CutsceneSkip;
     std::string LoadingTexture;
     int Columns = 0;

@@ -2,11 +2,11 @@
 
 #include <optional>
 #include "Collision/CollisionGeometry.h"
+#include "Collision/EnvironmentSurfaceQuery.h"
 #include "Object/Character/AreaMovementSettings.h"
 
 class Transform;
 class ObjectBase;
-struct StageCollisionData;
 
 /// キャラクターの重力・接地・地形との移動解算。入力・カメラ・アニメーションは扱わない。
 /// 永続する位置は ObjectBase の Transform だけが持つ。
@@ -116,7 +116,8 @@ public:
 #if defined(_DEBUG)
     // shortcut: 稜線で止まる原因を調べる一時的な表示。原因が分かったら削除する。
     void MarkAsDebugTarget() const;
-    static void DrawDebugWindow();
+    /// isOpen は F3 の Windows メニューの開閉状態。窓の名前は ImGui_ToolLayout の kNames と同じにする。
+    static void DrawDebugWindow(bool& isOpen);
 #endif
     bool IsGrounded() const { return m_IsGrounded; }
     /// 歩けない急斜面の上にいる。通常の接地には数えず、空中ジャンプの条件は動作側が決める。
@@ -181,4 +182,6 @@ private:
     bool m_HasDoubleJumpedThisFrame = false;
     Vector3 m_JumpStartPosition{};
     bool m_IsPhysicsFrameAvailable = false;
+    // 問い合わせを速くするための写しで、移動の結果には影響しない。
+    mutable EnvironmentSurfaceQuery::NearbyTerrain m_NearbyTerrain;
 };

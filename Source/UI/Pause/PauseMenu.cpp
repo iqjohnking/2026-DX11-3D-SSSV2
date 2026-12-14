@@ -24,8 +24,10 @@ void PauseMenu::Open(int authoredShadowQuality)
 {
     m_AuthoredShadowQuality = authoredShadowQuality;
     m_Screen = Screen::MainMenu;
-    m_SelectedMain = m_SelectedOption = 0;
+    m_SelectedMain = m_SelectedOption = m_SelectedColumn = 0;
     m_Page = PreferencePage::Camera;
+    m_IsCapturing = false;
+    m_ControlsNotice = {};
     m_IsConfirmYes = false;
     m_IsHudVisible = true;
 }
@@ -36,6 +38,8 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
     PlayerPreferencesData& outProposed, int maxResolution)
 {
     if (!IsOpen()) return Command::None;
+    // 入力待ちでは決定・戻るのキーも割り当ての候補になるため、ほかの操作より先に見る。
+    if (m_IsCapturing) return UpdateCapture(input, current, outProposed);
 
     const bool isPause = input.IsPressed(InputAction::Pause);
     const bool isBack = input.IsPressed(InputAction::MenuBack);
@@ -105,8 +109,11 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
         {
             m_Page = static_cast<PreferencePage>(std::clamp(static_cast<int>(m_Page) + pageDirection,
                 0, static_cast<int>(PreferencePage::Count) - 1));
-            m_SelectedOption = 0;
+            m_SelectedOption = m_SelectedColumn = 0;
+            m_ControlsNotice = {};
         }
+        if (m_Page == PreferencePage::Controls) return UpdateControls(input, vertical, horizontal, isConfirm);
+
         const std::vector<const PreferenceOption*> options = GetPageOptions();
         if (options.empty()) return Command::None;
 
@@ -169,8 +176,36 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
         return Command::ReturnToTitle;
     }
     const PlayerPreferencesData defaults;
-    const std::vector<const PreferenceOption*> options = GetPageOptions();
     outProposed = current;
+    if (m_Page == PreferencePage::Controls)
+    {
+        m_ControlsNotice = {};
+        if (previous == Screen::ConfirmResetPage)
+        {
+            outProposed.Controls = defaults.Controls;
+        }
+        else
+        {
+            // 既定の入力を別の操作が使っていれば、変更と同じく入れ替える。
+            const RebindableAction action = static_cast<RebindableAction>(m_SelectedOption);
+            for (int column = 0; column < static_cast<int>(BindingDevice::Count); ++column)
+            {
+                const BindingDevice device = static_cast<BindingDevice>(column);
+                const std::uint32_t value = defaults.Controls.Get(action, device);
+                RebindableAction swapped = action;
+                if (value == 0)
+                {
+                    outProposed.Controls.Set(action, device, 0);
+                }
+                else
+                {
+                    ControlBindings::Assign(outProposed.Controls, action, device, value, swapped);
+                }
+            }
+        }
+        return Command::PreferencesChanged;
+    }
+    const std::vector<const PreferenceOption*> options = GetPageOptions();
     for (std::size_t index = 0; index < options.size(); ++index)
     {
         if (previous == Screen::ConfirmResetItem && static_cast<int>(index) != m_SelectedOption)
@@ -200,6 +235,9 @@ void PauseMenu::Draw(Renderer& renderer, const PlayerPreferencesData& preference
     state.MaxResolution = maxResolution;
     state.IsConfirmYes = m_IsConfirmYes;
     state.IsHudVisible = m_IsHudVisible;
+    state.SelectedColumn = m_SelectedColumn;
+    state.IsCapturing = m_IsCapturing;
+    state.ControlsNotice = m_ControlsNotice;
     state.Message = m_Message;
     state.PageOptions = GetPageOptions();
     m_View.Draw(renderer, m_Definition, state, preferences, texts, icons);
@@ -212,6 +250,7 @@ void PauseMenu::Shutdown() { Close(); }
 void PauseMenu::Close()
 {
     m_Screen = Screen::Closed;
+    m_IsCapturing = false;
     m_IsHudVisible = true;
     m_Message.clear();
 }
@@ -223,6 +262,92 @@ void PauseMenu::EnterPhotoMode()
     if (m_Screen == Screen::MainMenu)
     {
         m_Screen = Screen::PhotoMode;
+    }
+}
+
+PauseMenu::Command PauseMenu::UpdateControls(const InputActions& input, int vertical, int horizontal, bool isConfirm)
+{
+    const int rowCount = static_cast<int>(RebindableAction::Count);
+    const int columnCount = static_cast<int>(BindingDevice::Count);
+    if (vertical || horizontal)
+    {
+        m_ControlsNotice = {};
+    }
+    m_SelectedOption = (m_SelectedOption + rowCount + vertical) % rowCount;
+    // 未実装の行は飛ばす。動かしていないときは下へ送る。
+    while (ControlBindings::GetAction(static_cast<RebindableAction>(m_SelectedOption)).IsUnimplemented)
+    {
+        m_SelectedOption = (m_SelectedOption + rowCount + (vertical < 0 ? -1 : 1)) % rowCount;
+    }
+    if (horizontal)
+    {
+        // 変えられない列は飛ばす。端では止める。
+        int column = m_SelectedColumn + horizontal;
+        while (column >= 0 && column < columnCount &&
+            !ControlBindings::IsEditable(static_cast<RebindableAction>(m_SelectedOption), static_cast<BindingDevice>(column)))
+        {
+            column += horizontal;
+        }
+        if (column >= 0 && column < columnCount) m_SelectedColumn = column;
+    }
+    ClampControlsColumn();
+    if (isConfirm)
+    {
+        m_ControlsNotice = {};
+        m_IsCapturing = true;
+    }
+    else if (input.IsPressed(InputAction::MenuResetItem))
+    {
+        m_IsConfirmYes = false;
+        m_Screen = Screen::ConfirmResetItem;
+    }
+    else if (input.IsPressed(InputAction::MenuResetPage))
+    {
+        m_IsConfirmYes = false;
+        m_Screen = Screen::ConfirmResetPage;
+    }
+    return Command::None;
+}
+
+PauseMenu::Command PauseMenu::UpdateCapture(const InputActions& input, const PlayerPreferencesData& current,
+    PlayerPreferencesData& outProposed)
+{
+    // Esc と + は割り当てられないので取り消しに使う。B は手把の候補なので戻るにしない。
+    if (input.IsPressed(InputAction::Pause))
+    {
+        m_IsCapturing = false;
+        return Command::None;
+    }
+    const BindingDevice device = static_cast<BindingDevice>(m_SelectedColumn);
+    const std::optional<std::uint32_t> pressed = input.GetPressedBindingInput(device);
+    if (!pressed) return Command::None;
+
+    m_IsCapturing = false;
+    const RebindableAction action = static_cast<RebindableAction>(m_SelectedOption);
+    outProposed = current;
+    RebindableAction swapped = action;
+    switch (ControlBindings::Assign(outProposed.Controls, action, device, *pressed, swapped))
+    {
+    case ControlBindings::AssignResult::Unchanged:
+        return Command::None;
+    case ControlBindings::AssignResult::Reserved:
+        m_ControlsNotice = {PauseControlsNotice::Kind::Reserved};
+        return Command::None;
+    case ControlBindings::AssignResult::Swapped:
+        m_ControlsNotice = {PauseControlsNotice::Kind::Swapped, swapped};
+        break;
+    case ControlBindings::AssignResult::Assigned:
+        break;
+    }
+    return Command::PreferencesChanged;
+}
+
+void PauseMenu::ClampControlsColumn()
+{
+    const RebindableAction action = static_cast<RebindableAction>(m_SelectedOption);
+    while (m_SelectedColumn > 0 && !ControlBindings::IsEditable(action, static_cast<BindingDevice>(m_SelectedColumn)))
+    {
+        --m_SelectedColumn;
     }
 }
 

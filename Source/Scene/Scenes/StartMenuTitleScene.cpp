@@ -1,4 +1,4 @@
-﻿#include "Scene/Scenes/LegacyTitleScene.h"
+﻿#include "Scene/Scenes/StartMenuTitleScene.h"
 
 #include "Core/Game.h"
 
@@ -10,7 +10,7 @@
 
 // ===== 準備 =====
 
-bool LegacyTitleScene::Initialize(Game& game, std::string& error)
+bool StartMenuTitleScene::Initialize(Game& game, std::string& error)
 {
     const SceneFlowData& flow = game.GetSceneFlowData();
     if (!SceneBase::Initialize(game, error) || !InitializeBackground(flow.TitleTexture, true, error)) return false;
@@ -27,7 +27,7 @@ bool LegacyTitleScene::Initialize(Game& game, std::string& error)
 
 // ===== 毎フレーム =====
 
-void LegacyTitleScene::Update(Game& game, float deltaTime)
+void StartMenuTitleScene::Update(Game& game, float deltaTime)
 {
     SceneBase::Update(game, deltaTime);
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
@@ -38,7 +38,7 @@ void LegacyTitleScene::Update(Game& game, float deltaTime)
         game.RequestExit();
         return;
     }
-    if (input->IsPressed(InputAction::StartGame))
+    if (input->IsPressed(InputAction::MenuConfirm))
     {
         if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
         {
@@ -47,7 +47,7 @@ void LegacyTitleScene::Update(Game& game, float deltaTime)
     }
 }
 
-void LegacyTitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
+void StartMenuTitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
 {
     (void)camera;
     (void)input;

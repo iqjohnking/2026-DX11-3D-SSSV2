@@ -34,6 +34,7 @@ namespace
         {"mainWidth", &PauseMenuStyle::MainWidth, true},
         {"optionTop", &PauseMenuStyle::OptionTop},
         {"optionPitch", &PauseMenuStyle::OptionPitch},
+        {"controlsPitch", &PauseMenuStyle::ControlsPitch, true},
         {"optionHeight", &PauseMenuStyle::OptionHeight, true},
         {"optionLeft", &PauseMenuStyle::OptionLeft},
         {"optionDiagonal", &PauseMenuStyle::OptionDiagonal},

@@ -55,6 +55,19 @@ namespace EnvironmentSurfaceQuery
     SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY);
     /// 一点だけの CastDownSamples。
     bool CastDown(const StageCollisionData& collision, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
+    /// 一人のキャラクターの周囲にある地形の写し。全地形を調べるのは、範囲から出たときと地形が変わったときだけ。
+    class NearbyTerrain
+    {
+    public:
+        /// center から X/Z 方向に radius 以内へ届く地形を、元の順番のまま返す。高さでは除かない。
+        /// @note 返した参照の中身は、次の Get で入れ替わることがある。stage は常に同じ衝突システムのものを渡す。
+        const StageCollisionData& Get(const StageCollisionData& stage, const Vector3& center, float radius);
+
+    private:
+        StageCollisionData m_Terrain;
+        Vector3 m_Center;
+        float m_Radius = -1.0f;
+    };
     /// Debug 用。箱・円柱・Ramp の CastDown が線分判定と一致するかを assert で確かめる。
     void DebugVerifyCastDown(const StageCollisionData& collision);
 }

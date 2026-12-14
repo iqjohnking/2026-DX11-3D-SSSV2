@@ -55,7 +55,7 @@ public:
     const std::string& GetSourcePath() const override { return m_Stage.GetSourcePath(); }
 
 private:
-    // 長押しで暗転し、画面が戻るまで遊びもリザルト操作も進めない。
+    // 演出スキップの長押しで暗転し、画面が戻るまで遊びもリザルト操作も進めない。
     void UpdateCutsceneSkip(const CutsceneSkipSettings& settings, float deltaTime);
     void ResetCutsceneSkipInput();
     void ApplyAreaSettings();
@@ -73,7 +73,6 @@ private:
     bool m_IsGameOverRetrySelected = true;
     // 演出中に押し続けていた確認入力は、いったん放すまで受け付けない。
     bool m_IsEndPromptInputArmed = false;
-    float m_ResultHeldSeconds = 0.0f;
     bool m_IsPresentationStartingThisFrame = false;
     SkipFade m_SkipFade = SkipFade::None;
     float m_SkipFadeAlpha = 0.0f;

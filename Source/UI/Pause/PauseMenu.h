@@ -36,6 +36,11 @@ public:
 
 private:
     std::vector<const PreferenceOption*> GetPageOptions() const;
+    Command UpdateControls(const InputActions& input, int vertical, int horizontal, bool isConfirm);
+    // 割り当て変更の入力待ち。押された入力を割り当てる。
+    Command UpdateCapture(const InputActions& input, const PlayerPreferencesData& current, PlayerPreferencesData& outProposed);
+    // 選択中の操作が変えられない列なら、変えられる列へ移す。
+    void ClampControlsColumn();
     PauseMenuDefinition m_Definition;
     PauseMenuView m_View;
     Screen m_Screen = Screen::Closed;
@@ -43,6 +48,10 @@ private:
     int m_SelectedMain = 0;
     int m_SelectedOption = 0;
     int m_AuthoredShadowQuality = 0;
+    // 操作ページの列。行は m_SelectedOption を使う。
+    int m_SelectedColumn = 0;
+    bool m_IsCapturing = false;
+    PauseControlsNotice m_ControlsNotice;
     bool m_IsConfirmYes = false;
     bool m_IsHudVisible = true;
     std::string m_Message;

@@ -7,6 +7,7 @@
 #include "Core/Preferences/PlayerPreferencesController.h"
 #include "UI/UiTextData.h"
 #include "UI/Elements/GamepadIcons.h"
+#include "UI/Elements/SpriteUI.h"
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
 #include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
 #include "Graphics/Passes/FootprintMap.h"
@@ -166,6 +167,8 @@ private:
 
     std::unique_ptr<PauseMenu> m_PauseMenu;
     std::unique_ptr<LoadingScreen> m_LoadingScreen;
+    // 場面を切り替える時の暗転。HUD と読み込み画面の上、開発ツールの下に重ねる。
+    SpriteUI m_TransitionFade;
     GamepadIcons m_GamepadIcons;
     SceneFlowData m_SceneFlowData;
     UiTextData m_UiTexts;

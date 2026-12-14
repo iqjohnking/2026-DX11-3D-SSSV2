@@ -20,7 +20,7 @@ bool ResultScene::Initialize(Game& game, std::string& error)
 void ResultScene::Update(Game& game, float deltaTime)
 {
     SceneBase::Update(game, deltaTime);
-    if (const std::shared_ptr<InputActions> input = InputActions::GetInstance(); input && input->IsPressed(InputAction::StartGame))
+    if (const std::shared_ptr<InputActions> input = InputActions::GetInstance(); input && input->IsPressed(InputAction::MenuConfirm))
     {
         if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
         {

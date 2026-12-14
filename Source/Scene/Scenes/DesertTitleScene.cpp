@@ -1,4 +1,4 @@
-﻿#include "Scene/Scenes/TitleScene.h"
+﻿#include "Scene/Scenes/DesertTitleScene.h"
 
 #include "Camera/CameraManager.h"
 #include "Core/Game.h"
@@ -11,7 +11,7 @@
 
 // ===== 準備 =====
 
-bool TitleScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+bool DesertTitleScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     if (m_IsFileLoadPending && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
     if (!CutsceneLoader::Load("title", m_Shots, error)) return false;
@@ -19,7 +19,7 @@ bool TitleScene::PreloadResources(const std::atomic_bool& cancelled, std::string
         StageEnvironment::PreloadResources(m_Definition, cancelled, error);
 }
 
-bool TitleScene::Initialize(Game& game, std::string& error)
+bool DesertTitleScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error)) return false;
     SceneDefinitionApplier& applier = game.GetSceneDefinitionApplier();
@@ -33,7 +33,7 @@ bool TitleScene::Initialize(Game& game, std::string& error)
     const std::shared_ptr<PlayableCharacterBase> player = applier.GetPlayer();
     if (!player)
     {
-        error = "assets/stage/title.json.playerId: Title requires a player.";
+        error = "assets/stage/title_desert_20261210.json.playerId: Title requires a player.";
         return false;
     }
     if (!m_Environment.Initialize(definition, error)) return false;
@@ -51,7 +51,7 @@ bool TitleScene::Initialize(Game& game, std::string& error)
     cameras->ConfigureGameplay(game.GetObjectManager(), player);
     if (!cameras->ApplyAreaCameraSettings(cameraSettings))
     {
-        error = "assets/stage/title.json.camera: invalid initial camera settings.";
+        error = "assets/stage/title_desert_20261210.json.camera: invalid initial camera settings.";
         return false;
     }
     // 区画の切り替えはないので、関卡の基本の光源と天気だけを使う。
@@ -76,7 +76,7 @@ bool TitleScene::Initialize(Game& game, std::string& error)
 
 // ===== 毎フレーム =====
 
-void TitleScene::Update(Game& game, float deltaTime)
+void DesertTitleScene::Update(Game& game, float deltaTime)
 {
     SceneBase::Update(game, deltaTime);
 #if defined(_DEBUG)
@@ -103,7 +103,7 @@ void TitleScene::Update(Game& game, float deltaTime)
         game.RequestExit();
         return;
     }
-    if (input->IsPressed(InputAction::StartGame))
+    if (input->IsPressed(InputAction::MenuConfirm))
     {
         if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
         {
@@ -112,7 +112,7 @@ void TitleScene::Update(Game& game, float deltaTime)
     }
 }
 
-void TitleScene::UpdatePresentation(Game& game, float realDeltaTime)
+void DesertTitleScene::UpdatePresentation(Game& game, float realDeltaTime)
 {
     (void)game;
     // 鏡頭の時間表を最後まで流したら、頭から流し直す。
@@ -126,7 +126,7 @@ void TitleScene::UpdatePresentation(Game& game, float realDeltaTime)
     }
 }
 
-void TitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
+void DesertTitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
 {
     (void)camera;
     (void)input;
@@ -134,7 +134,7 @@ void TitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, co
 }
 
 #if defined(_DEBUG)
-void TitleScene::OnEditorModeChanged(bool isEnabled)
+void DesertTitleScene::OnEditorModeChanged(bool isEnabled)
 {
     // 演出中は編集カメラへ切り替えられないので、開く前に鏡頭を止める。閉じたら頭から流し直す。
     if (isEnabled)
@@ -147,7 +147,7 @@ void TitleScene::OnEditorModeChanged(bool isEnabled)
     }
 }
 
-bool TitleScene::PreviewCutscene(const CutsceneDefinition& definition)
+bool DesertTitleScene::PreviewCutscene(const CutsceneDefinition& definition)
 {
     // 流れている鏡頭を止めて下書きを流す。終われば UpdatePresentation が標題の鏡頭へ戻す。
     m_Cutscenes.Stop();
@@ -156,7 +156,7 @@ bool TitleScene::PreviewCutscene(const CutsceneDefinition& definition)
     return false;
 }
 
-void TitleScene::OnCutsceneSaved(const CutsceneDefinition& definition)
+void DesertTitleScene::OnCutsceneSaved(const CutsceneDefinition& definition)
 {
     if (definition.Id != m_Shots.Id) return;
     m_Shots = definition;
@@ -171,7 +171,7 @@ void TitleScene::OnCutsceneSaved(const CutsceneDefinition& definition)
 
 // ===== 細部 =====
 
-const SceneDefinition& TitleScene::GetDefinition() const
+const SceneDefinition& DesertTitleScene::GetDefinition() const
 {
     if (m_DefinitionApplier)
     {

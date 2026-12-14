@@ -39,7 +39,7 @@ void GameOverUI::Draw(Renderer& renderer, GamepadIcons& icons, const UiTextData&
 
     const DirectX::SimpleMath::Color& resultColor = isRetrySelected ? gameOver.ItemColor : gameOver.SelectedItemColor;
     style.Color = {resultColor.x, resultColor.y, resultColor.z, resultColor.w};
-    constexpr UiTextId kResultPrompt = UiTextId::PromptHoldForResult;
+    constexpr UiTextId kResultPrompt = UiTextId::PromptViewResult;
     icons.DrawInputPrompts(*text, style, texts, std::span<const UiTextId>(&kResultPrompt, 1),
         {0.0f, height * (gameOver.ItemTopRatio + gameOver.ItemSpacingRatio)}, {width, style.Size}, true);
 }

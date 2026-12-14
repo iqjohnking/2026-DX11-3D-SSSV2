@@ -3,6 +3,10 @@
 #include <utility>
 
 #include "File/JsonData.h"
+#if defined(_DEBUG)
+#include "File/AssetPath.h"
+#include "File/JsonFile.h"
+#endif
 
 bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
 {
@@ -10,13 +14,12 @@ bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
-        JsonData::CheckKeys(document, {"formatVersion", "titleTexture", "resultTexture", "backgroundMusic", "resultHoldSeconds", "cutsceneSkip", "loading"}, true, path);
+        JsonData::CheckKeys(document, {"formatVersion", "titleTexture", "resultTexture", "backgroundMusic", "transition", "cutsceneSkip", "loading"}, true, path);
         JsonData::RequireFormatVersion(document, 1, path);
         SceneFlowData data;
         JsonData::Read(document, "titleTexture", data.TitleTexture, path);
         JsonData::Read(document, "resultTexture", data.ResultTexture, path);
         JsonData::Read(document, "backgroundMusic", data.BackgroundMusic, path);
-        JsonData::ReadPositive(document, "resultHoldSeconds", data.ResultHoldSeconds, path);
         for (const char* key : {"titleTexture", "resultTexture", "backgroundMusic"})
         {
             if (document.at(key).get_ref<const std::string&>().empty())
@@ -24,6 +27,12 @@ bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
                 JsonData::Fail(path + "." + key, "must not be empty.");
             }
         }
+        const std::string transitionPath = path + ".transition";
+        const nlohmann::json& transition = JsonData::Object(document, "transition", path);
+        JsonData::CheckKeys(transition, {"fadeOutSeconds", "fadeInSeconds"}, true, transitionPath);
+        JsonData::ReadPositive(transition, "fadeOutSeconds", data.Transition.FadeOutSeconds, transitionPath);
+        JsonData::ReadPositive(transition, "fadeInSeconds", data.Transition.FadeInSeconds, transitionPath);
+
         const std::string skipPath = path + ".cutsceneSkip";
         const nlohmann::json& skip = JsonData::Object(document, "cutsceneSkip", path);
         JsonData::CheckKeys(skip, {"holdSeconds", "fadeOutSeconds", "blackSeconds", "fadeInSeconds"}, true, skipPath);
@@ -105,3 +114,31 @@ bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
         return false;
     }
 }
+
+#if defined(_DEBUG)
+bool SceneFlowLoader::SaveTransition(const SceneTransitionSettings& settings, std::string& message)
+{
+    const std::string context = std::string(kPath) + ".transition";
+    if (!(settings.FadeOutSeconds > 0.0f) || !(settings.FadeInSeconds > 0.0f))
+    {
+        message = context + ": fadeOutSeconds and fadeInSeconds must be positive.";
+        return false;
+    }
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
+        nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
+        nlohmann::ordered_json& transition = document["transition"];
+        transition["fadeOutSeconds"] = JsonData::Number(settings.FadeOutSeconds);
+        transition["fadeInSeconds"] = JsonData::Number(settings.FadeInSeconds);
+        JsonFile::Save(path, document);
+        message = std::string("Saved ") + kPath;
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        message = error.what();
+        return false;
+    }
+}
+#endif

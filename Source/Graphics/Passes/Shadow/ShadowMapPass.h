@@ -41,6 +41,13 @@ public:
     /// 作者設定へプレイヤー選択値を重ねた、実際に使う Enabled と Quality。
     ShadowSettings GetEffectiveSettings() const;
     static ShadowSettings SanitizeSettings(ShadowSettings settings);
+#if defined(_DEBUG)
+    // 深度表示用。このフレームに描いた段の配列と、各段の正射影の幅・奥行き（m）。
+    bool IsReady() const { return m_IsReady; }
+    ID3D11ShaderResourceView* GetDebugView() const { return m_View.Get(); }
+    float GetDebugCascadeWidth(unsigned int cascade) const { return 2.0f / m_Cascades.Projections[cascade]._11; }
+    float GetDebugCascadeDepthRange(unsigned int cascade) const { return 1.0f / m_Cascades.Projections[cascade]._33; }
+#endif
 
 private:
     struct CascadeData

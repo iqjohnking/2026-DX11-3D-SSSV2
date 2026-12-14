@@ -231,7 +231,8 @@ namespace EnvironmentSurfaceQuery
             pointBounds = {std::min(pointBounds.MinX, point.x), std::max(pointBounds.MaxX, point.x),
                 std::min(pointBounds.MinZ, point.z), std::max(pointBounds.MaxZ, point.z)};
         }
-        // shortcut: 全形状の X/Z 範囲を毎回調べる。形状が数千になって重くなったら空間分割を入れる。
+        // shortcut: 渡された全形状の X/Z 範囲を毎回調べる。移動は NearbyTerrain で絞った地形を渡す。
+        // NearbyTerrain の収集は全形状を走査するので、形状が数千になって重くなったら空間分割を入れる。
         for (const Collider& collider : collision.Terrain)
         {
             VisitTerrainShape(collider, [&](const auto& shape)
@@ -287,6 +288,33 @@ namespace EnvironmentSurfaceQuery
 
         outHit = hits[0]->Hit;
         return true;
+    }
+
+    // ===== 周囲の地形 =====
+
+    const StageCollisionData& NearbyTerrain::Get(const StageCollisionData& stage, const Vector3& center, float radius)
+    {
+        const float offset = std::max(std::abs(center.x - m_Center.x), std::abs(center.z - m_Center.z));
+        if (m_Terrain.Revision == stage.Revision && offset + radius <= m_Radius) return m_Terrain;
+
+        // 必要な範囲より広く集め、少し動いただけでは集め直さない。
+        constexpr float kExtraRadius = 2.0f;
+        m_Center = center;
+        m_Radius = radius + kExtraRadius;
+        m_Terrain.Revision = stage.Revision;
+        m_Terrain.Terrain.clear();
+        const BoundsXZ range{center.x - m_Radius, center.x + m_Radius, center.z - m_Radius, center.z + m_Radius};
+        for (const Collider& collider : stage.Terrain)
+        {
+            VisitTerrainShape(collider, [&](const auto& shape)
+            {
+                if (GetBoundsXZ(shape).Overlaps(range))
+                {
+                    m_Terrain.Terrain.push_back(collider);
+                }
+            });
+        }
+        return m_Terrain;
     }
 
     // ===== 検証 =====

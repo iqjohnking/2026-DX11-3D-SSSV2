@@ -5,6 +5,7 @@
 #include "Scene/SceneBase.h"
 #include "Scene/Scenes/GameScene.h"
 
+#include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_ToolLayout.h"
 
@@ -26,6 +27,7 @@ void ImGui_LightingDebug::Draw(SceneBase* scene, SceneEditor& editor)
             if (ImGui::Button("Edit this lighting profile"))
             {
                 editor.Select(EditorSelection::Kind::LightingProfile, lightingId);
+                ImGui_SceneEditor::FocusInspector();
             }
         }
         const DirectionalLightSettings& light = scene->GetDirectionalLight();

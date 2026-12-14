@@ -133,6 +133,8 @@ private:
     // 地形の写し。RaycastStage は m_StageColliders を、移動は m_StageData を読む。
     mutable std::vector<Collider> m_StageColliders;
     mutable StageCollisionData m_StageData;
+    // 収集し直した地形が前回と同じかを比べるための写し。
+    mutable std::vector<Collider> m_PreviousTerrain;
     mutable std::uint64_t m_CachedStageTransformRevision = 0;
     bool m_IsStageCached = false;
     std::vector<HeightfieldCollider> m_Heightfields;

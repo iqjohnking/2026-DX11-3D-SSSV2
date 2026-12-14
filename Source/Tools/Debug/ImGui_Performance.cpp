@@ -41,9 +41,12 @@ void ImGui_Performance::Draw(
                 const char* name = displayName.empty() ? "Unnamed controller" : displayName.c_str();
                 ImGui::TextWrapped("%s (VID: %04X, PID: %04X)", name,
                     static_cast<unsigned int>(controller.GetVendorId()), static_cast<unsigned int>(controller.GetProductId()));
+                const ControllerInput& state = controller.GetInput();
+                ImGui::Text("  Kind: 0x%08X  Gamepad: %s  Buttons: 0x%08X  LX: %.2f",
+                    static_cast<unsigned int>(state.Kind), (state.Kind & InputAPI::GameInputKindGamepad) ? "yes" : "no",
+                    static_cast<unsigned int>(state.Gamepad.buttons), state.Gamepad.leftThumbstickX);
             }
         }
-        ImGui::TextWrapped("F1: camera    F2: gizmos    F3: debug windows    F11: borderless");
         if (!canSaveSettings)
         {
             ImGui::TextUnformatted("Settings error: original JSON file is preserved.");

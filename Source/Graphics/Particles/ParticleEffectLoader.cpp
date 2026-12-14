@@ -293,7 +293,7 @@ namespace
     }
 
     // 使うエフェクトに関係なく全ての発射元を確認し、壊れた発射元を含む設定ファイルは読み込まない。
-    std::map<std::string, ParticleEmitterData> ReadCheckedEmitters(const Json& document, const std::string& context)
+    std::map<std::string, ParticleEmitterData> ReadCheckedEmitters(const Json& document, const std::string& context, ParticleEmitterData& outDefaults)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
         JsonData::CheckKeys(document, {"formatVersion", "emitterDefaults", "emitters", "effects"}, true, context);
@@ -309,6 +309,7 @@ namespace
             baseEmitter["triPlaneRotationDegrees"] = JsonData::Numbers(defaults.Settings.TriPlaneRotationDegrees);
         }
         ReadEmitterData(baseEmitter, defaults, true, context + ".emitterDefaults");
+        outDefaults = defaults;
         const Json& emitters = JsonData::Object(document, "emitters", context);
         std::map<std::string, ParticleEmitterData> checkedEmitters;
         for (const auto& [name, value] : emitters.items())
@@ -328,7 +329,7 @@ namespace
     ParticleEffectLoader::Document ReadDocument(const Json& document, const std::string& context)
     {
         ParticleEffectLoader::Document result;
-        result.Emitters = ReadCheckedEmitters(document, context);
+        result.Emitters = ReadCheckedEmitters(document, context, result.EmitterDefaults);
         const Json& effects = JsonData::Object(document, "effects", context);
         for (const auto& [name, value] : effects.items())
         {
@@ -573,7 +574,10 @@ bool ParticleEffectLoader::SaveDocument(const Document& document, std::string& e
         }
         for (const auto& [name, effect] : document.Effects)
         {
-            (void)effect;
+            if (effect.EmitterNames.empty())
+            {
+                JsonData::Fail(std::string(kPath) + ".effects." + name + ".emitters", "needs at least one emitter.");
+            }
             BuildEffectData(document, name, kPath);
         }
         const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
@@ -596,13 +600,30 @@ bool ParticleEffectLoader::SaveDocument(const Document& document, std::string& e
         {
             defaults["triPlaneRotationDegrees"] = JsonData::Numbers(ParticleEmitterSettings{}.TriPlaneRotationDegrees);
         }
+        // 文書から除かれた項目を消してから書く。残る項目はファイル内の順を保ち、新しい項目は末尾に付く。
+        const auto eraseMissing = [](nlohmann::ordered_json& section, const auto& keep)
+        {
+            std::vector<std::string> removed;
+            for (const auto& [name, value] : section.items())
+            {
+                (void)value;
+                if (!keep.contains(name)) removed.push_back(name);
+            }
+            for (const std::string& name : removed) section.erase(name);
+        };
+        eraseMissing(file["emitters"], document.Emitters);
+        eraseMissing(file["effects"], document.Effects);
         for (const auto& [name, emitter] : document.Emitters)
         {
-            WriteEmitterData(file["emitters"][name], defaults, emitter);
+            nlohmann::ordered_json& entry = file["emitters"][name];
+            if (!entry.is_object()) entry = nlohmann::ordered_json::object();
+            WriteEmitterData(entry, defaults, emitter);
         }
         for (const auto& [name, effect] : document.Effects)
         {
-            file["effects"][name]["loop"] = effect.IsLooping;
+            nlohmann::ordered_json& entry = file["effects"][name];
+            entry["loop"] = effect.IsLooping;
+            entry["emitters"] = effect.EmitterNames;
         }
         JsonFile::Save(path, file);
         return true;

@@ -22,6 +22,8 @@ struct PauseMenuStyle
     float MainWidth = 0.0f;
     float OptionTop = 0.0f;
     float OptionPitch = 0.0f;
+    // 操作ページは行が多いので、行と見出しの間隔を詰める。
+    float ControlsPitch = 0.0f;
     float OptionHeight = 0.0f;
     float OptionLeft = 0.0f;
     float OptionDiagonal = 0.0f;

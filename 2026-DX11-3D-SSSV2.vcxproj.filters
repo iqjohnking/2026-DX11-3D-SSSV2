@@ -209,6 +209,9 @@
     <ClCompile Include="Source\Tools\Editor\ImGui_CombatHUD.cpp">
       <Filter>Source\Tools\Editor</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Tools\Editor\ImGui_GameSettings.cpp">
+      <Filter>Source\Tools\Editor</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Resource\ResourceManager.h">
@@ -334,6 +337,9 @@
     <ClInclude Include="Source\Tools\Editor\ImGui_CombatHUD.h">
       <Filter>Source\Tools\Editor</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Tools\Editor\ImGui_GameSettings.h">
+      <Filter>Source\Tools\Editor</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="third_party\imgui\LICENSE.txt">
@@ -351,18 +357,15 @@
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_1011.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
-    <None Include="assets\stage\desert.json">
-      <Filter>assets\stage</Filter>
-    </None>
-    <None Include="assets\stage\sandglass_route.json">
-      <Filter>assets\stage</Filter>
-    </None>
-    <None Include="assets\stage\sandglass_station.json">
+    <None Include="assets\stage\sandglass_route_20261201.json">
       <Filter>assets\stage</Filter>
     </None>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Input\InputManager.cpp">
+      <Filter>Source\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Input\ControlBindings.cpp">
       <Filter>Source\Input</Filter>
     </ClCompile>
     <ClCompile Include="Source\Input\InputActions.cpp">
@@ -395,6 +398,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Input\InputManager.h">
+      <Filter>Source\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Input\ControlBindings.h">
       <Filter>Source\Input</Filter>
     </ClInclude>
     <ClInclude Include="Source\Input\InputActions.h">
@@ -445,7 +451,7 @@
     <ClInclude Include="Source\Scene\SceneBase.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Scenes\LegacyTitleScene.h">
+    <ClInclude Include="Source\Scene\Scenes\StartMenuTitleScene.h">
       <Filter>Source\Scene\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scene\SceneName.h">
@@ -1623,6 +1629,9 @@
     <FxCompile Include="shader\DepthViewPS.hlsl">
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
+    <FxCompile Include="shader\ShadowMapViewPS.hlsl">
+      <Filter>shader\PostProcess</Filter>
+    </FxCompile>
     <FxCompile Include="shader\DistanceFogPS.hlsl">
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
@@ -1976,9 +1985,6 @@
     <ClCompile Include="Source\Scene\LightingBlender.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
-    <None Include="assets\stage\v2_test.json">
-      <Filter>assets\stage</Filter>
-    </None>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Scene\SceneBase.cpp">
@@ -2072,6 +2078,12 @@
       <Filter>Source\Tools\Editor\Rendering</Filter>
     </ClInclude>
     <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ParticleEffects.cpp">
+      <Filter>Source\Tools\Editor\Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Rendering\ParticleEffectReferences.h">
+      <Filter>Source\Tools\Editor\Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Rendering\ParticleEffectReferences.cpp">
       <Filter>Source\Tools\Editor\Rendering</Filter>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ShadowSettings.h">
@@ -2328,7 +2340,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\Scenes\LegacyTitleScene.cpp">
+    <ClCompile Include="Source\Scene\Scenes\StartMenuTitleScene.cpp">
       <Filter>Source\Scene\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="Source\Scene\Scenes\ResultScene.cpp">
@@ -2511,16 +2523,16 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\Scenes\SilhouetteTitleScene.cpp">
+    <ClCompile Include="Source\Scene\Scenes\ShowcaseTitleScene.cpp">
       <Filter>Source\Scene\Scenes</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Scene\Scenes\TitleScene.cpp">
+    <ClCompile Include="Source\Scene\Scenes\DesertTitleScene.cpp">
       <Filter>Source\Scene\Scenes</Filter>
     </ClCompile>
-    <ClInclude Include="Source\Scene\Scenes\TitleScene.h">
+    <ClInclude Include="Source\Scene\Scenes\DesertTitleScene.h">
       <Filter>Source\Scene\Scenes</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Scenes\SilhouetteTitleScene.h">
+    <ClInclude Include="Source\Scene\Scenes\ShowcaseTitleScene.h">
       <Filter>Source\Scene\Scenes</Filter>
     </ClInclude>
     <ClCompile Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.cpp">
@@ -2535,7 +2547,7 @@
     <None Include="assets\settings\title_showcase_settings.json">
       <Filter>assets\settings</Filter>
     </None>
-    <None Include="assets\stage\title_showcase_stage.json">
+    <None Include="assets\stage\title_showcase_20261114.json">
       <Filter>assets\stage</Filter>
     </None>
     <None Include="assets\texture\title_showcase_overlay.png">

@@ -22,45 +22,31 @@ namespace
     constexpr float kSnapbackSeconds = 0.035f;
     constexpr float kSnapbackOppositeDot = -0.5f;
 
-    // 操作の読取とヒントが同じ割り当てを見る。ゲームパッドは実装済みの操作だけ。
-    struct GameplayBinding
+    // 変更できない操作の割り当て。変更できる操作は ControlBindings の表とプレイヤー設定から読む。
+    struct FixedKeyBinding
     {
         InputAction Action;
         std::uint8_t Key;
-        InputAPI::GameInputMouseButtons Mouse;
-        bool IsRightTriggerPressed;
     };
-    constexpr InputAPI::GameInputMouseButtons kNoMouse = static_cast<InputAPI::GameInputMouseButtons>(0);
-    constexpr GameplayBinding kGameplayBindings[] =
+    constexpr FixedKeyBinding kFixedKeyBindings[] =
     {
-        {InputAction::Jump, VK_SPACE, kNoMouse, false},
-        {InputAction::LightAttack, 'H', InputAPI::GameInputMouseLeftButton, false},
-        {InputAction::HeavyAttack, 'U', InputAPI::GameInputMouseRightButton, false},
-        {InputAction::Dash, VK_SHIFT, kNoMouse, true}
+        {InputAction::Special1, 'T'}, {InputAction::UseItem, '1'}, {InputAction::ToggleLight, '2'},
+        {InputAction::ItemSlotLeft, '3'}, {InputAction::ItemSlotRight, '4'},
     };
-    // Modifier が 0 の行は通常操作。組み合わせの優先判定もこの表を使う。
-    struct GamepadBinding
+    constexpr InputAPI::GameInputGamepadButtons kNoGamepadButton = static_cast<InputAPI::GameInputGamepadButtons>(0);
+    struct FixedGamepadBinding
     {
         InputAction Action;
         InputAPI::GameInputGamepadButtons Button;
         InputAPI::GameInputGamepadButtons Modifier;
     };
-    constexpr InputAPI::GameInputGamepadButtons kNoGamepadButton = static_cast<InputAPI::GameInputGamepadButtons>(0);
-    constexpr GamepadBinding kGamepadBindings[] =
+    constexpr FixedGamepadBinding kFixedGamepadBindings[] =
     {
-        {InputAction::Jump, InputAPI::GameInputGamepadA, kNoGamepadButton},
-        {InputAction::LightAttack, InputAPI::GameInputGamepadX, kNoGamepadButton},
-        {InputAction::HeavyAttack, InputAPI::GameInputGamepadY, kNoGamepadButton},
-        {InputAction::PodFireToggle, InputAPI::GameInputGamepadLeftShoulder, kNoGamepadButton},
-        {InputAction::Interact, InputAPI::GameInputGamepadB, kNoGamepadButton},
-        {InputAction::CameraReset, InputAPI::GameInputGamepadRightThumbstick, kNoGamepadButton},
+        {InputAction::Special1, InputAPI::GameInputGamepadX, InputAPI::GameInputGamepadRightShoulder},
         {InputAction::UseItem, InputAPI::GameInputGamepadDPadUp, kNoGamepadButton},
         {InputAction::ToggleLight, InputAPI::GameInputGamepadDPadDown, kNoGamepadButton},
         {InputAction::ItemSlotLeft, InputAPI::GameInputGamepadDPadLeft, kNoGamepadButton},
         {InputAction::ItemSlotRight, InputAPI::GameInputGamepadDPadRight, kNoGamepadButton},
-        {InputAction::Special1, InputAPI::GameInputGamepadX, InputAPI::GameInputGamepadRightShoulder},
-        {InputAction::PodProgram, InputAPI::GameInputGamepadY, InputAPI::GameInputGamepadRightShoulder},
-        {InputAction::SelfDestruct, InputAPI::GameInputGamepadRightThumbstick, InputAPI::GameInputGamepadRightShoulder}
     };
     // ポーズとメニュー操作。読取と !input(HintName) の提示が同じ表を見る。各列の先頭を提示に使い、0 は未使用。
     struct MenuBinding
@@ -72,9 +58,7 @@ namespace
     };
     constexpr MenuBinding kMenuBindings[] =
     {
-        {InputAction::Pause, "pause", {VK_ESCAPE, 'P'}, {InputAPI::GameInputGamepadMenu, kNoGamepadButton}},
-        // タイトルからゲーム、リザルトからタイトルへ進む共通の決定。Esc はタイトルの終了と重なるので含めない。
-        {InputAction::StartGame, "startGame", {VK_RETURN, 'P'}, {InputAPI::GameInputGamepadMenu, InputAPI::GameInputGamepadA}},
+        {InputAction::Pause, "pause", {VK_ESCAPE, 0}, {InputAPI::GameInputGamepadMenu, kNoGamepadButton}},
         {InputAction::Quit, "quit", {VK_ESCAPE, 0}, {kNoGamepadButton, kNoGamepadButton}},
         {InputAction::MenuUp, "menuUp", {VK_UP, 'W'}, {InputAPI::GameInputGamepadDPadUp, kNoGamepadButton}},
         {InputAction::MenuDown, "menuDown", {VK_DOWN, 'S'}, {InputAPI::GameInputGamepadDPadDown, kNoGamepadButton}},
@@ -87,8 +71,8 @@ namespace
         {InputAction::MenuNextPage, "menuNextPage", {'E', 0}, {InputAPI::GameInputGamepadRightShoulder, kNoGamepadButton}},
         {InputAction::MenuResetItem, "menuResetItem", {'R', 0}, {InputAPI::GameInputGamepadY, kNoGamepadButton}},
         {InputAction::MenuResetPage, "menuResetPage", {'T', 0}, {InputAPI::GameInputGamepadX, kNoGamepadButton}},
-        // 攻撃と同じ割り当て。左クリックは SetActionButtons で足す。
-        {InputAction::CutsceneSkip, "cutsceneSkip", {VK_SPACE, 0}, {InputAPI::GameInputGamepadX, kNoGamepadButton}},
+        // 決定と同じ割り当てを長押しする。
+        {InputAction::CutsceneSkip, "cutsceneSkip", {VK_RETURN, 0}, {InputAPI::GameInputGamepadA, kNoGamepadButton}},
         {InputAction::MenuToggleHud, "menuToggleHud", {'H', 0}, {InputAPI::GameInputGamepadY, kNoGamepadButton}},
     };
     // 複数の操作を 1 つの提示にまとめる名前。画像は各操作の割り当てから求める。
@@ -250,12 +234,35 @@ namespace
         return ReadKey(input, key);
     }
 
-    // 標準ゲームパッドがない場合は押していない扱いにする。
-    ButtonSample ReadPadButton(const ControllerInput* pad, InputAPI::GameInputGamepadButtons button)
+    // 割り当てのキー。Shift・Ctrl・Alt は左右どちらでもよい。
+    ButtonSample ReadBindingKey(const InputManager& input, bool isKeyboardCaptured, std::uint32_t key)
     {
-        if (!pad) return {};
+        if (isKeyboardCaptured || key == 0) return {};
+        switch (key)
+        {
+        case VK_SHIFT: return ReadModifier(input, VK_SHIFT, VK_LSHIFT, VK_RSHIFT);
+        case VK_CONTROL: return ReadModifier(input, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
+        case VK_MENU: return ReadModifier(input, VK_MENU, VK_LMENU, VK_RMENU);
+        default: return ReadKey(input, static_cast<std::uint8_t>(key));
+        }
+    }
 
-        return {(pad->Gamepad.buttons & button) != 0, (pad->PreviousGamepad.buttons & button) != 0};
+    // ボタンにトリガーの押下（しきい値以上）を加えた値。割り当てのボタン値と同じ形。
+    std::uint32_t GetPadButtons(const InputAPI::GameInputGamepadState& state)
+    {
+        std::uint32_t buttons = static_cast<std::uint32_t>(state.buttons) &
+            ~(ControlBindings::kGamepadLeftTrigger | ControlBindings::kGamepadRightTrigger);
+        if (state.leftTrigger >= kTriggerThreshold) buttons |= ControlBindings::kGamepadLeftTrigger;
+        if (state.rightTrigger >= kTriggerThreshold) buttons |= ControlBindings::kGamepadRightTrigger;
+        return buttons;
+    }
+
+    // 標準ゲームパッドがない場合は押していない扱いにする。
+    ButtonSample ReadPadButton(const ControllerInput* pad, std::uint32_t button)
+    {
+        if (!pad || button == 0) return {};
+
+        return {(GetPadButtons(pad->Gamepad) & button) != 0, (GetPadButtons(pad->PreviousGamepad) & button) != 0};
     }
 
     float ApplyDeadZone(float value)
@@ -271,8 +278,6 @@ namespace
 // Update の手順の間で受け渡す、1 フレーム分の値。
 struct InputActions::KeyboardMouseButtons
 {
-    InputButtonSample Shift;
-    InputButtonSample Control;
     InputButtonSample LeftMouse;
     InputButtonSample RightMouse;
     InputButtonSample MiddleMouse;
@@ -282,8 +287,6 @@ struct InputActions::GamepadFrame
 {
     // 先頭の標準ゲームパッド。なければ nullptr。
     const ControllerInput* Pad = nullptr;
-    InputButtonSample Trigger;
-    InputButtonSample LockTrigger;
 };
 
 // ===== 準備 =====
@@ -300,6 +303,7 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
 {
     m_PreviousStates = m_States;
     m_States = {};
+    m_PressedBindingInputs = {};
     m_IsTransitionResetPending = input.IsTransitionResetThisFrame();
     m_IsGamepadAvailable = false;
     m_RightStick = Vector2::Zero;
@@ -316,15 +320,40 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
 
     // 順序に意味がある。手順はそれぞれ別の操作を設定し、ゲームパッドの組み合わせは単独のボタンより先に解く。
     // 操作提示の装置判定は、接続・復帰のフレームで途中で戻るので最後に置く。
-    const KeyboardMouseButtons keyboardMouse = ReadKeyboardMouseButtons(input, isKeyboardCaptured, isMouseCaptured);
+    const KeyboardMouseButtons keyboardMouse = ReadKeyboardMouseButtons(input, isMouseCaptured);
 #if defined(_DEBUG)
     SetDebugShortcuts(input, isKeyboardCaptured, keyboardMouse);
 #endif
     SetKeyboardMouseAxes(input, isKeyboardCaptured, isMouseCaptured, keyboardMouse);
     const GamepadFrame gamepad = ReadGamepad(input, realDeltaTime);
     const PadActionSamples padActions = ReadGamepadButtons(gamepad);
-    SetActionButtons(input, isKeyboardCaptured, isMouseCaptured, keyboardMouse, gamepad, padActions);
+    SetActionButtons(input, isKeyboardCaptured, isMouseCaptured, gamepad, padActions);
+    UpdatePressedBindingInputs(input, isKeyboardCaptured, isMouseCaptured, gamepad);
     UpdateLastUsedDevice(input, isKeyboardCaptured, isMouseCaptured, keyboardMouse, gamepad);
+}
+
+void InputActions::SetBindings(const ControlBindingsData& bindings)
+{
+    m_Bindings = bindings;
+    m_GamepadBindings.clear();
+    for (const bool isCombo : {true, false})
+    {
+        for (const FixedGamepadBinding& binding : kFixedGamepadBindings)
+        {
+            if ((binding.Modifier != kNoGamepadButton) == isCombo)
+            {
+                m_GamepadBindings.push_back({binding.Action, static_cast<std::uint32_t>(binding.Button), static_cast<std::uint32_t>(binding.Modifier)});
+            }
+        }
+        for (const ControlBindings::ActionInfo& info : ControlBindings::GetActions())
+        {
+            const std::uint32_t button = m_Bindings.Get(info.Action, BindingDevice::Gamepad);
+            if (button != 0 && info.IsGamepadCombo == isCombo)
+            {
+                m_GamepadBindings.push_back({info.Input, button, isCombo ? ControlBindings::kGamepadComboModifier : 0u});
+            }
+        }
+    }
 }
 
 // ===== 終了 =====
@@ -386,7 +415,7 @@ bool InputActions::IsActionAvailable(InputAction action) const
     {
         return m_InputMode == InputMode::Player;
     }
-    if (action >= InputAction::StartGame && action <= InputAction::MenuToggleHud)
+    if (action >= InputAction::Quit && action <= InputAction::MenuToggleHud)
     {
         return m_InputMode == InputMode::Menu;
     }
@@ -458,43 +487,6 @@ Vector3 InputActions::GetValue(InputAction action, bool isGamepadIncluded) const
     return value;
 }
 
-std::optional<GamepadControl> InputActions::GetGamepadHintControl(InputAction action)
-{
-    if (action == InputAction::Move) return GamepadControl::LeftStick;
-    for (const GameplayBinding& binding : kGameplayBindings)
-    {
-        if (binding.Action == action && binding.IsRightTriggerPressed) return GamepadControl::ZR;
-    }
-    for (const GamepadBinding& binding : kGamepadBindings)
-    {
-        if (binding.Action != action || binding.Modifier != kNoGamepadButton)
-        {
-            continue;
-        }
-        if (binding.Button == InputAPI::GameInputGamepadA) return GamepadControl::FaceDown;
-        if (binding.Button == InputAPI::GameInputGamepadX) return GamepadControl::FaceLeft;
-        if (binding.Button == InputAPI::GameInputGamepadY) return GamepadControl::FaceUp;
-        break;
-    }
-    return std::nullopt;
-}
-
-std::optional<KeyboardMouseControl> InputActions::GetKeyboardMouseHintControl(InputAction action)
-{
-    if (action == InputAction::Move) return KeyboardMouseControl::Wasd;
-    for (const GameplayBinding& binding : kGameplayBindings)
-    {
-        if (binding.Action != action)
-        {
-            continue;
-        }
-        if (binding.Mouse == InputAPI::GameInputMouseLeftButton) return KeyboardMouseControl::MouseLeft;
-        if (binding.Mouse == InputAPI::GameInputMouseRightButton) return KeyboardMouseControl::MouseRight;
-        return ToKeyboardMouseControl(binding.Key);
-    }
-    return std::nullopt;
-}
-
 std::optional<InputHint> InputActions::GetInputHint(std::string_view name)
 {
     for (const MenuBinding& binding : kMenuBindings)
@@ -514,11 +506,9 @@ std::optional<InputHint> InputActions::GetInputHint(std::string_view name)
 
 // ----- Update の手順（呼び出し順） -----
 
-InputActions::KeyboardMouseButtons InputActions::ReadKeyboardMouseButtons(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured)
+InputActions::KeyboardMouseButtons InputActions::ReadKeyboardMouseButtons(const InputManager& input, bool isMouseCaptured)
 {
     KeyboardMouseButtons keyboardMouse;
-    keyboardMouse.Shift = isKeyboardCaptured ? ButtonSample{} : ReadModifier(input, VK_SHIFT, VK_LSHIFT, VK_RSHIFT);
-    keyboardMouse.Control = isKeyboardCaptured ? ButtonSample{} : ReadModifier(input, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
     keyboardMouse.LeftMouse = isMouseCaptured ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseLeftButton);
     keyboardMouse.RightMouse = isMouseCaptured ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseRightButton);
     keyboardMouse.MiddleMouse = isMouseCaptured ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseMiddleButton);
@@ -547,8 +537,6 @@ void InputActions::SetKeyboardMouseAxes(const InputManager& input, bool isKeyboa
     SetButton(InputAction::CameraLookDrag, keyboardMouse.RightMouse);
 
     // キーボード・マウスのプレイヤー操作。切替状態はここに持たない。
-    SetButton(InputAction::Walk, keyboardMouse.Control);
-    SetButton(InputAction::PodRelease, AnyOf(keyboardMouse.LeftMouse, keyboardMouse.RightMouse));
     const ButtonSample lookLeft = ReadGameKey(input, isKeyboardCaptured, 'J');
     const ButtonSample lookRight = ReadGameKey(input, isKeyboardCaptured, 'L');
     const ButtonSample lookUp = ReadGameKey(input, isKeyboardCaptured, 'I');
@@ -589,8 +577,6 @@ InputActions::GamepadFrame InputActions::ReadGamepad(const InputManager& input, 
     InputActions::ActionState& move = m_States[static_cast<std::size_t>(InputAction::Move)];
     InputActions::ActionState& cameraMove = m_States[static_cast<std::size_t>(InputAction::CameraMove)];
     InputActions::ActionState& look = m_States[static_cast<std::size_t>(InputAction::CameraLook)];
-    ButtonSample trigger;
-    ButtonSample lockTrigger;
     const ControllerInput* menuPad = nullptr;
     // 複数装置を合算せず、従来と同じ先頭の標準ゲームパッドを使う。
     for (const InputManager::Controller& controller : input.GetControllers())
@@ -621,10 +607,6 @@ InputActions::GamepadFrame InputActions::ReadGamepad(const InputManager& input, 
         m_RightStick = {gamepad.rightThumbstickX, gamepad.rightThumbstickY};
         // 復帰・再接続時も InputManager と同じ比較基準を使う。
         m_PreviousRightStick = {state.PreviousGamepad.rightThumbstickX, state.PreviousGamepad.rightThumbstickY};
-        lockTrigger = {gamepad.leftTrigger >= kTriggerThreshold,
-            state.PreviousGamepad.leftTrigger >= kTriggerThreshold};
-        trigger = {gamepad.rightTrigger >= kTriggerThreshold,
-            state.PreviousGamepad.rightTrigger >= kTriggerThreshold};
         break;
     }
     if (!m_IsGamepadAvailable)
@@ -632,19 +614,19 @@ InputActions::GamepadFrame InputActions::ReadGamepad(const InputManager& input, 
         m_LeftStickSnapback = {};
         m_RightStickSnapback = {};
     }
-    return {menuPad, trigger, lockTrigger};
+    return {menuPad};
 }
 
 InputActions::PadActionSamples InputActions::ReadGamepadButtons(const GamepadFrame& gamepad)
 {
     const ControllerInput* menuPad = gamepad.Pad;
     PadActionSamples padActions{};
-    const std::uint32_t buttons = menuPad ? static_cast<std::uint32_t>(menuPad->Gamepad.buttons) : 0;
+    const std::uint32_t buttons = menuPad ? GetPadButtons(menuPad->Gamepad) : 0;
     // 組み合わせで使ったボタンは、主ボタンを離すまで通常操作に使わない。
     m_ConsumedGamepadButtons &= buttons;
-    for (const GamepadBinding& binding : kGamepadBindings)
+    for (const GamepadBinding& binding : m_GamepadBindings)
     {
-        if (binding.Modifier == kNoGamepadButton)
+        if (binding.Modifier == 0)
         {
             continue;
         }
@@ -662,14 +644,14 @@ InputActions::PadActionSamples InputActions::ReadGamepadButtons(const GamepadFra
             m_ConsumedGamepadButtons |= static_cast<std::uint32_t>(binding.Button);
         }
     }
-    for (const GamepadBinding& binding : kGamepadBindings)
+    for (const GamepadBinding& binding : m_GamepadBindings)
     {
-        if (binding.Modifier != kNoGamepadButton)
+        if (binding.Modifier != 0)
         {
             continue;
         }
 
-        if ((m_ConsumedGamepadButtons & static_cast<std::uint32_t>(binding.Button)) == 0)
+        if ((m_ConsumedGamepadButtons & binding.Button) == 0)
         {
             padActions[static_cast<std::size_t>(binding.Action)] = ReadPadButton(menuPad, binding.Button);
         }
@@ -678,28 +660,25 @@ InputActions::PadActionSamples InputActions::ReadGamepadButtons(const GamepadFra
 }
 
 void InputActions::SetActionButtons(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured,
-    const KeyboardMouseButtons& keyboardMouse, const GamepadFrame& gamepad, const PadActionSamples& padActions)
+    const GamepadFrame& gamepad, const PadActionSamples& padActions)
 {
     const ControllerInput* menuPad = gamepad.Pad;
     const auto padAction = [&padActions](InputAction action) { return padActions[static_cast<std::size_t>(action)]; };
-    SetButton(InputAction::PodFireToggle, ReadGameKey(input, isKeyboardCaptured, 'E'), padAction(InputAction::PodFireToggle));
-    SetButton(InputAction::Interact, ReadGameKey(input, isKeyboardCaptured, 'F'), padAction(InputAction::Interact));
-    SetButton(InputAction::LockOn, ReadGameKey(input, isKeyboardCaptured, 'Q'), gamepad.LockTrigger);
-    SetButton(InputAction::PodProgram, ReadGameKey(input, isKeyboardCaptured, 'R'), padAction(InputAction::PodProgram));
-    SetButton(InputAction::Special1, ReadGameKey(input, isKeyboardCaptured, 'T'), padAction(InputAction::Special1));
-    SetButton(InputAction::CameraReset, AnyOf(ReadGameKey(input, isKeyboardCaptured, 'C'), keyboardMouse.MiddleMouse), padAction(InputAction::CameraReset));
-    SetButton(InputAction::SelfDestruct, ReadGameKey(input, isKeyboardCaptured, 'B'), padAction(InputAction::SelfDestruct));
-    // 道具とライトは入力だけを予約し、UI や動作はまだ実装しない。
-    SetButton(InputAction::UseItem, ReadGameKey(input, isKeyboardCaptured, '1'), padAction(InputAction::UseItem));
-    SetButton(InputAction::ToggleLight, ReadGameKey(input, isKeyboardCaptured, '2'), padAction(InputAction::ToggleLight));
-    SetButton(InputAction::ItemSlotLeft, ReadGameKey(input, isKeyboardCaptured, '3'), padAction(InputAction::ItemSlotLeft));
-    SetButton(InputAction::ItemSlotRight, ReadGameKey(input, isKeyboardCaptured, '4'), padAction(InputAction::ItemSlotRight));
-    // Shift と RT は同じ Down/Pressed/Released を公開し、行動側で回避と継続走行を処理する。
-    for (const GameplayBinding& binding : kGameplayBindings)
+    // プレイヤーが変えられる操作。キーとマウスは同じ操作の押下としてまとめる。
+    for (const ControlBindings::ActionInfo& info : ControlBindings::GetActions())
     {
-        const ButtonSample keyboard = (binding.Key == VK_SHIFT) ? keyboardMouse.Shift : ReadGameKey(input, isKeyboardCaptured, binding.Key);
-        const ButtonSample mouseButton = (!isMouseCaptured && binding.Mouse != kNoMouse) ? ReadMouseButton(input, binding.Mouse) : ButtonSample{};
-        SetButton(binding.Action, AnyOf(keyboard, mouseButton), binding.IsRightTriggerPressed ? gamepad.Trigger : padAction(binding.Action));
+        ButtonSample keyboard = ReadBindingKey(input, isKeyboardCaptured, m_Bindings.Get(info.Action, BindingDevice::Keyboard));
+        const std::uint32_t mouseButton = m_Bindings.Get(info.Action, BindingDevice::Mouse);
+        if (!isMouseCaptured && mouseButton != 0)
+        {
+            keyboard = AnyOf(keyboard, ReadMouseButton(input, static_cast<InputAPI::GameInputMouseButtons>(mouseButton)));
+        }
+        SetButton(info.Input, keyboard, padAction(info.Input));
+    }
+    // 特殊技 1、道具とライトは入力だけを予約し、UI や動作はまだ実装しない。
+    for (const FixedKeyBinding& binding : kFixedKeyBindings)
+    {
+        SetButton(binding.Action, ReadGameKey(input, isKeyboardCaptured, binding.Key), padAction(binding.Action));
     }
     for (const MenuBinding& binding : kMenuBindings)
     {
@@ -713,11 +692,34 @@ void InputActions::SetActionButtons(const InputManager& input, bool isKeyboardCa
         {
             if (button != kNoGamepadButton) pad = AnyOf(pad, ReadPadButton(menuPad, button));
         }
-        if (binding.Action == InputAction::CutsceneSkip && !isMouseCaptured)
-        {
-            keyboard = AnyOf(keyboard, ReadMouseButton(input, InputAPI::GameInputMouseLeftButton));
-        }
         SetButton(binding.Action, keyboard, pad);
+    }
+}
+
+// 割り当ての変更で待っている入力。同じ装置で同時に押したときは表の先頭を採る。
+void InputActions::UpdatePressedBindingInputs(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured, const GamepadFrame& gamepad)
+{
+    const auto isPressed = [](ButtonSample sample) { return sample.IsDown && !sample.IsPrevious; };
+    for (int index = 0; index < static_cast<int>(BindingDevice::Count); ++index)
+    {
+        const BindingDevice device = static_cast<BindingDevice>(index);
+        for (const ControlBindings::InputName& candidate : ControlBindings::GetInputs(device))
+        {
+            ButtonSample sample;
+            switch (device)
+            {
+            case BindingDevice::Keyboard: sample = ReadBindingKey(input, isKeyboardCaptured, candidate.Value); break;
+            case BindingDevice::Mouse:
+                sample = isMouseCaptured ? ButtonSample{} : ReadMouseButton(input, static_cast<InputAPI::GameInputMouseButtons>(candidate.Value));
+                break;
+            default: sample = ReadPadButton(gamepad.Pad, candidate.Value); break;
+            }
+            if (isPressed(sample))
+            {
+                m_PressedBindingInputs[static_cast<std::size_t>(index)] = candidate.Value;
+                break;
+            }
+        }
     }
 }
 

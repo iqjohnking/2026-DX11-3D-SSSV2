@@ -16,6 +16,7 @@ class Camera;
 class ObjectManager;
 class SceneEditor;
 class SceneDefinitionApplier;
+class ShadowMapPass;
 
 /// Player 以降は Collider と Trigger の表示を、持ち主の種類で絞り込む。
 enum class GizmoCategory
@@ -52,7 +53,8 @@ public:
         UINT width,
         UINT height,
         const std::string& adapterName,
-        SceneEditor& editor);
+        SceneEditor& editor,
+        const ShadowMapPass& shadows);
     void EndFrame();
     void SetPerformance(const FramePerformance& performance);
     void ToggleVisible();

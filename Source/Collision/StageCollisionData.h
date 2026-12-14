@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <cstdint>
 #include <vector>
 #include "Collision/Collider.h"
 
@@ -9,4 +10,6 @@ struct StageCollisionData
 {
     /// Quad・OBB・円柱・Ramp・高度場。AABB は OBB に変換済み。面の役割は種類ではなく法線で決める。
     std::vector<Collider> Terrain;
+    /// Terrain の内容（移動・追加・削除・有効の切替・形の変更）が前回の収集から変わるたびに増える。
+    std::uint64_t Revision = 0;
 };

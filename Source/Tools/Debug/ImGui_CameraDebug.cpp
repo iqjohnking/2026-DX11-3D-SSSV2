@@ -8,7 +8,8 @@
 
 #include "Scene/Scenes/GameScene.h"
 
-#include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/Editor/ImGui_GameSettings.h"
+#include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 
 using namespace DirectX::SimpleMath;
@@ -17,8 +18,6 @@ namespace
 {
     void DrawFree(FreeCameraController& controller, Camera& camera)
     {
-        if (!ImGui::CollapsingHeader("Editor camera (F1)", ImGuiTreeNodeFlags_DefaultOpen)) return;
-
         FreeCameraControllerSettings settings = controller.GetSettings();
         Vector3 position = camera.GetPosition();
         float angles[] = {DirectX::XMConvertToDegrees(controller.GetYaw()),
@@ -57,7 +56,7 @@ namespace
     }
 }
 
-void ImGui_CameraDebug::Draw(CameraManager* manager, SceneBase* scene, SceneEditor& editor)
+void ImGui_CameraDebug::Draw(CameraManager* manager, SceneBase* scene)
 {
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Camera);
     if (!isOpen) return;
@@ -83,23 +82,32 @@ void ImGui_CameraDebug::Draw(CameraManager* manager, SceneBase* scene, SceneEdit
                 ImGui::Text("Camera profile: %s", cameraId.c_str());
                 if (ImGui::Button("Edit this camera profile"))
                 {
-                    editor.Select(EditorSelection::Kind::CameraProfile, cameraId);
+                    ImGui_GameSettings::FocusAreaCamera(cameraId);
                 }
             }
             if (ImGui::Button("Edit hit shake"))
             {
-                editor.Select(EditorSelection::Kind::HitCameraShake);
+                ImGui_GameSettings::Open(ImGui_GameSettings::Page::HitCameraShake);
             }
             ImGui::SameLine();
             if (ImGui::Button("Edit occlusion fade"))
             {
-                editor.Select(EditorSelection::Kind::CameraOcclusion);
-            }
-            if (FreeCameraController* controller = dynamic_cast<FreeCameraController*>(manager->GetCameraController()))
-            {
-                DrawFree(*controller, camera);
+                ImGui_GameSettings::Open(ImGui_GameSettings::Page::CameraOcclusion);
             }
         }
     }
     ImGui::End();
+}
+
+void ImGui_CameraDebug::DrawEditorCamera()
+{
+    ImGui_SettingsBar::DrawInfo("Not saved", "This PC, editor camera (F1)", "Immediately. Kept while switching F1 on and off; resets when the scene changes.");
+    const std::shared_ptr<CameraManager> manager = CameraManager::GetInstance();
+    FreeCameraController* controller = manager ? dynamic_cast<FreeCameraController*>(manager->GetCameraController()) : nullptr;
+    if (!controller)
+    {
+        ImGui::TextDisabled("Turn on the editor camera (F1) to adjust it.");
+        return;
+    }
+    DrawFree(*controller, manager->GetCamera());
 }

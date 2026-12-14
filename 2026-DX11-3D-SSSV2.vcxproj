@@ -61,6 +61,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
+      <SupportJustMyCode>false</SupportJustMyCode>
       <AdditionalIncludeDirectories>$(ProjectDir)third_party\imgui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
@@ -162,14 +163,13 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_1011.fbx" />
-    <None Include="assets\stage\desert.json" />
-    <None Include="assets\stage\sandglass_route.json" />
-    <None Include="assets\stage\sandglass_station.json" />
+    <None Include="assets\stage\sandglass_route_20261201.json" />
     <None Include="third_party\imgui\LICENSE.txt" />
     <None Include="third_party\nlohmann\LICENSE.MIT" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Input\InputManager.cpp" />
+    <ClCompile Include="Source\Input\ControlBindings.cpp" />
     <ClCompile Include="Source\Input\InputActions.cpp" />
     <ClCompile Include="Source\Object\ObjectManager.cpp" />
     <ClCompile Include="Source\Object\Character\CharacterBase.cpp" />
@@ -211,6 +211,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Input\InputManager.h" />
+    <ClInclude Include="Source\Input\ControlBindings.h" />
     <ClInclude Include="Source\Input\InputActions.h" />
     <ClInclude Include="Source\Object\ObjectManager.h" />
     <ClInclude Include="Source\Collision\CollisionSystem.h" />
@@ -228,7 +229,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Collision\AttackSettingsLoader.h" />
     <ClInclude Include="Source\Collision\CollisionGeometry.h" />
     <ClInclude Include="Source\Scene\SceneBase.h" />
-    <ClInclude Include="Source\Scene\Scenes\LegacyTitleScene.h" />
+    <ClInclude Include="Source\Scene\Scenes\StartMenuTitleScene.h" />
     <ClInclude Include="Source\Scene\SceneName.h" />
     <ClInclude Include="Source\Scene\Scenes\GameScene.h" />
     <ClInclude Include="Source\Scene\Scenes\ResultScene.h" />
@@ -730,10 +731,14 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Settings\RenderingSettingsLoader.cpp" />
     <ClInclude Include="Source\Tools\Debug\ImGui_Performance.h" />
     <ClInclude Include="Source\Tools\Editor\ImGui_CombatHUD.h" />
+    <ClInclude Include="Source\Tools\Editor\ImGui_GameSettings.h" />
     <ClCompile Include="Source\Tools\Debug\ImGui_Performance.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="Source\Tools\Editor\ImGui_CombatHUD.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="Source\Tools\Editor\ImGui_GameSettings.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClInclude Include="Source\Tools\Debug\ImGui_LightingDebug.h" />
@@ -805,6 +810,13 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
     <FxCompile Include="shader\DepthViewPS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\ShadowMapViewPS.hlsl">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
@@ -947,7 +959,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Scene\Definition\SceneDefinitionLoader.cpp" />
     <ClCompile Include="Source\Scene\Stage\Area\StageAreaController.cpp" />
     <ClCompile Include="Source\Scene\LightingBlender.cpp" />
-    <None Include="assets\stage\v2_test.json" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Tools\Editor\Scene\SceneDefinitionWriter.h" />
@@ -1004,6 +1015,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ParticleEffects.h" />
     <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ParticleEffects.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Rendering\ParticleEffectReferences.h" />
+    <ClCompile Include="Source\Tools\Editor\Rendering\ParticleEffectReferences.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ShadowSettings.h" />
@@ -1156,7 +1171,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\Scenes\LegacyTitleScene.cpp" />
+    <ClCompile Include="Source\Scene\Scenes\StartMenuTitleScene.cpp" />
     <ClCompile Include="Source\Scene\Scenes\ResultScene.cpp" />
     <ClCompile Include="Source\UI\Loading\LoadingScreen.cpp" />
     <ClCompile Include="Source\Scene\SceneFlow\SceneFlowLoader.cpp" />
@@ -1238,15 +1253,15 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotRangedActionController.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\Scenes\SilhouetteTitleScene.cpp" />
-    <ClCompile Include="Source\Scene\Scenes\TitleScene.cpp" />
-    <ClInclude Include="Source\Scene\Scenes\TitleScene.h" />
-    <ClInclude Include="Source\Scene\Scenes\SilhouetteTitleScene.h" />
+    <ClCompile Include="Source\Scene\Scenes\ShowcaseTitleScene.cpp" />
+    <ClCompile Include="Source\Scene\Scenes\DesertTitleScene.cpp" />
+    <ClInclude Include="Source\Scene\Scenes\DesertTitleScene.h" />
+    <ClInclude Include="Source\Scene\Scenes\ShowcaseTitleScene.h" />
     <ClCompile Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.cpp" />
     <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.h" />
     <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettings.h" />
     <None Include="assets\settings\title_showcase_settings.json" />
-    <None Include="assets\stage\title_showcase_stage.json" />
+    <None Include="assets\stage\title_showcase_20261114.json" />
     <None Include="assets\texture\title_showcase_overlay.png" />
   </ItemGroup>
   <ItemGroup>

@@ -17,6 +17,7 @@
 #include "Object/Bullet/Definition/BulletPatternLoader.h"
 #include "Graphics/Bullets/BulletStyleLoader.h"
 
+#include "Tools/Editor/ImGui_GameSettings.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
 
@@ -101,9 +102,10 @@ namespace
     enum class FileAction { None, Save, Reload, SaveAndRestart };
 
     // isRestartNeeded の頁は、保存だけでは動いている敵に反映されない。作り直しまで一度に行う釦を並べる。
-    FileAction DrawFileBar(const char* id, const char* scope, const char* path, bool isModified, bool isRestartNeeded)
+    FileAction DrawFileBar(const char* id, const char* affects, const char* path, bool isModified, bool isRestartNeeded)
     {
-        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw(id, scope, path, isModified);
+        const char* effect = isRestartNeeded ? ImGui_SettingsBar::kOnRestart : "Styles when saved; patterns when the stage restarts.";
+        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw(id, affects, path, effect, isModified);
         if (action == ImGui_SettingsBar::Action::Save) return FileAction::Save;
 
         if (action == ImGui_SettingsBar::Action::Reload) return FileAction::Reload;
@@ -114,7 +116,6 @@ namespace
         const bool isRestart = ImGui::Button("Save and restart stage");
         ImGui::SetItemTooltip("敵は生成される時にだけこの設定ファイルを読む。\n保存してから場面を作り直し、今の関卡ですぐ確かめる。\n主役は開始位置へ戻り、倒した敵も元に戻る。");
         ImGui::PopID();
-        ImGui::TextDisabled("Running enemies keep the old values until the stage restarts.");
         if (isRestart)
         {
             return FileAction::SaveAndRestart;
@@ -274,6 +275,18 @@ namespace
     };
     Draft<RangedData> s_Ranged;
 
+    // ===== 浮遊ロボット =====
+    Draft<RangedData> s_Flying;
+
+    // ===== 王 =====
+    struct BossData
+    {
+        EnemyRobotData Character;
+        EnemyRobotShootingSettings Shooting;
+        EnemyRobotBossSettings Boss;
+    };
+    Draft<BossData> s_Boss;
+
     // ===== 敵のアニメーション =====
     Draft<EnemyRobotAnimationDefinitionSet> s_Animations;
 
@@ -308,12 +321,105 @@ namespace
         }
         return names;
     }
+
+    // ----- 型をまたいで同じ並びの区画 -----
+    // 遠距離・浮遊・王の射撃。弾の並びは Bullets の頁で編集する。
+    bool DrawShooting(SceneEditor& editor, EnemyRobotShootingSettings& shooting)
+    {
+        ImGui::SeparatorText("Shooting");
+        bool isChanged = Float("Attack range", shooting.AttackRange, 0.05f, shooting.RetreatDistance + 0.01f, 1000.0f, "%.2f", "標的がこの距離以内なら立ち止まって撃つ。これより遠いと歩いて近づく。\nWalk の Stop distance より大きくする（小さいと保存できない）。");
+        isChanged |= Float("Retreat distance", shooting.RetreatDistance, 0.05f, 0.0f, shooting.AttackRange - 0.01f, "%.2f", "標的がこの距離より近いと後ろへ下がる。Attack range より小さくする。0 なら下がらない。");
+        isChanged |= Float("Cooldown seconds", shooting.CooldownSeconds, 0.05f, 0.0f, 600.0f, "%.2f", "パターンを撃ち終えるか中断されてから、次のパターンを始められるまでの秒数。攻撃の頻度を決める。");
+        isChanged |= Degrees("Aim tolerance (deg)", shooting.AimTolerance, 0.25f, 0.0f, 180.0f, "体の正面と標的の方向の差がこの角度以内になったら撃ち始める。小さいほど正確に向いてから撃つ。");
+        const bool isMuzzleChanged = ImGui::DragFloat3("Muzzle offset", &shooting.MuzzleOffset.x, 0.01f);
+        ImGui::SetItemTooltip("弾が出る位置。ロボットの足元を原点にしたローカル座標で、x は右、y は上、前方は -z。");
+        isChanged |= isMuzzleChanged;
+        if (!s_Bullets.IsLoaded)
+        {
+            LoadBullets(editor);
+        }
+        isChanged |= SelectName("Bullet pattern", shooting.Pattern, GetNames(s_Bullets.Data.Patterns), nullptr, "一回の攻撃で撃つ弾の並び。内容は Bullets の頁で編集する。");
+        if (ImGui::Button("Edit bullet patterns and styles"))
+        {
+            ImGui_GameSettings::Open(ImGui_GameSettings::Page::Bullets);
+        }
+        ImGui::TextDisabled("What one bullet does to the player:");
+        ImGui::PushID("ShootingAttack");
+        isChanged |= DrawAttack(shooting.Attack);
+        ImGui::PopID();
+        return isChanged;
+    }
+
+    // 近戦と王の放電。
+    bool DrawElectricAttack(EnemyRobotElectricAttackSettings& electric)
+    {
+        ImGui::SeparatorText("Electric attack");
+        ImGui::TextDisabled("Order: charge (warning circle grows) -> discharge (hit is active) -> recovery (cannot attack again).");
+        bool isChanged = Float("Trigger range", electric.TriggerRange, 0.01f, 0.01f, 1000.0f, "%.2f", "標的がこの距離に入ると充電を始める。\n歩いて止まる位置から届くよう、Walk の Stop distance より大きくする（小さいと保存できない）。");
+        isChanged |= Float("Hit radius", electric.Radius, 0.01f, 0.01f, 1000.0f, "%.2f", "放電が当たる球の半径（ワールド単位）。球の中心は体の中心。\n地面の警告円も同じ半径で出る。Trigger range より大きくすると、近づいた相手が逃げにくい。");
+        isChanged |= Float("Charge seconds", electric.ChargeSeconds, 0.01f, 0.01f, 60.0f, "%.2f", "充電にかける秒数。この間は動かず、地面の警告円が広がる。主役が逃げられる猶予になる。");
+        isChanged |= Float("Active seconds", electric.ActiveSeconds, 0.01f, 0.01f, electric.RecoverySeconds, "%.2f", "放電の当たり判定が出ている秒数。Recovery seconds 以下にする。");
+        isChanged |= Float("Recovery seconds", electric.RecoverySeconds, 0.01f, electric.ActiveSeconds, 60.0f, "%.2f", "放電してから、次に動いたり放電したりできるまでの秒数。主役が反撃できる隙になる。");
+        const bool isColorChanged = ImGui::ColorEdit4("Warning color", &electric.WarningColor.x);
+        ImGui::SetItemTooltip("充電中に地面へ出す警告円の色と不透明度（各 0～1）。");
+        isChanged |= isColorChanged;
+        constexpr const char* kCounterWarningTypes[] = {"Just evade", "Just parry"};
+        int counterWarningType = static_cast<int>(electric.CounterWarning.Type);
+        if (ImGui::Combo("Counter warning", &counterWarningType, kCounterWarningTypes, 2))
+        {
+            electric.CounterWarning.Type = static_cast<CounterWarningType>(counterWarningType);
+            isChanged = true;
+        }
+        ImGui::SetItemTooltip("命中直前の十字の予告で勧める対処。精密回避と弾きで十字の色が変わる（色は game_ui.json）。");
+        isChanged |= Float("Counter warning seconds", electric.CounterWarning.Seconds, 0.01f, 0.01f, 5.0f, "%.2f", "命中の何秒前から十字の予告と警告音を出すか。");
+        ImGui::TextDisabled("What a hit does to the player:");
+        ImGui::PushID("ElectricAttack");
+        isChanged |= DrawAttack(electric.Attack);
+        ImGui::PopID();
+        return isChanged;
+    }
+
+    // ----- 保存（頁の Save と「全部保存」で共用） -----
+    bool SaveMelee(std::string& error) { return EnemyRobotDataLoader::SaveCharacter(s_Melee.Data, error); }
+    bool SaveRanged(std::string& error) { return EnemyRobotDataLoader::SaveRangedCharacter(s_Ranged.Data.Character, s_Ranged.Data.Shooting, error); }
+    bool SaveFlying(std::string& error) { return EnemyRobotDataLoader::SaveFlyingCharacter(s_Flying.Data.Character, s_Flying.Data.Shooting, error); }
+    bool SaveBoss(std::string& error)
+    {
+        return EnemyRobotDataLoader::SaveBossCharacter(s_Boss.Data.Character, s_Boss.Data.Shooting, s_Boss.Data.Boss, error);
+    }
+    bool SaveAnimations(std::string& error) { return EnemyRobotDataLoader::SaveAnimations(s_Animations.Data, error); }
+
+    bool SaveBullets(std::string& error)
+    {
+        const bool isPatternsSaved = BulletPatternLoader::SaveAll(s_Bullets.Data.Patterns, error);
+        const bool isStylesSaved = isPatternsSaved && BulletStyleLoader::Save(s_Bullets.Data.Styles, error);
+        if (isPatternsSaved && !isStylesSaved)
+        {
+            error = "Patterns were saved, but styles were not: " + error;
+        }
+        if (!isStylesSaved) return false;
+
+        s_Bullets.IsModified = false;
+        // 外見は BulletLibrary が起動時に読む。読み直して、飛んでいる弾にもすぐ反映する。
+        return Game::GetInstance()->GetBulletLibrary().Initialize(error);
+    }
+
+    template <typename T>
+    ImGui_GameSettings::UnsavedItem MakeUnsaved(const char* label, Draft<T>& draft, bool (*save)(std::string&))
+    {
+        return {label, [&draft, save](std::string& error)
+        {
+            if (!save(error)) return false;
+            draft.IsModified = false;
+            return true;
+        }};
+    }
 }
 
 void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
 {
     ImGui::PushID("EnemyMelee");
-    FileAction action = DrawFileBar("File", "all melee robots", "assets/settings/enemy_robot.json", s_Melee.IsModified, true);
+    FileAction action = DrawFileBar("File", "All melee robots", "assets/settings/enemy_robot.json", s_Melee.IsModified, true);
     if (!s_Melee.IsLoaded || action == FileAction::Reload)
     {
         LoadDraft(editor, s_Melee, [](EnemyRobotData& data, std::string& error)
@@ -329,8 +435,7 @@ void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
         return;
     }
     EnemyRobotData& data = s_Melee.Data;
-    SaveDraft(editor, s_Melee, action, [&data](std::string& error) { return EnemyRobotDataLoader::SaveCharacter(data, error); },
-        "Saved melee robot settings.");
+    SaveDraft(editor, s_Melee, action, SaveMelee, "Saved melee robot settings.");
     ImGui::TextWrapped("The melee robot walks toward the player. When the player is close enough it stops, charges, and discharges electricity in a sphere around itself.");
     bool isChanged = DrawBody(data);
 
@@ -345,30 +450,7 @@ void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
         ImGui::TreePop();
     }
 
-    ImGui::SeparatorText("Electric attack");
-    ImGui::TextDisabled("Order: charge (warning circle grows) -> discharge (hit is active) -> recovery (cannot attack again).");
-    EnemyRobotElectricAttackSettings& electric = data.ElectricAttack;
-    isChanged |= Float("Trigger range", electric.TriggerRange, 0.01f, 0.01f, 1000.0f, "%.2f", "標的がこの距離に入ると充電を始める。\n歩いて止まる位置から届くよう、Walk の Stop distance より大きくする（小さいと保存できない）。");
-    isChanged |= Float("Hit radius", electric.Radius, 0.01f, 0.01f, 1000.0f, "%.2f", "放電が当たる球の半径（ワールド単位）。球の中心は体の中心。\n地面の警告円も同じ半径で出る。Trigger range より大きくすると、近づいた相手が逃げにくい。");
-    isChanged |= Float("Charge seconds", electric.ChargeSeconds, 0.01f, 0.01f, 60.0f, "%.2f", "充電にかける秒数。この間は動かず、地面の警告円が広がる。主役が逃げられる猶予になる。");
-    isChanged |= Float("Active seconds", electric.ActiveSeconds, 0.01f, 0.01f, electric.RecoverySeconds, "%.2f", "放電の当たり判定が出ている秒数。Recovery seconds 以下にする。");
-    isChanged |= Float("Recovery seconds", electric.RecoverySeconds, 0.01f, electric.ActiveSeconds, 60.0f, "%.2f", "放電してから、次に動いたり放電したりできるまでの秒数。主役が反撃できる隙になる。");
-    const bool isColorChanged = ImGui::ColorEdit4("Warning color", &electric.WarningColor.x);
-    ImGui::SetItemTooltip("充電中に地面へ出す警告円の色と不透明度（各 0～1）。");
-    isChanged |= isColorChanged;
-    constexpr const char* kCounterWarningTypes[] = {"Just evade", "Just parry"};
-    int counterWarningType = static_cast<int>(electric.CounterWarning.Type);
-    if (ImGui::Combo("Counter warning", &counterWarningType, kCounterWarningTypes, 2))
-    {
-        electric.CounterWarning.Type = static_cast<CounterWarningType>(counterWarningType);
-        isChanged = true;
-    }
-    ImGui::SetItemTooltip("命中直前の十字の予告で勧める対処。精密回避と弾きで十字の色が変わる（色は game_ui.json）。");
-    isChanged |= Float("Counter warning seconds", electric.CounterWarning.Seconds, 0.01f, 0.01f, 5.0f, "%.2f", "命中の何秒前から十字の予告と警告音を出すか。");
-    ImGui::TextDisabled("What a hit does to the player:");
-    ImGui::PushID("ElectricAttack");
-    isChanged |= DrawAttack(electric.Attack);
-    ImGui::PopID();
+    isChanged |= DrawElectricAttack(data.ElectricAttack);
     s_Melee.IsModified |= isChanged;
     ImGui::PopID();
 }
@@ -376,7 +458,7 @@ void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
 void ImGui_CombatSettings::DrawEnemyRanged(SceneEditor& editor)
 {
     ImGui::PushID("EnemyRanged");
-    FileAction action = DrawFileBar("File", "all ranged robots", "assets/settings/enemy_robot_ranged.json", s_Ranged.IsModified, true);
+    FileAction action = DrawFileBar("File", "All ranged robots", "assets/settings/enemy_robot_ranged.json", s_Ranged.IsModified, true);
     if (!s_Ranged.IsLoaded || action == FileAction::Reload)
     {
         LoadDraft(editor, s_Ranged, [](RangedData& data, std::string& error)
@@ -393,9 +475,7 @@ void ImGui_CombatSettings::DrawEnemyRanged(SceneEditor& editor)
     }
     EnemyRobotData& data = s_Ranged.Data.Character;
     EnemyRobotShootingSettings& shooting = s_Ranged.Data.Shooting;
-    SaveDraft(editor, s_Ranged, action,
-        [&data, &shooting](std::string& error) { return EnemyRobotDataLoader::SaveRangedCharacter(data, shooting, error); },
-        "Saved ranged robot settings.");
+    SaveDraft(editor, s_Ranged, action, SaveRanged, "Saved ranged robot settings.");
     ImGui::TextWrapped("The ranged robot keeps its distance and shoots. Too far: it walks closer. Too close: it backs away. In between: it circles the player and, when it is its turn, stops, aims, and fires one bullet pattern, then waits for the cooldown.");
     bool isChanged = DrawBody(data);
 
@@ -411,35 +491,113 @@ void ImGui_CombatSettings::DrawEnemyRanged(SceneEditor& editor)
         ImGui::TreePop();
     }
 
-    ImGui::SeparatorText("Shooting");
-    isChanged |= Float("Attack range", shooting.AttackRange, 0.05f, shooting.RetreatDistance + 0.01f, 1000.0f, "%.2f", "標的がこの距離以内なら立ち止まって撃つ。これより遠いと歩いて近づく。\nWalk の Stop distance より大きくする（小さいと保存できない）。");
-    isChanged |= Float("Retreat distance", shooting.RetreatDistance, 0.05f, 0.0f, shooting.AttackRange - 0.01f, "%.2f", "標的がこの距離より近いと後ろへ下がる。Attack range より小さくする。0 なら下がらない。");
-    isChanged |= Float("Cooldown seconds", shooting.CooldownSeconds, 0.05f, 0.0f, 600.0f, "%.2f", "パターンを撃ち終えるか中断されてから、次のパターンを始められるまでの秒数。攻撃の頻度を決める。");
-    isChanged |= Degrees("Aim tolerance (deg)", shooting.AimTolerance, 0.25f, 0.0f, 180.0f, "体の正面と標的の方向の差がこの角度以内になったら撃ち始める。小さいほど正確に向いてから撃つ。");
-    const bool isMuzzleChanged = ImGui::DragFloat3("Muzzle offset", &shooting.MuzzleOffset.x, 0.01f);
-    ImGui::SetItemTooltip("弾が出る位置。ロボットの足元を原点にしたローカル座標で、x は右、y は上、前方は -z。");
-    isChanged |= isMuzzleChanged;
-    if (!s_Bullets.IsLoaded)
-    {
-        LoadBullets(editor);
-    }
-    isChanged |= SelectName("Bullet pattern", shooting.Pattern, GetNames(s_Bullets.Data.Patterns), nullptr, "一回の攻撃で撃つ弾の並び。内容は Bullets の頁で編集する。");
-    if (ImGui::Button("Edit bullet patterns and styles"))
-    {
-        editor.Select(EditorSelection::Kind::Bullets);
-    }
-    ImGui::TextDisabled("What one bullet does to the player:");
-    ImGui::PushID("ShootingAttack");
-    isChanged |= DrawAttack(shooting.Attack);
-    ImGui::PopID();
+    isChanged |= DrawShooting(editor, shooting);
     s_Ranged.IsModified |= isChanged;
+    ImGui::PopID();
+}
+
+void ImGui_CombatSettings::DrawEnemyFlying(SceneEditor& editor)
+{
+    ImGui::PushID("EnemyFlying");
+    FileAction action = DrawFileBar("File", "All flying robots", EnemyRobotDataLoader::kFlyingCharacterPath, s_Flying.IsModified, true);
+    if (!s_Flying.IsLoaded || action == FileAction::Reload)
+    {
+        LoadDraft(editor, s_Flying, [](RangedData& data, std::string& error)
+        {
+            return EnemyRobotDataLoader::LoadRangedCharacter(data.Character, data.Shooting, error, true);
+        });
+        action = FileAction::None;
+    }
+    if (!s_Flying.Error.empty())
+    {
+        ShowLoadError(s_Flying.Error);
+        ImGui::PopID();
+        return;
+    }
+    EnemyRobotData& data = s_Flying.Data.Character;
+    EnemyRobotShootingSettings& shooting = s_Flying.Data.Shooting;
+    SaveDraft(editor, s_Flying, action, SaveFlying, "Saved flying robot settings.");
+    ImGui::TextWrapped("The flying robot hovers above the ground and shoots from the air. It approaches when the player is beyond the attack range and backs away when the player is too close.");
+    bool isChanged = DrawBody(data);
+
+    ImGui::SeparatorText("Hover");
+    isChanged |= Float("Hover height", data.HoverHeightAboveGround, 0.05f, 0.0f, 100.0f, "%.2f", "真下の地形から保つ高さ（ワールド単位）。\n区域の Flying enemy height や、物件ごとの指定があればそちらを使う。");
+    isChanged |= Float("Hover return speed", data.HoverReturnSpeed, 0.05f, 0.01f, 100.0f, "%.2f", "押されたり打ち上げられたりして高さがずれた時、元の高さへ戻る速さ（ワールド単位/秒）。");
+    ImGui::SeparatorText("Body tilt");
+    float maxDegrees = DirectX::XMConvertToDegrees(data.Tilt.MaxAngle);
+    float moveDegrees = DirectX::XMConvertToDegrees(data.Tilt.MoveAngle);
+    if (Float("Max tilt (deg)", maxDegrees, 0.25f, 0.1f, 89.9f, "%.1f", "被弾などで機体が傾く角度の上限。90 未満。"))
+    {
+        data.Tilt.MaxAngle = DirectX::XMConvertToRadians(maxDegrees);
+        data.Tilt.MoveAngle = std::min(data.Tilt.MoveAngle, data.Tilt.MaxAngle);
+        isChanged = true;
+    }
+    if (Float("Tilt while moving (deg)", moveDegrees, 0.25f, 0.1f, maxDegrees, "%.1f", "移動の向きへ機体を倒す角度。Max tilt 以下。"))
+    {
+        data.Tilt.MoveAngle = DirectX::XMConvertToRadians(moveDegrees);
+        isChanged = true;
+    }
+    isChanged |= Degrees("Tilt speed (deg/sec)", data.Tilt.AngleSpeed, 1.0f, 0.1f, 3600.0f, "傾きが目標の角度へ近づく速さ。");
+
+    ImGui::SeparatorText("Movement");
+    isChanged |= DrawAction("Walk (approach)", data.Actions.Walk, kAllFields, "Used when the player is farther than the attack range. Its detection range is also how far the robot notices the player at all.");
+    isChanged |= DrawAction("WalkBack (retreat)", data.Actions.WalkBack, kSpeed | kTurn, "Used when the player is closer than the retreat distance. Speed 0 turns retreating off.");
+    isChanged |= DrawAction("Idle (aiming)", data.Actions.Idle, kTurn, "Used inside the attack range while waiting to shoot.");
+    isChanged |= DrawAction("Shoot", data.Actions.Shoot, kTurn, "Used during the shooting animation.");
+
+    isChanged |= DrawShooting(editor, shooting);
+    s_Flying.IsModified |= isChanged;
+    ImGui::PopID();
+}
+
+void ImGui_CombatSettings::DrawEnemyBoss(SceneEditor& editor)
+{
+    ImGui::PushID("EnemyBoss");
+    FileAction action = DrawFileBar("File", "The boss", EnemyRobotDataLoader::kBossCharacterPath, s_Boss.IsModified, true);
+    if (!s_Boss.IsLoaded || action == FileAction::Reload)
+    {
+        LoadDraft(editor, s_Boss, [](BossData& data, std::string& error)
+        {
+            return EnemyRobotDataLoader::LoadBossCharacter(data.Character, data.Shooting, data.Boss, error);
+        });
+        action = FileAction::None;
+    }
+    if (!s_Boss.Error.empty())
+    {
+        ShowLoadError(s_Boss.Error);
+        ImGui::PopID();
+        return;
+    }
+    EnemyRobotData& data = s_Boss.Data.Character;
+    SaveDraft(editor, s_Boss, action, SaveBoss, "Saved boss settings.");
+    ImGui::TextWrapped("The boss walks toward the player, discharges electricity when close, and shoots from farther away. It rests between attacks.");
+    bool isChanged = DrawBody(data);
+    isChanged |= Float("Model scale", data.ModelScale, 0.01f, 0.01f, 20.0f, "%.2f", "見た目の大きさの倍率。当たり判定の大きさは Body radius と Body height で別に決める。");
+    constexpr const char* kStaggerStrengths[] = {"Light", "Medium", "Heavy"};
+    int stagger = std::clamp(static_cast<int>(data.StaggerStrength) - 1, 0, 2);
+    if (ImGui::Combo("Stagger from", &stagger, kStaggerStrengths, 3))
+    {
+        data.StaggerStrength = static_cast<HitStrength>(stagger + 1);
+        isChanged = true;
+    }
+    ImGui::SetItemTooltip("この強さ以上の攻撃を受けた時だけ、ひるむ動作をする。弱い攻撃は体が光るだけ。");
+    isChanged |= Float("Rest seconds", s_Boss.Data.Boss.RestSeconds, 0.05f, 0.0f, 60.0f, "%.2f", "一つの技を終えてから次の技を始めるまでの秒数。主役が攻めに転じる隙になる。");
+
+    ImGui::SeparatorText("Movement");
+    isChanged |= DrawAction("Walk (approach)", data.Actions.Walk, kAllFields, "Used whenever the player is inside the detection range.");
+    isChanged |= DrawAction("Idle (waiting)", data.Actions.Idle, kTurn, "Used while resting or already at the stop distance.");
+    isChanged |= DrawAction("Shoot", data.Actions.Shoot, kTurn, "Used during the shooting animation.");
+
+    isChanged |= DrawElectricAttack(data.ElectricAttack);
+    isChanged |= DrawShooting(editor, s_Boss.Data.Shooting);
+    s_Boss.IsModified |= isChanged;
     ImGui::PopID();
 }
 
 void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
 {
     ImGui::PushID("EnemyAnimations");
-    FileAction action = DrawFileBar("File", "both robots", "assets/settings/enemy_robot_animations.json", s_Animations.IsModified, true);
+    FileAction action = DrawFileBar("File", "All robots", "assets/settings/enemy_robot_animations.json", s_Animations.IsModified, true);
     if (!s_Animations.IsLoaded || action == FileAction::Reload)
     {
         LoadDraft(editor, s_Animations, [](EnemyRobotAnimationDefinitionSet& data, std::string& error)
@@ -454,8 +612,7 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
         ImGui::PopID();
         return;
     }
-    SaveDraft(editor, s_Animations, action, [](std::string& error) { return EnemyRobotDataLoader::SaveAnimations(s_Animations.Data, error); },
-        "Saved enemy animations.");
+    SaveDraft(editor, s_Animations, action, SaveAnimations, "Saved enemy animations.");
     ImGui::TextWrapped("Which animation clip each robot state plays, and when in the clip its events fire. ElectricDischarge is for the melee robot.");
     struct Row
     {
@@ -529,7 +686,7 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
 void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
 {
     ImGui::PushID("Bullets");
-    FileAction action = DrawFileBar("File", "all enemy bullets", "assets/settings/bullet_patterns.json + bullet_styles.json", s_Bullets.IsModified, false);
+    FileAction action = DrawFileBar("File", "All enemy bullets", "assets/settings/bullet_patterns.json + bullet_styles.json", s_Bullets.IsModified, false);
     if (!s_Bullets.IsLoaded || action == FileAction::Reload)
     {
         LoadBullets(editor);
@@ -545,22 +702,7 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
     if (action == FileAction::Save)
     {
         std::string error;
-        const bool isPatternsSaved = BulletPatternLoader::SaveAll(data.Patterns, error);
-        const bool isStylesSaved = isPatternsSaved && BulletStyleLoader::Save(data.Styles, error);
-        if (isPatternsSaved && !isStylesSaved)
-        {
-            error = "Patterns were saved, but styles were not: " + error;
-        }
-        if (isStylesSaved)
-        {
-            s_Bullets.IsModified = false;
-            // 外見は BulletLibrary が起動時に読む。読み直して、飛んでいる弾にもすぐ反映する。
-            if (!Game::GetInstance()->GetBulletLibrary().Initialize(error))
-            {
-                ShowResult(editor, error, "");
-                return;
-            }
-        }
+        SaveBullets(error);
         ShowResult(editor, error, "Saved bullets. Styles apply now; patterns apply when the stage restarts.");
     }
     ImGui::TextWrapped("A pattern is how bullets are fired (how many, how wide, how fast). A style is how one bullet looks. A pattern picks one style; the ranged robot picks one pattern.");
@@ -671,5 +813,18 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
 
 bool ImGui_CombatSettings::IsEnemyMeleeModified() { return s_Melee.IsModified; }
 bool ImGui_CombatSettings::IsEnemyRangedModified() { return s_Ranged.IsModified; }
+bool ImGui_CombatSettings::IsEnemyFlyingModified() { return s_Flying.IsModified; }
+bool ImGui_CombatSettings::IsEnemyBossModified() { return s_Boss.IsModified; }
 bool ImGui_CombatSettings::IsEnemyAnimationsModified() { return s_Animations.IsModified; }
 bool ImGui_CombatSettings::IsBulletsModified() { return s_Bullets.IsModified; }
+
+void ImGui_CombatSettings::AddUnsaved(std::vector<ImGui_GameSettings::UnsavedItem>& items)
+{
+    if (s_Melee.IsModified) items.push_back(MakeUnsaved("Melee robot", s_Melee, SaveMelee));
+    if (s_Ranged.IsModified) items.push_back(MakeUnsaved("Ranged robot", s_Ranged, SaveRanged));
+    if (s_Flying.IsModified) items.push_back(MakeUnsaved("Flying robot", s_Flying, SaveFlying));
+    if (s_Boss.IsModified) items.push_back(MakeUnsaved("Boss", s_Boss, SaveBoss));
+    if (s_Animations.IsModified) items.push_back(MakeUnsaved("Enemy animations", s_Animations, SaveAnimations));
+    // 弾の保存は成功時に自分で未保存の印を消す。
+    if (s_Bullets.IsModified) items.push_back({"Bullets", SaveBullets});
+}

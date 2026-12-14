@@ -18,7 +18,7 @@ namespace LucianDataLoader
     bool SaveDroneBulletCameraInteraction(const CameraInteractionSettings& settings, std::string& error);
     bool SaveAfterimagePlayback(const LucianAfterimageSettings& settings, std::string& error);
     bool SaveSecondaryMotionSettings(const LucianSkirtSettings& skirt, const BoneSpringSettings& earSpring,
-        const LucianRunLeanSettings& runLean, std::string& error);
+        const LucianRunLeanSettings& runLean, const LucianDroneHoldSwaySettings& droneHoldSway, std::string& error);
     bool SaveCombatSettings(const LucianCharacterData& data, std::string& error);
     bool SaveActionSettings(const LucianActionSettingsSet& actionSettingsSet, std::string& error);
     bool SaveAnimationDefinitions(const LucianAnimationDefinitionSet& animationDefinitions, std::string& error);

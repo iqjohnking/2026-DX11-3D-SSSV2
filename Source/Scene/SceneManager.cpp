@@ -1,5 +1,6 @@
 ﻿#include "Scene/SceneManager.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -12,9 +13,9 @@
 #include "Scene/SceneBase.h"
 #include "Scene/Scenes/GameScene.h"
 #include "Scene/Scenes/ResultScene.h"
-#include "Scene/Scenes/LegacyTitleScene.h"
-#include "Scene/Scenes/SilhouetteTitleScene.h"
-#include "Scene/Scenes/TitleScene.h"
+#include "Scene/Scenes/StartMenuTitleScene.h"
+#include "Scene/Scenes/ShowcaseTitleScene.h"
+#include "Scene/Scenes/DesertTitleScene.h"
 
 SceneManager::SceneManager() = default;
 SceneManager::~SceneManager() = default;
@@ -38,13 +39,13 @@ void SceneManager::ChangeScene(SceneName name)
     switch (name)
     {
     case SceneName::Title:
-        ChangeScene(std::make_unique<TitleScene>());
+        ChangeScene(std::make_unique<DesertTitleScene>());
         return;
-    case SceneName::LegacyTitle:
-        ChangeScene(std::make_unique<LegacyTitleScene>());
+    case SceneName::StartMenuTitle:
+        ChangeScene(std::make_unique<StartMenuTitleScene>());
         return;
-    case SceneName::SilhouetteTitle:
-        ChangeScene(std::make_unique<SilhouetteTitleScene>());
+    case SceneName::ShowcaseTitle:
+        ChangeScene(std::make_unique<ShowcaseTitleScene>());
         return;
     case SceneName::GAME:
         ChangeScene(std::make_unique<GameScene>());
@@ -68,12 +69,30 @@ void SceneManager::ChangeToNextScene()
     {
     // 旧タイトルは流れから外したので、どちらからも本編へ進む。
     case SceneName::Title:
-    case SceneName::LegacyTitle:
-    case SceneName::SilhouetteTitle: ChangeScene(SceneName::GAME); return;
+    case SceneName::StartMenuTitle:
+    case SceneName::ShowcaseTitle: ChangeScene(SceneName::GAME); return;
     case SceneName::GAME: ChangeScene(SceneName::RESULT); return;
     case SceneName::RESULT: ChangeScene(SceneName::Title); return;
     }
 }
+float SceneManager::GetFadeAlpha() const
+{
+    // 頭と尾をゆっくりにする。
+    return m_FadeProgress * m_FadeProgress * (3.0f - 2.0f * m_FadeProgress);
+}
+
+void SceneManager::UpdateFade(float realDeltaTime)
+{
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    const bool isReadyToInitialize = m_PreparingScene && m_IsPreloadStarted && resources && resources->IsPreloadReady();
+    if (m_PendingScene || isReadyToInitialize)
+    {
+        m_FadeProgress = (m_Transition.FadeOutSeconds > 0.0f) ? std::min(1.0f, m_FadeProgress + realDeltaTime / m_Transition.FadeOutSeconds) : 1.0f;
+        return;
+    }
+    m_FadeProgress = (m_Transition.FadeInSeconds > 0.0f) ? std::max(0.0f, m_FadeProgress - realDeltaTime / m_Transition.FadeInSeconds) : 0.0f;
+}
+
 bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
 {
     error.clear();
@@ -83,7 +102,8 @@ bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
         error = "ResourceManager is unavailable.";
         return false;
     }
-    if (m_PendingScene)
+    // 前の場面が暗くなり切ってから切り替える。
+    if (m_PendingScene && m_FadeProgress >= 1.0f)
     {
         // 背景処理が参照する Scene を破棄する前に、必ず処理を回収する。
         resources->CancelPreload();
@@ -118,7 +138,8 @@ bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
         m_IsPreloadStarted = true;
         return true;
     }
-    if (!resources->IsPreloadReady()) return true;
+    // 読み込み画面も暗くし切ってから、次の場面を作る。
+    if (!resources->IsPreloadReady() || m_FadeProgress < 1.0f) return true;
 
     if (!resources->FinishPreload(error))
     {

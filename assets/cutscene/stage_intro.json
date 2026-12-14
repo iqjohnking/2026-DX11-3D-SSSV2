@@ -27,18 +27,7 @@
             "behindPlayer": true
         }
     ],
-    "fades": [
-        {
-            "start": 0.0,
-            "seconds": 0.0,
-            "alpha": 1.0
-        },
-        {
-            "start": 0.1,
-            "seconds": 1.0,
-            "alpha": 0.0
-        }
-    ],
+    "fades": [],
     "events": [
         {
             "start": 3.2,

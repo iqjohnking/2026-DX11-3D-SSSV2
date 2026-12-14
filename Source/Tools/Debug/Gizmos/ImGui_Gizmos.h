@@ -2,8 +2,8 @@
 
 class DebugManager;
 
-/// デバッグ描画の表示区分を選ぶ ImGui パネル。
+/// デバッグ描画の表示区分を選ぶ、上端の列の Gizmos メニュー。
 namespace ImGui_Gizmos
 {
-    void Draw(DebugManager& debug);
+    void DrawMenu(DebugManager& debug);
 }

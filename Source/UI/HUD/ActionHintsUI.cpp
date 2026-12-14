@@ -54,9 +54,7 @@ bool ActionHintsUI::Draw(Renderer& renderer, GamepadIcons& icons, std::span<cons
         if (definition.Labels[index].empty()) continue;
 
         // 最後に使った装置の割り当てを出す。その装置に割り当てがない操作は行ごと出さない。
-        const std::optional<GamepadControl> control = InputActions::GetGamepadHintControl(hint.Input);
-        const std::optional<KeyboardMouseControl> key = InputActions::GetKeyboardMouseHintControl(hint.Input);
-        if (isGamepad ? !control : !key) continue;
+        if (!icons.HasActionIcon(hint.Input, isGamepad)) continue;
         m_Line = definition.Labels[index];
         if (hint.IsHeld)
         {
@@ -64,14 +62,7 @@ bool ActionHintsUI::Draw(Renderer& renderer, GamepadIcons& icons, std::span<cons
         }
         if (FAILED(text->DrawStringInBox(m_Line, {left, top}, {labelWidth, rowHeight}, true))) return false;
         const Vector2 iconCenter{left + labelWidth + rowHeight * 0.5f, top + rowHeight * 0.5f};
-        if (isGamepad)
-        {
-            icons.Draw(control.value(), iconCenter, rowHeight);
-        }
-        else
-        {
-            icons.Draw(key.value(), iconCenter, rowHeight);
-        }
+        icons.DrawAction(hint.Input, isGamepad, iconCenter, rowHeight);
         top += (definition.RowHeight + definition.RowGap) * scale;
     }
     return true;

@@ -5,22 +5,20 @@
 #include <imgui.h>
 
 #include "Tools/Debug/DebugManager.h"
-#include "Tools/ImGui_ToolLayout.h"
 
-void ImGui_Gizmos::Draw(DebugManager& debug)
+void ImGui_Gizmos::DrawMenu(DebugManager& debug)
 {
-    bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Gizmos);
-    if (!isOpen) return;
-
-    ImGui::SetNextWindowSize(ImVec2(340.0f, 310.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Gizmos), &isOpen))
+    const char* label = debug.IsGizmosVisible() ? "Gizmos (F2) ON###Gizmos" : "Gizmos (F2) OFF###Gizmos";
+    if (ImGui::BeginMenu(label))
     {
+        // 幾つも続けて切り替えられるよう、押してもメニューを閉じない。
+        ImGui::PushItemFlag(ImGuiItemFlags_AutoClosePopups, false);
         bool isVisible = debug.IsGizmosVisible();
         if (ImGui::Checkbox("Show gizmos (F2)", &isVisible))
         {
             debug.SetGizmosVisible(isVisible);
         }
-        ImGui::TextWrapped("F2 preserves category choices. F3 only hides tool windows.");
+        ImGui::SetItemTooltip("F2 keeps the choices below.");
         ImGui::Separator();
         constexpr std::array<const char*, static_cast<std::size_t>(GizmoCategory::Count)> labels = {
             "Colliders", "Triggers", "Foot IK Visualization", "Area bounds", "Selection highlight outside F1", "Model normals",
@@ -61,7 +59,8 @@ void ImGui_Gizmos::Draw(DebugManager& debug)
                 debug.SetNormalDebugLength(length);
             }
         }
-        ImGui::TextWrapped("Lines show through objects. Model normals use scene depth.");
+        ImGui::TextDisabled("Lines show through objects. Model normals use scene depth.");
+        ImGui::PopItemFlag();
+        ImGui::EndMenu();
     }
-    ImGui::End();
 }

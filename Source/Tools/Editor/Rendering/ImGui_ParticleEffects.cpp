@@ -7,15 +7,20 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
+#include "Core/Game.h"
 #include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
 #include "Object/Character/PlayableCharacterBase.h"
+#include "Tools/Editor/Rendering/ParticleEffectReferences.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
+#include "Tools/ImGui_ToolLayout.h"
 #include "Tools/ImGui_Tooltip.h"
 
 using namespace DirectX::SimpleMath;
@@ -33,6 +38,14 @@ namespace
     bool s_IsLoaded = false;
     bool s_IsModified = false;
     std::string s_EffectName;
+    // 右下で数値を編集する発射元。選んだエフェクトに含まれるものだけ。
+    std::string s_EmitterName;
+    // 保存時に設定ファイルの参照へ当てる改名（ファイル上の名前 -> 今の名前）。
+    std::map<std::string, std::string> s_PendingRenames;
+    // 参照を書き換えたあとの注意。読み直すまで出し続ける。
+    std::string s_RenameNotice;
+    bool s_IsFocusRequested = false;
+    ImGuiTextFilter s_Filter;
     Vector3 s_PreviewOffset{0.0f, 1.0f, 0.0f};
     // 最後に試し再生した発射元。作り直すと前の発射は止まり、出た粒子は寿命まで残る。
     std::unique_ptr<ParticleEffect> s_PreviewEffect;
@@ -49,9 +62,15 @@ namespace
         s_EmitterErrors.clear();
         s_IsLoaded = true;
         s_IsModified = false;
+        s_PendingRenames.clear();
+        s_RenameNotice.clear();
         if (!s_Draft.Effects.contains(s_EffectName))
         {
             s_EffectName.clear();
+        }
+        if (!s_Draft.Emitters.contains(s_EmitterName))
+        {
+            s_EmitterName.clear();
         }
         return true;
     }
@@ -173,24 +192,11 @@ namespace
 
     void DrawPreview(SceneEditor& editor, const PlayableCharacterBase* player)
     {
-        if (ImGui::BeginCombo("Effect", s_EffectName.empty() ? "(choose)" : s_EffectName.c_str()))
-        {
-            for (const auto& [name, effect] : s_Draft.Effects)
-            {
-                (void)effect;
-                if (ImGui::Selectable(name.c_str(), name == s_EffectName))
-                {
-                    s_EffectName = name;
-                }
-            }
-            ImGui::EndCombo();
-        }
-        ImGui_Tooltip::Show("編集・試し再生するエフェクトを選びます。下に、そのエフェクトを構成する発射元が並びます。");
         // オフセットは試し再生にだけ使う。
         ImGui::DragFloat3("Preview offset", &s_PreviewOffset.x, 0.05f, -10.0f, 10.0f, "%.2f");
         ImGui_Tooltip::Show("試し再生の位置を Lucian を基準に指定します。前が -Z、上が +Y です。",
             "実際の発生位置は呼び出し元が決めます。たとえば無人機の発射光は砲口から出ます。");
-        ImGui::BeginDisabled(!player || s_EffectName.empty());
+        ImGui::BeginDisabled(!player);
         if (ImGui::Button("Play on player") && player)
         {
             Play(editor, *player);
@@ -607,16 +613,552 @@ namespace
         ImGui::Unindent();
         return isChanged;
     }
-}
 
-void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBase* player)
-{
-    std::string message;
-    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Particles", "all effects", ParticleEffectLoader::kPath, s_IsModified);
-    if (action == ImGui_SettingsBar::Action::Save && ParticleEffectLoader::SaveDocument(s_Draft, message))
+    // ----- 構成の編集（エフェクトと発射元の追加・削除・改名） -----
+    // 名前を入力させる操作。確定するまで編集稿は変えない。
+    enum class NameAction { NewEffect, RenameEffect, CopyEmitter, BlankEmitter };
+    struct NameRequest
     {
+        NameAction Action = NameAction::NewEffect;
+        // RenameEffect では元のエフェクト名、CopyEmitter では複製元の発射元名。
+        std::string Source;
+        std::array<char, 64> Buffer{};
+        std::string Error;
+        bool IsOpenRequested = false;
+    };
+    NameRequest s_NameRequest;
+    // 削除の確認。開いた時点の参照先を見せる。
+    std::vector<std::string> s_DeleteReferences;
+    bool s_IsDeleteRequested = false;
+
+    // 名前はファイルの鍵とイベント文字列に使うので、英数字と _ に限る。
+    bool IsValidName(const std::string& name)
+    {
+        return !name.empty() && std::all_of(name.begin(), name.end(),
+            [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; });
+    }
+
+    template <typename Map>
+    std::string UniqueName(const Map& names, const std::string& base)
+    {
+        if (!names.contains(base)) return base;
+        for (int number = 2;; ++number)
+        {
+            const std::string candidate = base + std::to_string(number);
+            if (!names.contains(candidate)) return candidate;
+        }
+    }
+
+    void RequestName(NameAction action, const std::string& source, const std::string& initialName)
+    {
+        s_NameRequest = NameRequest{};
+        s_NameRequest.Action = action;
+        s_NameRequest.Source = source;
+        std::snprintf(s_NameRequest.Buffer.data(), s_NameRequest.Buffer.size(), "%s", initialName.c_str());
+        s_NameRequest.IsOpenRequested = true;
+    }
+
+    // 保存前に改名を重ねても、ファイル上の名前から最後の名前への 1 組にまとめる。
+    void RecordRename(const std::string& from, const std::string& to)
+    {
+        const auto chained = std::find_if(s_PendingRenames.begin(), s_PendingRenames.end(),
+            [&](const auto& rename) { return rename.second == from; });
+        if (chained == s_PendingRenames.end())
+        {
+            s_PendingRenames[from] = to;
+        }
+        else if (chained->first == to)
+        {
+            s_PendingRenames.erase(chained);
+        }
+        else
+        {
+            chained->second = to;
+        }
+    }
+
+    // 未保存の改名があれば、設定ファイルに書かれている方の名前を返す。
+    std::string FileNameOf(const std::string& effectName)
+    {
+        for (const auto& [fileName, currentName] : s_PendingRenames)
+        {
+            if (currentName == effectName) return fileName;
+        }
+        return effectName;
+    }
+
+    bool ApplyNameRequest()
+    {
+        const std::string name = s_NameRequest.Buffer.data();
+        const bool isEffect = s_NameRequest.Action == NameAction::NewEffect || s_NameRequest.Action == NameAction::RenameEffect;
+        if (!IsValidName(name))
+        {
+            s_NameRequest.Error = "Use letters, digits and _ only.";
+            return false;
+        }
+        if (isEffect ? s_Draft.Effects.contains(name) : s_Draft.Emitters.contains(name))
+        {
+            s_NameRequest.Error = "That name is already used.";
+            return false;
+        }
+        switch (s_NameRequest.Action)
+        {
+        case NameAction::NewEffect:
+            s_Draft.Effects.emplace(name, ParticleEffectLoader::EffectDefinition{});
+            s_EffectName = name;
+            s_EmitterName.clear();
+            break;
+        case NameAction::RenameEffect:
+        {
+            auto node = s_Draft.Effects.extract(s_NameRequest.Source);
+            node.key() = name;
+            s_Draft.Effects.insert(std::move(node));
+            RecordRename(s_NameRequest.Source, name);
+            s_EffectName = name;
+            break;
+        }
+        case NameAction::CopyEmitter:
+        case NameAction::BlankEmitter:
+        {
+            ParticleEmitterData emitter = s_Draft.EmitterDefaults;
+            if (s_NameRequest.Action == NameAction::CopyEmitter)
+            {
+                emitter = s_Draft.Emitters.at(s_NameRequest.Source);
+            }
+            else
+            {
+                // 白紙でも、すぐ試し再生で見えるよう画像と個数だけ入れる。
+                emitter.TexturePaths = {"assets/texture/particle/soft_glow.png"};
+                emitter.BurstCount = 8;
+            }
+            emitter.Name = name;
+            s_Draft.Emitters.emplace(name, std::move(emitter));
+            s_Draft.Effects.at(s_EffectName).EmitterNames.push_back(name);
+            s_EmitterName = name;
+            break;
+        }
+        }
+        s_IsModified = true;
+        return true;
+    }
+
+    void DrawNamePopup()
+    {
+        constexpr const char* kPopup = "Name###ParticleName";
+        if (std::exchange(s_NameRequest.IsOpenRequested, false))
+        {
+            ImGui::OpenPopup(kPopup);
+        }
+        if (!ImGui::BeginPopupModal(kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+
+        constexpr std::array<const char*, 4> kTitles = {"New effect", "Rename effect", "Copy emitter", "New blank emitter"};
+        ImGui::TextUnformatted(kTitles[static_cast<int>(s_NameRequest.Action)]);
+        if (s_NameRequest.Action == NameAction::RenameEffect)
+        {
+            ImGui::TextDisabled("References in lucian.json and stage files are updated when you Save.");
+        }
+        if (ImGui::IsWindowAppearing())
+        {
+            ImGui::SetKeyboardFocusHere();
+        }
+        const bool isEntered = ImGui::InputText("Name", s_NameRequest.Buffer.data(), s_NameRequest.Buffer.size(),
+            ImGuiInputTextFlags_EnterReturnsTrue);
+        if (!s_NameRequest.Error.empty())
+        {
+            ImGui::TextColored(kErrorColor, "%s", s_NameRequest.Error.c_str());
+        }
+        if ((ImGui::Button("OK") || isEntered) && ApplyNameRequest())
+        {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    void DrawDeletePopup()
+    {
+        constexpr const char* kPopup = "Delete effect?###ParticleDelete";
+        if (std::exchange(s_IsDeleteRequested, false))
+        {
+            ImGui::OpenPopup(kPopup);
+        }
+        if (!ImGui::BeginPopupModal(kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+
+        ImGui::Text("Delete \"%s\"?", s_EffectName.c_str());
+        if (s_DeleteReferences.empty())
+        {
+            ImGui::TextDisabled("No settings file uses this effect.");
+        }
+        else
+        {
+            ImGui::TextColored(kErrorColor, "These settings still use it and will fail to load until changed:");
+            for (const std::string& reference : s_DeleteReferences)
+            {
+                ImGui::BulletText("%s", reference.c_str());
+            }
+        }
+        ImGui::TextDisabled("Its emitters stay in the file and show under Unused emitters.");
+        if (ImGui::Button("Delete"))
+        {
+            s_Draft.Effects.erase(s_EffectName);
+            // 未保存の改名は取り消す。参照はファイル上の名前のまま残る。
+            std::erase_if(s_PendingRenames, [](const auto& rename) { return rename.second == s_EffectName; });
+            s_EffectName.clear();
+            s_EmitterName.clear();
+            s_IsModified = true;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    // ----- 左：エフェクト一覧 -----
+    void DrawEffectList()
+    {
+        if (ImGui::Button("+ New effect"))
+        {
+            RequestName(NameAction::NewEffect, "", UniqueName(s_Draft.Effects, "NewEffect"));
+        }
+        ImGui_Tooltip::Show("空のエフェクトを作ります。右の Add emitter で発射元を加えます。",
+            "保存後は lucian.json の Effect:名前 や hitEffect などに名前を書けば使えます。");
+        s_Filter.Draw("Search", -1.0f);
+        ImGui::Separator();
+        for (const auto& [name, effect] : s_Draft.Effects)
+        {
+            (void)effect;
+            if (!s_Filter.PassFilter(name.c_str())) continue;
+
+            const char* codeUser = ParticleEffectReferences::FindCodeUser(name);
+            const std::string label = name + (codeUser ? "  [code]" : "");
+            if (ImGui::Selectable(label.c_str(), name == s_EffectName) && name != s_EffectName)
+            {
+                s_EffectName = name;
+                s_EmitterName.clear();
+            }
+            if (codeUser)
+            {
+                ImGui::SetItemTooltip("Called by name from %s. It cannot be renamed or deleted.", codeUser);
+            }
+        }
+
+        // どのエフェクトにも入っていない発射元。自動では消さない。
+        std::vector<std::string> unused;
+        for (const auto& [name, emitter] : s_Draft.Emitters)
+        {
+            (void)emitter;
+            const bool isUsed = std::any_of(s_Draft.Effects.begin(), s_Draft.Effects.end(), [&](const auto& effect)
+            {
+                const std::vector<std::string>& names = effect.second.EmitterNames;
+                return std::find(names.begin(), names.end(), name) != names.end();
+            });
+            if (!isUsed) unused.push_back(name);
+        }
+        if (unused.empty()) return;
+
+        ImGui::SeparatorText("Unused emitters");
+        ImGui_Tooltip::Show("どのエフェクトにも入っていない発射元です。Add emitter の Share existing で再び使えます。");
+        for (const std::string& name : unused)
+        {
+            ImGui::PushID(name.c_str());
+            if (ImGui::SmallButton("Delete"))
+            {
+                s_Draft.Emitters.erase(name);
+                s_EmitterErrors.erase(name);
+                s_IsModified = true;
+            }
+            ImGui::SameLine();
+            ImGui::TextUnformatted(name.c_str());
+            ImGui::PopID();
+        }
+    }
+
+    // ----- 右：選んだエフェクトの構成 -----
+    // emitterName を含む、選択中以外のエフェクト名。
+    std::string OtherOwners(const std::string& emitterName)
+    {
+        std::string owners;
+        for (const auto& [ownerName, owner] : s_Draft.Effects)
+        {
+            if (ownerName == s_EffectName) continue;
+            if (std::find(owner.EmitterNames.begin(), owner.EmitterNames.end(), emitterName) == owner.EmitterNames.end()) continue;
+            owners += (owners.empty() ? "" : ", ") + ownerName;
+        }
+        return owners;
+    }
+
+    void DrawAddEmitterMenu(ParticleEffectLoader::EffectDefinition& effect)
+    {
+        if (ImGui::Button("+ Add emitter"))
+        {
+            ImGui::OpenPopup("AddEmitter");
+        }
+        ImGui_Tooltip::Show("Copy：既存の発射元を複製して加えます。ほかのエフェクトには影響しません。\n"
+            "Share existing：既存の発射元をそのまま加えます。数値を変えると、それを使う全エフェクトが変わります。\n"
+            "Blank：初期値の発射元を作って加えます。");
+        if (!ImGui::BeginPopup("AddEmitter")) return;
+
+        if (ImGui::BeginMenu("Copy of"))
+        {
+            for (const auto& [name, emitter] : s_Draft.Emitters)
+            {
+                (void)emitter;
+                if (ImGui::MenuItem(name.c_str()))
+                {
+                    RequestName(NameAction::CopyEmitter, name, UniqueName(s_Draft.Emitters, name + "Copy"));
+                }
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Share existing"))
+        {
+            for (const auto& [name, emitter] : s_Draft.Emitters)
+            {
+                (void)emitter;
+                if (std::find(effect.EmitterNames.begin(), effect.EmitterNames.end(), name) != effect.EmitterNames.end()) continue;
+                if (ImGui::MenuItem(name.c_str()))
+                {
+                    effect.EmitterNames.push_back(name);
+                    s_EmitterName = name;
+                    s_IsModified = true;
+                }
+                const std::string owners = OtherOwners(name);
+                ImGui::SetItemTooltip("Used by: %s", owners.empty() ? "(none)" : owners.c_str());
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::MenuItem("Blank"))
+        {
+            RequestName(NameAction::BlankEmitter, "", UniqueName(s_Draft.Emitters, s_EffectName + "Emitter"));
+        }
+        ImGui::EndPopup();
+    }
+
+    void DrawComposition(ParticleEffectLoader::EffectDefinition& effect)
+    {
+        ImGui::SeparatorText("Emitters");
+        ImGui_Tooltip::Show("上から順に同じ位置で同時に出ます。時間差は各発射元の Start delay で付けます。");
+        if (effect.EmitterNames.empty())
+        {
+            ImGui::TextColored(kErrorColor, "Add at least one emitter before saving.");
+        }
+        const float buttonsWidth = ImGui::GetFrameHeight() * 3.0f + ImGui::GetStyle().ItemSpacing.x * 3.0f;
+        int moveFrom = -1;
+        int moveTo = -1;
+        int removeIndex = -1;
+        const int count = static_cast<int>(effect.EmitterNames.size());
+        for (int index = 0; index < count; ++index)
+        {
+            const std::string& name = effect.EmitterNames[index];
+            ImGui::PushID(index);
+            const std::string owners = OtherOwners(name);
+            const bool isMissing = !s_Draft.Emitters.contains(name);
+            if (isMissing) ImGui::PushStyleColor(ImGuiCol_Text, kErrorColor);
+            const std::string label = name + (owners.empty() ? "" : "  [Shared]") + (s_EmitterErrors.contains(name) ? "  (error)" : "");
+            if (ImGui::Selectable(label.c_str(), name == s_EmitterName, ImGuiSelectableFlags_None,
+                ImVec2(std::max(1.0f, ImGui::GetContentRegionAvail().x - buttonsWidth), 0.0f)) && !isMissing)
+            {
+                s_EmitterName = name;
+            }
+            if (isMissing) ImGui::PopStyleColor();
+            if (isMissing)
+            {
+                ImGui::SetItemTooltip("This emitter is missing from the file.");
+            }
+            else if (!owners.empty())
+            {
+                ImGui::SetItemTooltip("Shared: changing its values also changes %s.", owners.c_str());
+            }
+            ImGui::SameLine();
+            ImGui::BeginDisabled(index == 0);
+            if (ImGui::ArrowButton("Up", ImGuiDir_Up)) { moveFrom = index; moveTo = index - 1; }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::BeginDisabled(index == count - 1);
+            if (ImGui::ArrowButton("Down", ImGuiDir_Down)) { moveFrom = index; moveTo = index + 1; }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Button("X", ImVec2(ImGui::GetFrameHeight(), 0.0f))) removeIndex = index;
+            ImGui::SetItemTooltip("Remove from this effect. The emitter itself stays in the file.");
+            ImGui::PopID();
+        }
+        if (moveFrom >= 0)
+        {
+            std::swap(effect.EmitterNames[moveFrom], effect.EmitterNames[moveTo]);
+            s_IsModified = true;
+        }
+        if (removeIndex >= 0)
+        {
+            effect.EmitterNames.erase(effect.EmitterNames.begin() + removeIndex);
+            s_IsModified = true;
+        }
+        DrawAddEmitterMenu(effect);
+    }
+
+    void DrawEffect(SceneEditor& editor, const PlayableCharacterBase* player)
+    {
+        const auto effect = s_Draft.Effects.find(s_EffectName);
+        if (effect == s_Draft.Effects.end())
+        {
+            ImGui::TextDisabled("Choose an effect on the left, or create one.");
+            return;
+        }
+
+        ImGui::TextUnformatted(s_EffectName.c_str());
+        const char* codeUser = ParticleEffectReferences::FindCodeUser(s_EffectName);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(codeUser != nullptr);
+        if (ImGui::SmallButton("Rename"))
+        {
+            RequestName(NameAction::RenameEffect, s_EffectName, s_EffectName);
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Delete"))
+        {
+            s_DeleteReferences = ParticleEffectReferences::FindFileReferences(FileNameOf(s_EffectName));
+            s_IsDeleteRequested = true;
+        }
+        ImGui::EndDisabled();
+        if (codeUser)
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("(called by %s)", codeUser);
+        }
+
+        ImGui::SeparatorText("Preview");
+        DrawPreview(editor, player);
+        const std::shared_ptr<ParticleManager> particles = ParticleManager::GetInstance();
+        bool isDebugGreen = particles->IsEffectDebugGreen(s_EffectName);
+        if (Tooltip(ImGui::Checkbox("Fluorescent green (debug)", &isDebugGreen),
+            "選んだエフェクトを蛍光緑で描きます。プレビューとゲーム中の粒子に反映され、設定ファイルには保存されません。"))
+        {
+            particles->SetEffectDebugGreen(s_EffectName, isDebugGreen);
+        }
+        if (Tooltip(ImGui::Checkbox("Repeat emission", &effect->second.IsLooping),
+            "停止するまで粒子の発生を繰り返します。発射元に繰り返し間隔と個数の設定が必要です。\n"
+            "試し再生にはすぐ反映され、ステージ内ですでに動いている発生元にはステージを入り直すと反映されます。"))
+        {
+            s_IsModified = true;
+        }
+        if (s_EffectName == "DroneMuzzle")
+        {
+            ImGui::TextDisabled("Weapon-triggered: count per shot");
+            ImGui_Tooltip::Show("無人機が弾を発射するたびに呼び出す効果です。粒子数はこの画面で、射撃間隔は lucian.json の intervalSeconds で調整します。");
+        }
+
+        DrawComposition(effect->second);
+
+        const std::vector<std::string>& names = effect->second.EmitterNames;
+        const auto emitter = s_Draft.Emitters.find(s_EmitterName);
+        if (std::find(names.begin(), names.end(), s_EmitterName) == names.end() || emitter == s_Draft.Emitters.end())
+        {
+            ImGui::TextDisabled("Choose an emitter above to edit its values.");
+            return;
+        }
+        ImGui::SeparatorText(("Emitter: " + s_EmitterName).c_str());
+        if (const std::string owners = OtherOwners(s_EmitterName); !owners.empty())
+        {
+            ImGui::TextWrapped("Shared with: %s", owners.c_str());
+        }
+        std::string repeatingEffects;
+        for (const auto& [ownerName, owner] : s_Draft.Effects)
+        {
+            if (owner.IsLooping && std::find(owner.EmitterNames.begin(), owner.EmitterNames.end(), s_EmitterName) != owner.EmitterNames.end())
+            {
+                repeatingEffects += (repeatingEffects.empty() ? "" : ", ") + ownerName;
+            }
+        }
+        if (DrawEmitterSettings(emitter->second, repeatingEffects))
+        {
+            ApplyEmitterSettings(emitter->second);
+        }
+        if (const auto error = s_EmitterErrors.find(s_EmitterName); error != s_EmitterErrors.end())
+        {
+            ImGui::TextColored(kErrorColor, "Not applied: %s", error->second.c_str());
+        }
+    }
+
+    // 保存と、保存後の参照の書き換え。
+    // 保存できたら true。参照の書き換えの失敗は message に書くだけで、保存そのものは済んでいる。
+    bool SaveDraft(std::string& message)
+    {
+        if (!ParticleEffectLoader::SaveDocument(s_Draft, message)) return false;
+
         s_IsModified = false;
         message = "Saved particle effects.";
+        if (s_PendingRenames.empty()) return true;
+
+        std::vector<std::string> changedFiles;
+        std::string error;
+        const bool isRenamed = ParticleEffectReferences::RenameInFiles(s_PendingRenames, changedFiles, error);
+        s_PendingRenames.clear();
+        if (!isRenamed)
+        {
+            message += " Updating references failed: " + error;
+            return true;
+        }
+        if (changedFiles.empty()) return true;
+
+        std::string files;
+        for (const std::string& file : changedFiles)
+        {
+            files += (files.empty() ? "" : ", ") + file;
+        }
+        // 読み込み済みの Lucian・敵・ステージの値は旧名のまま。そこから保存すると旧名に戻る。
+        s_RenameNotice = "Renamed references in " + files +
+            ". Restart the game before saving Lucian, enemy or stage settings, or they will write the old name back.";
+        return true;
+    }
+}
+
+// ===== 外部からの要求 =====
+
+bool ImGui_ParticleEffects::Save(std::string& message)
+{
+    return SaveDraft(message);
+}
+
+void ImGui_ParticleEffects::Open()
+{
+    ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::ParticleEffects) = true;
+    s_IsFocusRequested = true;
+}
+
+// ===== 毎フレーム =====
+
+void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
+{
+    bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::ParticleEffects);
+    if (!isOpen) return;
+
+    if (std::exchange(s_IsFocusRequested, false))
+    {
+        ImGui::SetNextWindowFocus();
+    }
+    // 保存済みの配置にこの窓がまだないときは、Game Settings と同じ場所の分頁にする。
+    if (const ImGuiWindow* settings = ImGui::FindWindowByName(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::GameSettings));
+        settings && settings->DockId != 0)
+    {
+        ImGui::SetNextWindowDockID(settings->DockId, ImGuiCond_FirstUseEver);
+    }
+    if (!ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::ParticleEffects), &isOpen))
+    {
+        ImGui::End();
+        return;
+    }
+
+    std::string message;
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Particles", "All particle effects", ParticleEffectLoader::kPath, ImGui_SettingsBar::kLive, s_IsModified);
+    if (action == ImGui_SettingsBar::Action::Save)
+    {
+        SaveDraft(message);
     }
     // 読み直しは編集稿を捨ててファイルの内容に戻し、世界の発射元にも当てる（文字で直した分も入る）。
     if (action == ImGui_SettingsBar::Action::Reload || !s_IsLoadAttempted)
@@ -631,84 +1173,39 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
     {
         editor.SetMessage(message);
     }
-    ImGui::TextDisabled("Emitter edits apply immediately.");
-    ImGui_Tooltip::Show("変更は同じ設定で作った世界の発射元にすぐ反映されます。Save でファイルに保存し、Reload で保存済みの値に戻します。",
-        "発射元の追加やエフェクトに含める発射元の変更は、particles.json を編集します。");
+    ImGui::TextDisabled("Emitter values apply immediately. Effect changes apply after Save.");
+    ImGui_Tooltip::Show("発射元の数値は、同じ発射元で作った世界の発射元にすぐ反映されます。",
+        "エフェクトの追加・改名・削除と発射元の増減は、Save で particles.json に書いたあと、作り直した発生元から使われます。");
+    if (!s_RenameNotice.empty())
+    {
+        ImGui::TextColored(kErrorColor, "%s", s_RenameNotice.c_str());
+    }
+    if (!editor.GetMessage().empty())
+    {
+        ImGui::TextWrapped("%s", editor.GetMessage().c_str());
+    }
     if (!s_IsLoaded)
     {
         ImGui::TextDisabled("The file could not be read. Fix it and press Reload.");
+        ImGui::End();
         return;
     }
 
-    ImGui::SeparatorText("Effect and preview");
-    DrawPreview(editor, player);
-    const auto effect = s_Draft.Effects.find(s_EffectName);
-    if (effect == s_Draft.Effects.end()) return;
-
-    const std::shared_ptr<ParticleManager> particles = ParticleManager::GetInstance();
-    bool isDebugGreen = particles->IsEffectDebugGreen(s_EffectName);
-    if (Tooltip(ImGui::Checkbox("Fluorescent green (debug)", &isDebugGreen),
-        "選んだエフェクトを蛍光緑で描きます。プレビューとゲーム中の粒子に反映され、設定ファイルには保存されません。"))
+    if (ImGui::BeginChild("Effects", ImVec2(230.0f, 0.0f), ImGuiChildFlags_Border | ImGuiChildFlags_ResizeX))
     {
-        particles->SetEffectDebugGreen(s_EffectName, isDebugGreen);
+        DrawEffectList();
     }
-    if (Tooltip(ImGui::Checkbox("Repeat emission", &effect->second.IsLooping),
-        "停止するまで粒子の発生を繰り返します。発射元に繰り返し間隔と個数の設定が必要です。\n"
-        "試し再生にはすぐ反映され、ステージ内ですでに動いている発生元にはステージを入り直すと反映されます。"))
+    ImGui::EndChild();
+    ImGui::SameLine();
+    if (ImGui::BeginChild("Effect"))
     {
-        s_IsModified = true;
+        const std::shared_ptr<PlayableCharacterBase> player = game.GetSceneDefinitionApplier().GetPlayer();
+        DrawEffect(editor, player.get());
     }
-    if (s_EffectName == "DroneMuzzle")
-    {
-        ImGui::TextDisabled("Weapon-triggered: count per shot");
-        ImGui_Tooltip::Show("無人機が弾を発射するたびに呼び出す効果です。粒子数はこの画面で、射撃間隔は lucian.json の intervalSeconds で調整します。");
-    }
-    ImGui::SeparatorText("Emitters");
-    for (const std::string& emitterName : effect->second.EmitterNames)
-    {
-        const auto emitter = s_Draft.Emitters.find(emitterName);
-        if (emitter == s_Draft.Emitters.end())
-        {
-            ImGui::TextColored(kErrorColor, "Emitter \"%s\" is missing from the file.", emitterName.c_str());
-            continue;
-        }
-        std::string sharedWith;
-        std::string repeatingEffects;
-        for (const auto& [ownerName, owner] : s_Draft.Effects)
-        {
-            if (std::find(owner.EmitterNames.begin(), owner.EmitterNames.end(), emitterName) == owner.EmitterNames.end())
-            {
-                continue;
-            }
-            if (ownerName != s_EffectName)
-            {
-                sharedWith += (sharedWith.empty() ? "" : ", ") + ownerName;
-            }
-            if (owner.IsLooping)
-            {
-                repeatingEffects += (repeatingEffects.empty() ? "" : ", ") + ownerName;
-            }
-        }
-        const std::string header = emitterName + (sharedWith.empty() ? "" : "  [Shared]") + "###" + emitterName;
-        const std::string emitterHelp = sharedWith.empty()
-            ? "この発射元では、同じ画像と動きの設定を使う粒子をまとめて調整します。"
-            : "この発射元の変更は次のエフェクトにも反映されます。\n" + sharedWith;
-        ImGui::PushID(emitterName.c_str());
-        const bool isEmitterOpen = ImGui::CollapsingHeader(header.c_str());
-        ImGui_Tooltip::Show(emitterHelp.c_str());
-        if (isEmitterOpen)
-        {
-            if (DrawEmitterSettings(emitter->second, repeatingEffects))
-            {
-                ApplyEmitterSettings(emitter->second);
-            }
-            if (const auto error = s_EmitterErrors.find(emitterName); error != s_EmitterErrors.end())
-            {
-                ImGui::TextColored(kErrorColor, "Not applied: %s", error->second.c_str());
-            }
-        }
-        ImGui::PopID();
-    }
+    ImGui::EndChild();
+    DrawNamePopup();
+    DrawDeletePopup();
+    ImGui::End();
 }
 
 void ImGui_ParticleEffects::StopPreview()

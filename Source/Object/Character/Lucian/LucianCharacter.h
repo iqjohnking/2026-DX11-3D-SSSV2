@@ -121,6 +121,8 @@ public:
     void SetEarSpringSettings(const BoneSpringSettings& settings) { m_SecondaryMotion.SetEarSpringSettings(settings); }
     const LucianRunLeanSettings& GetRunLeanSettings() const { return m_SecondaryMotion.GetRunLeanSettings(); }
     void SetRunLeanSettings(const LucianRunLeanSettings& settings) { m_SecondaryMotion.SetRunLeanSettings(settings); }
+    const LucianDroneHoldSwaySettings& GetDroneHoldSwaySettings() const { return m_SecondaryMotion.GetDroneHoldSwaySettings(); }
+    void SetDroneHoldSwaySettings(const LucianDroneHoldSwaySettings& settings) { m_SecondaryMotion.SetDroneHoldSwaySettings(settings); }
     bool IsSkirtBoneSpringEnabled() const { return m_SecondaryMotion.IsSkirtBoneSpringEnabled(); }
 #endif
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }

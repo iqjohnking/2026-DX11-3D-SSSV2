@@ -253,11 +253,33 @@ void GamepadIcons::DrawInputScreenPrompt(Renderer& renderer, const UiTextData& t
 
 // ===== 終了 =====
 
+bool GamepadIcons::DrawBinding(BindingDevice device, std::uint32_t value, const Vector2& center, float size, float opacity)
+{
+    const std::shared_ptr<const Texture> texture = FindBindingTexture(device, value);
+    if (!texture) return false;
+    DrawTexture(texture, center, size, opacity);
+    return true;
+}
+
+bool GamepadIcons::DrawAction(InputAction action, bool isGamepad, const Vector2& center, float size, float opacity)
+{
+    const std::shared_ptr<const Texture> texture = FindActionTexture(action, isGamepad);
+    if (!texture) return false;
+    DrawTexture(texture, center, size, opacity);
+    return true;
+}
+
+bool GamepadIcons::HasActionIcon(InputAction action, bool isGamepad)
+{
+    return FindActionTexture(action, isGamepad) != nullptr;
+}
+
 void GamepadIcons::Shutdown()
 {
     m_Sprite.reset();
     m_Textures = {};
     m_KeyboardMouseTextures = {};
+    for (auto& textures : m_BindingTextures) textures.clear();
 }
 
 // ===== 細部 =====
@@ -269,6 +291,75 @@ void GamepadIcons::DrawTexture(const std::shared_ptr<const Texture>& texture, co
     m_Sprite->SetTexture(texture);
     m_Sprite->SetWorldPosition({center.x, center.y, 0.0f});
     m_Sprite->Draw();
+}
+
+std::shared_ptr<const Texture> GamepadIcons::FindBindingTexture(BindingDevice device, std::uint32_t value)
+{
+    const char* name = ControlBindings::FindName(device, value);
+    if (!name) return nullptr;
+
+    auto& textures = m_BindingTextures[static_cast<std::size_t>(device)];
+    if (const auto found = textures.find(value); found != textures.end()) return found->second;
+
+    std::string path;
+    if (device == BindingDevice::Keyboard)
+    {
+        path = std::string("assets/texture/ui/keyboard-input-icons/key-") + name + ".png";
+    }
+    else if (device == BindingDevice::Mouse)
+    {
+        path = std::string("assets/texture/ui/mouse-input-icons/mouse-") + name + ".png";
+    }
+    else
+    {
+        // ボタンの名前と素材包の画像。A・B・X・Y は位置で表す。
+        static constexpr std::pair<std::string_view, const char*> kGamepadFiles[] =
+        {
+            {"a", "Generic_Button_Down"}, {"b", "Generic_Button_Right"}, {"x", "Generic_Button_Left"}, {"y", "Generic_Button_Up"},
+            {"lb", "L_Button"}, {"rb", "R_Button"}, {"lt", "ZL_Button"}, {"rt", "ZR_Button"},
+            {"l3", "LeftStick_Button_CORE"}, {"r3", "RightStick_Button_CORE"}, {"minus", "Minus_Button"},
+            {"dpadUp", "PlusControlPad_Up"}, {"dpadDown", "PlusControlPad_Down"}, {"dpadLeft", "PlusControlPad_Left"},
+            {"dpadRight", "PlusControlPad_Right"},
+        };
+        for (const auto& [key, file] : kGamepadFiles)
+        {
+            if (key == name) path = std::string("assets/texture/ui/Switch Button Icons [Essential pack] 0.9/Solid Duo/Dark theme/") + file + ".png";
+        }
+    }
+    std::shared_ptr<const Texture> texture;
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    std::string error;
+    if (resources && !path.empty())
+    {
+        texture = resources->LoadTexture(path, error);
+    }
+    if (!texture)
+    {
+        OutputDebugStringA(("GamepadIcons: " + path + ": " + error + "\n").c_str());
+    }
+    // 読めなかった画像も覚え、毎フレーム読み直さない。
+    textures.emplace(value, texture);
+    return texture;
+}
+
+std::shared_ptr<const Texture> GamepadIcons::FindActionTexture(InputAction action, bool isGamepad)
+{
+    if (action == InputAction::Move)
+    {
+        return isGamepad ? m_Textures[static_cast<std::size_t>(GamepadControl::LeftStick)] :
+            m_KeyboardMouseTextures[static_cast<std::size_t>(KeyboardMouseControl::Wasd)];
+    }
+    const std::optional<RebindableAction> rebindable = ControlBindings::Find(action);
+    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
+    if (!rebindable || !input) return nullptr;
+
+    const ControlBindingsData& bindings = input->GetBindings();
+    if (isGamepad) return FindBindingTexture(BindingDevice::Gamepad, bindings.Get(*rebindable, BindingDevice::Gamepad));
+    if (const std::shared_ptr<const Texture> mouse = FindBindingTexture(BindingDevice::Mouse, bindings.Get(*rebindable, BindingDevice::Mouse)))
+    {
+        return mouse;
+    }
+    return FindBindingTexture(BindingDevice::Keyboard, bindings.Get(*rebindable, BindingDevice::Keyboard));
 }
 
 void GamepadIcons::ReportPromptError(UiTextId id, const std::string& message)

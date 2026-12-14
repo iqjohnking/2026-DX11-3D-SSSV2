@@ -130,13 +130,10 @@ bool LucianLockOn::ChangeTarget(const Vector2& switchDirection, const Camera* ca
     return true;
 }
 
-// 操作可能な移動モードで、範囲内の生存している敵だけを候補にする。
+// 移動モードを問わず、範囲内の生存している敵だけを候補にする。
 bool LucianLockOn::IsCandidate(const CharacterBase& targetCharacter, float maxDistance) const
 {
     if (!m_Character.IsAlive()) return false;
-
-    const AreaMovementMode mode = m_Character.GetMovement().GetAreaMovementSettings().Mode;
-    if (mode != AreaMovementMode::Free3D && mode != AreaMovementMode::SideAxis && mode != AreaMovementMode::TopDown2D) return false;
     if (!targetCharacter.IsAlive()) return false;
     if (!m_Character.IsEnemyOf(targetCharacter)) return false;
 

@@ -12,6 +12,14 @@ class GamepadIcons;
 
 enum class PauseMenuScreen { Closed, MainMenu, Options, PhotoMode, ConfirmTitle, ConfirmResetItem, ConfirmResetPage };
 
+/// 操作ページで直前の変更の結果を一行で知らせる。
+struct PauseControlsNotice
+{
+    enum class Kind { None, Swapped, Reserved };
+    Kind Type = Kind::None;
+    RebindableAction SwappedAction = RebindableAction::LightAttack;
+};
+
 /// 描画に必要な選択状態だけを渡す。操作の判断は PauseMenu が行う。
 struct PauseMenuViewState
 {
@@ -23,6 +31,9 @@ struct PauseMenuViewState
     int MaxResolution = 0;
     bool IsConfirmYes = false;
     bool IsHudVisible = true;
+    int SelectedColumn = 0;
+    bool IsCapturing = false;
+    PauseControlsNotice ControlsNotice;
     std::string Message;
     std::vector<const PreferenceOption*> PageOptions;
 };
@@ -43,6 +54,7 @@ private:
     void DrawPrompts(const DrawContext& c, GamepadIcons& icons);
     void DrawMain(const DrawContext& c);
     void DrawOptions(const DrawContext& c);
+    void DrawControls(const DrawContext& c, GamepadIcons& icons, bool isIconPass);
     void DrawChoiceRow(const DrawContext& c, const PreferenceBinding& binding, float controlLeft, float controlTop,
         float controlWidth, float controlHeight, float value);
     void DrawConfirmation(const DrawContext& c);

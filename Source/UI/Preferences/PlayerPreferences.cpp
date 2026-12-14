@@ -52,6 +52,46 @@ namespace
         }
         return std::filesystem::path(std::u8string(path.begin(), path.end()));
     }
+    constexpr const char* kNoInput = "none";
+    constexpr const char* kDeviceKeys[] = {"keyboard", "mouse", "gamepad"};
+    static_assert(std::size(kDeviceKeys) == static_cast<std::size_t>(BindingDevice::Count));
+
+    // 書かれていない操作と列は既定値のまま。値は入力の名前か "none"。
+    ControlBindingsData DecodeControls(const nlohmann::json& controls, const std::string& context)
+    {
+        std::vector<const char*> actionKeys;
+        for (const ControlBindings::ActionInfo& info : ControlBindings::GetActions())
+        {
+            actionKeys.push_back(info.Key);
+        }
+        JsonData::CheckKeys(controls, std::span<const char* const>(actionKeys), false, context);
+        ControlBindingsData data = ControlBindings::GetDefaults();
+        for (const ControlBindings::ActionInfo& info : ControlBindings::GetActions())
+        {
+            if (!controls.contains(info.Key)) continue;
+
+            const std::string actionContext = context + "." + info.Key;
+            const nlohmann::json& devices = JsonData::Object(controls, info.Key, context);
+            JsonData::CheckKeys(devices, kDeviceKeys, false, actionContext);
+            for (int index = 0; index < static_cast<int>(BindingDevice::Count); ++index)
+            {
+                const BindingDevice device = static_cast<BindingDevice>(index);
+                const char* deviceKey = ControlBindings::GetDeviceKey(device);
+                if (!devices.contains(deviceKey)) continue;
+
+                std::string name;
+                JsonData::Read(devices, deviceKey, name, actionContext);
+                const std::optional<std::uint32_t> value = (name == kNoInput) ? std::optional<std::uint32_t>(0u) : ControlBindings::FindValue(device, name);
+                if (!value)
+                {
+                    JsonData::Fail(actionContext + "." + deviceKey, "unknown input \"" + name + "\".");
+                }
+                data.Set(info.Action, device, *value);
+            }
+        }
+        return data;
+    }
+
     PlayerPreferencesData Decode(const nlohmann::json& document, std::span<const PreferenceOption> options)
     {
         const std::string context = PlayerPreferences::kPath;
@@ -62,13 +102,13 @@ namespace
         {
             JsonData::Fail(context + ".formatVersion", "unsupported or missing version.");
         }
-        JsonData::CheckKeys(document, {"formatVersion", "camera", "audio", "display"}, false, context);
+        JsonData::CheckKeys(document, {"formatVersion", "camera", "audio", "display", "controls"}, false, context);
         PlayerPreferencesData data;
         for (int index = 0; index < static_cast<int>(PreferencePage::Count); ++index)
         {
             const PreferencePage page = static_cast<PreferencePage>(index);
             const char* pageKey = PlayerPreferences::GetPageKey(page);
-            if (!document.contains(pageKey))
+            if (page == PreferencePage::Controls || !document.contains(pageKey))
             {
                 continue;
             }
@@ -102,6 +142,10 @@ namespace
                     JsonData::Read(values, binding.Key, data.*binding.Choice, pageContext);
                 }
             }
+        }
+        if (document.contains("controls"))
+        {
+            data.Controls = DecodeControls(JsonData::Object(document, "controls", context), context + ".controls");
         }
         // 旧形式の 1080p 以上は、900p の追加で添字が一つずれる。
         if (formatVersion == 1)
@@ -170,6 +214,7 @@ const char* PlayerPreferences::GetPageKey(PreferencePage page)
     case PreferencePage::Camera: return "camera";
     case PreferencePage::Audio: return "audio";
     case PreferencePage::Display: return "display";
+    case PreferencePage::Controls: return "controls";
     default: return "unknown";
     }
 }
@@ -229,7 +274,7 @@ bool PlayerPreferences::Validate(const PlayerPreferencesData& data, std::span<co
             return false;
         }
     }
-    return true;
+    return ControlBindings::Validate(data.Controls, std::string(kPath) + ".controls", error);
 }
 
 bool PlayerPreferences::Save(const PlayerPreferencesData& data, std::span<const PreferenceOption> options, std::string& error)
@@ -260,6 +305,16 @@ bool PlayerPreferences::Save(const PlayerPreferencesData& data, std::span<const 
             if (binding.Choice)
             {
                 value = data.*binding.Choice;
+            }
+        }
+        nlohmann::ordered_json& controls = document["controls"];
+        for (const ControlBindings::ActionInfo& info : ControlBindings::GetActions())
+        {
+            for (int index = 0; index < static_cast<int>(BindingDevice::Count); ++index)
+            {
+                const BindingDevice device = static_cast<BindingDevice>(index);
+                const char* name = ControlBindings::FindName(device, data.Controls.Get(info.Action, device));
+                controls[info.Key][ControlBindings::GetDeviceKey(device)] = name ? name : kNoInput;
             }
         }
         JsonFile::Save(path, document);

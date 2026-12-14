@@ -4411,7 +4411,7 @@
                 "invertY": false,
                 "lookAtOffset": [
                     0.0,
-                    1.0,
+                    1.65,
                     0.0
                 ],
                 "arm": {

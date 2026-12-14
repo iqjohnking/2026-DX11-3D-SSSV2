@@ -3,6 +3,7 @@
 #include <span>
 #include <string>
 
+#include "Input/ControlBindings.h"
 #include "UI/UiTextData.h"
 
 /// この環境で保存するプレイヤー設定。感度と音量の既定値は 1、入力の反転は無効、影の品質はステージ側の既定設定に従う。
@@ -26,9 +27,11 @@ struct PlayerPreferencesData
     // スカートの揺れ方。0 は布、1 は骨のばね。
     static constexpr int kSkirtMotionBoneSpring = 1;
     int SkirtMotion = 0;
+    ControlBindingsData Controls = ControlBindings::GetDefaults();
 };
 
-enum class PreferencePage { Camera, Audio, Display, Count };
+// Controls は kBindings の項目を持たず、操作の割り当てを表で編集する。
+enum class PreferencePage { Camera, Audio, Display, Controls, Count };
 
 /// 設定項目のキー、表示名、ページとデータのメンバーを対応付ける。kBindings の各項目を調整、表示、リセットと JSON の読み書きで共用する。
 struct PreferenceBinding

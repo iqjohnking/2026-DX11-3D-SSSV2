@@ -77,6 +77,7 @@
 #include "Scene/SceneManager.h"
 #include "Scene/SceneName.h"
 
+#include "Graphics/Material/Texture.h"
 #include "UI/Loading/LoadingScreen.h"
 #include "UI/Pause/PauseMenu.h"
 #include "UI/UiTextData.h"
@@ -287,6 +288,13 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     {
         return E_FAIL;
     }
+    m_SceneManager->SetTransitionSettings(m_SceneFlowData.Transition);
+    const std::shared_ptr<Texture> white = std::make_shared<Texture>();
+    if (!white->CreateWhite() || !m_TransitionFade.Initialize(white, outError))
+    {
+        if (outError.empty()) outError = "Cannot create the scene transition fade texture.";
+        return E_FAIL;
+    }
     m_LoadingScreen = std::make_unique<LoadingScreen>();
     if (!m_LoadingScreen || !m_LoadingScreen->Initialize(m_SceneFlowData, outError))
     {
@@ -374,6 +382,7 @@ bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
     m_SoundManager->SetMasterVolume(preferences.MasterVolume);
     m_SoundManager->SetBgmVolume(preferences.BgmVolume);
     m_SoundManager->SetSeVolume(preferences.SeVolume);
+    m_InputActions->SetBindings(preferences.Controls);
     return true;
 }
 
@@ -415,13 +424,16 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
     const bool isLoading = UpdateSceneLoading(realDeltaTime, isSceneChanged, outSceneLoadError);
     SceneBase* scene = m_SceneManager->GetCurrentScene();
     const bool isGameplayActive = !scene || scene->IsGameplayActive();
-    SelectInputMode(scene, isGameplayActive);
+    // 前の場面が暗くなる間は世界を進めたまま、主役の操作とポーズを止める。
+    const bool isChangePending = m_SceneManager->IsChangePending();
+    // 読み込み中はメニュー入力にし、失敗画面の戻るを受け付ける。
+    SelectInputMode(scene, isGameplayActive && !isLoading && !isChangePending);
 #if defined(_DEBUG)
     UpdateSceneEditor(scene, isLoading, isGameplayActive);
 #endif
 
     // 開閉のフレームも世界を進めず、メニュー操作をゲームへ漏らさない。
-    const bool isPauseFrame = isLoading || isSceneChanged || (isGameplayActive && UpdatePauseMenu());
+    const bool isPauseFrame = isLoading || isSceneChanged || (isGameplayActive && !isChangePending && UpdatePauseMenu());
     ControlMode controlMode = ControlMode::Gameplay;
     if (isPauseFrame)
     {
@@ -515,6 +527,19 @@ HRESULT Game::Draw()
         m_PauseMenu->Draw(*m_Renderer, m_Preferences.GetCurrent(), m_UiTexts, m_GamepadIcons, m_Preferences.GetMaxResolution());
         const HRESULT menuText = m_Renderer->DrawText();
         if (FAILED(menuText)) return menuText;
+    }
+
+    const float fadeAlpha = m_SceneManager->GetFadeAlpha();
+    if (fadeAlpha > 0.0f)
+    {
+        const float width = static_cast<float>(m_Renderer->GetWidth());
+        const float height = static_cast<float>(m_Renderer->GetHeight());
+        if (m_TransitionFade.SetSize({width, height}) && m_TransitionFade.SetColor({0.0f, 0.0f, 0.0f, fadeAlpha}))
+        {
+            m_Renderer->BeginUI();
+            m_TransitionFade.SetWorldPosition({width * 0.5f, height * 0.5f, 0.0f});
+            m_TransitionFade.Draw();
+        }
     }
 
 #if defined(_DEBUG)
@@ -665,6 +690,7 @@ bool Game::UpdateSceneLoading(float realDeltaTime, bool& outIsSceneChanged, std:
     const bool isPreviouslyLoading = m_SceneManager->IsLoading();
     const std::uint64_t sceneRevision = m_SceneManager->GetSceneRevision();
     std::string sceneError;
+    m_SceneManager->UpdateFade(realDeltaTime);
     if (!m_SceneManager->ApplyPendingScene(*this, sceneError))
     {
         outSceneLoadError = sceneError;
@@ -685,9 +711,9 @@ bool Game::UpdateSceneLoading(float realDeltaTime, bool& outIsSceneChanged, std:
             }
             m_LoadingScreen->Update(realDeltaTime);
         }
-        if (!m_SceneManager->GetLoadError().empty() && m_InputActions->IsPressed(InputAction::Pause))
+        if (!m_SceneManager->GetLoadError().empty() && m_InputActions->IsPressed(InputAction::MenuBack))
         {
-            m_SceneManager->ChangeScene(SceneName::LegacyTitle);
+            m_SceneManager->ChangeScene(SceneName::StartMenuTitle);
         }
     }
     return isLoading;
@@ -719,7 +745,7 @@ void Game::SelectInputMode(const SceneBase* scene, bool isGameplayActive)
 #if defined(_DEBUG)
 void Game::UpdateSceneEditor(const SceneBase* scene, bool isLoading, bool isGameplayActive)
 {
-    if (!isLoading && (isGameplayActive || (scene && (scene->GetName() == SceneName::Title || scene->GetName() == SceneName::SilhouetteTitle))) && m_InputActions->IsPressed(InputAction::NextScene))
+    if (!isLoading && (isGameplayActive || (scene && (scene->GetName() == SceneName::Title || scene->GetName() == SceneName::ShowcaseTitle))) && m_InputActions->IsPressed(InputAction::NextScene))
     {
         m_SceneManager->ChangeToNextScene();
     }
@@ -1141,7 +1167,8 @@ void Game::DrawTools(const SceneBase* scene, const Camera& camera, bool isLoadin
                 m_Renderer->GetOutputWidth(),
                 m_Renderer->GetOutputHeight(),
                 m_Renderer->GetAdapterName(),
-                m_SceneEditor);
+                m_SceneEditor,
+                m_ShadowMapPass);
         }
         // 一般の視窗はどの場面でも出す。関卡の編集と配置の Gizmo は関卡ファイルを持つ場面だけ。
         if (!IsStageEditable(scene)) return;

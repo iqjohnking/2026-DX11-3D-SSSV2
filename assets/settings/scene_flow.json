@@ -3,7 +3,10 @@
     "titleTexture": "assets/texture/title_screen.png",
     "resultTexture": "assets/texture/result_screen_full.png",
     "backgroundMusic": "Bgm",
-    "resultHoldSeconds": 0.5,
+    "transition": {
+        "fadeOutSeconds": 0.5,
+        "fadeInSeconds": 0.6
+    },
     "cutsceneSkip": {
         "holdSeconds": 1.0,
         "fadeOutSeconds": 0.35,

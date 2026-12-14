@@ -81,7 +81,7 @@ void ImGui_CombatHUD::Draw(GameUIManager& hud, const UiTextData& texts, const Ca
             m_HasLoaded = true;
             Reload(hud, texts);
         }
-        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("CombatHUD", "all stages", GameUISettingsLoader::kPath, m_Draft != m_Saved);
+        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("CombatHUD", "All stages", GameUISettingsLoader::kPath, ImGui_SettingsBar::kLive, m_Draft != m_Saved);
         if (action == ImGui_SettingsBar::Action::Reload)
         {
             Reload(hud, texts);

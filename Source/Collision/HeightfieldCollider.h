@@ -34,6 +34,7 @@ struct HeightfieldCollider
     std::shared_ptr<const HeightfieldGrid> Grid;
     Matrix World = Matrix::Identity;
     Matrix InverseWorld = Matrix::Identity;
+    bool operator==(const HeightfieldCollider&) const = default;
 };
 
 // ワールド X/Z の真上・真下にある面の高さと法線。範囲外なら false。
