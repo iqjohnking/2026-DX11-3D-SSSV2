@@ -1280,4 +1280,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Graphics\Model\ModelRenderer.h" />
     <ClCompile Include="Source\Graphics\Model\ModelRenderer.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="GameIcon.rc" />
+    <Image Include="Resources\SSS.ico" />
+  </ItemGroup>
 </Project>

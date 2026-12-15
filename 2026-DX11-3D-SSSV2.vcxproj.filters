@@ -2594,4 +2594,8 @@
       <Filter>Source\Graphics\Model</Filter>
     </ClCompile>
   </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="GameIcon.rc" />
+    <Image Include="Resources\SSS.ico" />
+  </ItemGroup>
 </Project>
