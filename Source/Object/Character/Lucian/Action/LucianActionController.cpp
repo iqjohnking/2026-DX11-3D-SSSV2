@@ -298,7 +298,7 @@ void LucianActionController::OnDeath()
     }
     else if (m_ActionState == ActionState::AirJustEvadeAttack)
     {
-        m_Character.m_SwordSlashes.End(m_Character.m_Sword);
+        m_Character.m_PhantomSwords.End(m_Character.m_Sword);
     }
     m_IsJustEvadeRequested = false;
     m_CanCounterFromJustEvade = false;
@@ -680,7 +680,7 @@ void LucianActionController::InitializeActionState(ActionState actionState)
     }
     else if (m_ActionState == ActionState::AirJustEvadeAttack)
     {
-        m_Character.m_SwordSlashes.End(m_Character.m_Sword);
+        m_Character.m_PhantomSwords.End(m_Character.m_Sword);
     }
     m_Character.m_AttackColliders.Close();
     StartDashCooldown();
@@ -1055,7 +1055,7 @@ void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEne
     }
     else if (m_ActionState == ActionState::AirJustEvadeAttack)
     {
-        m_Character.m_SwordSlashes.End(m_Character.m_Sword);
+        m_Character.m_PhantomSwords.End(m_Character.m_Sword);
     }
     EndActionEvents(isKeepingRunCameraShot);
     m_Character.m_AttackColliders.Close();

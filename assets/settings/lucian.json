@@ -37,7 +37,7 @@
         ],
         "outlineWidthScale": 10.0
     },
-    "swordSlashes": {
+    "phantomSwords": {
         "count": 15,
         "minRadius": 0.9,
         "maxRadius": 1.6,

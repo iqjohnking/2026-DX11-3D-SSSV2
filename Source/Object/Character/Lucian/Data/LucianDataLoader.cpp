@@ -22,7 +22,7 @@
 
 #include "Object/Character/Lucian/Action/LucianActionSettingsLoader.h"
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
-#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
+#include "Object/Character/Lucian/Effects/LucianSwordTrail.h"
 #if defined(_DEBUG)
 #include "File/JsonFile.h"
 
@@ -58,10 +58,10 @@ namespace
         return settings;
     }
 
-    LucianSwordSlashSettings DecodeSwordSlashes(const Json& slashes, const std::string& slashesContext)
+    LucianPhantomSwordSettings DecodePhantomSwords(const Json& slashes, const std::string& slashesContext)
     {
         JsonData::CheckKeys(slashes, {"count", "minRadius", "maxRadius", "minHeight", "maxHeight", "minSeconds", "maxSeconds", "arcDegrees", "patterns"}, true, slashesContext);
-        LucianSwordSlashSettings slashSettings;
+        LucianPhantomSwordSettings slashSettings;
         JsonData::Read(slashes, "count", slashSettings.Count, slashesContext);
         JsonData::ReadPositive(slashes, "minRadius", slashSettings.MinRadius, slashesContext);
         JsonData::ReadPositive(slashes, "maxRadius", slashSettings.MaxRadius, slashesContext);
@@ -91,7 +91,7 @@ namespace
             const std::string patternContext = slashesContext + ".patterns[" + std::to_string(index) + "]";
             const Json& pattern = patterns[index];
             JsonData::CheckKeys(pattern, {"startRotationDegrees", "endRotationDegrees"}, true, patternContext);
-            LucianSwordSlashDefinition definition;
+            LucianPhantomSwordDefinition definition;
             JsonData::Read(pattern, "startRotationDegrees", definition.StartRotationDegrees, patternContext);
             JsonData::Read(pattern, "endRotationDegrees", definition.EndRotationDegrees, patternContext);
             slashSettings.Patterns.push_back(definition);
@@ -700,7 +700,7 @@ namespace
             document.erase("footContactEffects");
         }
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "droneHoldSway", "runLean", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "afterimage", "swordSlashes", "death"}, true, context);
+            "droneHoldSway", "runLean", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "afterimage", "phantomSwords", "death"}, true, context);
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
         {
@@ -723,7 +723,7 @@ namespace
         ReadJustEvade(document, data, context);
         ReadAirHeavyShockwave(document, data, context);
         ReadAfterimage(document, data, context);
-        data.SwordSlashes = DecodeSwordSlashes(JsonData::Object(document, "swordSlashes", context), context + ".swordSlashes");
+        data.PhantomSwords = DecodePhantomSwords(JsonData::Object(document, "phantomSwords", context), context + ".phantomSwords");
         ReadLockOn(document, data, context);
         ReadDeath(document, data, context);
         data.ActionSettings = LucianActionSettingsLoader::Read(document, legacyCounter, version == kCharacterFormatVersion, context);
@@ -753,9 +753,9 @@ namespace
         {
             JsonData::Fail(context + ".actions", eventError);
         }
-        if (data.SwordSlashes.MaxSeconds > data.ActionSettings.JustEvadeAttackLift.InvisibleSeconds)
+        if (data.PhantomSwords.MaxSeconds > data.ActionSettings.JustEvadeAttackLift.InvisibleSeconds)
         {
-            JsonData::Fail(context + ".swordSlashes.maxSeconds", "must not exceed actions.JustEvadeAttack.lift.invisibleSeconds.");
+            JsonData::Fail(context + ".phantomSwords.maxSeconds", "must not exceed actions.JustEvadeAttack.lift.invisibleSeconds.");
         }
         return data;
     }

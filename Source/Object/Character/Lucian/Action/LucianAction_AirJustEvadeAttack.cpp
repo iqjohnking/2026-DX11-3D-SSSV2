@@ -68,7 +68,7 @@ void LucianActionController::UpdateAirJustEvadeAttack(const Input&)
     {
         m_HasStartedAirCounterSlashes = true;
         const float remainingSeconds = GetCurrentPhaseDurationSeconds() - elapsed;
-        m_Character.m_SwordSlashes.Begin(remainingSeconds, true, m_Character.m_Sword);
+        m_Character.m_PhantomSwords.Begin(remainingSeconds, true, m_Character.m_Sword);
     }
 }
 

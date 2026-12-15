@@ -9,14 +9,14 @@
 class LucianSword;
 
 /// 斬撃一本の剣の向き（度）。開始から終了へ補間する。
-struct LucianSwordSlashDefinition
+struct LucianPhantomSwordDefinition
 {
     DirectX::SimpleMath::Vector3 StartRotationDegrees{};
     DirectX::SimpleMath::Vector3 EndRotationDegrees{};
 };
 
-/// 剣の分身を散らす本数と、位置・高さ・長さの範囲。調整値は assets/settings/lucian.json の swordSlashes に置く。
-struct LucianSwordSlashSettings
+/// 剣の分身を散らす本数と、位置・高さ・長さの範囲。調整値は assets/settings/lucian.json の phantomSwords に置く。
+struct LucianPhantomSwordSettings
 {
     int Count = 0;
     float MinRadius = 0.0f;
@@ -26,16 +26,16 @@ struct LucianSwordSlashSettings
     float MinSeconds = 0.0f;
     float MaxSeconds = 0.0f;
     float ArcDegrees = 0.0f;
-    std::vector<LucianSwordSlashDefinition> Patterns;
+    std::vector<LucianPhantomSwordDefinition> Patterns;
 };
 
 /// 主役の周りに剣の分身と軌跡を描くための演出。Begin で始め、Update で長さを過ぎると終わる。
 /// 動作側で早く終える場合は End を呼ぶ。命中とダメージは動作側で扱う。
-class LucianSwordSlashes final
+class LucianPhantomSwords final
 {
 public:
-    void SetSettings(const LucianSwordSlashSettings& settings) { m_Settings = settings; }
-    const LucianSwordSlashSettings& GetSettings() const { return m_Settings; }
+    void SetSettings(const LucianPhantomSwordSettings& settings) { m_Settings = settings; }
+    const LucianPhantomSwordSettings& GetSettings() const { return m_Settings; }
     /// seconds はこの演出全体の長さ。isOriginalSwordHidden は、演出の間、本体の剣を描かず判定も開かないか。
     void Begin(float seconds, bool isOriginalSwordHidden, LucianSword& sword);
     /// ゲーム時間で演出を進め、現在の主役の姿勢を基に分身と軌跡を更新する。deltaSeconds が 0 の場合は演出の時間を進めない。
@@ -58,7 +58,7 @@ private:
         DirectX::SimpleMath::Quaternion StartRotation{};
         DirectX::SimpleMath::Quaternion EndRotation{};
     };
-    LucianSwordSlashSettings m_Settings{};
+    LucianPhantomSwordSettings m_Settings{};
     std::vector<Slash> m_Slashes;
     std::vector<DirectX::SimpleMath::Matrix> m_ActivePoses;
     std::mt19937 m_Random{std::random_device{}()};

@@ -15,7 +15,7 @@
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Model/StaticModel.h"
 
-#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
+#include "Object/Character/Lucian/Effects/LucianSwordTrail.h"
 
 #include "Resource/ResourceManager.h"
 

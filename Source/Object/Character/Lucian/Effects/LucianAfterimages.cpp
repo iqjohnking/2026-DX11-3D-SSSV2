@@ -1,4 +1,4 @@
-﻿#include "Object/Character/Lucian/Equipment/LucianAfterimages.h"
+﻿#include "Object/Character/Lucian/Effects/LucianAfterimages.h"
 
 #include <algorithm>
 #include <atomic>

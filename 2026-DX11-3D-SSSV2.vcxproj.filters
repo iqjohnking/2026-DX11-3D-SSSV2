@@ -1088,6 +1088,24 @@
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter.cpp">
       <Filter>Source\Object\Character\Lucian</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Collision.cpp">
+      <Filter>Source\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Footsteps.cpp">
+      <Filter>Source\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Input.cpp">
+      <Filter>Source\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Presentation.cpp">
+      <Filter>Source\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Settings.cpp">
+      <Filter>Source\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Weapons.cpp">
+      <Filter>Source\Object\Character\Lucian</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\LucianLockOn.cpp">
       <Filter>Source\Object\Character\Lucian</Filter>
     </ClCompile>
@@ -1109,29 +1127,29 @@
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
-    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianAfterimages.h">
-      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.h">
+      <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.h">
-      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.h">
+      <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSword.h">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianAfterimages.cpp">
-      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.cpp">
+      <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.cpp">
-      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.cpp">
+      <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
-    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.h">
-      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianSwordTrail.h">
+      <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.cpp">
-      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianSwordTrail.cpp">
+      <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClCompile>
     <ClInclude Include="Source\Object\Bullet\BulletLibrary.h">
       <Filter>Source\Object\Bullet</Filter>

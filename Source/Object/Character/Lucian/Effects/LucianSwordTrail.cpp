@@ -1,4 +1,4 @@
-﻿#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
+﻿#include "Object/Character/Lucian/Effects/LucianSwordTrail.h"
 
 #include <algorithm>
 #include <cmath>

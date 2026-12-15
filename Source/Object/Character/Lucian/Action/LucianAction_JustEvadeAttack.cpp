@@ -27,7 +27,7 @@ bool LucianActionController::BeginJustEvadeAttack()
     // 主役も敵と同じ高さへ跳ぶ。攻撃は JSON の HitboxOn／HitboxOff で開く範囲判定が与える。
     m_Character.GetMovement().StartLift(settings.RiseHeight, settings.RiseSeconds, holdSeconds);
     // 前半の間は、姿を消し、本体の剣を隠して分身だけを振る。終われば姿が戻る。
-    m_Character.m_SwordSlashes.Begin(settings.InvisibleSeconds, true, m_Character.m_Sword);
+    m_Character.m_PhantomSwords.Begin(settings.InvisibleSeconds, true, m_Character.m_Sword);
     BeginActionEvents(true);
     return true;
 }
@@ -66,6 +66,6 @@ void LucianActionController::SelectJustEvadeAttackEarlyTransition(const Input&, 
 void LucianActionController::EndJustEvadeAttack(LiftedEnemies liftedEnemies)
 {
     m_Character.GetMovement().StopLift();
-    m_Character.m_SwordSlashes.End(m_Character.m_Sword);
+    m_Character.m_PhantomSwords.End(m_Character.m_Sword);
     m_Character.EndJustEvadeAttackLaunch(liftedEnemies == LiftedEnemies::Release);
 }

@@ -64,7 +64,7 @@
 #include "Input/InputManager.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
-#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
+#include "Object/Character/Lucian/Effects/LucianSwordTrail.h"
 #include "Object/ObjectBase.h"
 #include "Object/ObjectManager.h"
 #include "Object/Bullet/BulletManager.h"

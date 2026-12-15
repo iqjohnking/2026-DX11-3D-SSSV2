@@ -15,8 +15,8 @@
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
-#include "Object/Character/Lucian/Equipment/LucianAfterimages.h"
-#include "Object/Character/Lucian/Equipment/LucianSwordSlashes.h"
+#include "Object/Character/Lucian/Effects/LucianAfterimages.h"
+#include "Object/Character/Lucian/Effects/LucianPhantomSwords.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationController.h"
 #include "Object/Character/Lucian/Animation/LucianSecondaryMotion.h"
@@ -219,7 +219,7 @@ private:
     bool IsHiddenByJustEvadeAttack() const
     {
         const ActionState state = m_ActionController.GetActionState();
-        return (state == ActionState::JustEvadeAttack || state == ActionState::AirJustEvadeAttack) && m_SwordSlashes.IsActive();
+        return (state == ActionState::JustEvadeAttack || state == ActionState::AirJustEvadeAttack) && m_PhantomSwords.IsActive();
     }
     // 反撃の判定を閉じる。isReleasingEnemies なら浮かせた敵の浮遊も解除する。
     void EndJustEvadeAttackLaunch(bool isReleasingEnemies);
@@ -327,7 +327,7 @@ private:
     LucianCameraOffsets m_CameraOffsets;
     LucianSword m_Sword;
     // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。
-    LucianSwordSlashes m_SwordSlashes;
+    LucianPhantomSwords m_PhantomSwords;
     // 精密回避の残像。独立した半透明オブジェクトとして世界へ登録し、寿命は動作と別に走る。
     std::shared_ptr<LucianAfterimages> m_Afterimages;
     // Actionイベントの粒子エフェクト。発射元と使用中のものを持ち、剣の更新の後に動かす。

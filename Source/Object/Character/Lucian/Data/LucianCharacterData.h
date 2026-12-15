@@ -8,8 +8,8 @@
 #include "Graphics/Animation/FootIK.h"
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
-#include "Object/Character/Lucian/Equipment/LucianAfterimages.h"
-#include "Object/Character/Lucian/Equipment/LucianSwordSlashes.h"
+#include "Object/Character/Lucian/Effects/LucianAfterimages.h"
+#include "Object/Character/Lucian/Effects/LucianPhantomSwords.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 
 /// スカートの布、骨のばね、脚との衝突の設定。脚のカプセルには半径に余白を足し、モデルの拡縮を掛ける。
@@ -104,7 +104,7 @@ struct LucianCharacterData
     CameraLockFramingSettings LockFraming{};
     LucianJustEvadeSettings JustEvade{};
     LucianAirHeavyShockwaveSettings AirHeavyShockwave{};
-    LucianSwordSlashSettings SwordSlashes{};
+    LucianPhantomSwordSettings PhantomSwords{};
     LucianAfterimageSettings Afterimage{};
     LucianDeathSettings Death{};
     LucianFootContactEffectSettings FootContactEffects{};

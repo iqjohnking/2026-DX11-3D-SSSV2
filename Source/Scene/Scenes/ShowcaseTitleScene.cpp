@@ -8,7 +8,7 @@
 #include "Graphics/Material/ColorSpace.h"
 #include "Input/InputActions.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
-#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
+#include "Object/Character/Lucian/Effects/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
 #include "Scene/Definition/SceneDefinitionLoader.h"
 #include "Scene/SceneManager.h"

@@ -515,6 +515,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionSettingsLoader.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionTable.h" />
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Collision.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Footsteps.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Input.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Presentation.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Settings.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Weapons.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\LucianLockOn.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Data\LucianDataLoader.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Data\LucianSwordTrailLoader.cpp" />
@@ -522,14 +528,14 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Animation\SkirtCloth.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDrone.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp" />
-    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianAfterimages.h" />
-    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSword.h" />
-    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianAfterimages.cpp" />
-    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp" />
-    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.h" />
-    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianSwordTrail.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianSwordTrail.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Terrain\StageGround.h" />

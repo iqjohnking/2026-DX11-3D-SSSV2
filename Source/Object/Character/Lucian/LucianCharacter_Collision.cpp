@@ -1,0 +1,342 @@
+﻿// LucianCharacter の当たり判定の更新と、衝突・命中・被弾の処理。
+#include "Object/Character/Lucian/LucianCharacter.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <random>
+#include <span>
+
+#include "Audio/SoundManager.h"
+#include "Core/PlayerHitFeedback.h"
+#include "Core/JustEvadeFeedback.h"
+#include "Core/SwordKillFeedback.h"
+#include "Collision/Collider.h"
+#include "Collision/CollisionGeometry.h"
+#include "Collision/CollisionSystem.h"
+#include "Collision/HitInfo.h"
+#include "Object/ObjectManager.h"
+#include "Object/Character/EnemyBase.h"
+#include "Object/Bullet/BulletManager.h"
+
+// 反撃の判定を閉じる。必要なら浮遊を解除してから、対象の記録を消す。
+void LucianCharacter::EndJustEvadeAttackLaunch(bool isReleasingEnemies)
+{
+    m_AttackColliders.Close();
+    HitTargetRecord& lifted = m_AttackColliders.GetLiftedTargets();
+    if (isReleasingEnemies)
+    {
+        for (std::uint64_t id : lifted.GetIds())
+        {
+            if (CharacterBase* target = dynamic_cast<CharacterBase*>(ObjectManager::GetInstance()->FindObject(id)))
+            {
+                target->StopLift();
+            }
+        }
+    }
+    lifted.Clear();
+}
+
+void LucianCharacter::UpdateAttackColliders()
+{
+    // 溜め段階で変わる攻撃も含め、現在のActionが与える攻撃を使う。
+    m_AttackColliders.Update(m_ActionController.GetActiveAttack(), GetWorldTransform(), GetMovement().GetCapsule(),
+        m_Sword, m_PhantomSwords.IsOriginalSwordHidden(), m_ActionSettings);
+}
+
+bool LucianCharacter::IsJustEvading() const
+{
+    const ActionState state = m_ActionController.GetActionState();
+    return state == ActionState::JustEvade || state == ActionState::JustEvadeAttack || state == ActionState::AirJustEvadeAttack;
+}
+
+bool LucianCharacter::HasJustEvadeCounterTarget(bool isAirCounter) const
+{
+    const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
+    const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
+    if (!objects || !collision) return false;
+
+    Collider area;
+    area.type = ColliderType::Hitbox;
+    LucianAttackColliders::SetCounterAreaShape(area, isAirCounter, GetWorldPosition(), GetMovement().GetCapsule(), m_ActionSettings);
+    const Vector3 center = area.GetCenter();
+    for (const std::shared_ptr<ObjectBase>& object : objects->GetObjects())
+    {
+        if (!object || !object->IsActive()) continue;
+
+        for (const Collider& hurt : object->GetColliders())
+        {
+            if (!FindHitTarget(*object, area, hurt) || !IsColliding(area, hurt)) continue;
+
+            const Vector3 target = hurt.GetCenter();
+            if (isAirCounter)
+            {
+                float hitT = 1.0f;
+                if (collision->RaycastStage({center, target}, hitT) && hitT < 1.0f) continue;
+            }
+            else if (IsBlockedByStage(target))
+            {
+                continue;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+void LucianCharacter::UpdateCombatColliders()
+{
+    const BoundingCapsule& capsule = GetMovement().GetCapsule();
+    const ActionState actionState = m_ActionController.GetActionState();
+    // 回避は最短の長さの間だけ無敵。伸ばした分は通常どおり被弾する。
+    const bool isDashInvincible = IsAlive() && !m_AnimationController.IsPreviewing() && m_ActionController.IsDashInvincible();
+    const bool canJustEvade = actionState == ActionState::DashForward || actionState == ActionState::DashBackward ||
+        ((actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward) &&
+            !m_ActionSettings.AirJustEvadeAttack.Phases.empty());
+    const bool isEvadeProtected = IsJustEvading() || m_PostEvadeInvincibilityRemainingSeconds > 0.0f ||
+        m_HitInvincibilityRemainingSeconds > 0.0f;
+    if (Collider* hurt = FindCollider(m_HurtColliderId))
+    {
+        hurt->capsule = capsule;
+        // 溜めきった重攻撃の詰め寄りの間も無敵（振りに入ったら戻る）。
+        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashInvincible && !isEvadeProtected &&
+            !m_ActionController.IsHeavyRushing();
+    }
+    // 回避中の無敵時間だけ、精密回避の範囲を有効にする。
+    if (Collider* just = FindCollider(m_JustEvadeColliderId))
+    {
+        just->sphere = {(capsule.StartPoint + capsule.EndPoint) * 0.5f, capsule.Radius * m_JustEvadeSettings.RadiusScale};
+        just->IsEnabled = canJustEvade && isDashInvincible;
+    }
+    if (Collider* justStart = FindCollider(m_JustEvadeStartColliderId))
+    {
+        const std::optional<BoundingCapsule>& startCapsule = m_ActionController.GetDashStartCapsule();
+        justStart->IsEnabled = canJustEvade && isDashInvincible && startCapsule.has_value();
+        if (justStart->IsEnabled)
+        {
+            justStart->capsule = *startCapsule;
+        }
+    }
+}
+
+void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
+{
+    for (std::size_t index = 0; index < events.size(); ++index)
+    {
+        const CollisionEvent& event = events[index];
+        if (event.OwnColliderId == m_JustEvadeStartColliderId)
+        {
+            const EnemyBase* enemy = dynamic_cast<const EnemyBase*>(event.Other);
+            responses[index].IsAccepted = enemy && IsEnemyOf(*enemy) && enemy->IsJustEvadeAttackStart(event.OtherColliderId);
+            responses[index].Priority = 1;
+            continue;
+        }
+        if (event.OwnColliderId != m_JustEvadeColliderId)
+        {
+            continue;
+        }
+        const CharacterBase* attacker = dynamic_cast<const CharacterBase*>(event.Other);
+        // 集合外の弾は提出側で敵味方を絞る。通常の接触は敵キャラクターだけを受ける。
+        responses[index].IsAccepted = event.OtherCollider.type == ColliderType::Hitbox &&
+            (!event.Other || (attacker && IsEnemyOf(*attacker)));
+        responses[index].Priority = 1; // Just 通知を通常の命中より先に処理する。
+    }
+}
+
+void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
+{
+    const bool isStartSensor = event.OwnColliderId == m_JustEvadeStartColliderId;
+    if ((!isStartSensor && event.OwnColliderId != m_JustEvadeColliderId) || event.OtherCollider.type != ColliderType::Hitbox) return;
+    if (isStartSensor && (!m_ActionController.GetDashStartCapsule().has_value() || !m_ActionController.IsDashInvincible())) return;
+
+    const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
+    // 一回の回避で複数の弾に触れても、成功演出・イベントは一度だけ。
+    if (m_LastJustEvadeActionInstanceId == actionId) return;
+
+    // 同じ回避で同時に触れた別の攻撃は記録しない。
+    if (!event.Other)
+    {
+        m_Bullets.RecordJustEvade(event.OtherColliderId, GetId(), m_JustEvadeSettings.IsEvadedAttackIgnored);
+    }
+    else if (m_JustEvadeSettings.IsEvadedAttackIgnored)
+    {
+        if (EnemyBase* enemy = dynamic_cast<EnemyBase*>(event.Other))
+        {
+            enemy->IgnoreEvadedAttack(event.OtherColliderId, GetId());
+        }
+    }
+    m_LastJustEvadeActionInstanceId = actionId;
+    m_JustEvadeMessageRemainingSeconds = m_JustEvadeSettings.MessageSeconds;
+    m_PostEvadeInvincibilityRemainingSeconds = m_JustEvadeSettings.PostInvincibilitySeconds;
+    m_ActionController.NotifyJustEvade();
+    // 波紋は足元ではなく体の高さから広げる。
+    JustEvadeFeedback::Request(GetWorldPosition() + Vector3(0.0f, 1.0f, 0.0f));
+}
+
+void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider)
+{
+    CharacterBase* character = FindHitTarget(other, ownCollider, otherCollider);
+    if (!character || m_AnimationController.IsPreviewing()) return;
+
+    using HitKind = LucianAttackColliders::HitKind;
+    const Vector3 targetCenter = otherCollider.GetCenter();
+    const HitKind hitKind = m_AttackColliders.GetHitKind(ownColliderId);
+    const bool isAttackArea = hitKind == HitKind::Area || hitKind == HitKind::Launch;
+    // 反撃の Launch：捕まえた敵を主役と同じ高さへ浮かせるだけで、攻撃は与えない。
+    if (hitKind == HitKind::Launch)
+    {
+        HitTargetRecord& lifted = m_AttackColliders.GetLiftedTargets();
+        if (lifted.Contains(other.GetId())) return;
+
+        if (IsBlockedByStage(targetCenter)) return;
+
+        const LucianJustEvadeAttackSettings& lift = m_ActionSettings.JustEvadeAttackLift;
+        character->StartLift(lift.RiseHeight, lift.RiseSeconds, lift.EnemyFallSeconds - lift.RiseSeconds);
+        lifted.Add(other.GetId());
+        return;
+    }
+
+    HitTargetRecord& hitTargets = m_AttackColliders.GetHitTargets(m_ActionController.GetActionInstanceId());
+    if (hitTargets.Contains(other.GetId())) return;
+    if (m_ActionController.GetActionState() == ActionState::AirJustEvadeAttack && hitKind == HitKind::Area)
+    {
+        // 引き寄せ中の敵には、まだ連続斬りを当てない。
+        if (character->GetMovement().IsPullActive()) return;
+
+        float hitT = 1.0f;
+        if (CollisionSystem::GetInstance()->RaycastStage({ownCollider.GetCenter(), targetCenter}, hitT) && hitT < 1.0f) return;
+    }
+    else if (IsBlockedByStage(targetCenter))
+    {
+        return;
+    }
+
+    hitTargets.Add(other.GetId());
+    // 方向は命中時に確定する。剣は自身の前方、範囲攻撃は自身から相手への向き。
+    Vector3 direction = Vector3::TransformNormal(Vector3::Forward, GetWorldMatrix());
+    if (isAttackArea)
+    {
+        direction = targetCenter - GetWorldPosition();
+    }
+    else if (hitKind == HitKind::Shockwave)
+    {
+        // 爆発の中心から外向きに、水平へ飛ばす。
+        direction = targetCenter - ownCollider.GetCenter();
+        direction.y = 0.0f;
+    }
+    HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
+    character->TakeHit(hit);
+    // 空中重攻撃の斬撃は、空中の相手を水平の吹き飛びと同じ速さで真下へ叩き落とす。地上の相手と着地の衝撃波は通常どおり。
+    if (m_ActionController.GetActionState() == ActionState::AirHeavyAttack && hitKind != HitKind::Shockwave &&
+        character->IsAlive() && !character->GetMovement().IsGrounded())
+    {
+        character->StopLift();
+        character->GetMovement().StartKnockback(Vector3(0.0f, -hit.Attack.KnockbackSpeed, 0.0f), hit.Attack.KnockbackSeconds);
+    }
+    const Vector3 knockbackVelocity = character->GetMovement().GetKnockbackVelocity();
+    // 本体の剣を振る形は、剣の振りの向きで命中効果を出す。
+    const bool isSwordSwung = hitKind == HitKind::Sword || (isAttackArea && m_AttackColliders.IsSwordSwung());
+    if (isSwordSwung)
+    {
+        const Vector3 swing = m_Sword.GetSwingDirection();
+        // 剣で倒した一撃は、太い斬痕と遠くまで飛ぶ火花に替え、画面の放射ぼかしと振りの向きの揺れを足す。
+        const bool isKill = !character->IsAlive();
+        EmitSwordHitEffect(ownCollider, otherCollider, swing, knockbackVelocity, isKill);
+        if (isKill)
+        {
+            SwordKillFeedback::Request(swing);
+        }
+    }
+    else if (isAttackArea)
+    {
+        // 反撃は本体の剣を振らないので、主役から敵への向きを横切る斬痕を、その向きを軸に毎回ランダムに回す。
+        Vector3 toTarget = direction;
+        if (toTarget.LengthSquared() <= 1.0e-6f)
+        {
+            toTarget = Vector3::Forward;
+        }
+        toTarget.Normalize();
+        Vector3 across = toTarget.Cross(Vector3::Up);
+        if (across.LengthSquared() <= 1.0e-6f)
+        {
+            across = Vector3::Right;
+        }
+        across.Normalize();
+        static std::mt19937 s_Random(std::random_device{}());
+        const float roll = std::uniform_real_distribution<float>(0.0f, DirectX::XM_2PI)(s_Random);
+        across = Vector3::Transform(across, DirectX::SimpleMath::Quaternion::CreateFromAxisAngle(toTarget, roll));
+        EmitSwordHitEffect(ownCollider, otherCollider, across, knockbackVelocity, false);
+    }
+    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+    {
+        sounds->PlayOneShot("robot_get_hit_01");
+    }
+}
+
+void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider, const Vector3& direction,
+    const Vector3& knockbackVelocity, bool isKill)
+{
+    ParticleEffect* effect = (isKill && m_SwordKillHitEffect) ? m_SwordKillHitEffect.get() : m_SwordHitEffect.get();
+    if (!effect) return;
+
+    // 命中位置は相手の体の中心軸上で、高さは剣身が最も近づいた所。火花は体の内側から外へ抜けて見える。
+    // 軸を持たない形は相手の中心を使う。
+    Vector3 position = hurtCollider.GetCenter();
+    if (swordCollider.shape == ColliderShape::Capsule && hurtCollider.shape == ColliderShape::Capsule)
+    {
+        const Segment blade{swordCollider.capsule.StartPoint, swordCollider.capsule.EndPoint};
+        const Segment axis{hurtCollider.capsule.StartPoint, hurtCollider.capsule.EndPoint};
+        float bladeT = 0.0f;
+        float axisT = 0.0f;
+        Vector3 bladePoint;
+        ClosestPtSegmentSegment(blade, axis, bladeT, axisT, bladePoint, position);
+    }
+    effect->SetDirection(direction);
+    // 吹き飛ぶ相手に火花を置き去りにしないよう、ノックバックの速度を渡す。足す割合は各発射元の inheritVelocity。
+    effect->SetVelocity(knockbackVelocity);
+    effect->EmitAt(position);
+}
+
+// 壁の向こうへ判定が届いても、遮蔽物越しには命中させない。自身の位置を相手の中心の高さへ合わせて調べる。
+bool LucianCharacter::IsBlockedByStage(const Vector3& targetCenter) const
+{
+    Segment trace;
+    trace.StartPoint = GetWorldPosition();
+    trace.StartPoint.y = targetCenter.y;
+    trace.EndPoint = targetCenter;
+    float hitT = 1.0f;
+    return CollisionSystem::GetInstance()->RaycastStage(trace, hitT) && hitT < 1.0f;
+}
+
+void LucianCharacter::OnBodyPushed()
+{
+    // 装備の描画座標だけを同期し、Actionや攻撃イベントを再実行しない。
+    UpdateWeapons(0.0f);
+    UpdateAttackColliders();
+}
+
+// ノックバックは被弾Actionとして扱い、Actionと先行入力を強制的に中断する。
+// 揺れだけの軽攻撃では、Actionも先行入力も維持する。
+void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
+{
+    PlayableCharacterBase::ApplyHitReaction(hit, isSurvived);
+    // 軽は小さな受撃音だけ。中・重は受撃音と一定時間の無敵。画面の乱れと HUD の揺れは StageController が要求する。
+    if (hit.Attack.Strength != HitStrength::None)
+    {
+        const bool isStrong = hit.Attack.Strength >= HitStrength::Medium;
+        if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+        {
+            sounds->PlayOneShot(isStrong ? "PlayerHit" : "PlayerHitLight");
+        }
+        if (isStrong && isSurvived)
+        {
+            m_HitInvincibilityRemainingSeconds = PlayerHitFeedback::Settings.InvincibleSeconds;
+        }
+    }
+    const bool isKnockback = hit.Attack.Strength == HitStrength::Medium || hit.Attack.Strength == HitStrength::Heavy;
+    if (isKnockback && GetMovement().IsKnockbackActive())
+    {
+        m_ActionController.OnKnockback();
+    }
+}

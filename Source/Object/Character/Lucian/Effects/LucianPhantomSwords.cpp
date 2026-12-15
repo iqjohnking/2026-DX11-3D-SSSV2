@@ -1,4 +1,4 @@
-﻿#include "Object/Character/Lucian/Equipment/LucianSwordSlashes.h"
+﻿#include "Object/Character/Lucian/Effects/LucianPhantomSwords.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,10 +17,10 @@ namespace
     }
 }
 
-void LucianSwordSlashes::Begin(float seconds, bool isOriginalSwordHidden, LucianSword& sword)
+void LucianPhantomSwords::Begin(float seconds, bool isOriginalSwordHidden, LucianSword& sword)
 {
     End(sword);
-    const LucianSwordSlashSettings& settings = m_Settings;
+    const LucianPhantomSwordSettings& settings = m_Settings;
     if (settings.Count <= 0 || settings.Patterns.empty() || settings.MaxSeconds > seconds) return;
 
     m_TotalSeconds = seconds;
@@ -49,14 +49,14 @@ void LucianSwordSlashes::Begin(float seconds, bool isOriginalSwordHidden, Lucian
         {
             std::shuffle(patterns.begin(), patterns.end(), m_Random);
         }
-        const LucianSwordSlashDefinition& pattern = settings.Patterns[patterns[static_cast<std::size_t>(index) % patterns.size()]];
+        const LucianPhantomSwordDefinition& pattern = settings.Patterns[patterns[static_cast<std::size_t>(index) % patterns.size()]];
         slash.StartRotation = MakeRotation(pattern.StartRotationDegrees);
         slash.EndRotation = MakeRotation(pattern.EndRotationDegrees);
         m_Slashes.push_back(slash);
     }
 }
 
-void LucianSwordSlashes::Update(const Matrix& characterWorld, float deltaSeconds, LucianSword& sword)
+void LucianPhantomSwords::Update(const Matrix& characterWorld, float deltaSeconds, LucianSword& sword)
 {
     if (!IsActive()) return;
 
@@ -87,7 +87,7 @@ void LucianSwordSlashes::Update(const Matrix& characterWorld, float deltaSeconds
     }
 }
 
-void LucianSwordSlashes::End(LucianSword& sword)
+void LucianPhantomSwords::End(LucianSword& sword)
 {
     for (std::size_t index = 0; index < m_Slashes.size(); ++index)
     {

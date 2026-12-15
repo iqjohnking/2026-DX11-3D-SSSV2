@@ -23,7 +23,7 @@
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
 #include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
-#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
+#include "Object/Character/Lucian/Effects/LucianSwordTrail.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 #include "Tools/Editor/Character/LucianSettingsEditor.h"
