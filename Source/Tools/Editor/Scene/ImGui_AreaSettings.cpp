@@ -86,9 +86,18 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
         settings.InputMode = static_cast<AreaCameraInputMode>(input);
         isChanged = true;
     }
+    // 今のモードで読まれない項目は反灰にする。値は保存されるので、モードを戻せばそのまま使える。
+    const bool isFixedAngle = settings.Mode == AreaCameraMode::FixedAngle;
+    const bool isOrbitInput = settings.InputMode == AreaCameraInputMode::Orbit;
+    const bool isInputUnused = settings.InputMode == AreaCameraInputMode::None;
+    GameplayCameraControllerSettings& controller = settings.Controller;
+    SpringArmSettings& arm = settings.Arm;
     isChanged |= ImGui::DragFloat("FOV (deg)", &settings.FieldOfViewDegrees, 0.1f, 1.0f, 179.0f);
+    isChanged |= ImGui::DragFloat("FOV smooth speed", &settings.FieldOfViewSmoothSpeed, 0.1f, 0.0f, 1000.0f);
+    ImGui::BeginDisabled(!isFixedAngle);
     isChanged |= ImGui::DragFloat("Yaw (deg)", &settings.YawDegrees, 0.25f);
-    if (settings.Mode == AreaCameraMode::FixedAngle)
+    ImGui::EndDisabled();
+    if (isFixedAngle)
     {
         bool isPositionYawEnabled = settings.PositionYaw.has_value();
         if (ImGui::Checkbox("Yaw follows player position", &isPositionYawEnabled))
@@ -122,33 +131,51 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
             isChanged |= ImGui::DragFloat("End yaw (deg)", &yaw.EndYawDegrees, 0.25f);
         }
     }
+    ImGui::BeginDisabled(!isFixedAngle);
     isChanged |= ImGui::DragFloat("Pitch (deg)", &settings.PitchDegrees, 0.25f, -88.0f, 88.0f);
+    ImGui::EndDisabled();
+    ImGui::BeginDisabled(isFixedAngle);
+    isChanged |= ImGui::DragFloat("Initial pitch", &controller.InitialPitchDegrees, 0.25f, -88.0f, 88.0f);
+    isChanged |= ImGui::DragFloat("Min pitch", &controller.MinPitchDegrees, 0.25f, -88.0f, 88.0f);
+    isChanged |= ImGui::DragFloat("Max pitch", &controller.MaxPitchDegrees, 0.25f, -88.0f, 88.0f);
+    ImGui::EndDisabled();
     isChanged |= ImGui::DragFloat("Angle smooth speed", &settings.AngleSmoothSpeed, 0.1f, 0.0f, 1000.0f);
-    isChanged |= ImGui::DragFloat("FOV smooth speed", &settings.FieldOfViewSmoothSpeed, 0.1f, 0.0f, 1000.0f);
-    if (ImGui::TreeNode("Orbit input"))
+    // 支点・注視点・見上げは互いに影響するため、構図として一か所で調整する。
+    if (ImGui::TreeNodeEx("Framing", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        GameplayCameraControllerSettings& controller = settings.Controller;
-        isChanged |= ImGui::DragFloat("Yaw speed", &controller.YawSpeedDegrees, 1.0f, 0.0f, 1000.0f);
-        isChanged |= ImGui::DragFloat("Pitch speed", &controller.PitchSpeedDegrees, 1.0f, 0.0f, 1000.0f);
-        isChanged |= ImGui::DragFloat("Mouse radians/pixel", &controller.MouseRadiansPerPixel, 0.0001f, 0.0f, 1.0f, "%.4f");
-        isChanged |= ImGui::DragFloat("Mouse turn ease-in (s)", &controller.MouseTurnEaseInSeconds, 0.005f, 0.0f, 1.0f, "%.3f");
-        ImGui::SetItemTooltip("Time to reach full mouse speed from rest. 0 applies mouse input immediately.");
-        isChanged |= ImGui::DragFloat("Min pitch", &controller.MinPitchDegrees, 0.25f, -88.0f, 88.0f);
-        isChanged |= ImGui::DragFloat("Max pitch", &controller.MaxPitchDegrees, 0.25f, -88.0f, 88.0f);
-        isChanged |= ImGui::DragFloat("Initial pitch", &controller.InitialPitchDegrees, 0.25f, -88.0f, 88.0f);
-        isChanged |= ImGui::DragFloat("Reset seconds", &controller.ResetSeconds, 0.01f, 0.0f, 10.0f);
-        ImGui::SetItemTooltip("Time to ease the view back behind the player. 0 snaps instantly. Look input is locked meanwhile.");
-        isChanged |= ImGui::Checkbox("Invert X", &controller.IsXInverted);
-        isChanged |= ImGui::Checkbox("Invert Y", &controller.IsYInverted);
-        isChanged |= ImGui::DragFloat3("Look-at offset", &controller.LookAtOffset.x, 0.01f);
-        ImGui::TreePop();
-    }
-    if (ImGui::TreeNode("Spring Arm"))
-    {
-        SpringArmSettings& arm = settings.Arm;
         isChanged |= ImGui::DragFloat("Arm length", &arm.ArmLength, 0.05f, 0.01f, 10000.0f);
         isChanged |= ImGui::DragFloat3("Target offset (world)", &arm.TargetOffset.x, 0.01f);
+        isChanged |= ImGui::DragFloat3("Look-at offset", &controller.LookAtOffset.x, 0.01f);
+        isChanged |= ImGui::DragFloat("View pitch offset (deg)", &controller.ViewPitchOffsetDegrees, 0.1f, -45.0f, 45.0f);
+        ImGui::SetItemTooltip("Tilts the view up without moving the camera. Higher values place the player lower on screen.");
         isChanged |= ImGui::DragFloat3("Socket offset (yaw local)", &arm.SocketOffset.x, 0.01f);
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Input"))
+    {
+        ImGui::BeginDisabled(!isOrbitInput);
+        isChanged |= ImGui::DragFloat("Yaw speed", &controller.YawSpeedDegrees, 1.0f, 0.0f, 1000.0f);
+        isChanged |= ImGui::DragFloat("Pitch speed", &controller.PitchSpeedDegrees, 1.0f, 0.0f, 1000.0f);
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(isInputUnused);
+        isChanged |= ImGui::DragFloat("Mouse radians/pixel", &controller.MouseRadiansPerPixel, 0.0001f, 0.0f, 1.0f, "%.4f");
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(!isOrbitInput);
+        isChanged |= ImGui::DragFloat("Mouse turn ease-in (s)", &controller.MouseTurnEaseInSeconds, 0.005f, 0.0f, 1.0f, "%.3f");
+        ImGui::SetItemTooltip("Time to reach full mouse speed from rest. 0 applies mouse input immediately.");
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(isFixedAngle);
+        isChanged |= ImGui::DragFloat("Reset seconds", &controller.ResetSeconds, 0.01f, 0.0f, 10.0f);
+        ImGui::SetItemTooltip("Time to ease the view back behind the player. 0 snaps instantly. Look input is locked meanwhile.");
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(isInputUnused);
+        isChanged |= ImGui::Checkbox("Invert X", &controller.IsXInverted);
+        isChanged |= ImGui::Checkbox("Invert Y", &controller.IsYInverted);
+        ImGui::EndDisabled();
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Follow"))
+    {
         isChanged |= ImGui::DragFloat("Position lag", &arm.PositionLagSpeed, 0.1f, 0.0f, 1000.0f);
         isChanged |= ImGui::DragFloat("Dead zone radius", &arm.DeadZoneRadius, 0.05f, 0.0f, 10000.0f);
         if (arm.DeadZoneRadius > 0.0f)
@@ -160,6 +187,10 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
         {
             ImGui::TextDisabled("Dead zone radius 0 uses the original position lag.");
         }
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Wall collision"))
+    {
         isChanged |= ImGui::Checkbox("Collision enabled", &arm.IsCollisionEnabled);
         isChanged |= ImGui::DragFloat("Collision margin", &arm.CollisionMargin, 0.01f, 0.0f, 1000.0f);
         isChanged |= ImGui::DragFloat("Recover speed", &arm.RecoverSpeed, 0.1f, 0.0f, 1000.0f);
@@ -167,6 +198,7 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
     }
     if (ImGui::TreeNode("Look ahead"))
     {
+        ImGui::BeginDisabled(settings.InputMode != AreaCameraInputMode::LookAhead);
         int space = static_cast<int>(settings.LookAheadSpace);
         if (ImGui::Combo("Space", &space, "CameraLocal\0WorldXZ\0"))
         {
@@ -175,6 +207,7 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
         }
         isChanged |= ImGui::DragFloat2("Max offset", &settings.LookAheadMaxOffset.x, 0.01f, 0.0f, 1000.0f);
         isChanged |= ImGui::DragFloat("Smooth speed", &settings.LookAheadSmoothSpeed, 0.1f, 0.0f, 1000.0f);
+        ImGui::EndDisabled();
         ImGui::TreePop();
     }
     return isChanged;

@@ -16,7 +16,7 @@ namespace
     const char* const kLabelKeys[] =
     {
         "attackA", "attackB", "attackC", "heavyAttack", "airHeavyAttack", "airAttack",
-        "jump", "doubleJump", "dodge", "continueRun", "justEvadeCounter"
+        "jump", "doubleJump", "dodge", "continueRun", "justEvadeCounter", "justEvadeWarp"
     };
     static_assert(std::size(kLabelKeys) == static_cast<std::size_t>(ActionHintId::Count));
 
@@ -84,7 +84,7 @@ bool ActionHintsDataLoader::Load(ActionHintsDefinition& outDefinition, std::stri
         JsonData::CheckKeys(labels, std::span<const char* const>(kLabelKeys), !isLegacy, path + ".labels");
         for (std::size_t i = 0; i < std::size(kLabelKeys); ++i)
         {
-            if (isLegacy && i == static_cast<std::size_t>(ActionHintId::JustEvadeCounter) && !labels.contains(kLabelKeys[i])) continue;
+            if (isLegacy && i >= static_cast<std::size_t>(ActionHintId::JustEvadeCounter) && !labels.contains(kLabelKeys[i])) continue;
             definition.Labels[i] = ReadText(labels, kLabelKeys[i], path + ".labels");
         }
         definition.HoldSuffix = ReadText(document, "holdSuffix", path);

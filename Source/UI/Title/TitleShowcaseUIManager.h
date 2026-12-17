@@ -48,7 +48,7 @@ public:
 #if defined(_DEBUG)
     void SkipIntro() { m_IntroIndex = m_Logo.IntroFrames.size(); }
 #endif
-    bool Initialize(const std::string& overlayTexture, float openingFadeInSeconds, std::string& error);
+    bool Initialize(const std::string& overlayTexture, std::string& error);
     void Update(float realDeltaTime);
     void Draw(Renderer& renderer, GamepadIcons& icons, const UiTextData& texts);
 
@@ -69,6 +69,5 @@ private:
     std::weak_ptr<SpriteUI> m_TitleOverlay;
     PauseMenuRenderer m_OpeningOverlay;
     float m_OverlayAspectRatio = 1.0f;
-    float m_OpeningFadeInSeconds = 0.0f;
     float m_OpeningElapsedSeconds = 0.0f;
 };

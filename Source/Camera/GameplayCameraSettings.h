@@ -111,4 +111,6 @@ struct GameplayCameraControllerSettings
     bool IsYInverted = false;
     // 注視点は Arm の支点と独立したワールド座標オフセット。
     DirectX::SimpleMath::Vector3 LookAtOffset{0.0f, 1.0f, 0.0f};
+    // カメラの位置を変えずに視線だけを上へ向ける角度（度）。正で主役が画面の下へ寄り、Arm が縮んでも注視点の画面上の高さは変わらない。
+    float ViewPitchOffsetDegrees = 0.0f;
 };

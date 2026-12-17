@@ -12,9 +12,10 @@ enum class InputAction;
 /// プレイヤーが割り当てを変えられる操作。並びは設定画面の行の順。
 enum class RebindableAction
 {
-    LightAttack, HeavyAttack, Dash, Jump, LockOn, SelfDestruct,
+    LightAttack, HeavyAttack, Dash, Jump, LockOn,
     Interact, CameraReset, Walk,
-    DroneFire, DroneProgram,
+    DroneFire,
+    ComboModifier, SelfDestruct, DroneProgram,
     Count
 };
 
@@ -46,12 +47,14 @@ namespace ControlBindings
         // 設定ファイルのキー。
         const char* Key;
         std::array<std::uint32_t, static_cast<std::size_t>(BindingDevice::Count)> Defaults;
-        // ゲームパッドは RB を押しながらの組み合わせ。RB は固定で、後のボタンだけを変える。
+        // ゲームパッドは ComboModifier を押しながらの組み合わせ。ここには後のボタンだけを持つ。
         bool IsGamepadCombo;
         // ゲームパッドの割り当てがなく、変えられない。
         bool IsGamepadLocked;
         // 動作がまだない。設定画面では灰色で出し、選べない。
         bool IsUnimplemented = false;
+        // ゲームパッドだけの操作。キーボードとマウスの割り当てはなく、変えられない。
+        bool IsGamepadOnly = false;
     };
     /// 割り当てられる入力。Name は設定ファイルの値と、操作アイコンの画像名に使う。
     struct InputName
@@ -61,8 +64,6 @@ namespace ControlBindings
     };
     enum class AssignResult { Unchanged, Assigned, Swapped, Reserved };
 
-    // 組み合わせの修飾ボタン（RB）。
-    constexpr std::uint32_t kGamepadComboModifier = 0x00000800;
     // トリガーはアナログ値をしきい値で押下とみなす。値は GameInput のトリガーボタン。
     constexpr std::uint32_t kGamepadLeftTrigger = 0x00010000;
     constexpr std::uint32_t kGamepadRightTrigger = 0x00020000;
@@ -79,9 +80,9 @@ namespace ControlBindings
     /// 割り当てられる入力の名前。表にない値は nullptr。
     const char* FindName(BindingDevice device, std::uint32_t value);
     std::optional<std::uint32_t> FindValue(BindingDevice device, std::string_view name);
-    /// 固定の操作が使う入力なら true。割り当てを断る。
-    bool IsReserved(RebindableAction action, BindingDevice device, std::uint32_t value);
-    /// 割り当てる。同じ列で同じ入力を使う別の操作があれば入れ替え、outSwapped にその操作を返す。
+    /// 固定の操作が使う入力か、組み合わせの二つのボタンが同じになる入力なら true。割り当てを断る。
+    bool IsReserved(const ControlBindingsData& data, RebindableAction action, BindingDevice device, std::uint32_t value);
+    /// 割り当てる。同じ列で同じ入力を使う別の操作があれば入れ替え、outSwapped にその操作を返す。断ったときは data を変えない。
     AssignResult Assign(ControlBindingsData& data, RebindableAction action, BindingDevice device, std::uint32_t value,
         RebindableAction& outSwapped);
     /// 表にない値、固定の入力、同じ列の重複を検出する。context は誤りの位置。

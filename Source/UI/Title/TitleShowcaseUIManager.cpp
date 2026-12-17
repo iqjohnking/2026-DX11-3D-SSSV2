@@ -148,10 +148,10 @@ bool TitleShowcaseUIManager::InitializeLogo(std::string& error)
     m_IntroElapsedMs = 0.0f;
     m_HasPlayedIntroSound = false;
     m_WaitMs = m_Logo.InitialDelayMs;
-    return Initialize(m_Logo.Frames.front(), m_Logo.OpeningFadeInSeconds, error);
+    return Initialize(m_Logo.Frames.front(), error);
 }
 
-bool TitleShowcaseUIManager::Initialize(const std::string& overlayTexture, float openingFadeInSeconds, std::string& error)
+bool TitleShowcaseUIManager::Initialize(const std::string& overlayTexture, std::string& error)
 {
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
@@ -179,7 +179,6 @@ bool TitleShowcaseUIManager::Initialize(const std::string& overlayTexture, float
     // タイトル画像は UI レイヤーで、暗幕と案内より先に描く。
     objects->Add(overlay);
     m_TitleOverlay = overlay;
-    m_OpeningFadeInSeconds = openingFadeInSeconds;
     m_OpeningElapsedSeconds = 0.0f;
     return true;
 }
@@ -211,7 +210,7 @@ void TitleShowcaseUIManager::Update(float realDeltaTime)
             return;
         }
     }
-    m_OpeningElapsedSeconds = std::min(m_OpeningElapsedSeconds + realDeltaTime, m_OpeningFadeInSeconds);
+    m_OpeningElapsedSeconds = std::min(m_OpeningElapsedSeconds + realDeltaTime, m_Logo.OpeningFadeInSeconds);
     const std::shared_ptr<SpriteUI> overlay = m_TitleOverlay.lock();
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (overlay && renderer)
@@ -247,10 +246,10 @@ void TitleShowcaseUIManager::Draw(Renderer& renderer, GamepadIcons& icons, const
         return;
     }
     float visibility = 1.0f;
-    if (m_OpeningElapsedSeconds < m_OpeningFadeInSeconds)
+    if (m_OpeningElapsedSeconds < m_Logo.OpeningFadeInSeconds)
     {
         // 操作案内と暗幕は同じ進み具合で切り替える。
-        const float progress = m_OpeningElapsedSeconds / m_OpeningFadeInSeconds;
+        const float progress = m_OpeningElapsedSeconds / m_Logo.OpeningFadeInSeconds;
         visibility = progress * progress * (3.0f - 2.0f * progress);
         const float width = static_cast<float>(renderer.GetWidth());
         const float height = static_cast<float>(renderer.GetHeight());

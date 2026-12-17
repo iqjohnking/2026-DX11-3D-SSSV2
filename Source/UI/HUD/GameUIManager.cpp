@@ -102,7 +102,7 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
     }
     const bool canCounter = std::ranges::any_of(state.ActionHints, [](const ActionHint& hint)
     {
-        return hint.Id == ActionHintId::JustEvadeCounter;
+        return hint.Id == ActionHintId::JustEvadeCounter || hint.Id == ActionHintId::JustEvadeWarp;
     });
     if (canCounter)
     {

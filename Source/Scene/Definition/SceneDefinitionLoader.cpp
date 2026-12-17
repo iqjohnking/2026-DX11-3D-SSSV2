@@ -751,6 +751,7 @@ namespace
         controller.IsXInverted = value.value("invertX", false);
         controller.IsYInverted = value.value("invertY", false);
         controller.LookAtOffset = Vector(value, "lookAtOffset", controller.LookAtOffset);
+        controller.ViewPitchOffsetDegrees = Range(value, "viewPitchOffsetDegrees", controller.ViewPitchOffsetDegrees, -45.0f, 45.0f);
         const nlohmann::json& arm = value.value("arm", Json::object());
         Require(arm.is_object(), "Camera arm must be an object.");
         result.Arm.ArmLength = Range(arm, "length", result.Arm.ArmLength, 0.01f, 10000.0f);

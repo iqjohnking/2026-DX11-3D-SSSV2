@@ -145,7 +145,7 @@ private:
     void UpdateSceneEditor(const SceneBase* scene, bool isLoading, bool isGameplayActive);
 #endif
     // メニューがこのフレームを使った(開く・操作する)場合に true を返し、世界を進めない。
-    bool UpdatePauseMenu();
+    bool UpdatePauseMenu(float realDeltaTime);
 #if defined(_DEBUG)
     // 編集モードの切替を反映し、編集中なら Editor を返す。
     ControlMode UpdateEditorMode(ControlMode controlMode);

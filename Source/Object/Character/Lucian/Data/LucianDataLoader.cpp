@@ -314,7 +314,7 @@ namespace
         // 旧データに追いつき距離がなければ、機能を無効のままにする。
         JsonData::ReadNonNegative(drone, "catchUpDistance", data.Drone.CatchUpDistance, droneContext);
         drone.erase("catchUpDistance");
-        JsonData::CheckKeys(drone, {"offset", "followSpeed", "followLead", "fireOffset", "fireFollowSpeed", "rotationSpeed", "sideSwitchCooldownSeconds", "sideSwitchMargin", "hoverAmplitude", "hoverFrequency", "aimCameraFollowSpeed", "displayDiameter", "orbitDistance2D", "orbitHeight2D", "orbitAngularSpeed2D", "aimDeadZone2D",
+        JsonData::CheckKeys(drone, {"offset", "followSpeed", "followLead", "fireOffset", "fireFollowSpeed", "rotationSpeed", "sideSwitchCooldownSeconds", "sideSwitchMargin", "hoverAmplitude", "hoverFrequency", "aimCameraFollowEnabled", "aimCameraFollowSpeed", "displayDiameter", "orbitDistance2D", "orbitHeight2D", "orbitAngularSpeed2D", "aimDeadZone2D",
             "grabSpeed", "grabDistance", "handOffset", "shooting"}, true, droneContext);
         JsonData::Read(drone, "offset", data.Drone.Offset, droneContext);
         JsonData::Read(drone, "followSpeed", data.Drone.FollowSpeed, droneContext);
@@ -354,6 +354,7 @@ namespace
         {
             JsonData::Fail(droneContext + ".hoverFrequency", "must not be negative.");
         }
+        JsonData::Read(drone, "aimCameraFollowEnabled", data.Drone.IsAimCameraFollowEnabled, droneContext);
         JsonData::Read(drone, "aimCameraFollowSpeed", data.Drone.AimCameraFollowSpeed, droneContext);
         if (data.Drone.AimCameraFollowSpeed < 0.0f)
         {
@@ -986,6 +987,7 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         framing["lockLookSpeed"] = JsonData::Number(data.LockFraming.LockLookSpeed);
         framing["lockLookRecenterRatePerSecond"] = JsonData::Number(data.LockFraming.LockLookRecenterRatePerSecond);
         framing["unlockLookSpeed"] = JsonData::Number(data.LockFraming.UnlockLookSpeed);
+        document["drone"]["aimCameraFollowEnabled"] = data.Drone.IsAimCameraFollowEnabled;
         OrderedJson& footEffects = document["footContactEffects"];
         footEffects["landing"] = data.FootContactEffects.Landing;
         footEffects["dash"] = data.FootContactEffects.Dash;

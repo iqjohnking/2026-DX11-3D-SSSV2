@@ -122,6 +122,7 @@ namespace
             {"resetSeconds", Number(controller.ResetSeconds)},
             {"invertX", controller.IsXInverted}, {"invertY", controller.IsYInverted},
             {"lookAtOffset", Vector(controller.LookAtOffset)},
+            {"viewPitchOffsetDegrees", Number(controller.ViewPitchOffsetDegrees)},
             {"arm", {{"length", Number(arm.ArmLength)}, {"targetOffset", Vector(arm.TargetOffset)},
                 {"socketOffset", Vector(arm.SocketOffset)}, {"positionLagSpeed", Number(arm.PositionLagSpeed)},
                 {"deadZoneRadius", Number(arm.DeadZoneRadius)}, {"focusCentering", Number(arm.FocusCentering)},

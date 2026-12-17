@@ -24,6 +24,12 @@ struct PauseMenuStyle
     float OptionPitch = 0.0f;
     // 操作ページは行が多いので、行と見出しの間隔を詰める。
     float ControlsPitch = 0.0f;
+    // 操作ページは表なので、名前と割り当ての列を中央へ寄せ、斜めの帯を ControlsRibbonSeconds かけて縦に直す。
+    float ControlsLeft = 0.0f;
+    float ControlsCellOffset = 0.0f;
+    float ControlsRibbonLeft = 0.0f;
+    float ControlsRibbonWidth = 0.0f;
+    float ControlsRibbonSeconds = 0.0f;
     float OptionHeight = 0.0f;
     float OptionLeft = 0.0f;
     float OptionDiagonal = 0.0f;

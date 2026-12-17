@@ -7,7 +7,7 @@
 /// 建物の衝突形状 1 つ分（モデル座標）。
 struct StageBuildingCollisionShape
 {
-    enum class Kind { Box, Ramp };
+    enum class Kind { Box, Ramp, Frustum };
     Kind Type = Kind::Box;
     /// 回転前の箱の最小座標と最大座標。
     BoundingBoxAABB Bounds{};
@@ -18,6 +18,7 @@ struct StageBuildingCollisionShape
     float Width = 0.0f;
     float Height = 0.0f;
     float BottomLength = 0.0f;
+    float TopWidth = 0.0f;
     float TopLength = 0.0f;
     float TopPosition = 1.0f;
 };

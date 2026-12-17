@@ -33,6 +33,8 @@ public:
     /// 間隔指定のパターンで、次の波を撃つ時刻になったら一度だけ true。
     bool ConsumeTimedShot() { return std::exchange(m_IsShotDue, false); }
     bool IsShooting() const { return m_WavesRemaining > 0; }
+    /// 標的を見ているか、見失った後もまだ追っている。
+    bool IsAwareOfTarget() const { return m_Memory.HasTarget(); }
     bool IsDirectionLocked() const { return m_IsDirectionLocked; }
     /// 狙う位置。生きている敵対の標的がいなければ空。
     std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const;

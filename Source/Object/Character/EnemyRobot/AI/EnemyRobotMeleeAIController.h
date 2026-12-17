@@ -27,6 +27,8 @@ public:
     void Reset();
     /// 出手のために詰めている。
     bool IsEngaging() const { return m_IsEngaging; }
+    /// 標的を見ているか、見失った後もまだ追っている。
+    bool IsAwareOfTarget() const { return m_Memory.HasTarget(); }
 
 private:
     void UpdateTurn(const EnemyTargetSight& sight, float deltaTime);

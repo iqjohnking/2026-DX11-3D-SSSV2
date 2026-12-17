@@ -94,7 +94,7 @@ bool StageBuilding::Initialize(std::string& error, bool isCollisionEnabled)
     {
         Collider collider;
         collider.type = ColliderType::Stage;
-        collider.shape = (shape.Type == StageBuildingCollisionShape::Kind::Ramp) ? ColliderShape::Ramp : ColliderShape::OBB;
+        collider.shape = (shape.Type == StageBuildingCollisionShape::Kind::Box) ? ColliderShape::OBB : ColliderShape::Ramp;
         AddCollider(std::move(collider));
     }
     UpdateCollision();
@@ -161,6 +161,13 @@ void StageBuilding::UpdateCollision()
         const StageBuildingCollisionShape& shape = m_CollisionShapes[i];
         // 形状の Y 軸回転を先に適用し、その後で建物全体を回す。
         const Matrix shapeRotation = Matrix::CreateRotationY(shape.Yaw) * buildingRotation;
+        if (shape.Type == StageBuildingCollisionShape::Kind::Frustum)
+        {
+            colliders[i].ramp = SetFrustum(Vector3::Transform(shape.Position, world), shapeRotation,
+                shape.Width * scale.x, shape.Height * scale.y, shape.BottomLength * scale.z,
+                shape.TopWidth * scale.x, shape.TopLength * scale.z);
+            continue;
+        }
         if (shape.Type == StageBuildingCollisionShape::Kind::Ramp)
         {
             colliders[i].ramp = SetRamp(Vector3::Transform(shape.Position, world), shapeRotation,

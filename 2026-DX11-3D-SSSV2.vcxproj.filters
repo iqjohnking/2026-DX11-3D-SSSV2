@@ -937,9 +937,6 @@
     <None Include="assets\font\NotoSansJP-Bold.otf">
       <Filter>assets\font</Filter>
     </None>
-    <None Include="assets\font\MelodyLine-free.otf">
-      <Filter>assets\font</Filter>
-    </None>
     <None Include="assets\font\OFL.txt">
       <Filter>assets\font</Filter>
     </None>
@@ -1101,6 +1098,9 @@
       <Filter>Source\Object\Character\Lucian</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Settings.cpp">
+      <Filter>Source\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Editor.cpp">
       <Filter>Source\Object\Character\Lucian</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Weapons.cpp">
@@ -1758,6 +1758,9 @@
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirJustEvadeAttack.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvadeWarp.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvadeAttack.cpp">

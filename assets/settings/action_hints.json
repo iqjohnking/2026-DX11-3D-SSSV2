@@ -24,7 +24,8 @@
         "doubleJump": "二段ジャンプ",
         "dodge": "回避",
         "continueRun": "ダッシュを続ける",
-        "justEvadeCounter": "特殊反撃"
+        "justEvadeCounter": "特殊反撃",
+        "justEvadeWarp": "瞬間追撃"
     },
     "holdSuffix": "（長押し）"
 }

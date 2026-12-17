@@ -29,6 +29,28 @@ namespace
         return shape;
     }
 
+    StageBuildingCollisionShape ReadFrustum(const nlohmann::json& item, const std::string& context)
+    {
+        JsonData::CheckKeys(item,
+            {"type", "position", "yawDegrees", "width", "depth", "height", "topWidth", "topDepth"}, true, context);
+        StageBuildingCollisionShape shape;
+        shape.Type = StageBuildingCollisionShape::Kind::Frustum;
+        float yawDegrees = 0.0f;
+        JsonData::Read(item, "position", shape.Position, context);
+        JsonData::Read(item, "yawDegrees", yawDegrees, context);
+        shape.Yaw = DirectX::XMConvertToRadians(yawDegrees);
+        JsonData::ReadPositive(item, "width", shape.Width, context);
+        JsonData::ReadPositive(item, "depth", shape.BottomLength, context);
+        JsonData::ReadPositive(item, "height", shape.Height, context);
+        JsonData::ReadNonNegative(item, "topWidth", shape.TopWidth, context);
+        JsonData::ReadNonNegative(item, "topDepth", shape.TopLength, context);
+        if (shape.TopWidth > shape.Width || shape.TopLength > shape.BottomLength)
+        {
+            JsonData::Fail(context, "topWidth and topDepth must not exceed width and depth.");
+        }
+        return shape;
+    }
+
     StageBuildingCollisionShape ReadRamp(const nlohmann::json& item, const std::string& context)
     {
         JsonData::CheckKeys(item,
@@ -90,9 +112,13 @@ bool StageBuildingCollisionLoader::Load(int modelIndex, std::vector<StageBuildin
             {
                 shapes.push_back(ReadRamp(list[i], itemPath));
             }
+            else if (type == "frustum")
+            {
+                shapes.push_back(ReadFrustum(list[i], itemPath));
+            }
             else
             {
-                JsonData::Fail(itemPath + ".type", "must be box or ramp.");
+                JsonData::Fail(itemPath + ".type", "must be box, ramp or frustum.");
             }
         }
         outShapes = std::move(shapes);

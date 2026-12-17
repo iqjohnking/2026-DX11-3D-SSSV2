@@ -70,6 +70,16 @@ void LucianAttackColliders::BeginLaunch()
     m_Window.IsPassedThisFrame = true;
 }
 
+void LucianAttackColliders::BeginPull()
+{
+    // 同じ敵を一度だけ引き寄せるため、記録を消してから、このフレームだけ判定を出す。
+    m_PulledTargets.Clear();
+    m_Window = {};
+    m_Window.Shape = LucianActionTable::LucianAttackShape::AirCounterArea;
+    m_Window.Mode = AreaMode::Pull;
+    m_Window.IsPassedThisFrame = true;
+}
+
 void LucianAttackColliders::FireShockwave()
 {
     m_HitTargets.Clear();
@@ -140,7 +150,12 @@ void LucianAttackColliders::Close()
 
 LucianAttackColliders::HitKind LucianAttackColliders::GetHitKind(ColliderId ownColliderId) const
 {
-    if (ownColliderId == m_AreaColliderId) return m_Window.Mode == AreaMode::Launch ? HitKind::Launch : HitKind::Area;
+    if (ownColliderId == m_AreaColliderId)
+    {
+        if (m_Window.Mode == AreaMode::Launch) return HitKind::Launch;
+        if (m_Window.Mode == AreaMode::Pull) return HitKind::Pull;
+        return HitKind::Area;
+    }
     if (ownColliderId == m_ShockwaveColliderId) return HitKind::Shockwave;
     if (ownColliderId == m_SwordColliderId) return HitKind::Sword;
     return HitKind::None;

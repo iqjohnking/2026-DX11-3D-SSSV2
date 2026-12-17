@@ -235,7 +235,7 @@ LucianCharacter::DroneOrbit2D LucianCharacter::MakeDroneOrbit2D(const Vector3& v
 void LucianCharacter::UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime)
 {
     // 3D で子機を手放して上を向いている間だけ、支点を子機の追従位置へ寄せる。寄せ方は LucianCameraOffsets が持つ。
-    const bool isCameraAimingUp = !is2D && !isLockedOn && !m_Drone.IsInHand();
+    const bool isCameraAimingUp = m_Drone.IsAimCameraFollowEnabled() && !is2D && !isLockedOn && !m_Drone.IsInHand();
     const Vector3& position = GetWorldPosition();
     m_CameraOffsets.UpdateDronePivot(m_Drone.GetCurrentFollowPosition(position, droneYaw) - position,
         isCameraAimingUp ? m_DroneAimBlend : 0.0f, m_Drone.GetAimCameraFollowSpeed(), deltaTime);

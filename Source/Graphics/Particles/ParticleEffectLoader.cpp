@@ -9,6 +9,7 @@
 #include "File/AssetPath.h"
 #include "File/JsonData.h"
 #include "File/JsonFile.h"
+#include "Graphics/Particles/ParticleEffect.h"
 
 #include "Resource/ResourceManager.h"
 
@@ -488,6 +489,15 @@ bool ParticleEffectLoader::Load(const std::string& effectName, ParticleEffectDat
         error = exception.what();
         return false;
     }
+}
+
+std::unique_ptr<ParticleEffect> ParticleEffectLoader::Create(const std::string& effectName, std::string& error)
+{
+    ParticleEffectData data;
+    std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>();
+    if (!Load(effectName, data, error) || !effect->Initialize(data, error)) return nullptr;
+
+    return effect;
 }
 
 bool ParticleEffectLoader::Preload(const std::string& effectName, const std::atomic_bool& cancelled, std::string& error)

@@ -27,34 +27,25 @@
 #include "Object/Character/Lucian/Effects/LucianAfterimages.h"
 #include "Object/Character/Lucian/Effects/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
-#include "Object/Bullet/BulletManager.h"
 
 #include "Resource/ResourceManager.h"
 
 namespace
 {
-    //constexpr const char* kModelPath = "assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF_FaceSDF.fbx";
     constexpr const char* kModelPath = "assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF_1011.fbx";
-    // 画素ごとの顔の向き。元の FaceSDF_UV.png から tools/generate_face_sdf_angle.py で作る。
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_Angle.png";
-
-    // 名前の粒子効果からエフェクトを作る。失敗時は nullptr と error を返す。
-    std::unique_ptr<ParticleEffect> CreateEffect(const std::string& effectName, std::string& error)
-    {
-        ParticleEffectData data;
-        std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>();
-        if (!ParticleEffectLoader::Load(effectName, data, error) || !effect->Initialize(data, error)) return nullptr;
-
-        return effect;
-    }
 }
 
 // ===== 準備 =====
 
 // 最大体力は Initialize で設定ファイルから設定する。
 LucianCharacter::LucianCharacter(BulletManager& bullets, const EnemyManager& enemies)
-    : PlayableCharacterBase(1), m_AttackColliders(*this), m_ActionController(*this), m_LockOn(*this, enemies),
-    m_Bullets(bullets), m_Enemies(enemies), m_Drone(bullets)
+    : PlayableCharacterBase(1),         // 仮の最大体力。Initialize で設定ファイルの値に置き換える。
+      m_AttackColliders(*this),         // 攻撃判定は Lucian の Collider として登録する。
+      m_ActionController(*this),        // 動作の進行で Lucian の移動・Animation・判定を操作する。
+      m_Enemies(enemies),               // 同じ世界の敵。交戦の判断に使い、ロックオンにも貸す。
+      m_LockOn(*this, m_Enemies),       // ロックオンは Lucian の位置から m_Enemies の候補を選ぶ。
+      m_Drone(bullets)                  // 子機は撃った弾を同じ世界の弾管理に登録する。
 {
 }
 
@@ -68,7 +59,8 @@ bool LucianCharacter::Initialize(std::string& error)
     {
         return false;
     }
-    if (!GetMovement().SetSettings(data.Movement) || !SetAnimationDefinitions(animationDefinitions) ||
+    if (!GetMovement().SetSettings(data.Movement) ||
+        !SetAnimationDefinitions(animationDefinitions) ||
         !SetActionSettings(data.ActionSettings))
     {
         error = "Lucian movement, action or animation settings are invalid.";
@@ -79,24 +71,24 @@ bool LucianCharacter::Initialize(std::string& error)
     m_JustEvadeSettings = data.JustEvade;
     m_PhantomSwords.SetSettings(data.PhantomSwords);
     m_DeathSettings = data.Death;
-    m_DeathEffect = CreateEffect(m_DeathSettings.Effect, error);
+    m_DeathEffect = ParticleEffectLoader::Create(m_DeathSettings.Effect, error);
     if (!m_DeathEffect) return false;
 
     m_SwordHitEffect.reset();
     if (!data.Sword.HitEffect.empty())
     {
-        m_SwordHitEffect = CreateEffect(data.Sword.HitEffect, error);
+        m_SwordHitEffect = ParticleEffectLoader::Create(data.Sword.HitEffect, error);
         if (!m_SwordHitEffect) return false;
     }
     m_SwordKillHitEffect.reset();
     if (!data.Sword.KillHitEffect.empty())
     {
-        m_SwordKillHitEffect = CreateEffect(data.Sword.KillHitEffect, error);
+        m_SwordKillHitEffect = ParticleEffectLoader::Create(data.Sword.KillHitEffect, error);
         if (!m_SwordKillHitEffect) return false;
     }
     const auto initializeFootEffect = [&error](const std::string& name, std::unique_ptr<ParticleEffect>& effect)
     {
-        effect = name.empty() ? nullptr : CreateEffect(name, error);
+        effect = name.empty() ? nullptr : ParticleEffectLoader::Create(name, error);
         return name.empty() || effect != nullptr;
     };
     const LucianFootContactEffectSettings& footEffects = data.FootContactEffects;
@@ -187,7 +179,7 @@ bool LucianCharacter::Initialize(std::string& error)
     justStart.IsEnabled = false;
     m_JustEvadeStartColliderId = AddCollider(std::move(justStart)).GetId();
     m_AttackColliders.Initialize(data.AirHeavyShockwave);
-    UpdateCombatColliders();
+    UpdateHurtAndEvadeColliders();
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetWorldTransform(), stageCollision, 0.0f);
     UpdateSecondaryMotion(0.0f);
     const Matrix headWorld = m_AnimationController.GetNodeModelMatrix(m_HeadNodeIndex) * GetWorldMatrix();
@@ -317,7 +309,7 @@ void LucianCharacter::OnInheritedTransformChanged()
     UpdateSecondaryMotion(0.0f);
     UpdateWeapons(0.0f);
     UpdateAttackColliders();
-    UpdateCombatColliders();
+    UpdateHurtAndEvadeColliders();
 }
 
 void LucianCharacter::SetMode(Mode mode)
@@ -325,68 +317,6 @@ void LucianCharacter::SetMode(Mode mode)
     m_Mode = mode;
     m_ActionController.ResetCombatIdleTime();
 }
-
-#if defined(_DEBUG)
-bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionSettingsSet,
-    const LucianAnimationDefinitionSet& animationDefinitions, std::string& error)
-{
-    error.clear();
-    if (!IsAlive() || !GetMovement().IsGrounded() || !m_Model)
-    {
-        error = "Apply settings while Lucian is alive and grounded.";
-        return false;
-    }
-    if (!actionSettingsSet.IsValid() || !actionSettingsSet.IsCompatible(animationDefinitions))
-    {
-        error = "Invalid actions or incompatible animation playback. Check phases, events and cancel windows.";
-        return false;
-    }
-    if (actionSettingsSet.JustEvadeAttackLift.InvisibleSeconds < m_PhantomSwords.GetSettings().MaxSeconds)
-    {
-        error = "actions.JustEvadeAttack.lift.invisibleSeconds must be at least phantomSwords.maxSeconds.";
-        return false;
-    }
-    LucianAnimationController::PlaybackTable playbacks{};
-    for (std::size_t index = 0; index < playbacks.size(); ++index)
-    {
-        const LucianPlaybackSettings* playback = actionSettingsSet.FindPhasePlayback(static_cast<LucianAnimationState>(index));
-        if (!playback)
-        {
-            error = "An animation has no action playback settings.";
-            return false;
-        }
-        playbacks[index] = *playback;
-    }
-    LucianActionEffects actionEffects;
-    if (!actionEffects.Initialize(actionSettingsSet, error)) return false;
-
-    LucianAnimationController animationController;
-    if (!animationController.Initialize(kModelPath, m_Model->GetSkeleton(), animationDefinitions, playbacks, m_EditorFootIKSettings, error)) return false;
-
-    if (!animationController.ValidateActionEvents(actionSettingsSet, error)) return false;
-
-    animationController.SetTransitions(m_AnimationController.GetTransitions());
-
-    // 資源の準備が終わるまで現在のActionには触れない。借用先はローカル変数からメンバーへ戻す。
-    m_ActionController.CancelActionAndStopMovement();
-    m_ActionEffects.Stop();
-    m_ActionSettings = actionSettingsSet;
-    m_AnimationDefinitions = animationDefinitions;
-    m_Playbacks = playbacks;
-    animationController.RebindDefinitionsAndPlaybacks(m_AnimationDefinitions, m_Playbacks);
-    m_AnimationController = std::move(animationController);
-    m_ActionEffects = std::move(actionEffects);
-    CharacterMovementComponent::Settings movement = GetMovement().GetSettings();
-    movement.JumpVelocity = actionSettingsSet.JumpStart.JumpVelocity;
-    GetMovement().SetSettings(movement);
-    m_AttackColliders.ClearHitTargets();
-    UpdateAttackColliders();
-    UpdateCombatColliders();
-    m_SecondaryMotion.ResetMotion();
-    UpdateWeapons(0.0f);
-    return true;
-}
-#endif
 
 // ===== 毎フレーム =====
 
@@ -480,6 +410,10 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         m_PostEvadeInvincibilityRemainingSeconds = std::max(0.0f, m_PostEvadeInvincibilityRemainingSeconds - realDeltaTime);
     }
     m_HitInvincibilityRemainingSeconds = std::max(0.0f, m_HitInvincibilityRemainingSeconds - realDeltaTime);
+    if (!IsEngaged())
+    {
+        m_EvadedAttacks.clear();
+    }
 
     // ===== 4. Actionの後の見た目（移動と姿勢が確定してから行う） =====
     // 体の当たり判定を移動後の位置へ合わせる。
@@ -521,7 +455,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // 攻撃判定。HitboxOn の間だけ有効。
     UpdateAttackColliders();
     // 被弾判定。回避中はジャスト回避の検出範囲に切り替える。
-    UpdateCombatColliders();
+    UpdateHurtAndEvadeColliders();
 
     // ===== 6. 子機の射撃（このフレームの子機の位置と照準を使う） =====
     if (!m_IsActionPresentationActive && IsInputEnabled() && !m_AnimationController.IsPreviewing())
@@ -529,17 +463,6 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         m_Drone.UpdateShooting(GetFaction(), gameDeltaTime);
     }
 }
-
-#if defined(_DEBUG)
-bool LucianCharacter::GetEditorModelBounds(BoundingBoxAABB& outBounds, Matrix& outWorld) const
-{
-    if (!m_Model) return false;
-    outBounds = m_Model->GetLocalBounds();
-    const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
-    outWorld = hitWorld * GetDroneHoldSwayOffset(hitWorld);
-    return true;
-}
-#endif
 
 void LucianCharacter::Draw()
 {
@@ -555,7 +478,7 @@ void LucianCharacter::Draw()
     const Matrix swayOffset = GetDroneHoldSwayOffset(hitWorld);
     const Matrix gripShakeOffset = GetDroneHoldGripShakeOffset(hitWorld);
     const Matrix modelWorld = hitWorld * swayOffset;
-    if (!IsHiddenByJustEvadeAttack())
+    if (!IsBodyHidden())
     {
         ModelDrawSettings settings;
         settings.AlphaDither = params;
@@ -567,7 +490,7 @@ void LucianCharacter::Draw()
             m_SkinningPalette, m_AnimationController.GetBoneMatrices(), {m_SecondaryMotion.GetSkirtMeshIndex(), skirtMesh}, face);
     }
     m_Sword.DrawCopies(m_PhantomSwords.GetActivePoses(), params, cameraOpacity);
-    if (!m_PhantomSwords.IsOriginalSwordHidden())
+    if (!m_PhantomSwords.IsOriginalSwordHidden() && !IsJustEvadeWarping())
     {
         m_Sword.Draw(params, cameraOpacity, gripShakeOffset * swayOffset);
     }
@@ -586,13 +509,13 @@ void LucianCharacter::DrawShadow()
     const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
     const Matrix swayOffset = GetDroneHoldSwayOffset(hitWorld);
     const Matrix gripShakeOffset = GetDroneHoldGripShakeOffset(hitWorld);
-    if (!IsHiddenByJustEvadeAttack())
+    if (!IsBodyHidden())
     {
         ModelRenderer::DrawShadow(*m_Model, *m_Shader, hitWorld * swayOffset,
             m_SkinningPalette, m_AnimationController.GetBoneMatrices(), {m_SecondaryMotion.GetSkirtMeshIndex(), skirtMesh}, true);
     }
     m_Sword.DrawCopiesShadow(m_PhantomSwords.GetActivePoses());
-    if (!m_PhantomSwords.IsOriginalSwordHidden())
+    if (!m_PhantomSwords.IsOriginalSwordHidden() && !IsJustEvadeWarping())
     {
         m_Sword.DrawShadow(gripShakeOffset * swayOffset);
     }

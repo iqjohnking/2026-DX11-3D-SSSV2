@@ -11,7 +11,7 @@
 #include <SimpleMath.h>
 
 // 同梱フォントのファミリー。Noto Sans JP は Weight で Regular / Bold を選ぶ。
-enum class FontName { NotoSansJP, MelodyLine };
+enum class FontName { NotoSansJP };
 
 /// 書体、文字サイズ、配置、色と影を指定する描画設定。
 struct TextStyle

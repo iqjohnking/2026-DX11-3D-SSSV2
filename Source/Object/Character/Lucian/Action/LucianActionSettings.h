@@ -22,7 +22,7 @@ enum class LucianActionState
     AttackA, AttackB, AttackC,
     HeavyAttack, AirHeavyAttack, AirAttack, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
     DroneHold, SelfDestruct, Dead,
-    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack,
+    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack, JustEvadeWarp,
     Count,
 };
 
@@ -230,6 +230,14 @@ struct LucianAirCounterPullSettings
     float Seconds = 0.0f;
 };
 
+/// 精密回避後の軽攻撃で、敵の手前へ移る範囲。移動の長さは Phase の durationSeconds。
+struct LucianJustEvadeWarpSettings
+{
+    float MaxDistance = 0.0f;
+    // 敵の体の表面から止まる位置までの距離。
+    float StopDistance = 0.0f;
+};
+
 /// 各Actionの完全な設定を保持する集合。値は LucianDataLoader がデータファイルから作る。
 struct LucianActionSettingsSet
 {
@@ -271,6 +279,8 @@ struct LucianActionSettingsSet
     LucianJustEvadeAttackSettings JustEvadeAttackLift;
     LucianActionSettings AirJustEvadeAttack;
     LucianAirCounterPullSettings AirCounterPull;
+    LucianActionSettings JustEvadeWarp;
+    LucianJustEvadeWarpSettings JustEvadeWarpMove;
 
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;

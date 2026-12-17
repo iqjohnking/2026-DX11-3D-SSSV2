@@ -73,6 +73,8 @@ enum class InputAction : int
     PodProgram,
     CameraReset,
     SelfDestruct,
+    // ゲームパッドの組み合わせで先に押すボタン。単独では何も起こさない。
+    GamepadCombo,
     // 実装前の機能も入力先だけを予約する。
     UseItem,
     ToggleLight,

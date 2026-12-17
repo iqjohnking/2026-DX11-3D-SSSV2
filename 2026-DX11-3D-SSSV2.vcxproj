@@ -457,7 +457,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Graphics\Text\TextRenderer.h" />
     <None Include="assets\font\NotoSansJP-Regular.otf" />
     <None Include="assets\font\NotoSansJP-Bold.otf" />
-    <None Include="assets\font\MelodyLine-free.otf" />
     <None Include="assets\font\OFL.txt" />
   </ItemGroup>
   <ItemGroup>
@@ -520,6 +519,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Input.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Presentation.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Settings.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Editor.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter_Weapons.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\LucianLockOn.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Data\LucianDataLoader.cpp" />
@@ -903,6 +903,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvade.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvadeAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirJustEvadeAttack.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvadeWarp.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_RunTurn.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Locomotion.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackCommon.cpp" />

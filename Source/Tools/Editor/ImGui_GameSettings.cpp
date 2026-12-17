@@ -126,6 +126,9 @@ namespace
     // 精密回避の波紋とスロー中の放射ぼかし。スローの長さと速さは主役の設定が持つ。
     void DrawJustEvadeFeedback(SceneEditor& editor, Game& game)
     {
+        ImGui::SeparatorText("Detection & slow motion");
+        ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::JustEvade);
+        ImGui::Spacing();
         ImGui::SeparatorText("Screen");
         std::string message;
         const BarAction action = ImGui_SettingsBar::Draw("JustEvade", "Just evade screen effects", JustEvadeFeedbackSettingsLoader::kPath, ImGui_SettingsBar::kLive, s_IsJustEvadeModified);
@@ -153,9 +156,6 @@ namespace
         {
             s_IsJustEvadeModified = true;
         }
-        ImGui::Spacing();
-        ImGui::SeparatorText("Slow motion & detection");
-        ImGui_LucianSettings::DrawCombat(editor, ImGui_LucianSettings::CombatPage::JustEvade);
         ImGui::Spacing();
         ImGui::SeparatorText("Afterimage");
         ImGui::TextDisabled("Started by the Afterimage event of an action (currently only JustEvade).");
@@ -503,9 +503,9 @@ namespace
         ImGui::PushID("Outlines");
         ObjectOutlineSettings outlines = editor.GetOutlineSettings();
         bool isOutlineChanged = false;
-        for (int index = 0; index < static_cast<int>(kSceneObjectTypeCount); ++index)
+        for (SceneObjectType type : ImGui_SceneEditor::kObjectTypeOrder)
         {
-            isOutlineChanged |= DrawOutlineNode(ObjectTypeName(static_cast<SceneObjectType>(index)), outlines.Types[static_cast<std::size_t>(index)], index);
+            isOutlineChanged |= DrawOutlineNode(ObjectTypeName(type), outlines.Get(type), static_cast<int>(type));
         }
         isOutlineChanged |= DrawOutlineNode("Player sword", outlines.LucianSword, kOutlineSword);
         isOutlineChanged |= DrawOutlineNode("Player drone", outlines.LucianDrone, kOutlineDrone);
@@ -788,7 +788,7 @@ namespace
         {
             PageItem(Page::AreaCameras, "Area cameras (this stage)",
                 "camera area profile fov yaw pitch arm length orbit input look ahead spring stage", editor.IsModified());
-            PageItem(Page::LockOnCamera, "Lock-on camera", "lock on target framing arm acquire release distance assist",
+            PageItem(Page::LockOnCamera, "Lock-on camera", "lock on target framing arm acquire release distance assist look up drone",
                 ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::CameraOcclusion, "Occlusion fade",
                 "camera occlusion fade opacity transparent wall block see through", s_IsGameplayCameraModified);
@@ -950,7 +950,7 @@ namespace
         switch (s_Page)
         {
         case Page::None: ImGui::TextDisabled("Choose a page on the left."); break;
-        case Page::LucianFootsteps: ImGui_LucianSettings::DrawCombat(editor, ImGui_LucianSettings::CombatPage::Footsteps); break;
+        case Page::LucianFootsteps: ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::Footsteps); break;
         case Page::LucianAppearance: ImGui_LucianSettings::DrawAppearance(editor); break;
         case Page::SwordTrail: WithPlayer(game, [](LucianCharacter& player) { ImGui_LucianSettings::DrawSwordTrail(player); }); break;
         case Page::SecondaryMotion: WithPlayer(game, [](LucianCharacter& player) { ImGui_LucianSettings::DrawSecondaryMotion(player); }); break;
@@ -966,7 +966,7 @@ namespace
         case Page::SwordKill: DrawSwordKillFeedback(editor); break;
         case Page::JustEvade: DrawJustEvadeFeedback(editor, game); break;
         case Page::AreaCameras: DrawAreaCameras(editor); break;
-        case Page::LockOnCamera: ImGui_LucianSettings::DrawCombat(editor, ImGui_LucianSettings::CombatPage::LockOn); break;
+        case Page::LockOnCamera: ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::LockOn); break;
         case Page::CameraOcclusion: DrawGameplayCamera(editor, game, false); break;
         case Page::Rendering: DrawRendering(editor, game, false); break;
         case Page::Outlines: DrawRendering(editor, game, true); break;

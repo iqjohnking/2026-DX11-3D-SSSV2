@@ -6501,25 +6501,26 @@
                 "mouseTurnEaseInSeconds": 0.06,
                 "minPitchDegrees": -75.0,
                 "maxPitchDegrees": 75.0,
-                "initialPitchDegrees": 12.0,
+                "initialPitchDegrees": 16.0,
                 "resetSeconds": 0.25,
                 "invertX": false,
                 "invertY": false,
                 "lookAtOffset": [
                     0.0,
-                    1.65,
+                    1.3,
                     0.0
                 ],
+                "viewPitchOffsetDegrees": 6.0,
                 "arm": {
-                    "length": 5.0,
+                    "length": 5.1,
                     "targetOffset": [
                         0.0,
-                        1.0,
+                        1.3,
                         0.0
                     ],
                     "socketOffset": [
                         0.0,
-                        1.0,
+                        0.0,
                         0.0
                     ],
                     "positionLagSpeed": 8.0,

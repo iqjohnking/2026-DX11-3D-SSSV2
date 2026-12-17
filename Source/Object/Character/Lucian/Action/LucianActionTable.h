@@ -55,6 +55,7 @@ namespace LucianActionTable
         {"JustEvade", &LucianActionSettingsSet::JustEvade, true},
         {"JustEvadeAttack", &LucianActionSettingsSet::JustEvadeAttack, true},
         {"AirJustEvadeAttack", &LucianActionSettingsSet::AirJustEvadeAttack, false},
+        {"JustEvadeWarp", &LucianActionSettingsSet::JustEvadeWarp, false},
     };
 
     // ===== 攻撃判定の形 =====
@@ -110,6 +111,7 @@ namespace LucianActionTable
         {LucianActionState::AirDashForward, "AirDashForward", &LucianActionSettingsSet::AirDashForward, true, true, LucianAttackShape::None, true},
         {LucianActionState::AirDashBackward, "AirDashBackward", &LucianActionSettingsSet::AirDashBackward, true, true, LucianAttackShape::None, true},
         {LucianActionState::AirJustEvadeAttack, "AirJustEvadeAttack", &LucianActionSettingsSet::AirJustEvadeAttack, true, true, LucianAttackShape::AirCounterArea, true},
+        {LucianActionState::JustEvadeWarp, "JustEvadeWarp", &LucianActionSettingsSet::JustEvadeWarp, true, true, LucianAttackShape::None, true},
     };
 
     // ===== Animation（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====

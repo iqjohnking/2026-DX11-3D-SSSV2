@@ -216,7 +216,7 @@
             "armYawSpeed": 4.0,
             "armYawBoostStartDegrees": 45.0,
             "armYawBoostRatePerSecond": 4.0,
-            "armPitchDegrees": 12.0,
+            "armPitchDegrees": 16.0,
             "armPitchSpeed": 3.0,
             "armPitchHeightScale": 0.5,
             "minArmLength": 5.0,
@@ -245,6 +245,7 @@
         "sideSwitchMargin": 0.5,
         "hoverAmplitude": 0.02,
         "hoverFrequency": 0.5,
+        "aimCameraFollowEnabled": false,
         "aimCameraFollowSpeed": 1.5,
         "displayDiameter": 0.4,
         "orbitDistance2D": 0.75,
@@ -657,15 +658,22 @@
             ],
             "transitions": [
                 {
-                    "input": "attackPressed",
+                    "input": "heavyAttackPressed",
                     "target": "AirJustEvadeAttack",
                     "startActionRatio": 0.0,
                     "endActionRatio": 1.0,
                     "isEndExclusive": true
                 },
                 {
-                    "input": "attackPressed",
+                    "input": "heavyAttackPressed",
                     "target": "JustEvadeAttack",
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
+                    "isEndExclusive": true
+                },
+                {
+                    "input": "attackPressed",
+                    "target": "JustEvadeWarp",
                     "startActionRatio": 0.0,
                     "endActionRatio": 1.0,
                     "isEndExclusive": true
@@ -850,6 +858,42 @@
                     "animation": "JustEvadeAttack",
                     "end": "Time",
                     "durationSeconds": 0.7
+                }
+            ]
+        },
+        "JustEvadeWarp": {
+            "warp": {
+                "maxDistance": 9.0,
+                "stopDistance": 0.8
+            },
+            "events": [
+                {
+                    "name": "Effect:WarpFlash",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0,
+                    "offset": [
+                        0.0,
+                        0.9,
+                        0.0
+                    ]
+                },
+                {
+                    "name": "Effect:WarpFlash",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.12,
+                    "offset": [
+                        0.0,
+                        0.9,
+                        0.0
+                    ]
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "JustEvade",
+                    "end": "Time",
+                    "durationSeconds": 0.12
                 }
             ]
         },

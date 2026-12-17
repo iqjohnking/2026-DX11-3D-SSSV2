@@ -28,6 +28,7 @@ void PauseMenu::Open(int authoredShadowQuality)
     m_Page = PreferencePage::Camera;
     m_IsCapturing = false;
     m_ControlsNotice = {};
+    m_ControlsRibbonProgress = 0.0f;
     m_IsConfirmYes = false;
     m_IsHudVisible = true;
 }
@@ -35,9 +36,11 @@ void PauseMenu::Open(int authoredShadowQuality)
 // ===== 毎フレーム =====
 
 PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPreferencesData& current,
-    PlayerPreferencesData& outProposed, int maxResolution)
+    PlayerPreferencesData& outProposed, int maxResolution, float realDeltaTime)
 {
     if (!IsOpen()) return Command::None;
+
+    UpdateControlsRibbon(realDeltaTime);
     // 入力待ちでは決定・戻るのキーも割り当ての候補になるため、ほかの操作より先に見る。
     if (m_IsCapturing) return UpdateCapture(input, current, outProposed);
 
@@ -57,7 +60,7 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
         }
         return Command::None;
     }
-    // P/Menu はサブページからもゲームへ戻る。Esc は戻ると重なるので、各画面の戻るとして扱う。
+    // + はサブページからもゲームへ戻る。Esc は戻ると重なるので、各画面の戻るとして扱う。
     if (isPause && !isBack)
     {
         Close();
@@ -197,9 +200,11 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
                 {
                     outProposed.Controls.Set(action, device, 0);
                 }
-                else
+                else if (ControlBindings::Assign(outProposed.Controls, action, device, value, swapped) == ControlBindings::AssignResult::Reserved &&
+                    ControlBindings::IsEditable(action, device))
                 {
-                    ControlBindings::Assign(outProposed.Controls, action, device, value, swapped);
+                    // 組み合わせボタンを変えていると、既定の入力へ戻せないことがある。
+                    m_ControlsNotice = {PauseControlsNotice::Kind::Reserved};
                 }
             }
         }
@@ -238,6 +243,7 @@ void PauseMenu::Draw(Renderer& renderer, const PlayerPreferencesData& preference
     state.SelectedColumn = m_SelectedColumn;
     state.IsCapturing = m_IsCapturing;
     state.ControlsNotice = m_ControlsNotice;
+    state.ControlsRibbonProgress = m_ControlsRibbonProgress;
     state.Message = m_Message;
     state.PageOptions = GetPageOptions();
     m_View.Draw(renderer, m_Definition, state, preferences, texts, icons);
@@ -263,6 +269,15 @@ void PauseMenu::EnterPhotoMode()
     {
         m_Screen = Screen::PhotoMode;
     }
+}
+
+void PauseMenu::UpdateControlsRibbon(float realDeltaTime)
+{
+    // リセットの確認中は操作ページの上に重なるので、縦のまま保つ。
+    const bool isControlsShown = m_Page == PreferencePage::Controls && (m_Screen == Screen::Options ||
+        m_Screen == Screen::ConfirmResetItem || m_Screen == Screen::ConfirmResetPage);
+    const float step = realDeltaTime / m_Definition.Style.ControlsRibbonSeconds;
+    m_ControlsRibbonProgress = std::clamp(m_ControlsRibbonProgress + (isControlsShown ? step : -step), 0.0f, 1.0f);
 }
 
 PauseMenu::Command PauseMenu::UpdateControls(const InputActions& input, int vertical, int horizontal, bool isConfirm)
@@ -348,6 +363,12 @@ void PauseMenu::ClampControlsColumn()
     while (m_SelectedColumn > 0 && !ControlBindings::IsEditable(action, static_cast<BindingDevice>(m_SelectedColumn)))
     {
         --m_SelectedColumn;
+    }
+    // 左に変えられる列がなければ右へ送る。
+    while (m_SelectedColumn < static_cast<int>(BindingDevice::Count) - 1 &&
+        !ControlBindings::IsEditable(action, static_cast<BindingDevice>(m_SelectedColumn)))
+    {
+        ++m_SelectedColumn;
     }
 }
 

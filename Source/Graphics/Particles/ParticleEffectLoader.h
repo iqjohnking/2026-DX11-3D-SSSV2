@@ -4,7 +4,10 @@
 #include <string>
 #include <vector>
 #include <atomic>
+#include <memory>
 #include "Graphics/Particles/ParticleEffectData.h"
+
+class ParticleEffect;
 
 /// assets/settings/particles.json の名前付きエフェクトを読み込む。調整値は設定ファイルだけに置く。
 namespace ParticleEffectLoader
@@ -30,6 +33,8 @@ namespace ParticleEffectLoader
     /// 中止時は false を返す。中止を理由とするメッセージは error に書かない。
     bool Preload(const std::string& effectName, const std::atomic_bool& cancelled, std::string& error);
     bool Load(const std::string& effectName, ParticleEffectData& outData, std::string& error);
+    /// 名前のエフェクトを読み込んで新しく作る。失敗時は nullptr と error を返す。
+    std::unique_ptr<ParticleEffect> Create(const std::string& effectName, std::string& error);
 #if defined(_DEBUG)
     /// 編集用の設定を読み込む。失敗時は false と理由を返し、outDocument を変更しない。
     bool LoadDocument(Document& outDocument, std::string& error);

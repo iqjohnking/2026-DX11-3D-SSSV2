@@ -72,7 +72,7 @@ bool ShowcaseTitleScene::Initialize(Game& game, std::string& error)
         error = m_Settings.StagePath + ".camera: invalid perspective.";
         return false;
     }
-    if (!m_UIManager.Initialize(m_Settings.OverlayTexture, m_Settings.OpeningFadeInSeconds, error)) return false;
+    if (!m_UIManager.Initialize(m_Settings.OverlayTexture, error)) return false;
     if (!game.PlayBackgroundMusic(m_Settings.BackgroundMusic, error))
     {
         error = std::string("BGM を再生できませんでした。\n") + TitleShowcaseSettingsLoader::kPath +

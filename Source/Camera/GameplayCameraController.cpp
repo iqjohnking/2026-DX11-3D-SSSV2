@@ -42,7 +42,8 @@ namespace
             settings.MinPitchDegrees > settings.MaxPitchDegrees || !std::isfinite(settings.InitialPitchDegrees) ||
             !std::isfinite(settings.ResetSeconds) || settings.ResetSeconds < 0.0f ||
             !std::isfinite(settings.LookAtOffset.x) || !std::isfinite(settings.LookAtOffset.y) ||
-            !std::isfinite(settings.LookAtOffset.z))
+            !std::isfinite(settings.LookAtOffset.z) ||
+            !std::isfinite(settings.ViewPitchOffsetDegrees) || std::abs(settings.ViewPitchOffsetDegrees) > 45.0f)
         {
             return false;
         }
@@ -618,6 +619,21 @@ GameplayCameraController::ArmResult GameplayCameraController::UpdateArm(const Pl
     if (direction.LengthSquared() < 1.0e-6f || direction.Cross(Vector3::Up).LengthSquared() < 1.0e-6f)
     {
         lookAt = position + m_Arm.GetForwardDirection();
+    }
+    // 区域ごとに値が違うので、切り替えで視線が跳ばないよう角度と同じ速さで寄せる。
+    const float viewPitchBlend = (reset.IsReset || reset.IsSnap) ? 1.0f : Blend(m_AreaSettings.AngleSmoothSpeed, deltaTime);
+    m_ViewPitchOffsetDegrees += (m_Settings.ViewPitchOffsetDegrees - m_ViewPitchOffsetDegrees) * viewPitchBlend;
+    if (m_ViewPitchOffsetDegrees != 0.0f)
+    {
+        // 注視点までの距離は保ち、真上・真下を越えない範囲で視線だけを上下へ回す。
+        const Vector3 view = lookAt - position;
+        const float viewLength = view.Length();
+        const float viewYaw = std::atan2(view.x, view.z);
+        const float pitchLimit = DirectX::XM_PIDIV2 - 0.002f;
+        const float viewPitch = std::clamp(std::asin(std::clamp(view.y / viewLength, -1.0f, 1.0f)) +
+            DirectX::XMConvertToRadians(m_ViewPitchOffsetDegrees), -pitchLimit, pitchLimit);
+        lookAt = position + Vector3{std::sin(viewYaw) * std::cos(viewPitch), std::sin(viewPitch),
+            std::cos(viewYaw) * std::cos(viewPitch)} * viewLength;
     }
     return {position, lookAt, lockLookPosition};
 }

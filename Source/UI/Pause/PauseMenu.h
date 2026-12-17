@@ -26,7 +26,8 @@ public:
     /// Game が撮影用カメラを開始できたときに呼ぶ。メインメニューからフォトモードの画面へ切り替える。
     void EnterPhotoMode();
     /// current は現在の設定。PreferencesChanged のとき、変更後の全体を outProposed へ返す。
-    Command Update(const InputActions& input, const PlayerPreferencesData& current, PlayerPreferencesData& outProposed, int maxResolution);
+    Command Update(const InputActions& input, const PlayerPreferencesData& current, PlayerPreferencesData& outProposed, int maxResolution,
+        float realDeltaTime);
     void Draw(Renderer& renderer, const PlayerPreferencesData& preferences, const UiTextData& texts, GamepadIcons& icons, int maxResolution);
     bool IsOpen() const { return m_Screen != Screen::Closed; }
     bool IsPhotoMode() const { return m_Screen == Screen::PhotoMode; }
@@ -35,6 +36,7 @@ public:
     void SetMessage(std::string message) { m_Message = std::move(message); }
 
 private:
+    void UpdateControlsRibbon(float realDeltaTime);
     std::vector<const PreferenceOption*> GetPageOptions() const;
     Command UpdateControls(const InputActions& input, int vertical, int horizontal, bool isConfirm);
     // 割り当て変更の入力待ち。押された入力を割り当てる。
@@ -52,6 +54,7 @@ private:
     int m_SelectedColumn = 0;
     bool m_IsCapturing = false;
     PauseControlsNotice m_ControlsNotice;
+    float m_ControlsRibbonProgress = 0.0f;
     bool m_IsConfirmYes = false;
     bool m_IsHudVisible = true;
     std::string m_Message;

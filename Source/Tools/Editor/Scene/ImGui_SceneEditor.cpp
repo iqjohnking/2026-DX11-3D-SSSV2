@@ -401,23 +401,33 @@ namespace
         {
             if (!s_Filter.IsActive())
             {
-                static int s_ObjectType = 0;
-                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0Door\0Enemy Robot (Flying)\0Checkpoint\0Enemy Robot (Boss)\0");
+                static SceneObjectType s_NewType = SceneObjectType::StageGround;
+                if (ImGui::BeginCombo("New type", ObjectTypeName(s_NewType)))
+                {
+                    for (SceneObjectType type : ImGui_SceneEditor::kObjectTypeOrder)
+                    {
+                        // 主役は一人だけなので追加できない。
+                        if (type == SceneObjectType::Lucian) continue;
+                        if (ImGui::Selectable(ObjectTypeName(type), type == s_NewType))
+                        {
+                            s_NewType = type;
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
                 static int s_BuildingIndex = 1;
-                if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, StageBuilding::kModelCount);
-                // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
-                const SceneObjectType newType = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
+                if (s_NewType == SceneObjectType::StageBuilding) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, StageBuilding::kModelCount);
                 if (ImGui::Button("Add object"))
                 {
                     std::string error;
-                    editor.AddObject(newType, error, s_BuildingIndex);
+                    editor.AddObject(s_NewType, error, s_BuildingIndex);
                     editor.SetMessage(error);
                 }
                 ImGui::SameLine();
                 ImGui::BeginDisabled(!editor.IsEnabled());
                 if (ImGui::Button("Place with mouse"))
                 {
-                    editor.GetPlacementTool().BeginPlacement(newType, s_BuildingIndex);
+                    editor.GetPlacementTool().BeginPlacement(s_NewType, s_BuildingIndex);
                 }
                 ImGui::EndDisabled();
                 ImGui::SetItemTooltip("F1 must be on. Grid and snap are in Placement (F1) below.");
@@ -581,6 +591,20 @@ namespace
         return isChanged;
     }
 
+    bool DrawGroundWind(SceneDefinition& definition)
+    {
+        bool isChanged = false;
+        if (definition.Wind || definition.DefaultWeather == StageWeather::Sand ||
+            std::any_of(definition.StageAreas.begin(), definition.StageAreas.end(),
+                [](const StageAreaDefinition& area) { return area.Weather == StageWeather::Sand; }))
+        {
+            ImGui::SeparatorText("Ground wind");
+            isChanged = ImGui::Checkbox("Enable ground wind particles", &definition.VisualEffects.IsWindParticlesEnabled);
+            ImGui::SetItemTooltip("プレイヤーの周りで、地面に沿って風に流れる砂の粒子を表示します。");
+        }
+        return isChanged;
+    }
+
     // 距離霧と遠景の砂塵。値はすぐ画面に出る。霧の追加・削除はファイルで行う（色に backgroundColor が要るため）。
     bool DrawDistanceFog(SceneDefinition& definition)
     {
@@ -659,14 +683,6 @@ namespace
             ImGui::SeparatorText("Skybox");
             isChanged |= ImGui::Checkbox("Enable skybox", &effects.IsSkyboxEnabled);
             ImGui::SetItemTooltip("背景に空のテクスチャを表示します。オフにするとステージの背景色が表示されます。");
-        }
-        if (definition.Wind || definition.DefaultWeather == StageWeather::Sand ||
-            std::any_of(definition.StageAreas.begin(), definition.StageAreas.end(),
-                [](const StageAreaDefinition& area) { return area.Weather == StageWeather::Sand; }))
-        {
-            ImGui::SeparatorText("Ground wind");
-            isChanged |= ImGui::Checkbox("Enable ground wind particles", &effects.IsWindParticlesEnabled);
-            ImGui::SetItemTooltip("プレイヤーの周りで、地面に沿って風に流れる砂の粒子を表示します。");
         }
         const bool hasTerrainBlend = std::any_of(definition.Objects.begin(), definition.Objects.end(),
             [](const SceneObjectDefinition& object) { return object.TerrainBlend.has_value(); });
@@ -748,6 +764,10 @@ namespace
         isChanged |= ImGui::DragFloat("Lighting blend seconds", &definition.LightingBlendSeconds, 0.05f, 0.0f, 30.0f, "%.2f",
             ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("Area が切り替わる時、光源と霧をこの秒数かけて移す。Area ごとに変えられる。0 で即時。");
+        ImGui::SeparatorText("Default movement");
+        ImGui::SetItemTooltip("Area の外で使う移動方式。Area 側で上書きできる。");
+        isChanged |= DrawMovement(definition.DefaultMovementSettings);
+        ImGui::SeparatorText("Initial camera & clipping");
         isChanged |= ImGui::DragFloat3("Initial camera position", &definition.CameraPosition.x, 0.05f);
         ImGui::SetItemTooltip("ステージ開始時のカメラ位置（ワールド座標）。開始後はゲームのカメラ制御が引き継ぐ。");
         isChanged |= ImGui::DragFloat3("Initial camera target", &definition.CameraTarget.x, 0.05f);
@@ -756,12 +776,11 @@ namespace
         ImGui::SetItemTooltip("カメラからこの距離より近いものは描画しない（ワールド単位）。\n小さすぎると深度の精度が落ち、ちらつきやすくなる。");
         isChanged |= ImGui::DragFloat("Far clip", &definition.FarPlane, 1.0f, definition.NearPlane, 1000000.0f);
         ImGui::SetItemTooltip("カメラからこの距離より遠いものは描画しない（ワールド単位）。");
+        // 霧の砂塵と紗幕は風に流れるので、風を先に置く。
+        isChanged |= DrawGroundWind(definition);
         isChanged |= DrawDistanceFog(definition);
         isChanged |= DrawDustVeil(definition);
         isChanged |= DrawStageVisualEffects(definition);
-        ImGui::SeparatorText("Default movement");
-        ImGui::SetItemTooltip("Area の外で使う移動方式。Area 側で上書きできる。");
-        isChanged |= DrawMovement(definition.DefaultMovementSettings);
         if (isChanged)
         {
             std::string error;
@@ -1054,11 +1073,6 @@ namespace
             break;
         default: ImGui::TextDisabled("Geometry comes from the character model."); break;
         }
-        if (object.Type == SceneObjectType::StagePlatform)
-        {
-            isChanged |= ImGui::Checkbox("Collision only", &object.IsCollisionOnly);
-            ImGui::SetItemTooltip("当たり判定だけを残し、モデルや影を描かない。F2 で当たり判定を表示できる。");
-        }
 
         // ----- 外観 -----
         const SceneObjectAppearanceSettings* defaults = game.GetSceneDefinitionApplier().GetDefaultAppearance(id);
@@ -1074,6 +1088,11 @@ namespace
             isChanged = true;
         }
         ImGui::SetItemTooltip("Tint をモデルの既定に戻す。配置と形状はそのまま。");
+        if (object.Type == SceneObjectType::StagePlatform)
+        {
+            isChanged |= ImGui::Checkbox("Collision only", &object.IsCollisionOnly);
+            ImGui::SetItemTooltip("当たり判定だけを残し、モデルや影を描かない。F2 で当たり判定を表示できる。");
+        }
         if ((object.Type == SceneObjectType::StagePlatform || object.Type == SceneObjectType::StageDoor ||
             object.Type == SceneObjectType::StageRamp || object.Type == SceneObjectType::StageCylinder) && !object.IsCollisionOnly)
         {
@@ -1323,7 +1342,10 @@ namespace
         ImGui::TextDisabled("Highest priority wins; later areas win ties.");
         isChanged |= SelectWeather("Area weather", area.Weather, true);
         isChanged |= SelectProfile("Camera profile", definition.CameraProfiles, area.CameraProfileId, true);
+        const bool isCameraJump = ImGui::Button("Edit camera profile");
+        ImGui::SetItemTooltip("Opens Settings > Camera > Area cameras (this stage) with this area's camera selected.");
         isChanged |= SelectProfile("Lighting profile", definition.LightingProfiles, area.LightingProfileId, true);
+        const bool isLightingJump = ImGui::Button("Edit lighting profile");
         bool hasOwnBlend = area.LightingBlendSeconds.has_value();
         if (ImGui::Checkbox("Own lighting blend time", &hasOwnBlend))
         {
@@ -1369,16 +1391,15 @@ namespace
             editor.SetMessage(error);
         }
         editor.GetPlacementTool().DrawRailCornerControls(editor);
-        if (ImGui::Button("Edit camera profile"))
+        // 移動先の頁は選択対象を変えるため、この頁の変更を反映してから開く。
+        if (isCameraJump)
         {
             ImGui_GameSettings::FocusAreaCamera((area.CameraProfileId.empty()) ? definition.DefaultCameraProfileId : area.CameraProfileId);
         }
-        ImGui::SetItemTooltip("Opens Settings > Camera > Area cameras (this stage) with this area's camera selected.");
-        ImGui::SameLine();
-        if (ImGui::Button("Edit lighting profile"))
+        if (isLightingJump)
         {
             editor.Select(Kind::LightingProfile,
-            (area.LightingProfileId.empty()) ? definition.DefaultLightingProfileId : area.LightingProfileId);
+                (area.LightingProfileId.empty()) ? definition.DefaultLightingProfileId : area.LightingProfileId);
         }
         // 数値を調整中に誤って押さないよう、頁の最後に置く。
         ImGui::SeparatorText("Manage");

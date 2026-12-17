@@ -9,16 +9,6 @@
 #include "Collision/CollisionSystem.h"
 #include "Object/Character/VictoryAnimationSettings.h"
 
-#if defined(_DEBUG)
-bool LucianCharacter::StartAnimationPreview(LucianAnimationState fromAnimation)
-{
-    if (!IsAlive() || !m_AnimationController.HasAnimationClip(fromAnimation)) return false;
-
-    m_ActionController.CancelActionAndStopMovement();
-    return m_AnimationController.StartPreview(fromAnimation);
-}
-#endif
-
 bool LucianCharacter::BeginVictory(const VictoryAnimationSettings& settings)
 {
     if (!IsAlive() || !m_AnimationController.PlayVictory(settings.Name, settings.BlendSeconds, settings.Speed)) return false;
@@ -29,6 +19,7 @@ bool LucianCharacter::BeginVictory(const VictoryAnimationSettings& settings)
     m_LockOn.Clear();
     m_JustEvadeMessageRemainingSeconds = 0.0f;
     m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    m_EvadedAttacks.clear();
     m_HitInvincibilityRemainingSeconds = 0.0f;
     m_ActionController.StopSlowMotion();
     m_AttackColliders.ClearHitTargets();
@@ -54,7 +45,7 @@ void LucianCharacter::UpdateVictory(float deltaTime)
         body->capsule = GetMovement().GetCapsule();
     }
     UpdateAttackColliders();
-    UpdateCombatColliders();
+    UpdateHurtAndEvadeColliders();
 }
 
 LucianCharacter::ActionResult LucianCharacter::UpdateActionPresentation(const LucianActionController::Input& input,
@@ -72,19 +63,6 @@ LucianCharacter::ActionResult LucianCharacter::UpdateActionPresentation(const Lu
     m_PresentationAction.reset();
     return m_PresentationActionResult;
 }
-
-#if defined(_DEBUG)
-void LucianCharacter::StopAnimationPreview()
-{
-    if (!IsAlive())
-    {
-        m_AnimationController.StopPreview(m_AnimationController.GetAnimationState());
-        return;
-    }
-    m_ActionController.CancelActionAndStopMovement();
-    m_AnimationController.StopPreview(IsCombatModeActive() ? LucianAnimationState::CombatIdle : LucianAnimationState::Idle);
-}
-#endif
 
 bool LucianCharacter::CanBeginVictory(const VictoryAnimationSettings& settings) const
 {

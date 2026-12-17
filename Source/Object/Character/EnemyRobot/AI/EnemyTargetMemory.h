@@ -35,6 +35,8 @@ public:
         return m_Position;
     }
     void Forget() { m_Position.reset(); }
+    /// 見えているか、見失ってから追う時間が残っている。
+    bool HasTarget() const { return m_Position.has_value(); }
 
 private:
     static constexpr float kChaseSeconds = 5.0f;

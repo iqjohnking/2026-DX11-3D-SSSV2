@@ -54,9 +54,8 @@ bool LucianActionEffects::Initialize(const LucianActionSettingsSet& actionSettin
             std::vector<std::unique_ptr<ParticleEffect>>& effects = eventEffects[name];
             if (++countsInAction[name] <= effects.size()) return true;
 
-            ParticleEffectData data;
-            std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>();
-            if (!ParticleEffectLoader::Load(name, data, error) || !effect->Initialize(data, error))
+            std::unique_ptr<ParticleEffect> effect = ParticleEffectLoader::Create(name, error);
+            if (!effect)
             {
                 error = "Lucian event Effect:" + name + ": " + error;
                 return false;
@@ -71,9 +70,8 @@ bool LucianActionEffects::Initialize(const LucianActionSettingsSet& actionSettin
 
             if (!event.FootstepDust.empty() && !footstepDust.contains(event.FootstepDust))
             {
-                ParticleEffectData data;
-                std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>();
-                if (!ParticleEffectLoader::Load(event.FootstepDust, data, error) || !effect->Initialize(data, error))
+                std::unique_ptr<ParticleEffect> effect = ParticleEffectLoader::Create(event.FootstepDust, error);
+                if (!effect)
                 {
                     error = "Lucian footstep dust " + event.FootstepDust + ": " + error;
                     return false;

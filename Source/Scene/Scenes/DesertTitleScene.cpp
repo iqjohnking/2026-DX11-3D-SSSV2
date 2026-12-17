@@ -122,7 +122,8 @@ void DesertTitleScene::Update(Game& game, float deltaTime)
         game.RequestExit();
         return;
     }
-    if (input->IsPressed(InputAction::MenuConfirm))
+    // 開幕のロゴ演出が終わるまでは、次の画面へ進ませない。
+    if (!m_UIManager.IsIntroPlaying() && input->IsPressed(InputAction::MenuConfirm))
     {
         if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
         {

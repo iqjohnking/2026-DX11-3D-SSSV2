@@ -133,6 +133,16 @@ RampCollider SetRamp(
     float bottomLength,
     float topLength,
     float topPosition);
+/// 上面の幅と奥行きがともにゼロなら四角錐。斜面と同じ頂点・平面の並びで判定する。
+RampCollider SetFrustum(
+    const Vector3& basePosition,
+    const Matrix& rotation,
+    float width,
+    float height,
+    float bottomLength,
+    float topWidth,
+    float topLength,
+    float topPosition = 0.5f);
 BoundingBoxAABB CalcAABB(const std::vector<Vector3>& vertices);
 BoundingBoxAABB CalcAABB(const std::vector<Vector3>& vertices, const Matrix& worldMatrix);
 BoundingBoxAABB TransformAABB(const BoundingBoxAABB& localAABB, const Matrix& worldMatrix);

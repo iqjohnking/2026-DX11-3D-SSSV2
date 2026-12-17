@@ -97,15 +97,3 @@ void LucianCharacter::ApplyRenderingSettings(const LucianRenderingSettings& sett
     m_FaceShadowSampleOffset = settings.FaceShadowSampleOffset;
     GetAlphaDitherParams() = settings.AlphaDither;
 }
-
-#if defined(_DEBUG)
-LucianRenderingSettings LucianCharacter::GetRenderingSettings() const
-{
-    LucianRenderingSettings settings;
-    settings.IsFaceSDFEnabled = m_IsFaceSDFEnabled;
-    settings.IsFaceCastShadowEnabled = m_IsFaceCastShadowEnabled;
-    settings.FaceShadowSampleOffset = m_FaceShadowSampleOffset;
-    settings.AlphaDither = m_AlphaDitherParams;
-    return settings;
-}
-#endif

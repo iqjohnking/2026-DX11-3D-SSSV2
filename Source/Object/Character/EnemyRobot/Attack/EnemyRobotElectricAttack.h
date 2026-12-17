@@ -12,7 +12,6 @@
 #include "Graphics/Particles/ParticleEffect.h"
 #include "Object/Character/EnemyBase.h"
 #include "Object/Character/EnemyRobot/Data/EnemyRobotData.h"
-#include "Object/Character/HitTargetRecord.h"
 
 class CharacterBase;
 class EnemyRobotBase;
@@ -66,7 +65,6 @@ public:
     std::optional<EnemyBase::CounterWarning> GetCounterWarning() const;
     /// attackId が精密回避を促す放電の判定で、放電が始まったフレームなら true。
     bool IsJustEvadeStart(ColliderId attackId) const;
-    void IgnoreEvadedAttack(ColliderId attackId, std::uint64_t targetId);
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const;
     /// target は持ち主が FindHitTarget で選んだ相手。この判定でなければ何もしない。
     void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider,
@@ -89,8 +87,6 @@ private:
     // ----- 判定 -----
     float m_ActiveRemainingSeconds = 0.0f;
     bool m_HasDischargedThisFrame = false;
-    // 精密回避でこの放電を躱した相手。放電ごとに消す。
-    HitTargetRecord m_EvadedTargets;
     bool m_HasHit = false;
     bool m_HasPlayedCounterWarning = false;
     // 放電前の中断時だけ充電音を止める。

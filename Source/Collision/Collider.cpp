@@ -31,6 +31,7 @@ Collider& Collider::operator=(const Collider& other)
     IsTriggerFlag = other.IsTriggerFlag;
     IsCameraShape = other.IsCameraShape;
     Attack = other.Attack;
+    Activation = other.Activation;
     sphere = other.sphere;
     capsule = other.capsule;
     cylinder = other.cylinder;

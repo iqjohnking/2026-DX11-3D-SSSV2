@@ -53,6 +53,8 @@ struct Collider
     ColliderType type = ColliderType::Body;
     bool IsEnabled = true;
     AttackSettings Attack; // type が Hitbox の場合に使う。
+    /// 同じ Collider で攻撃を出し直すたびに持ち主が一つ増やす。受け側が同じ判定の別の攻撃を見分けるのに使う。
+    std::uint32_t Activation = 0;
     /// 接触だけ通知し、移動用検索から除外できる。Sensor も Trigger として扱う。
     bool IsTriggerFlag = false;
     /// 地形や Body 以外でも、子機弾のように物体自体を表す形状をカメラの検索対象にできる。

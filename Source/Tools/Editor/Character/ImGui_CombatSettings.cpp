@@ -581,12 +581,14 @@ void ImGui_CombatSettings::DrawEnemyBoss(SceneEditor& editor)
         isChanged = true;
     }
     ImGui::SetItemTooltip("この強さ以上の攻撃を受けた時だけ、ひるむ動作をする。弱い攻撃は体が光るだけ。");
-    isChanged |= Float("Rest seconds", s_Boss.Data.Boss.RestSeconds, 0.05f, 0.0f, 60.0f, "%.2f", "一つの技を終えてから次の技を始めるまでの秒数。主役が攻めに転じる隙になる。");
 
     ImGui::SeparatorText("Movement");
     isChanged |= DrawAction("Walk (approach)", data.Actions.Walk, kAllFields, "Used whenever the player is inside the detection range.");
     isChanged |= DrawAction("Idle (waiting)", data.Actions.Idle, kTurn, "Used while resting or already at the stop distance.");
     isChanged |= DrawAction("Shoot", data.Actions.Shoot, kTurn, "Used during the shooting animation.");
+
+    ImGui::SeparatorText("Attack interval");
+    isChanged |= Float("Rest seconds", s_Boss.Data.Boss.RestSeconds, 0.05f, 0.0f, 60.0f, "%.2f", "一つの技を終えてから次の技を始めるまでの秒数。主役が攻めに転じる隙になる。");
 
     isChanged |= DrawElectricAttack(data.ElectricAttack);
     isChanged |= DrawShooting(editor, s_Boss.Data.Shooting);

@@ -530,6 +530,24 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
             }
             entry.erase("pull");
         }
+        if (member == &LucianActionSettingsSet::JustEvadeWarp)
+        {
+            const std::string warpContext = actionContext + ".warp";
+            const Json& warp = JsonData::Object(entry, "warp", actionContext);
+            JsonData::CheckKeys(warp, {"maxDistance", "stopDistance"}, true, warpContext);
+            JsonData::ReadPositive(warp, "maxDistance", result.JustEvadeWarpMove.MaxDistance, warpContext);
+            JsonData::ReadPositive(warp, "stopDistance", result.JustEvadeWarpMove.StopDistance, warpContext);
+            if (result.JustEvadeWarpMove.StopDistance >= result.JustEvadeWarpMove.MaxDistance)
+            {
+                JsonData::Fail(warpContext + ".stopDistance", "must be smaller than maxDistance.");
+            }
+            const LucianActionPhaseSettings& phase = actionSettings.Phases.front();
+            if (phase.Animation != LucianAnimationState::JustEvade || phase.End != LucianPhaseEnd::Time || phase.DurationSeconds <= 0.0f)
+            {
+                JsonData::Fail(actionContext + ".phases[0]", "must play JustEvade and end with Time after a positive durationSeconds.");
+            }
+            entry.erase("warp");
+        }
         ReadActionSettings(entry, actionSettings, false, actionContext);
         if (member == &LucianActionSettingsSet::JustEvadeAttack && actionSettings.Attack.Strength != HitStrength::Light)
         {
@@ -792,6 +810,9 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
             {"radius", JsonData::Number(pull.Radius)}, {"distance", JsonData::Number(pull.Distance)},
             {"stopDistance", JsonData::Number(pull.StopDistance)}, {"seconds", JsonData::Number(pull.Seconds)}};
     }
+    document["actions"]["JustEvadeWarp"]["warp"] = {
+        {"maxDistance", JsonData::Number(actionSettingsSet.JustEvadeWarpMove.MaxDistance)},
+        {"stopDistance", JsonData::Number(actionSettingsSet.JustEvadeWarpMove.StopDistance)}};
     document["freeTransitions"] = WriteTransitions(actionSettingsSet.FreeTransitions);
     OrderedJson& shots = document["cameraShots"];
     shots = OrderedJson::object();

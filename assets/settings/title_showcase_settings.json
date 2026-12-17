@@ -317,6 +317,5 @@
             ]
         }
     ],
-    "backgroundMusic": "TitleShowcaseBgm",
-    "openingFadeInSeconds": 1.5
+    "backgroundMusic": "TitleShowcaseBgm"
 }

@@ -54,6 +54,8 @@ public:
     bool IsMelee() const { return m_Variant == Variant::Melee; }
     /// 出手中か、出手のために詰めている。順番の数え方に使う。
     virtual bool IsEngaging() const { return false; }
+    /// 標的を見ているか、見失った後もまだ追っている。
+    virtual bool IsAwareOfTarget() const { return false; }
     /// 出手の順番が空いているかの問い合わせ先。未設定なら常に空いている。
     void SetTurnQuery(std::function<bool()> query) { m_TurnQuery = std::move(query); }
     bool CanTakeTurn() const { return !m_TurnQuery || m_TurnQuery(); }

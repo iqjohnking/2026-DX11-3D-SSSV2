@@ -241,45 +241,6 @@ float SignedDistanceToPlane(const Vector3& point, const CollisionPlane& plane)
     return (point - plane.Point).Dot(plane.Normal);
 }
 
-bool IsSegmentIntersectingRamp(const Segment& segment, const RampCollider& ramp)
-{
-    float enterT = 0.0f;
-    float exitT = 1.0f;
-    for (const CollisionPlane& plane : ramp.Planes)
-    {
-        const float startDistance = SignedDistanceToPlane(segment.StartPoint, plane);
-        const float endDistance = SignedDistanceToPlane(segment.EndPoint, plane);
-        if (startDistance > kEpsilon && endDistance > kEpsilon)
-        {
-            return false;
-        }
-        if (startDistance <= kEpsilon && endDistance <= kEpsilon)
-        {
-            continue;
-        }
-
-        const float denominator = startDistance - endDistance;
-        if (std::abs(denominator) <= kEpsilon)
-        {
-            continue;
-        }
-        const float planeT = startDistance / denominator;
-        if (startDistance > endDistance)
-        {
-            enterT = std::max(enterT, planeT);
-        }
-        else
-        {
-            exitT = std::min(exitT, planeT);
-        }
-        if (enterT > exitT)
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
 BoundingCapsule TranslateCapsule(const BoundingCapsule& capsule, const Vector3& displacement)
 {
     BoundingCapsule moved = capsule;
@@ -393,11 +354,24 @@ RampCollider SetRamp(
     float topLength,
     float topPosition)
 {
+    return SetFrustum(basePosition, rotation, width, height, bottomLength, width, std::max(topLength, kEpsilon), topPosition);
+}
+
+RampCollider SetFrustum(
+    const Vector3& basePosition,
+    const Matrix& rotation,
+    float width,
+    float height,
+    float bottomLength,
+    float topWidth,
+    float topLength,
+    float topPosition)
+{
     RampCollider ramp;
     ramp.Width = std::max(width, kEpsilon);
     ramp.Height = std::max(height, kEpsilon);
     ramp.BottomLength = std::max(bottomLength, kEpsilon);
-    ramp.TopLength = std::clamp(topLength, kEpsilon, ramp.BottomLength);
+    ramp.TopLength = std::clamp(topLength, 0.0f, ramp.BottomLength);
     ramp.TopPosition = std::clamp(topPosition, 0.0f, 1.0f);
     ramp.BasePosition = basePosition;
     ramp.BroadPhaseBounds = SetOBB(rotation, basePosition, ramp.Width, ramp.Height, ramp.BottomLength);
@@ -407,15 +381,16 @@ RampCollider SetRamp(
     const float topStartZ = bottomStartZ + (ramp.BottomLength - ramp.TopLength) * ramp.TopPosition;
     const float topEndZ = topStartZ + ramp.TopLength;
     const float halfWidth = ramp.Width * 0.5f;
+    const float topHalfWidth = std::clamp(topWidth, 0.0f, ramp.Width) * 0.5f;
     ramp.Vertices = {
         RampLocalToWorld(ramp, -halfWidth, 0.0f, bottomStartZ),
         RampLocalToWorld(ramp, halfWidth, 0.0f, bottomStartZ),
         RampLocalToWorld(ramp, halfWidth, 0.0f, bottomEndZ),
         RampLocalToWorld(ramp, -halfWidth, 0.0f, bottomEndZ),
-        RampLocalToWorld(ramp, -halfWidth, ramp.Height, topStartZ),
-        RampLocalToWorld(ramp, halfWidth, ramp.Height, topStartZ),
-        RampLocalToWorld(ramp, halfWidth, ramp.Height, topEndZ),
-        RampLocalToWorld(ramp, -halfWidth, ramp.Height, topEndZ),
+        RampLocalToWorld(ramp, -topHalfWidth, ramp.Height, topStartZ),
+        RampLocalToWorld(ramp, topHalfWidth, ramp.Height, topStartZ),
+        RampLocalToWorld(ramp, topHalfWidth, ramp.Height, topEndZ),
+        RampLocalToWorld(ramp, -topHalfWidth, ramp.Height, topEndZ),
     };
 
     Vector3 interior = Vector3::Zero;
@@ -434,6 +409,12 @@ RampCollider SetRamp(
     };
     for (std::size_t planeIndex = 0; planeIndex < RampCollider::PlaneCount; ++planeIndex)
     {
+        // 頂点に縮んだ上面には平面がない。既存の側面を重ねて六面の判定を共用する。
+        if (planeIndex == 2 && (topHalfWidth == 0.0f || ramp.TopLength == 0.0f))
+        {
+            ramp.Planes[planeIndex] = ramp.Planes[0];
+            continue;
+        }
         const Vector3& a = ramp.Vertices[planeVertices[planeIndex][0]];
         const Vector3& b = ramp.Vertices[planeVertices[planeIndex][1]];
         const Vector3& c = ramp.Vertices[planeVertices[planeIndex][2]];
@@ -1165,7 +1146,10 @@ bool CollisionSegmentRamp(const Segment& segment, const RampCollider& ramp, floa
         }
         if (enterT > exitT)
         {
-            return false;
+            // 軒先では底面と斜面の交点が丸め誤差で前後する。許容幅は線分の長さに依存させない。
+            constexpr float kEdgeTolerance = 1.0e-5f;
+            const float gap = (enterT - exitT) * (segment.EndPoint - segment.StartPoint).Length();
+            if (gap > kEdgeTolerance) return false;
         }
     }
 
@@ -1498,7 +1482,7 @@ bool GetCapsuleRampContact(
     }
 
     const Segment centerLine{capsule.StartPoint, capsule.EndPoint};
-    if (IsSegmentIntersectingRamp(centerLine, ramp))
+    if (CollisionSegmentRamp(centerLine, ramp))
     {
         float smallestExitDepth = std::numeric_limits<float>::max();
         for (std::size_t planeIndex = 0; planeIndex < ramp.Planes.size(); ++planeIndex)
@@ -1549,16 +1533,17 @@ bool GetCapsuleRampContact(
             continue;
         }
 
+        const Vector3& a = ramp.Vertices[triangle.Indices[0]];
+        const Vector3& b = ramp.Vertices[triangle.Indices[1]];
+        const Vector3& c = ramp.Vertices[triangle.Indices[2]];
+        // 四角錐の頂点でつぶれた三角形は最近点の計算から外す。
+        if (a == b || b == c || c == a)
+        {
+            continue;
+        }
         Vector3 capsulePoint = Vector3::Zero;
         Vector3 rampPoint = Vector3::Zero;
-        const float distanceSq =
-            SqDistSegmentTriangle(
-                centerLine,
-                ramp.Vertices[triangle.Indices[0]],
-                ramp.Vertices[triangle.Indices[1]],
-                ramp.Vertices[triangle.Indices[2]],
-                capsulePoint,
-                rampPoint);
+        const float distanceSq = SqDistSegmentTriangle(centerLine, a, b, c, capsulePoint, rampPoint);
         if (distanceSq < closestDistanceSq)
         {
             closestDistanceSq = distanceSq;

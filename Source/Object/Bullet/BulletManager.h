@@ -28,7 +28,6 @@ public:
     std::shared_ptr<BulletType> FindStyle(const std::string& name) const;
     /// 位置と速度が有限で、寿命と半径が正、種類が有効の場合に弾を追加する。
     bool Spawn(const Bullet& bullet);
-    void RecordJustEvade(ColliderId attackId, std::uint64_t targetId, bool isDamageIgnored);
     void Update(float deltaTime);
 #if defined(_DEBUG)
     /// デバッグ表示用に現在の弾を借りる。弾の追加・削除をまたいで保持しない。

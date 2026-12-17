@@ -67,7 +67,8 @@ public:
     StartResult TryStart(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
     /// 衝突通知で精密回避の成功を記録し、すぐにスローを始める。
     /// イベントは次の BeginFrame で消去し、動作を切り替える要求は HandleInput で処理する。
-    void NotifyJustEvade();
+    /// attackerId は回避した攻撃の持ち主。弾のように分からないときは 0。
+    void NotifyJustEvade(std::uint64_t attackerId);
 
     // ===== 毎フレーム =====
     void BeginFrame()
@@ -329,6 +330,13 @@ private:
     void SelectJustEvadeAttackEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
     void EndJustEvadeAttack(LiftedEnemies liftedEnemies);
 
+    // 精密回避から姿を消して敵の手前へ移る追撃（LucianAction_JustEvadeWarp.cpp）。
+    bool BeginJustEvadeWarp();
+    bool BeginJustEvadeWarpAttack();
+    void UpdateJustEvadeWarp(const Input& input);
+    void MoveJustEvadeWarp(MoveStep& step);
+    void EndJustEvadeWarp();
+
     // 地上の連段（LucianAction_AttackA.cpp／B／C）。移動は攻撃共用の MoveSwordAttack。
     bool BeginAttackA(const DirectX::SimpleMath::Vector3& direction);
     bool BeginAttackB(const DirectX::SimpleMath::Vector3& direction);
@@ -442,6 +450,8 @@ private:
     bool m_CanCounterFromJustEvade = false;
     bool m_WasJustEvadeAirborne = false;
     bool m_HasStartedAirCounterSlashes = false;
+    std::uint64_t m_JustEvadeAttackerId = 0;
+    DirectX::SimpleMath::Vector3 m_JustEvadeWarpDirection{};
     float m_SlowMotionRemainingSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 m_DashDirection{};
     // 回避開始時の水平速度。踏み込みの間にこの速度から 0 へ落とす。

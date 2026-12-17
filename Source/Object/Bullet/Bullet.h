@@ -53,11 +53,5 @@ struct Bullet
     AttackSettings Attack{};
     CharacterFaction Faction = CharacterFaction::Neutral;
     ColliderId AttackId = 0;
-    struct EvadedTarget
-    {
-        std::uint64_t ObjectId = 0;
-        bool IsDamageIgnored = false;
-    };
-    std::vector<EvadedTarget> JustEvadedTargets;
     bool IsCharacterHit = false; // 地形より手前でキャラクターに当たった。地形の命中特效を重ねない。
 };

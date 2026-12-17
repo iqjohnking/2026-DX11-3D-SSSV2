@@ -89,6 +89,8 @@ private:
     DirectX::SimpleMath::Vector2 m_LockLookOffset{};
     // Area の通常長との差。解除後は 0 へ戻す。
     float m_LockArmLengthOffset = 0.0f;
+    // 区域の切り替え中も滑らかに変わる、視線の上向き角度の現在値。
+    float m_ViewPitchOffsetDegrees = 0.0f;
     AreaCameraSettings m_AreaSettings{};
     DirectX::SimpleMath::Vector3 m_LookAheadOffset{};
     bool m_IsFovTransition = false;

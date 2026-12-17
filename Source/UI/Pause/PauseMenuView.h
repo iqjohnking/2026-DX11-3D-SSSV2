@@ -34,6 +34,8 @@ struct PauseMenuViewState
     int SelectedColumn = 0;
     bool IsCapturing = false;
     PauseControlsNotice ControlsNotice;
+    // 帯の向き。0 は斜め、1 は操作ページの縦。
+    float ControlsRibbonProgress = 0.0f;
     std::string Message;
     std::vector<const PreferenceOption*> PageOptions;
 };

@@ -22,7 +22,6 @@ const wchar_t* GetFontFamily(FontName font)
     switch (font)
     {
     case FontName::NotoSansJP: return L"Noto Sans JP";
-    case FontName::MelodyLine: return L"MelodyLineFree";
     default: return nullptr;
     }
 }
@@ -323,7 +322,7 @@ HRESULT TextRenderer::LoadFonts()
     const std::filesystem::path directory = std::filesystem::path(std::u8string(fontDirectory.begin(), fontDirectory.end()));
     constexpr const wchar_t* files[] =
     {
-        L"NotoSansJP-Regular.otf", L"NotoSansJP-Bold.otf", L"MelodyLine-free.otf"
+        L"NotoSansJP-Regular.otf", L"NotoSansJP-Bold.otf"
     };
     ComPtr<IDWriteFontSetBuilder1> builder;
     HRESULT result = m_WriteFactory->CreateFontSetBuilder(builder.GetAddressOf());

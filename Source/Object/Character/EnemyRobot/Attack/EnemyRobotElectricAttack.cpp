@@ -112,8 +112,8 @@ bool EnemyRobotElectricAttack::OnDischargeMarker()
         attack->Attack = m_Settings.Attack;
         attack->IsEnabled = true;
         m_ActiveRemainingSeconds = m_Settings.ActiveSeconds;
+        ++attack->Activation;
         m_HasDischargedThisFrame = true;
-        m_EvadedTargets.Clear();
         m_HasHit = false;
     }
     m_DischargeParticles.EmitAt(m_Owner.GetWorldPosition());
@@ -212,14 +212,6 @@ bool EnemyRobotElectricAttack::IsJustEvadeStart(ColliderId attackId) const
     return m_HasDischargedThisFrame && attackId == m_ColliderId && m_Settings.CounterWarning.Type == CounterWarningType::JustEvade;
 }
 
-void EnemyRobotElectricAttack::IgnoreEvadedAttack(ColliderId attackId, std::uint64_t targetId)
-{
-    if (attackId == m_ColliderId)
-    {
-        m_EvadedTargets.Add(targetId);
-    }
-}
-
 void EnemyRobotElectricAttack::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
 {
     for (std::size_t i = 0; i < events.size(); ++i)
@@ -228,18 +220,17 @@ void EnemyRobotElectricAttack::ResolveCollisions(std::span<const CollisionEvent>
         if (event.OwnColliderId != m_ColliderId) continue;
 
         const CharacterBase* target = dynamic_cast<const CharacterBase*>(event.Other);
-        const bool isEvaded = m_EvadedTargets.Contains(event.OtherObjectId);
-        if (isEvaded || m_HasHit || !target || !target->IsAlive() || !m_Owner.IsEnemyOf(*target))
+        if (m_HasHit || !target || !target->IsAlive() || !m_Owner.IsEnemyOf(*target))
         {
             responses[i].IsAccepted = false;
         }
     }
 }
 
-void EnemyRobotElectricAttack::OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider,
+void EnemyRobotElectricAttack::OnCollision(ObjectBase&, ColliderId ownColliderId, const Collider& ownCollider,
     const Collider& otherCollider, CharacterBase* target)
 {
-    if (ownColliderId != m_ColliderId || m_HasHit || m_EvadedTargets.Contains(other.GetId())) return;
+    if (ownColliderId != m_ColliderId || m_HasHit) return;
 
     const Collider* attack = m_Owner.FindCollider(m_ColliderId);
     if (!attack || !attack->IsEnabled || !target) return;

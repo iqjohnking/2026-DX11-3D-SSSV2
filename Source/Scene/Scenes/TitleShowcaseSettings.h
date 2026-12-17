@@ -12,7 +12,6 @@ struct TitleShowcaseSettings
     std::string StagePath;
     std::string OverlayTexture;
     std::string BackgroundMusic;
-    float OpeningFadeInSeconds = 0.0f;
     float TimeScale = 1.0f;
     float FadeInSeconds = 0.0f;
     float FadeOutSeconds = 0.0f;

@@ -68,9 +68,10 @@ LucianActionController::StartResult LucianActionController::TryStart(ActionState
 }
 
 // 衝突通知後の成功イベント。スローもここから始める。
-void LucianActionController::NotifyJustEvade()
+void LucianActionController::NotifyJustEvade(std::uint64_t attackerId)
 {
     m_IsJustEvadeRequested = true;
+    m_JustEvadeAttackerId = attackerId;
     // 成功した瞬間に決め、敵があとから入っても反撃を有効にしない。
     m_CanCounterFromJustEvade = m_Character.HasJustEvadeCounterTarget(IsAirAction(m_ActionState));
     m_SlowMotionRemainingSeconds = m_Character.m_JustEvadeSettings.SlowSeconds;
@@ -300,6 +301,10 @@ void LucianActionController::OnDeath()
     {
         m_Character.m_PhantomSwords.End(m_Character.m_Sword);
     }
+    else if (m_ActionState == ActionState::JustEvadeWarp)
+    {
+        EndJustEvadeWarp();
+    }
     m_IsJustEvadeRequested = false;
     m_CanCounterFromJustEvade = false;
     StopSlowMotion();
@@ -523,6 +528,7 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     case ActionState::JustEvadeAttack: return m_ActionState == ActionState::JustEvade && m_CanCounterFromJustEvade && !m_WasJustEvadeAirborne;
     case ActionState::AirJustEvadeAttack: return m_ActionState == ActionState::JustEvade && m_CanCounterFromJustEvade && m_WasJustEvadeAirborne &&
         !m_Character.m_ActionSettings.AirJustEvadeAttack.Phases.empty();
+    case ActionState::JustEvadeWarp: return m_ActionState == ActionState::JustEvade && m_Character.FindJustEvadeWarpTarget(m_JustEvadeAttackerId);
     case ActionState::Run: return isGrounded && HasDirection(direction);
     case ActionState::JumpStart: return isGrounded || m_JumpGraceRemainingSeconds > 0.0f;
     // ノックバック中は CanHandleActionInput が拒否するため、空中ジャンプの回数も消費しない。
@@ -617,6 +623,7 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::JustEvade: return BeginJustEvade();
     case ActionState::JustEvadeAttack: return BeginJustEvadeAttack();
     case ActionState::AirJustEvadeAttack: return BeginAirJustEvadeAttack();
+    case ActionState::JustEvadeWarp: return BeginJustEvadeWarp();
     case ActionState::Run: return BeginRun();
     case ActionState::AttackA: return BeginAttackA(horizontal);
     case ActionState::AttackB: return BeginAttackB(horizontal);
@@ -681,6 +688,10 @@ void LucianActionController::InitializeActionState(ActionState actionState)
     else if (m_ActionState == ActionState::AirJustEvadeAttack)
     {
         m_Character.m_PhantomSwords.End(m_Character.m_Sword);
+    }
+    else if (m_ActionState == ActionState::JustEvadeWarp)
+    {
+        EndJustEvadeWarp();
     }
     m_Character.m_AttackColliders.Close();
     StartDashCooldown();
@@ -820,6 +831,7 @@ const LucianActionController::ActionHooks& LucianActionController::GetActionHook
         {ActionState::AirDashForward,  &C::UpdateAirDashForward,  &C::MoveAirDash,           &C::CheckGroundAirDash},
         {ActionState::AirDashBackward, &C::UpdateAirDashBackward, &C::MoveAirDash,           &C::CheckGroundAirDash},
         {ActionState::AirJustEvadeAttack, &C::UpdateAirJustEvadeAttack, &C::MoveAirJustEvadeAttack, &C::CheckGroundJustEvadeAttack, &C::SelectJustEvadeAttackEarlyTransition},
+        {ActionState::JustEvadeWarp, &C::UpdateJustEvadeWarp, &C::MoveJustEvadeWarp, &C::CheckGroundJustEvadeAttack, &C::SelectJustEvadeAttackEarlyTransition},
     };
     static_assert(std::size(kHooks) == static_cast<std::size_t>(ActionState::Count), "kHooks must have one row for every LucianActionState.");
     static_assert(LucianActionTable::IsOrderedByEnum(kHooks, &ActionHooks::State), "kHooks must follow the LucianActionState order.");
@@ -1056,6 +1068,10 @@ void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEne
     else if (m_ActionState == ActionState::AirJustEvadeAttack)
     {
         m_Character.m_PhantomSwords.End(m_Character.m_Sword);
+    }
+    else if (m_ActionState == ActionState::JustEvadeWarp)
+    {
+        EndJustEvadeWarp();
     }
     EndActionEvents(isKeepingRunCameraShot);
     m_Character.m_AttackColliders.Close();

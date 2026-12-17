@@ -24,6 +24,7 @@ namespace
     constexpr std::uint32_t kPadDPadLeft = 0x00000100;
     constexpr std::uint32_t kPadDPadRight = 0x00000200;
     constexpr std::uint32_t kPadLeftShoulder = 0x00000400;
+    constexpr std::uint32_t kPadRightShoulder = 0x00000800;
     constexpr std::uint32_t kPadLeftThumbstick = 0x00001000;
     constexpr std::uint32_t kPadRightThumbstick = 0x00002000;
     constexpr std::uint32_t kMouseLeft = 0x00000001;
@@ -40,11 +41,12 @@ namespace
         {RebindableAction::Dash, InputAction::Dash, "dash", {VK_SHIFT, kNone, ControlBindings::kGamepadRightTrigger}, false, false},
         {RebindableAction::Jump, InputAction::Jump, "jump", {VK_SPACE, kNone, kPadA}, false, false},
         {RebindableAction::LockOn, InputAction::LockOn, "lockOn", {'Q', kNone, ControlBindings::kGamepadLeftTrigger}, false, false},
-        {RebindableAction::SelfDestruct, InputAction::SelfDestruct, "selfDestruct", {'B', kNone, kPadRightThumbstick}, true, false, true},
         {RebindableAction::Interact, InputAction::Interact, "interact", {'F', kNone, kPadB}, false, false},
         {RebindableAction::CameraReset, InputAction::CameraReset, "cameraReset", {'C', kMouseMiddle, kPadRightThumbstick}, false, false},
         {RebindableAction::Walk, InputAction::Walk, "walk", {VK_CONTROL, kNone, kNone}, false, true},
         {RebindableAction::DroneFire, InputAction::PodFireToggle, "droneFire", {'E', kNone, kPadLeftShoulder}, false, false},
+        {RebindableAction::ComboModifier, InputAction::GamepadCombo, "comboModifier", {kNone, kNone, kPadRightShoulder}, false, false, false, true},
+        {RebindableAction::SelfDestruct, InputAction::SelfDestruct, "selfDestruct", {'B', kNone, kPadRightThumbstick}, true, false, true},
         {RebindableAction::DroneProgram, InputAction::PodProgram, "droneProgram", {'R', kNone, kPadY}, true, false},
     };
     static_assert(std::size(kActions) == static_cast<std::size_t>(RebindableAction::Count));
@@ -71,16 +73,16 @@ namespace
     constexpr InputName kGamepadInputs[] =
     {
         {kPadA, "a"}, {kPadB, "b"}, {kPadX, "x"}, {kPadY, "y"}, {kPadLeftShoulder, "lb"},
-        {ControlBindings::kGamepadComboModifier, "rb"}, {ControlBindings::kGamepadLeftTrigger, "lt"},
+        {kPadRightShoulder, "rb"}, {ControlBindings::kGamepadLeftTrigger, "lt"},
         {ControlBindings::kGamepadRightTrigger, "rt"}, {kPadLeftThumbstick, "l3"}, {kPadRightThumbstick, "r3"},
         {kPadView, "minus"}, {kPadDPadUp, "dpadUp"}, {kPadDPadDown, "dpadDown"}, {kPadDPadLeft, "dpadLeft"},
         {kPadDPadRight, "dpadRight"},
     };
     // 移動・視点・特殊技 1・道具が使うキー。
     constexpr std::uint32_t kReservedKeys[] = {'W', 'A', 'S', 'D', 'I', 'J', 'K', 'L', 'T', '1', '2', '3', '4'};
-    // RB は組み合わせの修飾、十字キーは道具。
-    constexpr std::uint32_t kReservedGamepad[] = {ControlBindings::kGamepadComboModifier, kPadDPadUp, kPadDPadDown, kPadDPadLeft, kPadDPadRight};
-    // 特殊技 1 の RB + X。
+    // 十字キーは道具。
+    constexpr std::uint32_t kReservedGamepad[] = {kPadDPadUp, kPadDPadDown, kPadDPadLeft, kPadDPadRight};
+    // 組み合わせボタン + X は特殊技 1。
     constexpr std::uint32_t kReservedGamepadCombo = kPadX;
 
     template <std::size_t N>
@@ -135,7 +137,8 @@ ControlBindingsData ControlBindings::GetDefaults()
 
 bool ControlBindings::IsEditable(RebindableAction action, BindingDevice device)
 {
-    return device != BindingDevice::Gamepad || !GetAction(action).IsGamepadLocked;
+    const ActionInfo& info = GetAction(action);
+    return (device == BindingDevice::Gamepad) ? !info.IsGamepadLocked : !info.IsGamepadOnly;
 }
 
 std::span<const InputName> ControlBindings::GetInputs(BindingDevice device)
@@ -166,25 +169,35 @@ std::optional<std::uint32_t> ControlBindings::FindValue(BindingDevice device, st
     return std::nullopt;
 }
 
-bool ControlBindings::IsReserved(RebindableAction action, BindingDevice device, std::uint32_t value)
+bool ControlBindings::IsReserved(const ControlBindingsData& data, RebindableAction action, BindingDevice device, std::uint32_t value)
 {
     switch (device)
     {
     case BindingDevice::Keyboard: return Contains(kReservedKeys, value);
     case BindingDevice::Mouse: return false;
-    default: return Contains(kReservedGamepad, value) || (GetAction(action).IsGamepadCombo && value == kReservedGamepadCombo);
+    default: break;
     }
+    if (Contains(kReservedGamepad, value)) return true;
+
+    // 組み合わせボタンと後のボタンが同じだと押せない。
+    if (GetAction(action).IsGamepadCombo)
+    {
+        return value == kReservedGamepadCombo || value == data.Get(RebindableAction::ComboModifier, device);
+    }
+    if (action != RebindableAction::ComboModifier) return false;
+
+    return value == kReservedGamepadCombo || std::any_of(std::begin(kActions), std::end(kActions),
+        [&](const ActionInfo& info) { return info.IsGamepadCombo && data.Get(info.Action, device) == value; });
 }
 
 ControlBindings::AssignResult ControlBindings::Assign(ControlBindingsData& data, RebindableAction action, BindingDevice device,
     std::uint32_t value, RebindableAction& outSwapped)
 {
-    if (!IsEditable(action, device) || !FindName(device, value) || IsReserved(action, device, value)) return AssignResult::Reserved;
+    if (!IsEditable(action, device) || !FindName(device, value) || IsReserved(data, action, device, value)) return AssignResult::Reserved;
 
     const std::uint32_t previous = data.Get(action, device);
     if (previous == value) return AssignResult::Unchanged;
 
-    data.Set(action, device, value);
     for (const ActionInfo& other : kActions)
     {
         if (other.Action == action || !IsEditable(other.Action, device) || !IsSameGroup(action, other.Action, device) ||
@@ -192,10 +205,17 @@ ControlBindings::AssignResult ControlBindings::Assign(ControlBindingsData& data,
         {
             continue;
         }
+        // 組み合わせボタンを単独の操作と入れ替えるとき、渡す入力が使えなければ断る。
+        if (other.Action == RebindableAction::ComboModifier && (previous == kNone || IsReserved(data, other.Action, device, previous)))
+        {
+            return AssignResult::Reserved;
+        }
+        data.Set(action, device, value);
         data.Set(other.Action, device, previous);
         outSwapped = other.Action;
         return AssignResult::Swapped;
     }
+    data.Set(action, device, value);
     return AssignResult::Assigned;
 }
 
@@ -208,8 +228,14 @@ bool ControlBindings::Validate(const ControlBindingsData& data, const std::strin
             const BindingDevice device = static_cast<BindingDevice>(index);
             const std::uint32_t value = data.Get(info.Action, device);
             const std::string path = context + "." + info.Key + "." + GetDeviceKey(device);
-            if (value == kNone) continue;
-            if (!IsEditable(info.Action, device) || !FindName(device, value) || IsReserved(info.Action, device, value))
+            if (value == kNone)
+            {
+                // 組み合わせボタンがないと、組み合わせの操作が単独のボタンで出てしまう。
+                if (info.Action != RebindableAction::ComboModifier || device != BindingDevice::Gamepad) continue;
+                error = path + ": the combo button must be assigned.";
+                return false;
+            }
+            if (!IsEditable(info.Action, device) || !FindName(device, value) || IsReserved(data, info.Action, device, value))
             {
                 error = path + ": this input cannot be assigned.";
                 return false;

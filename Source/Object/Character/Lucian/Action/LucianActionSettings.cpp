@@ -473,6 +473,13 @@ bool LucianActionSettingsSet::IsValid() const
         }
     }
 
+    // 精密回避からの追撃：精密回避の姿勢のまま、決まった時間で敵の手前へ移る。
+    if (JustEvadeWarp.Phases[0].Animation != LucianAnimationState::JustEvade ||
+        JustEvadeWarp.Phases[0].End != End::Time || JustEvadeWarp.Phases[0].DurationSeconds <= 0.0f ||
+        !MathUtil::IsNonNegative(JustEvadeWarpMove.MaxDistance) || JustEvadeWarpMove.MaxDistance <= 0.0f ||
+        !MathUtil::IsNonNegative(JustEvadeWarpMove.StopDistance) || JustEvadeWarpMove.StopDistance <= 0.0f ||
+        JustEvadeWarpMove.StopDistance >= JustEvadeWarpMove.MaxDistance) return false;
+
     // 二段ジャンプの上昇速度と、空中重攻撃の落下速度が必要。
     return DoubleJump.JumpVelocity > 0.0f && AirHeavyAttack.Phases[2].FallSpeed > 0.0f;
 }

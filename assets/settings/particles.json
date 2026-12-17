@@ -1614,6 +1614,32 @@
             "alphaCurve": "easeIn",
             "maxParticles": 4
         },
+        "WarpFlashGlow": {
+            "textures": [
+                "assets/texture/particle/soft_glow.png"
+            ],
+            "burstCount": 1,
+            "additive": true,
+            "lifeTime": 0.3,
+            "startScale": 0.5,
+            "endScale": 1.8,
+            "scaleCurve": "easeOut",
+            "startColor": [
+                0.8,
+                0.92,
+                1.0,
+                0.95
+            ],
+            "endColor": [
+                0.5,
+                0.75,
+                1.0,
+                0.0
+            ],
+            "fadeOutStart": 0.2,
+            "alphaCurve": "easeIn",
+            "maxParticles": 4
+        },
         "HeavyRushTrailWisp": {
             "textures": [
                 "assets/texture/particle/air_wisp.png"
@@ -1823,6 +1849,12 @@
             "loop": false,
             "emitters": [
                 "HeavyChargeFullFlash"
+            ]
+        },
+        "WarpFlash": {
+            "loop": false,
+            "emitters": [
+                "WarpFlashGlow"
             ]
         },
         "HeavyRushTrail": {

@@ -19,8 +19,9 @@ struct BoundingCapsule;
 class LucianAttackColliders final
 {
 public:
-    /// 命中した自分の Collider の働き。Launch は反撃の範囲で敵を浮かせるだけ、Area は範囲で攻撃を与える。
-    enum class HitKind { None, Sword, Area, Launch, Shockwave };
+    /// 命中した自分の Collider の働き。Launch は反撃の範囲で敵を浮かせるだけ、Pull は空中反撃の範囲で敵を引き寄せるだけ、
+    /// Area は範囲で攻撃を与える。
+    enum class HitKind { None, Sword, Area, Launch, Pull, Shockwave };
 
     explicit LucianAttackColliders(ObjectBase& owner) : m_Owner(owner) {}
 
@@ -35,6 +36,8 @@ public:
     void EndWindow() { m_Window.IsOpen = false; }
     /// 反撃の前半。捕まえた敵を浮かせるため、このフレームだけ範囲判定を出す。
     void BeginLaunch();
+    /// 空中反撃の開始。範囲内の敵を引き寄せるため、このフレームだけ範囲判定を出す。
+    void BeginPull();
     /// 次の判定更新で着地爆発を一度だけ有効にする。命中記録を消し、爆発は同じ相手に一度だけ当てる。
     void FireShockwave();
     /// 中断・着地・Actionの切替。窓と攻撃の Collider をすべて即座に閉じる。
@@ -58,9 +61,11 @@ public:
     void ClearHitTargets() { m_HitTargets.Clear(); }
     /// 反撃で浮かせた敵の ID を記録する。空中攻撃に移る場合は浮遊を維持し、それ以外の終了では浮遊を解除する。
     HitTargetRecord& GetLiftedTargets() { return m_LiftedTargets; }
+    /// 空中反撃で引き寄せた敵の ID。連続斬りの命中記録とは分け、同じ敵を一度だけ引き寄せる。
+    HitTargetRecord& GetPulledTargets() { return m_PulledTargets; }
 
 private:
-    enum class AreaMode { Launch, Damage };
+    enum class AreaMode { Launch, Pull, Damage };
     struct Window
     {
         LucianActionTable::LucianAttackShape Shape = LucianActionTable::LucianAttackShape::None;
@@ -87,6 +92,7 @@ private:
     LucianAirHeavyShockwaveSettings m_ShockwaveSettings{};
     Window m_Window;
     HitTargetRecord m_LiftedTargets;
+    HitTargetRecord m_PulledTargets;
     // 命中したオブジェクト Id を記録し、同じ攻撃での連続命中を防ぐ。
     std::uint64_t m_HitActionInstanceId = 0;
     HitTargetRecord m_HitTargets;

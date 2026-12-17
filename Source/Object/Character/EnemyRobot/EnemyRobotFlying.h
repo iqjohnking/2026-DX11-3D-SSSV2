@@ -13,6 +13,7 @@ class EnemyRobotFlying final : public EnemyRobotBase
 {
 public:
     bool IsEngaging() const override { return m_AIController.IsShooting(); }
+    bool IsAwareOfTarget() const override { return m_AIController.IsAwareOfTarget(); }
     /// bullets は同じ世界の弾。世界はこのロボットより長く生きる。
     EnemyRobotFlying(std::weak_ptr<CharacterBase> target, BulletManager& bullets);
 

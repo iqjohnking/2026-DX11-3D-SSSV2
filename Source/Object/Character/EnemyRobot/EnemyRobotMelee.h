@@ -16,11 +16,11 @@ class EnemyRobotMelee final : public EnemyRobotBase
 public:
     explicit EnemyRobotMelee(std::weak_ptr<CharacterBase> target);
     bool IsEngaging() const override;
+    bool IsAwareOfTarget() const override { return m_AIController.IsAwareOfTarget(); }
 
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttack.GetSettings(); }
     bool Initialize(std::string& error) override;
-    void IgnoreEvadedAttack(ColliderId attackId, std::uint64_t targetId) override { m_ElectricAttack.IgnoreEvadedAttack(attackId, targetId); }
     bool IsJustEvadeAttackStart(ColliderId attackId) const override { return m_ElectricAttack.IsJustEvadeStart(attackId); }
     void SetActive(bool isActive) override;
     void Update(float deltaTime) override;

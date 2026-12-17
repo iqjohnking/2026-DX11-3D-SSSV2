@@ -114,22 +114,15 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     std::shared_ptr<ParticleEffect> bulletHitEffect;
     if (!settings.Shooting.HitEffect.empty())
     {
-        ParticleEffectData hitData;
-        bulletHitEffect = std::make_shared<ParticleEffect>();
-        if (!ParticleEffectLoader::Load(settings.Shooting.HitEffect, hitData, error) ||
-            !bulletHitEffect->Initialize(hitData, error)) return false;
+        bulletHitEffect = ParticleEffectLoader::Create(settings.Shooting.HitEffect, error);
+        if (!bulletHitEffect) return false;
     }
 
     std::unique_ptr<ParticleEffect> muzzleEffect;
     if (!settings.Shooting.MuzzleEffect.empty())
     {
-        ParticleEffectData muzzleData;
-        muzzleEffect = std::make_unique<ParticleEffect>();
-        if (!ParticleEffectLoader::Load(settings.Shooting.MuzzleEffect, muzzleData, error) ||
-            !muzzleEffect->Initialize(muzzleData, error))
-        {
-            return false;
-        }
+        muzzleEffect = ParticleEffectLoader::Create(settings.Shooting.MuzzleEffect, error);
+        if (!muzzleEffect) return false;
     }
 
     m_BulletType = std::make_shared<BulletType>();

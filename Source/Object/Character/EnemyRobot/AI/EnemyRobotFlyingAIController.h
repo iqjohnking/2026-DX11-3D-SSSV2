@@ -30,6 +30,8 @@ public:
     void OnWaveFired();
     bool ConsumeTimedShot() { return std::exchange(m_IsShotDue, false); }
     bool IsShooting() const { return m_WavesRemaining > 0; }
+    /// 標的を見ているか、見失った後もまだ追っている。
+    bool IsAwareOfTarget() const { return m_Memory.HasTarget(); }
     bool IsDirectionLocked() const { return m_IsDirectionLocked; }
     std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const;
     std::shared_ptr<CharacterBase> GetTarget() const { return m_Target.lock(); }

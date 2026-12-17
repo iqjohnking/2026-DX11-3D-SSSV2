@@ -15,7 +15,7 @@ void LucianCharacter::OnDeath()
 {
     SetInputEnabled(false);
     m_ActionController.OnDeath();
-    UpdateCombatColliders();
+    UpdateHurtAndEvadeColliders();
     // 物体はステージの再初期化まで残し、死亡した体で移動を塞がない。
     if (Collider* body = FindCollider(m_BodyColliderId))
     {

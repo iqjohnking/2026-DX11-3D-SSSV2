@@ -1,6 +1,7 @@
 ﻿// LucianCharacter の当たり判定の更新と、衝突・命中・被弾の処理。
 #include "Object/Character/Lucian/LucianCharacter.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -18,7 +19,7 @@
 #include "Collision/HitInfo.h"
 #include "Object/ObjectManager.h"
 #include "Object/Character/EnemyBase.h"
-#include "Object/Bullet/BulletManager.h"
+#include "Object/Character/EnemyManager.h"
 
 // 反撃の判定を閉じる。必要なら浮遊を解除してから、対象の記録を消す。
 void LucianCharacter::EndJustEvadeAttackLaunch(bool isReleasingEnemies)
@@ -48,7 +49,49 @@ void LucianCharacter::UpdateAttackColliders()
 bool LucianCharacter::IsJustEvading() const
 {
     const ActionState state = m_ActionController.GetActionState();
-    return state == ActionState::JustEvade || state == ActionState::JustEvadeAttack || state == ActionState::AirJustEvadeAttack;
+    return state == ActionState::JustEvade || state == ActionState::JustEvadeAttack || state == ActionState::AirJustEvadeAttack ||
+        state == ActionState::JustEvadeWarp;
+}
+
+const CharacterBase* LucianCharacter::FindJustEvadeWarpTarget(std::uint64_t attackerId) const
+{
+    const auto getCenter = [](const CharacterBase& character)
+    {
+        const BoundingCapsule& capsule = character.GetMovement().GetCapsule();
+        return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
+    };
+    const Vector3 center = getCenter(*this);
+    const float maxDistance = m_ActionSettings.JustEvadeWarpMove.MaxDistance;
+    const CharacterBase* attacker = nullptr;
+    const CharacterBase* nearest = nullptr;
+    float nearestDistanceSquared = maxDistance * maxDistance;
+    for (const EnemyManager::Entry& entry : m_Enemies.GetEntries())
+    {
+        const EnemyRobotBase& enemy = *entry.Enemy;
+        if (enemy.IsDestroyRequested() || !enemy.IsActive() || !enemy.IsAlive()) continue;
+
+        const Vector3 target = getCenter(enemy);
+        const float distanceSquared = Vector3::DistanceSquared(center, target);
+        if (distanceSquared > maxDistance * maxDistance) continue;
+
+        // 壁の向こうの敵は選ばない。
+        float hitT = 1.0f;
+        if (CollisionSystem::GetInstance()->RaycastStage({center, target}, hitT)) continue;
+
+        // ロックオン中の敵、回避した攻撃の持ち主、最も近い敵の順。
+        if (enemy.GetId() == m_LockOn.GetTargetId()) return &enemy;
+
+        if (attackerId != 0 && enemy.GetId() == attackerId)
+        {
+            attacker = &enemy;
+        }
+        if (distanceSquared <= nearestDistanceSquared)
+        {
+            nearest = &enemy;
+            nearestDistanceSquared = distanceSquared;
+        }
+    }
+    return attacker ? attacker : nearest;
 }
 
 bool LucianCharacter::HasJustEvadeCounterTarget(bool isAirCounter) const
@@ -85,34 +128,46 @@ bool LucianCharacter::HasJustEvadeCounterTarget(bool isAirCounter) const
     return false;
 }
 
-void LucianCharacter::UpdateCombatColliders()
+void LucianCharacter::UpdateHurtAndEvadeColliders()
 {
     const BoundingCapsule& capsule = GetMovement().GetCapsule();
+    const std::optional<BoundingCapsule>& startCapsule = m_ActionController.GetDashStartCapsule();
     const ActionState actionState = m_ActionController.GetActionState();
+
+    // 生きていて、アニメーションのプレビュー中でない。
+    const bool isPlaying = IsAlive() && !m_AnimationController.IsPreviewing();
     // 回避は最短の長さの間だけ無敵。伸ばした分は通常どおり被弾する。
-    const bool isDashInvincible = IsAlive() && !m_AnimationController.IsPreviewing() && m_ActionController.IsDashInvincible();
-    const bool canJustEvade = actionState == ActionState::DashForward || actionState == ActionState::DashBackward ||
-        ((actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward) &&
-            !m_ActionSettings.AirJustEvadeAttack.Phases.empty());
-    const bool isEvadeProtected = IsJustEvading() || m_PostEvadeInvincibilityRemainingSeconds > 0.0f ||
-        m_HitInvincibilityRemainingSeconds > 0.0f;
+    const bool isDashInvincible = isPlaying && m_ActionController.IsDashInvincible();
+
+    const bool isEvadeProtected = IsJustEvading() || m_PostEvadeInvincibilityRemainingSeconds > 0.0f;
+    const bool isHitProtected = m_HitInvincibilityRemainingSeconds > 0.0f;
+    // 溜めきった重攻撃の詰め寄りの間も無敵（振りに入ったら戻る）。
+    const bool isHeavyRushing = m_ActionController.IsHeavyRushing();
+
+    const bool isGroundDash = actionState == ActionState::DashForward || actionState == ActionState::DashBackward;
+    const bool isAirDash = actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward;
+    // 空中の精密回避は成功すると空中反撃へ移るので、空中反撃の設定があるときだけ受け付ける。
+    const bool hasAirCounter = !m_ActionSettings.AirJustEvadeAttack.Phases.empty();
+
+    const bool isHurtOpen = isPlaying && !isDashInvincible && !isEvadeProtected && !isHitProtected && !isHeavyRushing;
+    // 精密回避の判定は、回避の無敵時間の間だけ開く。
+    const bool isJustEvadeOpen = isDashInvincible && (isGroundDash || (isAirDash && hasAirCounter));
+
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
         hurt->capsule = capsule;
-        // 溜めきった重攻撃の詰め寄りの間も無敵（振りに入ったら戻る）。
-        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashInvincible && !isEvadeProtected &&
-            !m_ActionController.IsHeavyRushing();
+        hurt->IsEnabled = isHurtOpen;
     }
-    // 回避中の無敵時間だけ、精密回避の範囲を有効にする。
+
     if (Collider* just = FindCollider(m_JustEvadeColliderId))
     {
         just->sphere = {(capsule.StartPoint + capsule.EndPoint) * 0.5f, capsule.Radius * m_JustEvadeSettings.RadiusScale};
-        just->IsEnabled = canJustEvade && isDashInvincible;
+        just->IsEnabled = isJustEvadeOpen;
     }
+
     if (Collider* justStart = FindCollider(m_JustEvadeStartColliderId))
     {
-        const std::optional<BoundingCapsule>& startCapsule = m_ActionController.GetDashStartCapsule();
-        justStart->IsEnabled = canJustEvade && isDashInvincible && startCapsule.has_value();
+        justStart->IsEnabled = isJustEvadeOpen && startCapsule.has_value();
         if (justStart->IsEnabled)
         {
             justStart->capsule = *startCapsule;
@@ -125,6 +180,15 @@ void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, 
     for (std::size_t index = 0; index < events.size(); ++index)
     {
         const CollisionEvent& event = events[index];
+        // 回避した攻撃の同じ発動は、回避を再び起こさない。設定により受撃判定にも当てない。
+        const bool isEvadeSensor = event.OwnColliderId == m_JustEvadeColliderId || event.OwnColliderId == m_JustEvadeStartColliderId;
+        const bool isHurt = event.OwnColliderId == m_HurtColliderId;
+        if ((isEvadeSensor || (isHurt && m_JustEvadeSettings.IsEvadedAttackIgnored)) &&
+            IsEvadedAttack(event.OtherColliderId, event.OtherCollider.Activation))
+        {
+            responses[index].IsAccepted = false;
+            continue;
+        }
         if (event.OwnColliderId == m_JustEvadeStartColliderId)
         {
             const EnemyBase* enemy = dynamic_cast<const EnemyBase*>(event.Other);
@@ -144,6 +208,24 @@ void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, 
     }
 }
 
+bool LucianCharacter::IsEvadedAttack(ColliderId id, std::uint32_t activation) const
+{
+    return std::ranges::any_of(m_EvadedAttacks, [id, activation](const EvadedAttack& attack)
+    {
+        return attack.Id == id && attack.Activation == activation;
+    });
+}
+
+bool LucianCharacter::IsEngaged() const
+{
+    if (!m_Enemies.IsCombatEnabled()) return false;
+    return std::ranges::any_of(m_Enemies.GetEntries(), [](const EnemyManager::Entry& entry)
+    {
+        const EnemyRobotBase& enemy = *entry.Enemy;
+        return !enemy.IsDestroyRequested() && enemy.IsAlive() && enemy.IsAwareOfTarget();
+    });
+}
+
 void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
 {
     const bool isStartSensor = event.OwnColliderId == m_JustEvadeStartColliderId;
@@ -155,21 +237,11 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
     if (m_LastJustEvadeActionInstanceId == actionId) return;
 
     // 同じ回避で同時に触れた別の攻撃は記録しない。
-    if (!event.Other)
-    {
-        m_Bullets.RecordJustEvade(event.OtherColliderId, GetId(), m_JustEvadeSettings.IsEvadedAttackIgnored);
-    }
-    else if (m_JustEvadeSettings.IsEvadedAttackIgnored)
-    {
-        if (EnemyBase* enemy = dynamic_cast<EnemyBase*>(event.Other))
-        {
-            enemy->IgnoreEvadedAttack(event.OtherColliderId, GetId());
-        }
-    }
+    m_EvadedAttacks.push_back({event.OtherColliderId, event.OtherCollider.Activation});
     m_LastJustEvadeActionInstanceId = actionId;
     m_JustEvadeMessageRemainingSeconds = m_JustEvadeSettings.MessageSeconds;
     m_PostEvadeInvincibilityRemainingSeconds = m_JustEvadeSettings.PostInvincibilitySeconds;
-    m_ActionController.NotifyJustEvade();
+    m_ActionController.NotifyJustEvade(event.Other ? event.Other->GetId() : 0);
     // 波紋は足元ではなく体の高さから広げる。
     JustEvadeFeedback::Request(GetWorldPosition() + Vector3(0.0f, 1.0f, 0.0f));
 }
@@ -194,6 +266,30 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
         const LucianJustEvadeAttackSettings& lift = m_ActionSettings.JustEvadeAttackLift;
         character->StartLift(lift.RiseHeight, lift.RiseSeconds, lift.EnemyFallSeconds - lift.RiseSeconds);
         lifted.Add(other.GetId());
+        return;
+    }
+    // 空中反撃の Pull：範囲内の敵を主役の手前まで引き寄せるだけで、攻撃は与えない。
+    if (hitKind == HitKind::Pull)
+    {
+        HitTargetRecord& pulled = m_AttackColliders.GetPulledTargets();
+        if (pulled.Contains(other.GetId())) return;
+
+        pulled.Add(other.GetId());
+        const LucianAirCounterPullSettings& pull = m_ActionSettings.AirCounterPull;
+        const BoundingCapsule& playerBody = GetMovement().GetCapsule();
+        const Vector3 center = (playerBody.StartPoint + playerBody.EndPoint) * 0.5f;
+        CharacterMovementComponent& movement = character->GetMovement();
+        const BoundingCapsule& body = movement.GetCapsule();
+        const Vector3 bodyCenter = (body.StartPoint + body.EndPoint) * 0.5f;
+        const Vector3 towardCenter = center - bodyCenter;
+        const float distance = towardCenter.Length();
+        if (distance <= pull.StopDistance || distance > pull.Radius) return;
+
+        float hitT = 1.0f;
+        if (CollisionSystem::GetInstance()->RaycastStage({bodyCenter, center}, hitT) && hitT < 1.0f) return;
+
+        const float travel = std::min(pull.Distance, distance - pull.StopDistance);
+        movement.StartPull(towardCenter * (travel / distance), pull.Seconds);
         return;
     }
 

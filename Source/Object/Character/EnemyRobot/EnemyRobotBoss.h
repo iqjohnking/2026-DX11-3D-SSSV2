@@ -22,7 +22,7 @@ public:
     bool Initialize(std::string& error) override;
     void SetActive(bool isActive) override;
     void Update(float deltaTime) override;
-    void IgnoreEvadedAttack(ColliderId attackId, std::uint64_t targetId) override { m_ElectricAttack.IgnoreEvadedAttack(attackId, targetId); }
+    bool IsAwareOfTarget() const override { return m_AIController.IsAwareOfTarget(); }
     bool IsJustEvadeAttackStart(ColliderId attackId) const override { return m_ElectricAttack.IsJustEvadeStart(attackId); }
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider) override;

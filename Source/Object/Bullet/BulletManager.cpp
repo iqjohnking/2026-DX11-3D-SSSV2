@@ -65,16 +65,11 @@ void BulletManager::Update(float deltaTime)
         sweep.IsHitStage = isHitStage;
         sweep.StageT = stageT;
         sweep.Attack = bullet.Attack;
-        sweep.CanHit = [faction = bullet.Faction, ignored = bullet.JustEvadedTargets, canEvade = bullet.Type->CanTriggerJustEvade](const ObjectBase& object, const Collider& shape)
+        sweep.CanHit = [faction = bullet.Faction, canEvade = bullet.Type->CanTriggerJustEvade](const ObjectBase& object, const Collider& shape)
         {
             const CharacterBase* target = dynamic_cast<const CharacterBase*>(&object);
             if (!target || !target->IsAlive() || !IsHostile(faction, target->GetFaction())) return false;
 
-            const std::vector<Bullet::EvadedTarget>::const_iterator found = std::ranges::find(ignored, object.GetId(), &Bullet::EvadedTarget::ObjectId);
-            if (found != ignored.end())
-            {
-                return shape.type == ColliderType::Hurtbox && !found->IsDamageIgnored;
-            }
             return shape.type == ColliderType::Hurtbox || (canEvade && shape.type == ColliderType::Sensor);
         };
         sweep.OnHit = [this, id = bullet.AttackId, velocity = bullet.Velocity](const CollisionEvent& event)
@@ -86,8 +81,6 @@ void BulletManager::Update(float deltaTime)
             {
                 return;
             }
-            const std::vector<Bullet::EvadedTarget>::const_iterator found = std::ranges::find(current->JustEvadedTargets, event.OtherObjectId, &Bullet::EvadedTarget::ObjectId);
-            if (found != current->JustEvadedTargets.end() && found->IsDamageIgnored) return;
             const Vector3 impact = event.OwnCollider.sphere.Center;
             const std::shared_ptr<BulletType> type = current->Type;
             current->Pose.SetWorldPosition(impact);
@@ -167,7 +160,6 @@ bool BulletManager::Spawn(const Bullet& bullet)
     }
     spawned.IsCharacterHit = false;
     spawned.AttackId = Collider{}.GetId();
-    spawned.JustEvadedTargets.clear();
     m_Bullets.push_back(std::move(spawned));
     return true;
 }
@@ -180,14 +172,6 @@ Bullet* BulletManager::FindBullet(ColliderId id)
         return &*found;
     }
     return nullptr;
-}
-
-void BulletManager::RecordJustEvade(ColliderId attackId, std::uint64_t targetId, bool isDamageIgnored)
-{
-    if (Bullet* bullet = FindBullet(attackId))
-    {
-        bullet->JustEvadedTargets.push_back({targetId, isDamageIgnored});
-    }
 }
 
 void BulletManager::EmitHitEffect(BulletType& type, const Vector3& position, const Vector3& direction,

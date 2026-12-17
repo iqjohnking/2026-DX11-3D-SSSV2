@@ -21,9 +21,10 @@ namespace
     constexpr UiTextId kActionLabels[] =
     {
         UiTextId::PauseControlsLightAttack, UiTextId::PauseControlsHeavyAttack, UiTextId::PauseControlsDash,
-        UiTextId::PauseControlsJump, UiTextId::PauseControlsLockOn, UiTextId::PauseControlsSelfDestruct,
+        UiTextId::PauseControlsJump, UiTextId::PauseControlsLockOn,
         UiTextId::PauseControlsInteract, UiTextId::PauseControlsCameraReset, UiTextId::PauseControlsWalk,
-        UiTextId::PauseControlsDroneFire, UiTextId::PauseControlsDroneProgram,
+        UiTextId::PauseControlsDroneFire,
+        UiTextId::PauseControlsComboModifier, UiTextId::PauseControlsSelfDestruct, UiTextId::PauseControlsDroneProgram,
     };
     static_assert(std::size(kActionLabels) == static_cast<std::size_t>(RebindableAction::Count));
     constexpr UiTextId kColumnLabels[] = {UiTextId::PauseControlsKeyboard, UiTextId::PauseControlsMouse, UiTextId::PauseControlsGamepad};
@@ -43,13 +44,15 @@ namespace
         {ControlsLineKind::Action, UiTextId::PauseControlsDash, RebindableAction::Dash},
         {ControlsLineKind::Action, UiTextId::PauseControlsJump, RebindableAction::Jump},
         {ControlsLineKind::Action, UiTextId::PauseControlsLockOn, RebindableAction::LockOn},
-        {ControlsLineKind::Action, UiTextId::PauseControlsSelfDestruct, RebindableAction::SelfDestruct},
         {ControlsLineKind::Group, UiTextId::PauseControlsGroupGeneral},
         {ControlsLineKind::Action, UiTextId::PauseControlsInteract, RebindableAction::Interact},
         {ControlsLineKind::Action, UiTextId::PauseControlsCameraReset, RebindableAction::CameraReset},
         {ControlsLineKind::Action, UiTextId::PauseControlsWalk, RebindableAction::Walk},
         {ControlsLineKind::Group, UiTextId::PauseControlsGroupDrone},
         {ControlsLineKind::Action, UiTextId::PauseControlsDroneFire, RebindableAction::DroneFire},
+        {ControlsLineKind::Group, UiTextId::PauseControlsGroupCombo},
+        {ControlsLineKind::Action, UiTextId::PauseControlsComboModifier, RebindableAction::ComboModifier},
+        {ControlsLineKind::Action, UiTextId::PauseControlsSelfDestruct, RebindableAction::SelfDestruct},
         {ControlsLineKind::Action, UiTextId::PauseControlsDroneProgram, RebindableAction::DroneProgram},
         {ControlsLineKind::Group, UiTextId::PauseControlsGroupFixed},
         {ControlsLineKind::Move, UiTextId::PauseControlsMove},
@@ -105,8 +108,15 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
         m_Quads.AddRect(0, 0, w, h, s.Overlay);
         m_Quads.AddRect(0, 0, w, h * s.HeaderBottom, s.Bars);
         m_Quads.AddRect(0, h * s.FooterTop, w, h * (1.0f - s.FooterTop), s.Bars);
-        m_Quads.AddQuad({w * s.RibbonTopLeftX, h * s.RibbonTopLeftY}, {w * s.RibbonTopRightX, h * s.RibbonTopRightY},
-            {w * s.RibbonBottomRightX, h * s.RibbonBottomRightY}, {w * s.RibbonBottomLeftX, h * s.RibbonBottomLeftY}, s.Ribbon);
+        // 上下の端は画面の外にあるので、横の位置だけを動かして斜めから縦へ直す。
+        const float progress = state.ControlsRibbonProgress;
+        const float upright = progress * progress * (3.0f - 2.0f * progress);
+        const float uprightLeft = s.ControlsRibbonLeft;
+        const float uprightRight = s.ControlsRibbonLeft + s.ControlsRibbonWidth;
+        m_Quads.AddQuad({w * std::lerp(s.RibbonTopLeftX, uprightLeft, upright), h * s.RibbonTopLeftY},
+            {w * std::lerp(s.RibbonTopRightX, uprightRight, upright), h * s.RibbonTopRightY},
+            {w * std::lerp(s.RibbonBottomRightX, uprightRight, upright), h * s.RibbonBottomRightY},
+            {w * std::lerp(s.RibbonBottomLeftX, uprightLeft, upright), h * s.RibbonBottomLeftY}, s.Ribbon);
         Text(c, texts.GetText(UiTextId::PauseOptions).c_str(), w * s.TitleLeft, h * s.TitleTop, w * s.TitleWidth, h * s.TitleHeight, s.Text);
         if (state.Screen == PauseMenuScreen::MainMenu)
         {
@@ -357,10 +367,10 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
 {
     const PauseMenuStyle& s = c.Style;
     const float w = c.Width, h = c.Height;
-    const float left = w * s.OptionLeft;
+    const float left = w * s.ControlsLeft;
     const float labelLeft = left + w * s.LabelInset;
-    const float labelWidth = w * (s.ControlOffset - s.LabelInset);
-    const float controlLeft = left + w * s.ControlOffset;
+    const float labelWidth = w * (s.ControlsCellOffset - s.LabelInset);
+    const float controlLeft = left + w * s.ControlsCellOffset;
     const float cellGap = s.ChoiceGap * (h / s.ReferenceHeight);
     const int columnCount = static_cast<int>(BindingDevice::Count);
     const float cellWidth = (w * s.ChoiceWidth - cellGap * static_cast<float>(columnCount - 1)) / static_cast<float>(columnCount);
@@ -369,7 +379,7 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
     const float pitch = h * s.ControlsPitch;
     const auto cellLeft = [&](int column) { return controlLeft + static_cast<float>(column) * (cellWidth + cellGap); };
 
-    // 見出しの行。左側には直前の変更の結果を出す。
+    // 見出しの行。直前の変更の結果は名前の列に収まらないので、タブの上に出す。
     const float headerTop = h * s.OptionTop;
     if (!isIconPass)
     {
@@ -378,16 +388,19 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
             Text(c, c.Texts.GetText(kColumnLabels[column]).c_str(), cellLeft(column), headerTop, cellWidth, cellHeight, s.Text, true);
         }
         const PauseControlsNotice& notice = c.State.ControlsNotice;
+        const float noticeTop = h * s.TitleTop;
+        const float noticeWidth = w * (s.ControlsCellOffset + s.ChoiceWidth);
+        const float noticeHeight = h * s.TitleHeight;
         if (notice.Type == PauseControlsNotice::Kind::Reserved)
         {
-            Text(c, c.Texts.GetText(UiTextId::PauseControlsReserved).c_str(), labelLeft, headerTop, labelWidth, cellHeight, s.Text);
+            Text(c, c.Texts.GetText(UiTextId::PauseControlsReserved).c_str(), left, noticeTop, noticeWidth, noticeHeight, s.Text);
         }
         else if (notice.Type == PauseControlsNotice::Kind::Swapped)
         {
             std::wstring message = c.Texts.GetText(UiTextId::PauseControlsSwapped);
             const std::wstring& swapped = c.Texts.GetText(kActionLabels[static_cast<std::size_t>(notice.SwappedAction)]);
             if (const std::size_t at = message.find(L"{0}"); at != std::wstring::npos) message.replace(at, 3, swapped);
-            Text(c, message.c_str(), labelLeft, headerTop, labelWidth, cellHeight, s.Text);
+            Text(c, message.c_str(), left, noticeTop, noticeWidth, noticeHeight, s.Text);
         }
     }
 
@@ -404,8 +417,10 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
             selectedLine = line;
         }
     }
-    // 先頭の操作を選んだときは、上の見出しも見えるようにする。
-    const int scroll = std::clamp(selectedLine - (visibleCount - 2), 0, std::max(0, lineCount - visibleCount));
+    // 先頭の操作を選んだときは上の見出し、最後の操作を選んだときは下の固定の行も見えるようにする。
+    const int maxScroll = std::max(0, lineCount - visibleCount);
+    const bool isLastAction = c.State.SelectedOption == static_cast<int>(RebindableAction::Count) - 1;
+    const int scroll = isLastAction ? maxScroll : std::clamp(selectedLine - (visibleCount - 2), 0, maxScroll);
     for (int line = scroll; line < std::min(lineCount, scroll + visibleCount); ++line)
     {
         const ControlsLine& entry = kControlsLines[line];
@@ -413,7 +428,7 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
         const std::wstring& label = c.Texts.GetText(entry.Label);
         if (entry.Kind == ControlsLineKind::Group)
         {
-            if (!isIconPass) Text(c, label.c_str(), left, top, w * s.ControlOffset, cellHeight, s.Selected);
+            if (!isIconPass) Text(c, label.c_str(), left, top, w * s.ControlsCellOffset, cellHeight, s.Selected);
             continue;
         }
         const bool isSelectedRow = entry.Kind == ControlsLineKind::Action && line == selectedLine;
@@ -424,7 +439,7 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
             if (isSelectedRow)
             {
                 Band(c, left - w * s.OptionInset, top - h * s.FocusTopInset,
-                    w * (s.ControlOffset + s.ChoiceWidth + s.RowPadding + s.OptionInset), cellHeight + h * s.FocusHeightExtra, s.Focus);
+                    w * (s.ControlsCellOffset + s.ChoiceWidth + s.RowPadding + s.OptionInset), cellHeight + h * s.FocusHeightExtra, s.Focus);
             }
             const bool isActive = entry.Kind == ControlsLineKind::Action && !isUnimplemented;
             Text(c, label.c_str(), labelLeft, top, labelWidth, cellHeight, isActive ? s.Text : kLockedText);
@@ -466,13 +481,29 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
             const bool isSelectedCell = isSelectedRow && column == c.State.SelectedColumn;
             const bool isWaiting = isSelectedCell && c.State.IsCapturing;
             const std::uint32_t value = c.Preferences.Controls.Get(entry.Action, device);
+            // 組み合わせは「組み合わせボタン + 後のボタン」を並べる。変えるのは後のボタンだけ。
+            const bool isCombo = device == BindingDevice::Gamepad && value != 0 && ControlBindings::GetAction(entry.Action).IsGamepadCombo;
             if (isIconPass)
             {
-                if (!isWaiting) icons.DrawBinding(device, value, center, iconSize, isUnimplemented ? 0.6f : 1.0f);
+                if (isWaiting) continue;
+                const float opacity = isUnimplemented ? 0.6f : 1.0f;
+                const Vector2 offset{isCombo ? iconSize : 0.0f, 0.0f};
+                if (isCombo)
+                {
+                    icons.DrawBinding(device, c.Preferences.Controls.Get(RebindableAction::ComboModifier, device), center - offset, iconSize, opacity);
+                }
+                icons.DrawBinding(device, value, center + offset, iconSize, opacity);
                 continue;
             }
             Band(c, cellLeft(column), top, cellWidth, cellHeight,
                 isSelectedCell ? s.Selected : (isEditable ? s.Unselected : s.Unselected * Color(1.0f, 1.0f, 1.0f, 0.5f)));
+            if (isSelectedCell && !isWaiting)
+            {
+                // アイコンは白いので、選択中は白い縁だけを残して内側を暗くする。
+                const float border = h * s.FocusTopInset * 0.5f;
+                const float inset = border * (1.0f + s.BandSlope);
+                Band(c, cellLeft(column) + inset, top + border, cellWidth - inset * 2.0f, cellHeight - border * 2.0f, s.Unselected);
+            }
             if (isWaiting)
             {
                 Text(c, c.Texts.GetText(UiTextId::PauseControlsWaiting).c_str(), cellLeft(column), top, cellWidth, cellHeight, s.SelectedText, true);
@@ -480,6 +511,10 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
             else if (value == 0 || !ControlBindings::FindName(device, value))
             {
                 Text(c, L"—", cellLeft(column), top, cellWidth, cellHeight, kLockedText, true);
+            }
+            else if (isCombo)
+            {
+                Text(c, L"+", cellLeft(column), top, cellWidth, cellHeight, isUnimplemented ? kLockedText : s.Text, true);
             }
         }
     }

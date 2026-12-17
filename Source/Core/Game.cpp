@@ -439,7 +439,7 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
 #endif
 
     // 開閉のフレームも世界を進めず、メニュー操作をゲームへ漏らさない。
-    const bool isPauseFrame = isLoading || isSceneChanged || (isGameplayActive && !isChangePending && UpdatePauseMenu());
+    const bool isPauseFrame = isLoading || isSceneChanged || (isGameplayActive && !isChangePending && UpdatePauseMenu(realDeltaTime));
     ControlMode controlMode = ControlMode::Gameplay;
     if (isPauseFrame)
     {
@@ -764,7 +764,7 @@ void Game::UpdateSceneEditor(const SceneBase* scene, bool isLoading, bool isGame
 }
 #endif
 
-bool Game::UpdatePauseMenu()
+bool Game::UpdatePauseMenu(float realDeltaTime)
 {
     if (!m_PauseMenu) return false;
 
@@ -780,7 +780,7 @@ bool Game::UpdatePauseMenu()
     }
     const PlayerPreferencesData& current = m_Preferences.GetCurrent();
     PlayerPreferencesData proposed = current;
-    const PauseMenu::Command command = m_PauseMenu->Update(*m_InputActions, current, proposed, m_Preferences.GetMaxResolution());
+    const PauseMenu::Command command = m_PauseMenu->Update(*m_InputActions, current, proposed, m_Preferences.GetMaxResolution(), realDeltaTime);
     switch (command)
     {
     case PauseMenu::Command::BeginPhoto:

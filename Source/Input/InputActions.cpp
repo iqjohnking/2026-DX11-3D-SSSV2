@@ -38,15 +38,15 @@ namespace
     {
         InputAction Action;
         InputAPI::GameInputGamepadButtons Button;
-        InputAPI::GameInputGamepadButtons Modifier;
+        bool IsCombo;
     };
     constexpr FixedGamepadBinding kFixedGamepadBindings[] =
     {
-        {InputAction::Special1, InputAPI::GameInputGamepadX, InputAPI::GameInputGamepadRightShoulder},
-        {InputAction::UseItem, InputAPI::GameInputGamepadDPadUp, kNoGamepadButton},
-        {InputAction::ToggleLight, InputAPI::GameInputGamepadDPadDown, kNoGamepadButton},
-        {InputAction::ItemSlotLeft, InputAPI::GameInputGamepadDPadLeft, kNoGamepadButton},
-        {InputAction::ItemSlotRight, InputAPI::GameInputGamepadDPadRight, kNoGamepadButton},
+        {InputAction::Special1, InputAPI::GameInputGamepadX, true},
+        {InputAction::UseItem, InputAPI::GameInputGamepadDPadUp, false},
+        {InputAction::ToggleLight, InputAPI::GameInputGamepadDPadDown, false},
+        {InputAction::ItemSlotLeft, InputAPI::GameInputGamepadDPadLeft, false},
+        {InputAction::ItemSlotRight, InputAPI::GameInputGamepadDPadRight, false},
     };
     // ポーズとメニュー操作。読取と !input(HintName) の提示が同じ表を見る。各列の先頭を提示に使い、0 は未使用。
     struct MenuBinding
@@ -338,11 +338,12 @@ void InputActions::SetBindings(const ControlBindingsData& bindings)
     m_GamepadBindings.clear();
     for (const bool isCombo : {true, false})
     {
+        const std::uint32_t modifier = isCombo ? m_Bindings.Get(RebindableAction::ComboModifier, BindingDevice::Gamepad) : 0u;
         for (const FixedGamepadBinding& binding : kFixedGamepadBindings)
         {
-            if ((binding.Modifier != kNoGamepadButton) == isCombo)
+            if (binding.IsCombo == isCombo)
             {
-                m_GamepadBindings.push_back({binding.Action, static_cast<std::uint32_t>(binding.Button), static_cast<std::uint32_t>(binding.Modifier)});
+                m_GamepadBindings.push_back({binding.Action, static_cast<std::uint32_t>(binding.Button), modifier});
             }
         }
         for (const ControlBindings::ActionInfo& info : ControlBindings::GetActions())
@@ -350,7 +351,7 @@ void InputActions::SetBindings(const ControlBindingsData& bindings)
             const std::uint32_t button = m_Bindings.Get(info.Action, BindingDevice::Gamepad);
             if (button != 0 && info.IsGamepadCombo == isCombo)
             {
-                m_GamepadBindings.push_back({info.Input, button, isCombo ? ControlBindings::kGamepadComboModifier : 0u});
+                m_GamepadBindings.push_back({info.Input, button, modifier});
             }
         }
     }

@@ -67,7 +67,9 @@ struct LucianDroneSettings
     // 待機中の上下の漂い。振幅（ワールド単位）と 1 秒あたりの往復回数。連続射撃中と手の中では漂わない。
     float HoverAmplitude = 0.0f;
     float HoverFrequency = 0.0f;
-    // 3D で上を向いたとき、カメラの支点を子機へ寄せる速さ（1/秒）。0 なら寄せない。
+    // 3D で上を向いたとき、カメラの支点を子機へ寄せるか。
+    bool IsAimCameraFollowEnabled = false;
+    // 寄せる速さ（1/秒）。0 なら寄せない。
     float AimCameraFollowSpeed = 0.0f;
     // モデルの最大辺をこの直径へ拡縮する。
     float DisplayDiameter = 0.0f;
@@ -122,6 +124,7 @@ public:
     DirectX::SimpleMath::Vector3 GetWorldPosition() const;
 
     float GetAimDeadZone2D() const { return m_Settings.AimDeadZone2D; }
+    bool IsAimCameraFollowEnabled() const { return m_Settings.IsAimCameraFollowEnabled; }
     float GetAimCameraFollowSpeed() const { return m_Settings.AimCameraFollowSpeed; }
     float GetAimRayDistance() const { return m_Settings.Shooting.AimRayDistance; }
     float GetAimPitchThresholdDegrees() const { return m_Settings.Shooting.AimPitchThresholdDegrees; }
@@ -147,6 +150,7 @@ public:
 #if defined(_DEBUG)
     const CameraInteractionSettings& GetBulletCameraInteraction() const { return m_Settings.Shooting.CameraInteraction; }
     void SetBulletCameraInteraction(const CameraInteractionSettings& settings) { m_Settings.Shooting.CameraInteraction = settings; }
+    void SetAimCameraFollowEnabled(bool isEnabled) { m_Settings.IsAimCameraFollowEnabled = isEnabled; }
     // 試験用。漂いを一時的に止める。保存はしない。
     bool IsHoverEnabled() const { return m_IsHoverEnabled; }
     void SetHoverEnabled(bool isEnabled) { m_IsHoverEnabled = isEnabled; }
