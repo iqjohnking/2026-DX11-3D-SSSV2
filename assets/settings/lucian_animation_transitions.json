@@ -9,6 +9,26 @@
     },
     "transitions": [
         {
+            "from": "AirAttackA",
+            "to": "AirAttackB",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.08,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "AirAttackB",
+            "to": "AirAttackC",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.08,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
             "from": "DashForward",
             "to": "Run",
             "startMode": "Immediate",

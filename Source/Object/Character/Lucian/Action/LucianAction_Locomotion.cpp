@@ -534,13 +534,15 @@ Vector3 LucianActionController::UpdateMoveInputVelocity(const MovementInput& mov
     return velocity;
 }
 
-// 接地していれば、空中で使った二段ジャンプ・空中衝刺・空中攻撃の跳ね上がりを戻す。
+// 接地していれば、空中で使った二段ジャンプ・空中衝刺・空中攻撃を戻す。
 void LucianActionController::ResetAirAbilitiesIfGrounded()
 {
     if (m_Character.GetMovement().IsGrounded())
     {
         m_HasUsedDoubleJump = false;
         m_HasUsedAirDash = false;
-        m_AirAttackHopScale = 1.0f;
+        m_HasUsedAirAttack = false;
+        m_HasUsedAirAttackB = false;
+        m_HasUsedAirAttackC = false;
     }
 }

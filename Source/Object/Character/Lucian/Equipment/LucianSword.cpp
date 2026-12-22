@@ -103,6 +103,7 @@ bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings
     m_WasInCombatMode = false;
     m_TipVelocity = Vector3::Zero;
     m_TrailStrength.reset();
+    m_PreviousTrailBodyPosition.reset();
     return true;
 }
 
@@ -293,13 +294,21 @@ void LucianSword::UpdateTrail(float deltaTime)
     // 停止中と非更新の呼び出し（deltaTime が 0）では、サンプリングも窓の終了判定もしない。
     if (!trail || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
 
+    // 振り終えた後も、残った軌跡は消えるまで本体に付いていく。
+    const Vector3 bodyPosition = m_CharacterPose->GetWorldPosition();
+    if (m_PreviousTrailBodyPosition)
+    {
+        trail->MoveFollowingSegments(bodyPosition - *m_PreviousTrailBodyPosition);
+    }
+    m_PreviousTrailBodyPosition = bodyPosition;
+
     if (!m_TrailStrength || !m_IsBackFollowInitialized)
     {
         trail->EndSegment();
         return;
     }
     const Vector3 root = Vector3::Lerp(m_BladeWorldStart, m_BladeWorldEnd, trail->GetBladeStartRatio(*m_TrailStrength));
-    trail->AddSample(*m_TrailStrength, root, m_BladeWorldEnd);
+    trail->AddSample(*m_TrailStrength, root, m_BladeWorldEnd, 0, m_IsTrailFollowingBody);
 }
 
 // 現在の剣の姿勢で剣身の両端をワールドへ移す。太さはキャラクターの拡大率に合わせる。

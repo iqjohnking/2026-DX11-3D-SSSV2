@@ -11,7 +11,7 @@ namespace AttackSettingsLoader
     void Read(const Json& object, AttackSettings& attack, bool isAllRequired, const std::string& context)
     {
         JsonData::CheckKeys(object, {"damage", "type", "strength", "knockbackSpeed", "launchSpeed",
-            "knockbackSeconds", "shakeDistance", "shakeSeconds", "hitStopSeconds"}, isAllRequired, context);
+            "airPopUpHeight", "airPopUpSeconds", "airSlamSpeed", "knockbackSeconds", "shakeDistance", "shakeSeconds", "hitStopSeconds"}, isAllRequired, context);
         JsonData::Read(object, "damage", attack.Damage, context);
         JsonData::ReadEnum(object, "type", attack.Type, {{"Melee", AttackType::Melee}, {"Ranged", AttackType::Ranged}},
             context);
@@ -19,7 +19,18 @@ namespace AttackSettingsLoader
             {"Light", HitStrength::Light}, {"Medium", HitStrength::Medium}, {"Heavy", HitStrength::Heavy}}, context);
         JsonData::Read(object, "knockbackSpeed", attack.KnockbackSpeed, context);
         JsonData::Read(object, "launchSpeed", attack.LaunchSpeed, context);
+        JsonData::ReadNonNegative(object, "airPopUpHeight", attack.AirPopUpHeight, context);
+        JsonData::ReadNonNegative(object, "airPopUpSeconds", attack.AirPopUpSeconds, context);
+        if (attack.AirPopUpHeight > 0.0f && attack.AirPopUpSeconds <= 0.0f)
+        {
+            JsonData::Fail(context + ".airPopUpSeconds", "must be greater than 0 when airPopUpHeight is used.");
+        }
+        JsonData::ReadNonNegative(object, "airSlamSpeed", attack.AirSlamSpeed, context);
         JsonData::Read(object, "knockbackSeconds", attack.KnockbackSeconds, context);
+        if (attack.AirSlamSpeed > 0.0f && attack.KnockbackSeconds <= 0.0f)
+        {
+            JsonData::Fail(context + ".knockbackSeconds", "must be greater than 0 when airSlamSpeed is used.");
+        }
         JsonData::Read(object, "shakeDistance", attack.ShakeDistance, context);
         JsonData::Read(object, "shakeSeconds", attack.ShakeSeconds, context);
         JsonData::Read(object, "hitStopSeconds", attack.HitStopSeconds, context);
@@ -33,6 +44,9 @@ namespace AttackSettingsLoader
         object["strength"] = strengths[static_cast<int>(attack.Strength)];
         object["knockbackSpeed"] = JsonData::Number(attack.KnockbackSpeed);
         object["launchSpeed"] = JsonData::Number(attack.LaunchSpeed);
+        object["airPopUpHeight"] = JsonData::Number(attack.AirPopUpHeight);
+        object["airPopUpSeconds"] = JsonData::Number(attack.AirPopUpSeconds);
+        object["airSlamSpeed"] = JsonData::Number(attack.AirSlamSpeed);
         object["knockbackSeconds"] = JsonData::Number(attack.KnockbackSeconds);
         object["shakeDistance"] = JsonData::Number(attack.ShakeDistance);
         object["shakeSeconds"] = JsonData::Number(attack.ShakeSeconds);

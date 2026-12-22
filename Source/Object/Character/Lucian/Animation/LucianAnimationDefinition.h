@@ -9,7 +9,7 @@ enum class LucianAnimationState : std::size_t
 {
     Idle, CombatIdle, Walk, Jog, Run, RunTurn180, DashForward, DashBackward,
     AttackA, AttackARecovery, AttackB, AttackBRecovery, AttackC, JumpStart, AirIdle, Land,
-    HeavyAttack, AirHeavyAttack, AirAttack, AirFloat, Dying, JustEvade, JustEvadeAttack, RunToStop,
+    HeavyAttack, AirHeavyAttack, AirAttack, AirAttackA, AirAttackB, AirAttackC, AirFloat, Dying, JustEvade, JustEvadeAttack, RunToStop,
     Count,
 };
 
@@ -67,7 +67,11 @@ struct LucianAnimationDefinitionSet
     LucianAnimationDefinition Land;
     LucianAnimationDefinition HeavyAttack;
     LucianAnimationDefinition AirHeavyAttack;
+    // 固定姿勢の回転斬り。地上の回転派生が使う。
     LucianAnimationDefinition AirAttack;
+    LucianAnimationDefinition AirAttackA;
+    LucianAnimationDefinition AirAttackB;
+    LucianAnimationDefinition AirAttackC;
     LucianAnimationDefinition AirFloat;
     LucianAnimationDefinition Dying;
     LucianAnimationDefinition JustEvade;

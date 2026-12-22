@@ -325,10 +325,17 @@ void CharacterMovementComponent::StartLift(float height, float riseSeconds, floa
     m_LiftRiseSeconds = riseSeconds;
     m_LiftSeconds = riseSeconds + holdSeconds;
     m_LiftElapsedSeconds = 0.0f;
+    m_IsLiftPopUp = false;
     m_KnockbackRemaining = 0.0f;
     m_IsKnockbackLaunchPending = false;
     m_Velocity = Vector3::Zero;
     m_SlopeSlideVelocity = Vector3::Zero;
+}
+
+void CharacterMovementComponent::StartPopUp(float height, float seconds)
+{
+    StartLift(height, seconds);
+    m_IsLiftPopUp = true;
 }
 
 void CharacterMovementComponent::StartPull(const Vector3& displacement, float seconds)
@@ -605,6 +612,16 @@ void CharacterMovementComponent::StopLift()
 
 // ----- Update の手順 -----
 
+// 浮かされ始めた高さからの差。
+float CharacterMovementComponent::GetLiftOffset(float elapsedSeconds) const
+{
+    // 上昇が終わった後の静止中は、割合が 1 のままなので速度は 0（その高さで浮く）。
+    const float ratio = std::min(elapsedSeconds / m_LiftRiseSeconds, 1.0f);
+    if (m_IsLiftPopUp) return m_LiftHeight * 4.0f * ratio * (1.0f - ratio);
+
+    return m_LiftHeight * ratio * ratio * (3.0f - 2.0f * ratio);
+}
+
 // 浮かされている間は、動作側の要求を上昇曲線の上下速度に置き換える。
 void CharacterMovementComponent::ApplyLiftOverride(MoveRequest& request, float deltaTime)
 {
@@ -612,12 +629,9 @@ void CharacterMovementComponent::ApplyLiftOverride(MoveRequest& request, float d
 
     // 軽い多段被弾ではリセットせず、同じ曲線で一度だけ持ち上げる。
     const float seconds = std::min(deltaTime, kMaximumFrameSeconds);
-    // 上昇が終わった後の静止中は、割合が 1 のままなので速度は 0（その高さで浮く）。
-    const float previousRatio = std::min(m_LiftElapsedSeconds / m_LiftRiseSeconds, 1.0f);
+    const float previousHeight = GetLiftOffset(m_LiftElapsedSeconds);
     m_LiftElapsedSeconds = std::min(m_LiftElapsedSeconds + seconds, m_LiftSeconds);
-    const float ratio = std::min(m_LiftElapsedSeconds / m_LiftRiseSeconds, 1.0f);
-    const float previousHeight = m_LiftHeight * previousRatio * previousRatio * (3.0f - 2.0f * previousRatio);
-    const float height = m_LiftHeight * ratio * ratio * (3.0f - 2.0f * ratio);
+    const float height = GetLiftOffset(m_LiftElapsedSeconds);
     request.VerticalVelocity = (seconds > 0.0f) ? (height - previousHeight) / seconds : 0.0f;
     request.HorizontalVelocity = Vector3::Zero;
     request.IsJumpRequested = false;

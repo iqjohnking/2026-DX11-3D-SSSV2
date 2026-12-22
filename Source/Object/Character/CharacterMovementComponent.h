@@ -37,6 +37,8 @@ public:
     void StartKnockback(const Vector3& velocity, float seconds);
     /// riseSeconds で height まで持ち上げ、その後 holdSeconds だけ同じ高さで浮いたままにする。
     void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f);
+    /// 今の高さから height まで弧を描いて跳ね上がり、seconds で元の高さへ戻る。その後は通常の重力で落ちる。静止はしない。
+    void StartPopUp(float height, float seconds);
     /// 指定した変位だけ地形との接触を解きながら移動する。
     void StartPull(const Vector3& displacement, float seconds);
     void StopPull() { m_PullRemainingSeconds = 0.0f; }
@@ -148,6 +150,7 @@ private:
         float Speed = 0.0f;
     };
     // Update の手順。順に呼ぶ。
+    float GetLiftOffset(float elapsedSeconds) const;
     void ApplyLiftOverride(MoveRequest& request, float deltaTime);
     void ApplyKnockbackOverride(MoveRequest& request) const;
     void ApplyLaunch(MovementStep& step, const MoveRequest& request, float deltaTime);
@@ -161,6 +164,8 @@ private:
     float m_LiftRiseSeconds = 0.0f;
     float m_LiftSeconds = 0.0f;
     float m_LiftElapsedSeconds = 0.0f;
+    // true は StartPopUp の弧、false は StartLift の上昇と静止。
+    bool m_IsLiftPopUp = false;
     AreaMovementSettings m_AreaSettings{};
     Vector3 m_KnockbackVelocity{};
     float m_KnockbackSeconds = 0.0f;

@@ -436,6 +436,13 @@ std::optional<float> LucianActionController::GetSecondsUntilTransitionOpens(cons
     const bool isCounter = rule.Target == ActionState::JustEvadeAttack || rule.Target == ActionState::AirJustEvadeAttack;
     if (isCounter && !m_CanCounterFromJustEvade) return std::nullopt;
 
+    // 使い終えた段は先行入力にも残さず、次の規則へ回す。
+    if (rule.Target == ActionState::AirAttack && m_HasUsedAirAttack) return std::nullopt;
+
+    if (rule.Target == ActionState::AirAttackB && (!m_HasUsedAirAttack || m_HasUsedAirAttackB)) return std::nullopt;
+
+    if (rule.Target == ActionState::AirAttackC && (!m_HasUsedAirAttackB || m_HasUsedAirAttackC)) return std::nullopt;
+
     const std::optional<float> windowSeconds = IsExclusive(m_ActionState) ? GetSecondsUntilWindowOpens(rule.Window) : 0.0f;
     if (!windowSeconds.has_value() || !IsGroundDash(rule.Target)) return windowSeconds;
 
@@ -546,6 +553,8 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     case ActionState::HeavyAttack:
     case ActionState::AirHeavyAttack:
     case ActionState::AirAttack:
+    case ActionState::AirAttackB:
+    case ActionState::AirAttackC:
     case ActionState::SpinAttack:
     case ActionState::DroneHold: return true;
     // 総表で移り先にしていない状態。上の確認でここには来ない。SelfDestruct は未実装。
@@ -591,7 +600,7 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     // ロック中、近くの敵への攻撃はスティックではなく敵の方向を使う。転向の仕組みは同じで、方向の出どころだけが変わる。
     // 2D の区域は攻撃の向きを移動軸に保つため、3D の自由移動だけで行う。
     const bool isAssistedAttack = (actionState == ActionState::AttackA || actionState == ActionState::AttackB ||
-        actionState == ActionState::AttackC || IsHeavyAttack(actionState)) &&
+        actionState == ActionState::AttackC || IsHeavyAttack(actionState) || IsAirLightAttack(actionState)) &&
         m_Character.GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D;
     if (isAssistedAttack)
     {
@@ -630,7 +639,9 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::AttackC: return BeginAttackC(horizontal);
     case ActionState::HeavyAttack: return BeginHeavyAttack(horizontal);
     case ActionState::AirHeavyAttack: return BeginAirHeavyAttack(horizontal);
-    case ActionState::AirAttack: return BeginAirAttack();
+    case ActionState::AirAttack:
+    case ActionState::AirAttackB:
+    case ActionState::AirAttackC: return BeginAirAttack(actionState, horizontal);
     case ActionState::SpinAttack: return BeginSpinAttack(horizontal);
     case ActionState::JumpStart: return BeginJumpStart();
     case ActionState::Airborne: return BeginLocomotionAction(actionState);
@@ -817,6 +828,8 @@ const LucianActionController::ActionHooks& LucianActionController::GetActionHook
         {ActionState::HeavyAttack,     &C::UpdateHeavyAttack,     &C::MoveHeavyAttack,       &C::CheckGroundForGroundAction},
         {ActionState::AirHeavyAttack,  nullptr,                   &C::MoveAirHeavyAttack,    &C::CheckGroundAirHeavyAttack,     &C::SelectAirHeavyAttackExitEarlyTransition},
         {ActionState::AirAttack,       &C::UpdateAirAttack,       &C::MoveAirAttack,         &C::CheckGroundAirAttack},
+        {ActionState::AirAttackB,      &C::UpdateAirAttack,       &C::MoveAirAttack,         &C::CheckGroundAirAttack},
+        {ActionState::AirAttackC,      &C::UpdateAirAttack,       &C::MoveAirAttack,         &C::CheckGroundAirAttack},
         {ActionState::SpinAttack,      &C::UpdateSpinAttack,      &C::MoveSpinAttack,        &C::CheckGroundForGroundAction},
         {ActionState::JumpStart},
         {ActionState::Airborne},

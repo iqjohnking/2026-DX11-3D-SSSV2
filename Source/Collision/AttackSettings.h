@@ -16,6 +16,9 @@ struct AttackSettings
     float KnockbackSpeed = 0.0f;   // 水平方向の初速。
     float LaunchSpeed = 0.0f;      // Heavy の上向き初速。0 なら水平だけ。
     float KnockbackSeconds = 0.0f;
+    float AirPopUpHeight = 0.0f;   // 空中の相手を跳ね上げる高さ。0 なら跳ね上げない。
+    float AirPopUpSeconds = 0.0f;  // 跳ね上げてから元の高さへ戻るまでの秒数。
+    float AirSlamSpeed = 0.0f;     // 空中の相手を真下へ叩き落とす速さ。0 なら叩き落とさない。
     float ShakeDistance = 0.0f;    // Light のモデルだけの揺れ幅。
     float ShakeSeconds = 0.0f;
     float HitStopSeconds = 0.0f;   // 命中時の時間停止。0 なら強度ごとの共通値（hit_stop.json）。

@@ -95,6 +95,18 @@
             "loop": true,
             "footIKEnabled": false
         },
+        "AirAttackA": {
+            "animationFile": "DX11_Lucian_SF_Sword_Air_A_Anim.fbx",
+            "footIKEnabled": false
+        },
+        "AirAttackB": {
+            "animationFile": "DX11_Lucian_SF_Sword_Air_B_Anim.fbx",
+            "footIKEnabled": false
+        },
+        "AirAttackC": {
+            "animationFile": "DX11_Lucian_SF_Sword_Air_C_Anim.fbx",
+            "footIKEnabled": false
+        },
         "Dying": {
             "animationFile": "DX11_Lucian_SF_Dying_Anim.fbx",
             "footIKEnabled": false

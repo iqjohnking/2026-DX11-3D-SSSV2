@@ -121,6 +121,8 @@ public:
     const AttackSettings* GetActiveAttack() const;
     /// 正式開始ごとに変わる番号。Phaseの切替では変わらないため、命中の重複除外に使う。
     std::uint64_t GetActionInstanceId() const { return m_ActionInstanceId; }
+    /// 今のActionに、まだ開いていない攻撃判定が残っているか。false なら今の命中が最後の一撃。
+    bool HasRemainingHitbox() const;
     /// 前の段階の時間も含めた動作全体の進度（0～1）。全体の長さが確定しない場合は nullopt。
     std::optional<float> GetActionRatio() const;
     std::optional<float> GetTotalActionSeconds() const;
@@ -363,7 +365,7 @@ private:
     LucianAnimationState GetAirHeavyAttackExitAnimation() const;
 
     // 空中攻撃（LucianAction_AirAttack.cpp）。
-    bool BeginAirAttack();
+    bool BeginAirAttack(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
     void UpdateAirAttack(const Input& input);
     void MoveAirAttack(MoveStep& step);
     bool CheckGroundAirAttack(const MovementInput& movementInput);
@@ -394,6 +396,7 @@ private:
     static bool HasDirection(const DirectX::SimpleMath::Vector3& direction) { return direction.LengthSquared() > 1.0e-6f; }
     static bool IsGroundDash(ActionState actionState) { return actionState == ActionState::DashForward || actionState == ActionState::DashBackward; }
     static bool IsDash(ActionState actionState) { return actionState == ActionState::DashForward || actionState == ActionState::DashBackward || actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward; }
+    static bool IsAirLightAttack(ActionState actionState) { return actionState == ActionState::AirAttack || actionState == ActionState::AirAttackB || actionState == ActionState::AirAttackC; }
     static bool IsHeavyAttack(ActionState actionState) { return actionState == ActionState::HeavyAttack || actionState == ActionState::AirHeavyAttack; }
     // 空中で始まり、接地でPhaseが進むAction。地上Actionの「空中へ出たら終える」規則を受けない。
     static bool IsAirAction(ActionState actionState) { return LucianActionTable::GetActionStateEntry(actionState).IsAirAction; }
@@ -505,13 +508,15 @@ private:
     // 接地するまで空中ジャンプは一回。要求と物理の適用を同じ更新内で処理する。
     bool m_HasUsedDoubleJump = false;
     bool m_HasUsedAirDash = false;
+    // 空中攻撃は一段目 → 二段目 → 三段目の順で、接地するまで一回ずつ。
+    bool m_HasUsedAirAttack = false;
+    bool m_HasUsedAirAttackB = false;
+    bool m_HasUsedAirAttackC = false;
     // 地上回避が終わってからの冷却の残り。0 になるまで次の地上回避は先行入力として待つ。
     float m_DashCooldownRemainingSeconds = 0.0f;
     bool m_IsDoubleJumpRequested = false;
-    // 空中攻撃の跳ね上がりは、開始後最初の移動更新で一度だけ与える。
+    // 空中攻撃の跳ね上がり。AirHop イベントが要求し、同じ更新の移動で一度だけ与える。
     bool m_IsAirAttackHopRequested = false;
-    // 接地するまで空中攻撃の跳ね上がりを減らす。
-    float m_AirAttackHopScale = 1.0f;
     // 押し続けの規則（holdSeconds）ごとの押下秒数。添字は現在の規則の一覧と同じ。一覧が変わったら数え直す。
     std::vector<float> m_TransitionHoldSeconds;
     const std::vector<LucianTransitionRule>* m_TransitionHoldRules = nullptr;

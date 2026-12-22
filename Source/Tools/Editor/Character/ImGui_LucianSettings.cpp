@@ -146,6 +146,12 @@ namespace
         }
         isChanged |= Number("Knockback speed", attack.KnockbackSpeed);
         isChanged |= Number("Launch speed", attack.LaunchSpeed);
+        isChanged |= Number("Air pop-up height", attack.AirPopUpHeight);
+        ImGui::SetItemTooltip("空中の相手に当てたとき、上へ跳ね上げる高さです。0 は跳ね上げません。反撃は最後の一撃だけに使います。");
+        isChanged |= Number("Air pop-up seconds", attack.AirPopUpSeconds);
+        ImGui::SetItemTooltip("跳ね上げてから元の高さへ戻るまでの時間です。その後は普通に落ちます。");
+        isChanged |= Number("Air slam speed", attack.AirSlamSpeed);
+        ImGui::SetItemTooltip("空中の相手に当てたとき、真下へ叩き落とす速さです。0 は叩き落としません。Knockback seconds の間だけ続きます。");
         isChanged |= Number("Knockback seconds", attack.KnockbackSeconds);
         isChanged |= Number("Shake distance", attack.ShakeDistance);
         isChanged |= Number("Shake seconds", attack.ShakeSeconds);
@@ -275,11 +281,11 @@ namespace
         bool IsTurnSecondsUsed = false;
         bool IsJumpVelocityUsed = false;
         bool IsJumpGraceUsed = false;
-        bool IsHopDecayUsed = false;
         bool IsAttack = false;
         // 地上攻撃の揮刀は、段階の前進距離と前進窓で進む。
         bool IsGroundSwing = false;
         bool IsAirHeavy = false;
+        bool IsAirAttack = false;
         bool IsSpin = false;
         bool IsGroundSpin = false;
         bool IsDeath = false;
@@ -306,15 +312,16 @@ namespace
         usage.IsDirectionMemoryUsed = &actionSettings == &actionSettingsSet.Run;
         usage.IsRootMotionDelayUsed = &actionSettings == &actionSettingsSet.RunToStop;
         usage.IsDirectionDotUsed = IsOneOf(actionSettings, {&actionSettingsSet.RunTurn180, &actionSettingsSet.DashForward});
-        usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack});
-        usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack});
+        usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack,
+            &actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC});
+        usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC});
         usage.IsJumpGraceUsed = &actionSettings == &actionSettingsSet.JumpStart;
-        usage.IsHopDecayUsed = &actionSettings == &actionSettingsSet.AirAttack;
         usage.IsAttack = IsAttackActionSettings(actionSettingsSet, actionSettings);
         usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack});
         usage.IsAirHeavy = &actionSettings == &actionSettingsSet.AirHeavyAttack;
+        usage.IsAirAttack = IsOneOf(actionSettings, {&actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC});
         usage.IsDeath = &actionSettings == &actionSettingsSet.Dead;
-        usage.IsSpin = IsOneOf(actionSettings, {&actionSettingsSet.AirAttack, &actionSettingsSet.SpinAttack, &actionSettingsSet.JustEvade});
+        usage.IsSpin = IsOneOf(actionSettings, {&actionSettingsSet.SpinAttack, &actionSettingsSet.JustEvade});
         usage.IsGroundSpin = &actionSettings == &actionSettingsSet.SpinAttack;
         usage.IsChargeUsed = std::any_of(actionSettings.Phases.begin(), actionSettings.Phases.end(),
             [](const LucianActionPhaseSettings& phase) { return phase.End == LucianPhaseEnd::Hold; });
@@ -379,7 +386,7 @@ namespace
                 isChanged |= SliderIf(isForwardUsed, "Move start clip ratio", phase.MoveStartClipRatio);
                 isChanged |= SliderIf(isForwardUsed, "Move end clip ratio", phase.MoveEndClipRatio);
                 isChanged |= NumberIf(usage.IsDeath || (usage.IsAirHeavy && phase.Phase == LucianPhase::Rise), "Rise height", phase.RiseHeight);
-                isChanged |= NumberIf(usage.IsDroneHold || (usage.IsAirHeavy && (phase.Phase == LucianPhase::Fall || phase.Phase == LucianPhase::Landing)),
+                isChanged |= NumberIf(usage.IsDroneHold || usage.IsAirAttack || (usage.IsAirHeavy && (phase.Phase == LucianPhase::Fall || phase.Phase == LucianPhase::Landing)),
                     "Fall speed", phase.FallSpeed);
                 isChanged |= NumberIf(usage.IsSpin, "Spin turns", phase.SpinTurns);
                 isChanged |= NumberIf(usage.IsGroundSpin, "Spin lean (deg)", phase.SpinLeanDegrees);
@@ -391,10 +398,10 @@ namespace
     }
 
     // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
-    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, Footstep, Invalid };
+    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, AirHop, Footstep, Invalid };
     constexpr const char* kEventKindNames[] = {
         "Hitbox on", "Hitbox off", "Sound", "Effect: Particle", "Camera: Shot",
-        "Hitbox: Shockwave", "Camera: Shake", "Effect: Afterimage", "Footstep"
+        "Hitbox: Shockwave", "Camera: Shake", "Effect: Afterimage", "Air attack hop", "Footstep"
     };
 
     // SE の名前とエフェクト名・ループ設定は、初回と再読込ボタンでだけ読む。
@@ -473,6 +480,7 @@ namespace
         case LucianActionEventKind::Shockwave: return EventKind::Shockwave;
         case LucianActionEventKind::Shake: return EventKind::Shake;
         case LucianActionEventKind::Afterimage: return EventKind::Afterimage;
+        case LucianActionEventKind::AirHop: return EventKind::AirHop;
         default: return EventKind::Invalid;
         }
     }
@@ -486,6 +494,7 @@ namespace
         case EventKind::Shockwave: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Shockwave));
         case EventKind::Shake: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Shake));
         case EventKind::Afterimage: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Afterimage));
+        case EventKind::AirHop: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::AirHop));
         case EventKind::Sound: return std::string(kLucianSoundEventPrefix) + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());
         case EventKind::Footstep: return std::string(kLucianFootstepEventPrefix) + (resources.OneShotSounds.empty() ? std::string() : resources.OneShotSounds.front());
         case EventKind::Camera: return std::string(kLucianCameraEventPrefix) + (resources.CameraShots.empty() ? std::string() : resources.CameraShots.front());
@@ -1419,7 +1428,11 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= NumberIf(usage.IsTurnRateUsed, "Turn Degrees Per Second", actionSettings.TurnDegreesPerSecond);
         isChanged |= NumberIf(usage.IsGroundTurnUsed, "Minimum Turn Speed Scale", actionSettings.MinimumTurnSpeedScale);
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Acceleration Seconds", actionSettings.AccelerationSeconds);
-        isChanged |= NumberIf(usage.IsDashCurveUsed, "Deceleration Seconds", actionSettings.DecelerationSeconds);
+        isChanged |= NumberIf(usage.IsDashCurveUsed || usage.IsAirAttack, "Deceleration Seconds", actionSettings.DecelerationSeconds);
+        if (usage.IsAirAttack)
+        {
+            ImGui::SetItemTooltip("空中攻撃を始めてから、水平の慣性が 0 になるまでの秒数です。0 はその場で止まります。");
+        }
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Plant Seconds", actionSettings.PlantSeconds);
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Min Duration Seconds", actionSettings.MinDurationSeconds);
         if (usage.IsDashCurveUsed)
@@ -1446,7 +1459,6 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= NumberIf(usage.IsTurnSecondsUsed, "Turn Seconds", actionSettings.TurnSeconds);
         isChanged |= NumberIf(usage.IsJumpVelocityUsed, "Jump Velocity", actionSettings.JumpVelocity);
         isChanged |= NumberIf(usage.IsJumpGraceUsed, "Jump Grace Seconds", actionSettings.JumpGraceSeconds);
-        isChanged |= NumberIf(usage.IsHopDecayUsed, "Hop Decay", actionSettings.HopDecay);
     }
     if (ImGui::CollapsingHeader("Attack and hitbox"))
     {

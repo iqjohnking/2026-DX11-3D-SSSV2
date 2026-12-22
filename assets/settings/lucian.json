@@ -119,6 +119,9 @@
             "strength": "Medium",
             "knockbackSpeed": 20.0,
             "launchSpeed": 0.0,
+            "airPopUpHeight": 0.0,
+            "airPopUpSeconds": 0.0,
+            "airSlamSpeed": 0.0,
             "knockbackSeconds": 0.3,
             "shakeDistance": 0.035,
             "shakeSeconds": 0.12,
@@ -295,6 +298,9 @@
                 "strength": "None",
                 "knockbackSpeed": 0.0,
                 "launchSpeed": 0.0,
+                "airPopUpHeight": 0.0,
+                "airPopUpSeconds": 0.0,
+                "airSlamSpeed": 0.0,
                 "knockbackSeconds": 0.0,
                 "shakeDistance": 0.0,
                 "shakeSeconds": 0.0,
@@ -330,6 +336,9 @@
             "strength": "Medium",
             "knockbackSpeed": 4.0,
             "launchSpeed": 0.0,
+            "airPopUpHeight": 0.0,
+            "airPopUpSeconds": 0.0,
+            "airSlamSpeed": 0.0,
             "knockbackSeconds": 0.2,
             "shakeDistance": 0.035,
             "shakeSeconds": 0.12,
@@ -354,7 +363,6 @@
         "turnSeconds": 0.12,
         "jumpVelocity": 0.0,
         "jumpGraceSeconds": 0.0,
-        "hopDecay": 1.0,
         "events": [],
         "chargeLevels": [],
         "transitions": []
@@ -696,6 +704,17 @@
             ]
         },
         "JustEvadeAttack": {
+            "transitions": [
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttack",
+                    "phase": "Main",
+                    "startPhaseRatio": 1.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "bufferSeconds": 0.3
+                }
+            ],
             "lift": {
                 "radius": 3.0,
                 "verticalRange": 2.0,
@@ -706,6 +725,8 @@
             },
             "attack": {
                 "damage": 5,
+                "airPopUpHeight": 0.5,
+                "airPopUpSeconds": 0.8,
                 "strength": "Light"
             },
             "events": [
@@ -780,6 +801,35 @@
             ]
         },
         "AirJustEvadeAttack": {
+            "transitions": [
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttack",
+                    "phase": "Main",
+                    "startPhaseRatio": 1.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "bufferSeconds": 0.3
+                },
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttackB",
+                    "phase": "Main",
+                    "startPhaseRatio": 1.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "bufferSeconds": 0.3
+                },
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttackC",
+                    "phase": "Main",
+                    "startPhaseRatio": 1.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "bufferSeconds": 0.3
+                }
+            ],
             "pull": {
                 "radius": 3.0,
                 "distance": 0.5,
@@ -788,6 +838,8 @@
             },
             "attack": {
                 "damage": 5,
+                "airPopUpHeight": 0.5,
+                "airPopUpSeconds": 0.8,
                 "strength": "Light"
             },
             "events": [
@@ -1420,6 +1472,7 @@
                 "damage": 25,
                 "knockbackSpeed": 30.0,
                 "launchSpeed": 5.0,
+                "airSlamSpeed": 30.0,
                 "knockbackSeconds": 0.45,
                 "strength": "Heavy"
             },
@@ -1524,36 +1577,156 @@
             ]
         },
         "AirAttack": {
-            "jumpVelocity": 5.0,
-            "hopDecay": 0.5,
+            "jumpVelocity": 3.6,
+            "decelerationSeconds": 0.1,
             "attack": {
                 "damage": 5,
+                "airPopUpHeight": 0.15,
+                "airPopUpSeconds": 0.8,
                 "strength": "Light"
             },
             "events": [
                 {
+                    "name": "AirHop",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.2
+                },
+                {
                     "name": "HitboxOn",
                     "phase": "Main",
-                    "atPhaseRatio": 0.0
+                    "atPhaseSeconds": 0.18
                 },
                 {
                     "name": "HitboxOff",
                     "phase": "Main",
-                    "atPhaseRatio": 0.95
+                    "atPhaseSeconds": 0.3
                 },
                 {
                     "name": "Sound:AttackA",
                     "phase": "Main",
-                    "atPhaseRatio": 0.0
+                    "atPhaseSeconds": 0.18
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttackB",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.7,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "bufferSeconds": 0.3
                 }
             ],
             "phases": [
                 {
                     "name": "Main",
-                    "animation": "AirAttack",
+                    "animation": "AirAttackA",
                     "end": "Time",
-                    "durationSeconds": 0.4,
-                    "spinTurns": 2.0
+                    "durationSeconds": 0.45,
+                    "fallSpeed": 1.0
+                }
+            ]
+        },
+        "AirAttackB": {
+            "jumpVelocity": 3.6,
+            "decelerationSeconds": 0.1,
+            "attack": {
+                "damage": 5,
+                "airPopUpHeight": 0.15,
+                "airPopUpSeconds": 0.8,
+                "strength": "Light"
+            },
+            "events": [
+                {
+                    "name": "AirHop",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.17
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.15
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.28
+                },
+                {
+                    "name": "Sound:AttackB",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.15
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "heavyAttackPressed",
+                    "target": "AirHeavyAttack",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.6,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "bufferSeconds": 0.3
+                },
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttackC",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.6,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "bufferSeconds": 0.3
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "AirAttackB",
+                    "end": "Time",
+                    "durationSeconds": 0.5,
+                    "fallSpeed": 2.0
+                }
+            ]
+        },
+        "AirAttackC": {
+            "jumpVelocity": 3.6,
+            "decelerationSeconds": 0.1,
+            "attack": {
+                "damage": 10,
+                "airSlamSpeed": 20.0,
+                "knockbackSeconds": 0.3,
+                "strength": "Light"
+            },
+            "events": [
+                {
+                    "name": "AirHop",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.18
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.18
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.29
+                },
+                {
+                    "name": "Sound:AttackC",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.18
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "AirAttackC",
+                    "end": "Time",
+                    "durationSeconds": 0.5,
+                    "fallSpeed": 2.0
                 }
             ]
         },
@@ -1710,6 +1883,16 @@
         {
             "input": "attackPressed",
             "target": "AirAttack",
+            "grounded": false
+        },
+        {
+            "input": "attackPressed",
+            "target": "AirAttackB",
+            "grounded": false
+        },
+        {
+            "input": "attackPressed",
+            "target": "AirAttackC",
             "grounded": false
         },
         {

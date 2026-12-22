@@ -171,7 +171,7 @@ float LucianSwordTrail::GetBladeStartRatio(HitStrength strength) const
     return 0.0f;
 }
 
-void LucianSwordTrail::StartSegment(std::size_t styleIndex, std::uint64_t streamId)
+void LucianSwordTrail::StartSegment(std::size_t styleIndex, std::uint64_t streamId, bool isFollowingBody)
 {
     if (m_Segments.size() >= kMaxSegments)
     {
@@ -180,10 +180,32 @@ void LucianSwordTrail::StartSegment(std::size_t styleIndex, std::uint64_t stream
     Segment segment;
     segment.StyleIndex = styleIndex;
     segment.StreamId = streamId;
+    segment.IsFollowingBody = isFollowingBody;
     m_Segments.push_back(std::move(segment));
 }
 
-void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, const Vector3& tip, std::uint64_t streamId)
+void LucianSwordTrail::MoveFollowingSegments(const Vector3& displacement)
+{
+    if (m_Segments.empty()) return;
+
+    const Vector3 localDisplacement = Vector3::TransformNormal(displacement, GetWorldMatrix().Invert());
+    for (Segment& segment : m_Segments)
+    {
+        if (!segment.IsFollowingBody) continue;
+
+        for (Sample& sample : segment.Samples)
+        {
+            sample.Root += localDisplacement;
+            sample.Tip += localDisplacement;
+        }
+    }
+    if (m_Segments.back().IsFollowingBody)
+    {
+        m_LastLocalTip += localDisplacement;
+    }
+}
+
+void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, const Vector3& tip, std::uint64_t streamId, bool isFollowingBody)
 {
     if (!IsActive()) return;
 
@@ -211,7 +233,7 @@ void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, cons
     }
     if (selected == m_Segments.size())
     {
-        StartSegment(styleIndex, streamId);
+        StartSegment(styleIndex, streamId, isFollowingBody);
         selected = m_Segments.size() - 1;
     }
     std::vector<Sample>& samples = m_Segments[selected].Samples;

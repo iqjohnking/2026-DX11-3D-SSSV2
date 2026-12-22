@@ -54,7 +54,12 @@ public:
         bool isInCombatMode,
         float deltaTime);
     /// 軌跡の強度を設定する。次に時間が進む更新で使い、nullopt なら今の軌跡の記録を終える。
-    void SetTrailStrength(std::optional<HitStrength> strength) { m_TrailStrength = strength; }
+    /// isFollowingBody なら軌跡は本体の移動に付いていく。false は振った場所に残す。
+    void SetTrailSwing(std::optional<HitStrength> strength, bool isFollowingBody)
+    {
+        m_TrailStrength = strength;
+        m_IsTrailFollowingBody = isFollowingBody;
+    }
     /// 剣身に沿ったワールド座標のカプセルを求める。radius には主役の最大軸の拡縮率を掛ける。
     /// 剣の姿勢が未確定か半径が不正なら false を返し、出力を変更しない。
     bool TryGetBladeCapsule(float radius, BoundingCapsule& outCapsule) const;
@@ -85,7 +90,7 @@ public:
 private:
     // モデル姿勢が決まった後の処理。剣身の両端を求め、切っ先の速度と軌跡を更新する。
     void OnPoseUpdated(bool isInCombatMode, float deltaTime);
-    // 軌跡の強度が指定されている間、その姿勢の刀根と切っ先を軌跡へ渡す。
+    // 本体に付いて動く軌跡を進め、軌跡の強度が指定されている間、その姿勢の刀根と切っ先を軌跡へ渡す。
     void UpdateTrail(float deltaTime);
     // 切っ先の移動速度を更新する。deltaTime が 0 の呼び出しは姿勢だけ記録し、速度は変えない。
     void UpdateTipVelocity(bool isInCombatMode, float deltaTime);
@@ -112,5 +117,8 @@ private:
     bool m_HasPreviousTip = false;
     bool m_WasInCombatMode = false;
     std::optional<HitStrength> m_TrailStrength;
+    bool m_IsTrailFollowingBody = false;
+    // 前回の軌跡の更新での本体の位置。進んだ分だけ軌跡を動かす。
+    std::optional<DirectX::SimpleMath::Vector3> m_PreviousTrailBodyPosition;
     std::weak_ptr<LucianSwordTrail> m_Trail;
 };

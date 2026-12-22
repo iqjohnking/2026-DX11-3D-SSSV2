@@ -22,7 +22,9 @@ namespace
         case ActionState::AttackA: return ActionHintId::AttackA;
         case ActionState::AttackB: return ActionHintId::AttackB;
         case ActionState::AttackC: return ActionHintId::AttackC;
-        case ActionState::AirAttack: return ActionHintId::AirAttack;
+        case ActionState::AirAttack:
+        case ActionState::AirAttackB:
+        case ActionState::AirAttackC: return ActionHintId::AirAttack;
         case ActionState::JustEvadeAttack:
         case ActionState::AirJustEvadeAttack: return ActionHintId::JustEvadeCounter;
         case ActionState::JustEvadeWarp: return ActionHintId::JustEvadeWarp;

@@ -29,7 +29,11 @@ public:
     /// 刀身の長さのうち、軌跡を引く刀根の位置の割合は強度ごとの設定にある。
     float GetBladeStartRatio(HitStrength strength) const;
     /// ワールド座標の刀根と切っ先を記録する。同じ streamId の軌跡が閉じたか、強度が変わったか、切っ先が設定距離を超えて離れた場合は別の軌跡を始める。
-    void AddSample(HitStrength strength, const DirectX::SimpleMath::Vector3& root, const DirectX::SimpleMath::Vector3& tip, std::uint64_t streamId = 0);
+    /// isFollowingBody は始めた時に決まり、その軌跡は消えるまで MoveFollowingSegments で動く。
+    void AddSample(HitStrength strength, const DirectX::SimpleMath::Vector3& root, const DirectX::SimpleMath::Vector3& tip,
+        std::uint64_t streamId = 0, bool isFollowingBody = false);
+    /// 本体に付いて動く軌跡を、本体が進んだ分（ワールド座標）だけ平行移動する。向きの変化には付いていかない。
+    void MoveFollowingSegments(const DirectX::SimpleMath::Vector3& displacement);
     /// streamId の軌跡への追記を止める。記録済みの点は描画を続け、次のサンプルから新しい軌跡を始める。
     void EndSegment(std::uint64_t streamId = 0);
     void Update(float deltaTime) override;
@@ -59,10 +63,11 @@ private:
         std::size_t StyleIndex = 0;
         std::uint64_t StreamId = 0;
         bool IsOpen = true;
+        bool IsFollowingBody = false;
         std::vector<Sample> Samples;
     };
 
-    void StartSegment(std::size_t styleIndex, std::uint64_t streamId);
+    void StartSegment(std::size_t styleIndex, std::uint64_t streamId, bool isFollowingBody);
     // 一本分の頂点を scratch の末尾へ追加し、追加した頂点数を返す。
     std::size_t BuildVertices(const Segment& segment, std::vector<Vertex3D>& outVertices) const;
 

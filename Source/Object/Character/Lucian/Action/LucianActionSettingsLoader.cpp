@@ -316,7 +316,7 @@ namespace
             "accelerationSeconds", "decelerationSeconds", "plantSeconds", "minDurationSeconds", "dashAttackDistance", "cooldownSeconds",
             "timeoutSeconds", "directionMemorySeconds", "rootMotionDelaySeconds",
             "directionDot", "turnSeconds",
-            "jumpVelocity", "jumpGraceSeconds", "hopDecay", "events", "transitions", "chargeLevels"}, isAllRequired, context);
+            "jumpVelocity", "jumpGraceSeconds", "events", "transitions", "chargeLevels"}, isAllRequired, context);
         JsonData::Read(object, "attackHitboxRadius", actionSettings.AttackHitboxRadius, context);
         if (object.contains("attack"))
         {
@@ -341,7 +341,6 @@ namespace
         JsonData::Read(object, "turnSeconds", actionSettings.TurnSeconds, context);
         JsonData::Read(object, "jumpVelocity", actionSettings.JumpVelocity, context);
         JsonData::ReadNonNegative(object, "jumpGraceSeconds", actionSettings.JumpGraceSeconds, context);
-        JsonData::Read(object, "hopDecay", actionSettings.HopDecay, context);
         ReadActionEvents(object, actionSettings, context);
         ReadTransitions(object, "transitions", actionSettings.Transitions, context);
         ReadChargeLevels(object, actionSettings, context);
@@ -616,15 +615,7 @@ namespace
     OrderedJson WriteAttack(const AttackSettings& value)
     {
         OrderedJson result = OrderedJson::object();
-        result["damage"] = value.Damage;
-        result["knockbackSpeed"] = JsonData::Number(value.KnockbackSpeed);
-        result["launchSpeed"] = JsonData::Number(value.LaunchSpeed);
-        result["knockbackSeconds"] = JsonData::Number(value.KnockbackSeconds);
-        result["shakeDistance"] = JsonData::Number(value.ShakeDistance);
-        result["shakeSeconds"] = JsonData::Number(value.ShakeSeconds);
-        result["type"] = (value.Type == AttackType::Melee) ? "Melee" : "Ranged";
-        constexpr const char* strengths[] = {"None", "Light", "Medium", "Heavy"};
-        result["strength"] = strengths[static_cast<int>(value.Strength)];
+        AttackSettingsLoader::Write(result, value);
         return result;
     }
 
@@ -722,7 +713,6 @@ namespace
         result["turnSeconds"] = JsonData::Number(value.TurnSeconds);
         result["jumpVelocity"] = JsonData::Number(value.JumpVelocity);
         result["jumpGraceSeconds"] = JsonData::Number(value.JumpGraceSeconds);
-        result["hopDecay"] = JsonData::Number(value.HopDecay);
         result["attack"] = WriteAttack(value.Attack);
         result["events"] = OrderedJson::array();
         for (const LucianActionEventDefinition& event : value.Events)

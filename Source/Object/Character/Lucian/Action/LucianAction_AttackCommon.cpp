@@ -18,7 +18,7 @@ using Matrix = DirectX::SimpleMath::Matrix;
 // ===== 開始 =====
 
 // 全攻撃で共用する、刀の準備と入力方向への旋回。
-// 方向が 0（空中攻撃は常に 0 を渡す）なら振り向かず、開始時の Actor 正面へ前進する。
+// 方向が 0 なら振り向かず、開始時の Actor 正面へ前進する。
 void LucianActionController::EnterSwordAttack(const Vector3& direction)
 {
     const bool hasDirection = HasDirection(direction);
@@ -54,7 +54,8 @@ void LucianActionController::MoveSwordAttack(MoveStep& step)
 // ===== 攻撃の前進・接続時の転向 =====
 Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float deltaTime)
 {
-    if ((m_ActionState == ActionState::AttackA || m_ActionState == ActionState::AttackB || m_ActionState == ActionState::AttackC || IsHeavyAttack(m_ActionState)) && m_AttackTurnProgress < 1.0f)
+    if ((m_ActionState == ActionState::AttackA || m_ActionState == ActionState::AttackB || m_ActionState == ActionState::AttackC || IsHeavyAttack(m_ActionState) ||
+        IsAirLightAttack(m_ActionState)) && m_AttackTurnProgress < 1.0f)
     {
         const LucianActionSettings* settings = GetAttackPhaseActionSettings();
         if (!settings) return Vector3::Zero;
@@ -69,7 +70,7 @@ Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float d
     return m_AttackMoveDirection * speed;
 }
 
-// ===== 回転（空中攻撃・回転派生・精密回避で共用） =====
+// ===== 回転（回転派生・精密回避で共用） =====
 
 // 開始時の向きから、Phaseの長さで SpinTurns 回だけ水平に回す。整数回なら回り終えたときに元の向きへ戻る。
 void LucianActionController::ApplySpinRotation(bool isEased)
@@ -100,14 +101,14 @@ void LucianActionController::FaceSpinExit(const Vector3& moveDirection)
     m_Character.SetWorldRotation(rotation);
 }
 
-// 空中攻撃は回転前の向き、回転派生は直進する方向（回り終えたときに向く方向）。それ以外は現在の向き。
+// 回転派生は直進する方向（回り終えたときに向く方向）。それ以外は現在の向き。
 float LucianActionController::GetFollowYaw() const
 {
     if (m_ActionState == ActionState::SpinAttack && HasDirection(m_AttackMoveDirection))
     {
         return std::atan2(-m_AttackMoveDirection.x, -m_AttackMoveDirection.z);
     }
-    if (m_ActionState == ActionState::AirAttack || m_ActionState == ActionState::SpinAttack)
+    if (m_ActionState == ActionState::SpinAttack)
     {
         return m_ActionStartYaw;
     }

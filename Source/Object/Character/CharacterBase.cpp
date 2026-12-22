@@ -67,7 +67,6 @@ void CharacterBase::TakeHit(const HitInfo& hit)
 
 void CharacterBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 {
-    (void)isSurvived;
     Vector3 direction(hit.Direction.x, 0.0f, hit.Direction.z);
     if (!std::isfinite(direction.x) || !std::isfinite(direction.z) ||
         direction.LengthSquared() <= 1.0e-6f) return;
@@ -95,6 +94,17 @@ void CharacterBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
         m_Movement.StartKnockback(velocity, attack.KnockbackSeconds);
         break;
     }
+    }
+    // 空中で受けたら、攻撃が持つ分だけ自分を跳ね上げる。どの攻撃に反応するかは、受け手ごとの上書きが先に決める。
+    if (isSurvived && attack.AirPopUpHeight > 0.0f && !m_Movement.IsGrounded())
+    {
+        m_Movement.StartPopUp(attack.AirPopUpHeight, attack.AirPopUpSeconds);
+    }
+    // 叩き落とす攻撃は、水平の吹き飛びと跳ね上がりを真下への速度に置き換える。
+    if (isSurvived && attack.AirSlamSpeed > 0.0f && !m_Movement.IsGrounded())
+    {
+        StopLift();
+        m_Movement.StartKnockback(Vector3(0.0f, -attack.AirSlamSpeed, 0.0f), attack.KnockbackSeconds);
     }
 }
 

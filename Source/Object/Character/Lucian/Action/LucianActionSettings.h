@@ -20,7 +20,7 @@ enum class LucianActionState
 {
     Locomotion, CombatIdle, RunTurn180, DashForward, DashBackward,
     AttackA, AttackB, AttackC,
-    HeavyAttack, AirHeavyAttack, AirAttack, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
+    HeavyAttack, AirHeavyAttack, AirAttack, AirAttackB, AirAttackC, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
     DroneHold, SelfDestruct, Dead,
     JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack, JustEvadeWarp,
     Count,
@@ -51,6 +51,7 @@ struct LucianActionPhaseSettings
     float MoveStartClipRatio = 0.0f;
     float MoveEndClipRatio = 1.0f;
     float RiseHeight = 0.0f;
+    // 下降速度。空中攻撃では落ちる速さの上限で、0 は抑えない。
     float FallSpeed = 0.0f;
     // Phaseの間に水平に回る回数。整数なら開始時の向きへ戻る。0 は回らない。
     // SlowMotion の待機は負の値で逆方向へ回せる。
@@ -75,7 +76,7 @@ inline constexpr std::string_view kLucianSoundEventPrefix = "Sound:";
 inline constexpr std::string_view kLucianFootstepEventPrefix = "Footstep:";
 inline constexpr std::string_view kLucianEffectEventPrefix = "Effect:";
 inline constexpr std::string_view kLucianCameraEventPrefix = "Camera:";
-enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, Footstep };
+enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, AirHop, Footstep };
 /// イベント名から種類を判定する。未対応の名前や、素材名のない前置きだけの入力は Invalid を返す。
 LucianActionEventKind GetLucianActionEventKind(std::string_view name);
 /// 固定名の種類の名前。前置き付きの種類と Invalid は空。
@@ -185,11 +186,10 @@ struct LucianActionSettings
     float RootMotionDelaySeconds = 0.0f;
     float DirectionDot = 0.0f;
     float TurnSeconds = 0.0f;
-    // JumpStart は接地ジャンプ、DoubleJump は空中ジャンプ、AirAttack は開始時の小さな跳ね上がりの初速。他のActionでは使わない。
+    // JumpStart は接地ジャンプ、DoubleJump は空中ジャンプ、AirAttack／AirAttackB／AirAttackC は AirHop イベントで小さく跳ね上がる初速。他のActionでは使わない。
     float JumpVelocity = 0.0f;
     // 足場を離れてから地上ジャンプを受け付ける時間。
     float JumpGraceSeconds = 0.0f;
-    float HopDecay = 1.0f;
     // 音・粒子・攻撃判定の予定。各イベントが時間基準を明示する。
     std::vector<LucianActionEventDefinition> Events;
     std::vector<LucianActionPhaseSettings> Phases;
@@ -267,9 +267,12 @@ struct LucianActionSettingsSet
     LucianActionSettings DoubleJump;
     LucianActionSettings AirHeavyAttack;
     LucianActionSettings HeavyAttack;
-    // 空中の軽攻撃。小さく跳ね上がり、固定姿勢のまま水平に回る。ジャンプ回数には数えない。
+    // 空中の軽攻撃。右上から左下、左下から右上、左上から右下の三段。蹴る瞬間に小さく跳ね上がり、ほぼ同じ高さに留まる。
+    // ジャンプ回数には数えない。
     LucianActionSettings AirAttack;
-    // 地上の連段で軽攻撃を押し続けたときの派生。空中攻撃の姿勢で回りながら、開始時の方向へ直進する。
+    LucianActionSettings AirAttackB;
+    LucianActionSettings AirAttackC;
+    // 地上の連段で軽攻撃を押し続けたときの派生。回転斬りの姿勢で回りながら、開始時の方向へ直進する。
     LucianActionSettings SpinAttack;
     // 空中で跳躍を押し続けたときに子機を左手で掴み、ゆっくり降りる。
     LucianActionSettings DroneHold;

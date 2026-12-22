@@ -111,9 +111,9 @@ bool LucianActionController::BeginJustEvadeWarpAttack()
     {
         return BeginAttackA(m_JustEvadeWarpDirection);
     }
-    // 空中攻撃は開始時の正面を使うため、先に敵へ向ける。
+    // 姿を現した時点で敵を向いているよう、旋回を待たずに向ける。
     FaceSpinExit(m_JustEvadeWarpDirection);
-    return BeginAirAttack();
+    return BeginAirAttack(ActionState::AirAttack, m_JustEvadeWarpDirection);
 }
 
 // ===== 毎フレーム =====

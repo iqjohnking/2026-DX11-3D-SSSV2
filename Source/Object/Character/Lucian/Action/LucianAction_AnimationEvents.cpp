@@ -206,6 +206,10 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
             cameras->RequestShake(HitStrength::Medium);
         }
     }
+    else if (kind == LucianActionEventKind::AirHop)
+    {
+        m_IsAirAttackHopRequested = true;
+    }
     else if (kind == LucianActionEventKind::Effect)
     {
         const std::string effectName(GetLucianActionEventResourceName(name));
@@ -266,6 +270,16 @@ void LucianActionController::StopEventSounds(bool isStoppingAllSounds)
     }
     // 全停止なら全件、Phase切替ならPhaseに属する音の記録だけを一覧から消す。
     std::erase_if(m_ActiveEventSounds, [isStoppingAllSounds](const EventSound& eventSound) { return isStoppingAllSounds || eventSound.IsPhaseOwned; });
+}
+
+bool LucianActionController::HasRemainingHitbox() const
+{
+    for (std::size_t index = 0; index < m_EventDefinitions.size(); ++index)
+    {
+        const bool isHitboxOn = GetLucianActionEventKind(m_EventDefinitions[index].Name) == LucianActionEventKind::HitboxOn;
+        if (isHitboxOn && !m_EventFired[index]) return true;
+    }
+    return false;
 }
 
 // Action開始時に確定した長さで、現在のPhaseを起点とする秒数へ変換する。

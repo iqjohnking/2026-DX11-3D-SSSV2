@@ -93,6 +93,7 @@ namespace
         {"Shockwave", LucianActionEventKind::Shockwave},
         {"Shake", LucianActionEventKind::Shake},
         {"Afterimage", LucianActionEventKind::Afterimage},
+        {"AirHop", LucianActionEventKind::AirHop},
     };
 
     // 前置きの後ろに素材名が続くイベント。新しい前置きはここへ一行足す。
@@ -317,10 +318,9 @@ bool LucianActionSettingsSet::IsValid() const
             !MathUtil::IsNonNegative(actionSettings.TimeoutSeconds) || !MathUtil::IsNonNegative(actionSettings.DirectionMemorySeconds) ||
             !MathUtil::IsNonNegative(actionSettings.RootMotionDelaySeconds) ||
             !std::isfinite(actionSettings.DirectionDot) || actionSettings.DirectionDot < -1.0f || actionSettings.DirectionDot > 1.0f ||
-            // 旋回時間、ジャンプ、跳ねの減衰（0 から 1）。
+            // 旋回時間、ジャンプ。
             !MathUtil::IsNonNegative(actionSettings.TurnSeconds) || !MathUtil::IsNonNegative(actionSettings.JumpVelocity) ||
-            !MathUtil::IsNonNegative(actionSettings.JumpGraceSeconds) ||
-            !MathUtil::IsNonNegative(actionSettings.HopDecay) || actionSettings.HopDecay > 1.0f) return false;
+            !MathUtil::IsNonNegative(actionSettings.JumpGraceSeconds)) return false;
 
         // Phase の構成：今あるActionだけを表現する。未実装のPhase構成を読み込んで無視しない。
         // 反撃は姿を消して斬る Main だけ。終われば通常の空中へ戻る。
@@ -401,8 +401,8 @@ bool LucianActionSettingsSet::IsValid() const
         AirHeavyAttack.Phases[0].End != End::Time || AirHeavyAttack.Phases[1].End != End::TimeAndStop ||
         AirHeavyAttack.Phases[2].End != End::Grounded || AirHeavyAttack.Phases[3].End != End::Time) return false;
 
-    // 空中攻撃と回転派生は一段だけで、時間で終わる。回転はPhaseの長さに配分するため、長さが必要。
-    for (const LucianActionSettings* actionSettings : {&AirAttack, &SpinAttack})
+    // 空中攻撃と回転派生は一段だけで、時間で終わる。
+    for (const LucianActionSettings* actionSettings : {&AirAttack, &AirAttackB, &AirAttackC, &SpinAttack})
     {
         if (actionSettings->Phases.size() != 1 || actionSettings->Phases[0].End != End::Time || actionSettings->Phases[0].DurationSeconds <= 0.0f) return false;
     }
