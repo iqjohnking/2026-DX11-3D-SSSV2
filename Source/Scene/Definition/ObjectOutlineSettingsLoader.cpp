@@ -1,9 +1,12 @@
 ﻿#include "Scene/Definition/ObjectOutlineSettingsLoader.h"
 
 #include <array>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
+#include "Core/EnumTable.h"
 #include "File/JsonData.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
@@ -12,20 +15,49 @@ namespace
     using Json = nlohmann::json;
     using OrderedJson = nlohmann::ordered_json;
 
-    // rendering.json の outline 内の鍵名。OutlineEntries と同じ順。
-    constexpr std::array<const char*, kSceneObjectTypeCount + 2> kOutlineTypeKeys{
-        "stageGround", "stagePlatform", "stageRamp", "stageCylinder", "lucian", "enemyRobot", "enemyRobotRanged", "goal", "stageBuilding", "stageDoor", "enemyRobotFlying", "checkpoint", "enemyRobotBoss",
-        "lucianSword", "lucianDrone"};
-
-    std::array<OutlineSettings*, kOutlineTypeKeys.size()> OutlineEntries(ObjectOutlineSettings& settings)
+    // 物件の種類と、rendering.json の outline 内の鍵名。
+    struct OutlineTypeKey
     {
-        return {&settings.Get(SceneObjectType::StageGround), &settings.Get(SceneObjectType::StagePlatform),
-            &settings.Get(SceneObjectType::StageRamp), &settings.Get(SceneObjectType::StageCylinder),
-            &settings.Get(SceneObjectType::Lucian), &settings.Get(SceneObjectType::EnemyRobot),
-            &settings.Get(SceneObjectType::EnemyRobotRanged), &settings.Get(SceneObjectType::Goal),
-            &settings.Get(SceneObjectType::StageBuilding), &settings.Get(SceneObjectType::StageDoor),
-            &settings.Get(SceneObjectType::EnemyRobotFlying), &settings.Get(SceneObjectType::Checkpoint),
-            &settings.Get(SceneObjectType::EnemyRobotBoss), &settings.LucianSword, &settings.LucianDrone};
+        SceneObjectType Type;
+        const char* Key;
+    };
+    constexpr OutlineTypeKey kOutlineTypeKeys[] =
+    {
+        {SceneObjectType::StageGround, "stageGround"},
+        {SceneObjectType::StagePlatform, "stagePlatform"},
+        {SceneObjectType::StageRamp, "stageRamp"},
+        {SceneObjectType::StageCylinder, "stageCylinder"},
+        {SceneObjectType::Lucian, "lucian"},
+        {SceneObjectType::EnemyRobot, "enemyRobot"},
+        {SceneObjectType::EnemyRobotRanged, "enemyRobotRanged"},
+        {SceneObjectType::Goal, "goal"},
+        {SceneObjectType::StageBuilding, "stageBuilding"},
+        {SceneObjectType::StageDoor, "stageDoor"},
+        {SceneObjectType::EnemyRobotFlying, "enemyRobotFlying"},
+        {SceneObjectType::Checkpoint, "checkpoint"},
+        {SceneObjectType::EnemyRobotBoss, "enemyRobotBoss"},
+    };
+    static_assert(std::size(kOutlineTypeKeys) == kSceneObjectTypeCount, "kOutlineTypeKeys must list every SceneObjectType.");
+    static_assert(EnumTable::HasUniqueValues(kOutlineTypeKeys, &OutlineTypeKey::Type), "kOutlineTypeKeys must not repeat a SceneObjectType.");
+
+    struct OutlineEntry
+    {
+        const char* Key;
+        OutlineSettings* Settings;
+    };
+
+    // 種類ごとの設定に、剣とドローンを加えた一覧。settings を借用する。
+    std::array<OutlineEntry, kSceneObjectTypeCount + 2> OutlineEntries(ObjectOutlineSettings& settings)
+    {
+        std::array<OutlineEntry, kSceneObjectTypeCount + 2> entries{};
+        std::size_t count = 0;
+        for (const auto& [type, key] : kOutlineTypeKeys)
+        {
+            entries[count++] = {key, &settings.Get(type)};
+        }
+        entries[count++] = {"lucianSword", &settings.LucianSword};
+        entries[count++] = {"lucianDrone", &settings.LucianDrone};
+        return entries;
     }
     constexpr std::array<const char*, 6> kOutlineValueKeys{
         "enabled", "color", "nearDistance", "farDistance", "nearExpansion", "farExpansion"};
@@ -62,21 +94,19 @@ namespace
     {
         const std::string context = std::string(RenderingSettingsLoader::kPath) + ".outline";
         const Json& outline = JsonData::Object(document, "outline", RenderingSettingsLoader::kPath);
-        std::array<const char*, kOutlineTypeKeys.size() + 1> keys{};
-        keys[0] = "defaults";
-        for (std::size_t i = 0; i < kOutlineTypeKeys.size(); ++i)
+        ObjectOutlineSettings settings;
+        const auto entries = OutlineEntries(settings);
+        std::vector<const char*> keys{"defaults"};
+        for (const OutlineEntry& entry : entries)
         {
-            keys[i + 1] = kOutlineTypeKeys[i];
+            keys.push_back(entry.Key);
         }
         JsonData::CheckKeys(outline, keys, false, context);
         outDefaults = DecodeOutlineValues(JsonData::Object(outline, "defaults", context), OutlineSettings{}, true,
             context + ".defaults");
-        ObjectOutlineSettings settings;
-        const std::array<OutlineSettings*, kOutlineTypeKeys.size()> entries = OutlineEntries(settings);
-        for (std::size_t i = 0; i < kOutlineTypeKeys.size(); ++i)
+        for (const auto& [key, value] : entries)
         {
-            const char* key = kOutlineTypeKeys[i];
-            *entries[i] = (outline.contains(key))
+            *value = (outline.contains(key))
                 ? DecodeOutlineValues(outline.at(key), outDefaults, false, context + "." + key) : outDefaults;
         }
         if (!outline.contains("stageDoor"))
@@ -112,10 +142,9 @@ void ObjectOutlineSettingsLoader::Write(nlohmann::ordered_json& document, const 
     DecodeOutline(Json(document), defaults);
     OrderedJson& outline = document["outline"];
     ObjectOutlineSettings values = settings;
-    const std::array<OutlineSettings*, kOutlineTypeKeys.size()> entries = OutlineEntries(values);
-    for (std::size_t i = 0; i < kOutlineTypeKeys.size(); ++i)
+    for (const OutlineEntry& entry : OutlineEntries(values))
     {
-        const OutlineSettings& value = *entries[i];
+        const OutlineSettings& value = *entry.Settings;
         OrderedJson difference = OrderedJson::object();
         if (value.IsEnabled != defaults.IsEnabled)
         {
@@ -144,11 +173,11 @@ void ObjectOutlineSettingsLoader::Write(nlohmann::ordered_json& document, const 
         }
         if (difference.empty())
         {
-            outline.erase(kOutlineTypeKeys[i]);
+            outline.erase(entry.Key);
         }
         else
         {
-            outline[kOutlineTypeKeys[i]] = std::move(difference);
+            outline[entry.Key] = std::move(difference);
         }
     }
 }

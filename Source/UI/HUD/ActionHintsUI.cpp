@@ -1,15 +1,47 @@
 ﻿#include "UI/HUD/ActionHintsUI.h"
 
 #include <algorithm>
+#include <iterator>
 #include <memory>
 
+#include "Core/EnumTable.h"
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
 
 #include "UI/Elements/GamepadIcons.h"
 #include "UI/HUD/ActionHintsDataLoader.h"
+#include "UI/UiTextData.h"
 
 using namespace DirectX::SimpleMath;
+
+namespace
+{
+    struct HintLabel
+    {
+        ActionHintId Hint;
+        UiTextId Text;
+    };
+
+    // 並び順に意味はない。操作と表示文を一行ずつ結び付ける。
+    constexpr HintLabel kLabels[] =
+    {
+        {ActionHintId::AttackA, UiTextId::HudHintAttackA},
+        {ActionHintId::AttackB, UiTextId::HudHintAttackB},
+        {ActionHintId::AttackC, UiTextId::HudHintAttackC},
+        {ActionHintId::HeavyAttack, UiTextId::HudHintHeavyAttack},
+        {ActionHintId::AirHeavyAttack, UiTextId::HudHintAirHeavyAttack},
+        {ActionHintId::AirAttack, UiTextId::HudHintAirAttack},
+        {ActionHintId::Jump, UiTextId::HudHintJump},
+        {ActionHintId::DoubleJump, UiTextId::HudHintDoubleJump},
+        {ActionHintId::Dodge, UiTextId::HudHintDodge},
+        {ActionHintId::ContinueRun, UiTextId::HudHintContinueRun},
+        {ActionHintId::JustEvadeCounter, UiTextId::HudHintJustEvadeCounter},
+        {ActionHintId::JustEvadeWarp, UiTextId::HudHintJustEvadeWarp},
+    };
+
+    static_assert(std::size(kLabels) == static_cast<std::size_t>(ActionHintId::Count), "kLabels must list every ActionHintId.");
+    static_assert(EnumTable::HasUniqueValues(kLabels, &HintLabel::Hint), "kLabels must not repeat an ActionHintId.");
+}
 
 bool ActionHintsUI::Initialize(std::string& error)
 {
@@ -17,7 +49,7 @@ bool ActionHintsUI::Initialize(std::string& error)
     return m_IsInitialized;
 }
 
-bool ActionHintsUI::Draw(Renderer& renderer, GamepadIcons& icons, std::span<const ActionHint> hints)
+bool ActionHintsUI::Draw(Renderer& renderer, GamepadIcons& icons, const UiTextData& texts, std::span<const ActionHint> hints)
 {
     if (!m_IsInitialized) return false;
 
@@ -49,16 +81,15 @@ bool ActionHintsUI::Draw(Renderer& renderer, GamepadIcons& icons, std::span<cons
     const bool isGamepad = !input || input->IsGamepadLastUsed();
     for (const ActionHint& hint : hints)
     {
-        const std::size_t index = static_cast<std::size_t>(hint.Id);
-        if (index >= definition.Labels.size()) return false;
-        if (definition.Labels[index].empty()) continue;
+        const auto label = std::ranges::find(kLabels, hint.Id, &HintLabel::Hint);
+        if (label == std::end(kLabels)) return false;
 
         // 最後に使った装置の割り当てを出す。その装置に割り当てがない操作は行ごと出さない。
         if (!icons.HasActionIcon(hint.Input, isGamepad)) continue;
-        m_Line = definition.Labels[index];
+        m_Line = texts.GetText(label->Text);
         if (hint.IsHeld)
         {
-            m_Line += definition.HoldSuffix;
+            m_Line += texts.GetText(UiTextId::HudHintHoldSuffix);
         }
         if (FAILED(text->DrawStringInBox(m_Line, {left, top}, {labelWidth, rowHeight}, true))) return false;
         const Vector2 iconCenter{left + labelWidth + rowHeight * 0.5f, top + rowHeight * 0.5f};

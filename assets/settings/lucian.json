@@ -140,6 +140,7 @@
         ]
     },
     "maxHealth": 100,
+    "hitInvincibleSeconds": 1.0,
     "movement": {
         "gravity": -24.0,
         "bodyPushWeight": 1.0
@@ -1771,6 +1772,141 @@
                 }
             ]
         },
+        "DroneBeam": {
+            "beam": {
+                "length": 40.0,
+                "seconds": 0.4,
+                "handOffset": [
+                    0.0,
+                    0.05,
+                    -0.25
+                ],
+                "coreRadius": 0.3,
+                "glowRadius": 0.9,
+                "afterglowSeconds": 0.5,
+                "markLength": 0.7,
+                "markSeconds": 0.2,
+                "gatherDistance": 3.0,
+                "orbRadius": 0.35,
+                "coreColor": [
+                    6.0,
+                    7.0,
+                    8.0
+                ],
+                "glowColor": [
+                    0.6,
+                    1.4,
+                    3.2
+                ],
+                "hitEffect": "DroneBeamHit"
+            },
+            "attackHitboxRadius": 0.5,
+            "turnDegreesPerSecond": 360.0,
+            "cooldownSeconds": 2.0,
+            "attack": {
+                "damage": 100,
+                "type": "Ranged",
+                "knockbackSpeed": 12.0,
+                "launchSpeed": 4.0,
+                "knockbackSeconds": 0.45,
+                "strength": "Heavy"
+            },
+            "events": [
+                {
+                    "name": "Sound:RobotElectricCharge",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atClipRatio": 0.27,
+                    "repeat": "once"
+                },
+                {
+                    "name": "Sound:RobotElectricDischarge",
+                    "phase": "Main",
+                    "atClipRatio": 0.27,
+                    "repeat": "once"
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.43
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "phase": "Charge",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "phase": "Charge",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Charge",
+                    "animation": "DroneBeam",
+                    "end": "Time",
+                    "durationSeconds": 0.8,
+                    "allowLedgeFall": false,
+                    "playback": {
+                        "playbackSpeed": 0.25,
+                        "holdClipRatio": 0.24
+                    }
+                },
+                {
+                    "name": "Main",
+                    "animation": "DroneBeam",
+                    "end": "Time",
+                    "durationSeconds": 0.58,
+                    "allowLedgeFall": false,
+                    "playback": {
+                        "startClipRatio": 0.24,
+                        "holdClipRatio": 0.53
+                    }
+                },
+                {
+                    "name": "Recovery",
+                    "animation": "DroneBeam",
+                    "end": "Animation",
+                    "playback": {
+                        "playbackSpeed": 1.2,
+                        "startClipRatio": 0.53
+                    }
+                }
+            ]
+        },
         "SpinAttack": {
             "maxSpeed": 5.0,
             "attackHitboxRadius": 1.5,
@@ -1818,7 +1954,7 @@
             "phases": [
                 {
                     "name": "Main",
-                    "animation": "AirAttack",
+                    "animation": "SpinAttack",
                     "end": "Time",
                     "durationSeconds": 0.7,
                     "allowLedgeFall": false,
@@ -1829,6 +1965,12 @@
         }
     },
     "freeTransitions": [
+        {
+            "input": "podProgramPressed",
+            "target": "DroneBeam",
+            "grounded": true,
+            "bufferSeconds": 0.15
+        },
         {
             "input": "dashPressed",
             "target": "AirDashForward",

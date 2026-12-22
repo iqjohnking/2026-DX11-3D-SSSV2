@@ -25,7 +25,7 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
 GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
 {
     const std::string path = kPath;
-    JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade", "counterWarning", "cutsceneSkip", "banners"}, true, path);
+    JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade", "counterWarning", "cutsceneSkip", "droneCooldown", "banners"}, true, path);
     JsonData::RequireFormatVersion(document, 1, path);
     GameUISettings settings;
     JsonData::ReadPositive(document, "referenceWidth", settings.ReferenceWidth, path);
@@ -90,12 +90,7 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     }
     const std::string victoryPath = path + ".victory";
     const nlohmann::json& victory = JsonData::Object(document, "victory", path);
-    JsonData::CheckKeys(victory, {"text", "fontSize", "topRatio", "confirmFontSize", "confirmTopRatio", "color"}, true, victoryPath);
-    JsonData::Read(victory, "text", settings.Victory.Text, victoryPath);
-    if (settings.Victory.Text.empty())
-    {
-        JsonData::Fail(victoryPath + ".text", "must not be empty.");
-    }
+    JsonData::CheckKeys(victory, {"fontSize", "topRatio", "confirmFontSize", "confirmTopRatio", "color"}, true, victoryPath);
     JsonData::ReadPositive(victory, "fontSize", settings.Victory.FontSize, victoryPath);
     JsonData::ReadNonNegative(victory, "topRatio", settings.Victory.TopRatio, victoryPath);
     JsonData::ReadPositive(victory, "confirmFontSize", settings.Victory.ConfirmFontSize, victoryPath);
@@ -107,12 +102,7 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     }
     const std::string gameOverPath = path + ".gameOver";
     const nlohmann::json& gameOver = JsonData::Object(document, "gameOver", path);
-    JsonData::CheckKeys(gameOver, {"text", "fontSize", "topRatio", "itemFontSize", "itemTopRatio", "itemSpacingRatio", "color", "itemColor", "selectedItemColor"}, true, gameOverPath);
-    JsonData::Read(gameOver, "text", settings.GameOver.Text, gameOverPath);
-    if (settings.GameOver.Text.empty())
-    {
-        JsonData::Fail(gameOverPath + ".text", "must not be empty.");
-    }
+    JsonData::CheckKeys(gameOver, {"fontSize", "topRatio", "itemFontSize", "itemTopRatio", "itemSpacingRatio", "color", "itemColor", "selectedItemColor"}, true, gameOverPath);
     JsonData::ReadPositive(gameOver, "fontSize", settings.GameOver.FontSize, gameOverPath);
     JsonData::ReadNonNegative(gameOver, "topRatio", settings.GameOver.TopRatio, gameOverPath);
     JsonData::ReadPositive(gameOver, "itemFontSize", settings.GameOver.ItemFontSize, gameOverPath);
@@ -137,7 +127,7 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     const std::string skipPath = path + ".cutsceneSkip";
     const nlohmann::json& skip = JsonData::Object(document, "cutsceneSkip", path);
     JsonData::CheckKeys(skip, {"promptSeconds", "promptFadeSeconds",
-        "right", "bottom", "iconSize", "fontSize", "textGap", "textColor", "dotTexture", "ringDotCount", "ringRadius", "ringDotSize",
+        "right", "bottom", "iconSize", "fontSize", "textGap", "textColor", "ringRadius", "ringThickness",
         "ringColor", "ringEmptyOpacity", "crossTexture", "crossSize", "crossColor", "shakeSeconds", "shakeDistance", "shakeFrequency"},
         true, skipPath);
     CutsceneSkipUISettings& skipSettings = settings.CutsceneSkip;
@@ -149,10 +139,8 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     JsonData::ReadPositive(skip, "fontSize", skipSettings.FontSize, skipPath);
     JsonData::ReadNonNegative(skip, "textGap", skipSettings.TextGap, skipPath);
     JsonData::ReadColor01(skip, "textColor", skipSettings.TextColor, skipPath);
-    JsonData::Read(skip, "dotTexture", skipSettings.DotTexture, skipPath);
-    JsonData::Read(skip, "ringDotCount", skipSettings.RingDotCount, skipPath);
     JsonData::ReadPositive(skip, "ringRadius", skipSettings.RingRadius, skipPath);
-    JsonData::ReadPositive(skip, "ringDotSize", skipSettings.RingDotSize, skipPath);
+    JsonData::ReadPositive(skip, "ringThickness", skipSettings.RingThickness, skipPath);
     JsonData::ReadColor01(skip, "ringColor", skipSettings.RingColor, skipPath);
     JsonData::ReadNonNegative(skip, "ringEmptyOpacity", skipSettings.RingEmptyOpacity, skipPath);
     JsonData::Read(skip, "crossTexture", skipSettings.CrossTexture, skipPath);
@@ -161,17 +149,37 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     JsonData::ReadPositive(skip, "shakeSeconds", skipSettings.ShakeSeconds, skipPath);
     JsonData::ReadNonNegative(skip, "shakeDistance", skipSettings.ShakeDistance, skipPath);
     JsonData::ReadNonNegative(skip, "shakeFrequency", skipSettings.ShakeFrequency, skipPath);
-    if (skipSettings.DotTexture.empty() || skipSettings.CrossTexture.empty())
+    if (skipSettings.CrossTexture.empty())
     {
-        JsonData::Fail(skipPath, "dotTexture and crossTexture must not be empty.");
+        JsonData::Fail(skipPath + ".crossTexture", "must not be empty.");
     }
-    if (skipSettings.RingDotCount < 1 || skipSettings.RingDotCount > 128)
+    if (skipSettings.RingThickness > skipSettings.RingRadius)
     {
-        JsonData::Fail(skipPath + ".ringDotCount", "must be 1 to 128.");
+        JsonData::Fail(skipPath + ".ringThickness", "must not exceed ringRadius.");
     }
     if (skipSettings.RingEmptyOpacity > 1.0f)
     {
         JsonData::Fail(skipPath + ".ringEmptyOpacity", "must be 0 to 1.");
+    }
+    const std::string cooldownPath = path + ".droneCooldown";
+    const nlohmann::json& cooldown = JsonData::Object(document, "droneCooldown", path);
+    JsonData::CheckKeys(cooldown, {"dialTexture", "offsetRight", "offsetDown", "radius", "ringThickness", "ringColor", "fontSize", "textColor"}, true, cooldownPath);
+    DroneCooldownUISettings& cooldownSettings = settings.DroneCooldown;
+    JsonData::Read(cooldown, "dialTexture", cooldownSettings.DialTexture, cooldownPath);
+    JsonData::Read(cooldown, "offsetRight", cooldownSettings.Offset.x, cooldownPath);
+    JsonData::Read(cooldown, "offsetDown", cooldownSettings.Offset.y, cooldownPath);
+    JsonData::ReadPositive(cooldown, "radius", cooldownSettings.Radius, cooldownPath);
+    JsonData::ReadPositive(cooldown, "ringThickness", cooldownSettings.RingThickness, cooldownPath);
+    JsonData::ReadColor01(cooldown, "ringColor", cooldownSettings.RingColor, cooldownPath);
+    JsonData::ReadPositive(cooldown, "fontSize", cooldownSettings.FontSize, cooldownPath);
+    JsonData::ReadColor01(cooldown, "textColor", cooldownSettings.TextColor, cooldownPath);
+    if (cooldownSettings.DialTexture.empty())
+    {
+        JsonData::Fail(cooldownPath + ".dialTexture", "must not be empty.");
+    }
+    if (cooldownSettings.RingThickness > cooldownSettings.Radius)
+    {
+        JsonData::Fail(cooldownPath + ".ringThickness", "must not exceed radius.");
     }
 
     const nlohmann::json& banners = JsonData::Object(document, "banners", path);

@@ -26,6 +26,8 @@ public:
     /// Debug の即時編集で、配置の変更分を現在のオブジェクトへ反映する。
     bool ApplyChanges(Game& game, const SceneDefinition& definition, bool isSettingsChanged, std::string& error);
 #endif
+    /// 倒されて消えた敵を、配置した場所へ作り直す。id は配置にある敵を渡す。
+    bool RespawnEnemy(Game& game, const std::string& id, std::string& error);
     /// 配置と対応表を消す。オブジェクトの破棄は ObjectManager が担当する。
     void Clear();
     /// 世界へ反映済みの配置を返す。遊びで移動した座標は含めない。

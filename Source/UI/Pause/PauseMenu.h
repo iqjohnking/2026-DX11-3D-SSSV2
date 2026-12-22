@@ -1,10 +1,11 @@
 ﻿#pragma once
 
+#include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 #include "UI/Pause/PauseMenuDefinition.h"
 #include "UI/Pause/PauseMenuView.h"
+#include "UI/UiTextData.h"
 
 class InputActions;
 class Renderer;
@@ -33,7 +34,8 @@ public:
     bool IsPhotoMode() const { return m_Screen == Screen::PhotoMode; }
     bool IsHudVisible() const { return !IsPhotoMode() || m_IsHudVisible; }
     const PauseMenuDefinition& GetDefinition() const { return m_Definition; }
-    void SetMessage(std::string message) { m_Message = std::move(message); }
+    /// メニューの下に出す知らせ。値がなければ消す。
+    void SetMessage(std::optional<UiTextId> message) { m_Message = message; }
 
 private:
     void UpdateControlsRibbon(float realDeltaTime);
@@ -57,5 +59,5 @@ private:
     float m_ControlsRibbonProgress = 0.0f;
     bool m_IsConfirmYes = false;
     bool m_IsHudVisible = true;
-    std::string m_Message;
+    std::optional<UiTextId> m_Message;
 };

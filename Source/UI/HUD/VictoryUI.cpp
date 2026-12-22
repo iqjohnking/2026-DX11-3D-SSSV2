@@ -24,7 +24,7 @@ void VictoryUI::Draw(Renderer& renderer, GamepadIcons& icons, const UiTextData& 
     style.Color = {m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w};
     if (SUCCEEDED(text->SetFont(style)))
     {
-        text->DrawStringUtf8(m_Settings.Text, {0.0f, renderer.GetHeight() * m_Settings.TopRatio}, true);
+        text->DrawString(texts.GetText(UiTextId::HudVictory), {0.0f, renderer.GetHeight() * m_Settings.TopRatio}, true);
     }
     if (isConfirmVisible)
     {

@@ -178,6 +178,12 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
                 // 未ロックの時だけ、押した時に選ばれる候補を探す。
                 state.LockOnCandidatePosition = player->GetLockOnCandidatePosition();
             }
+            if (const std::optional<SpecialCooldown> cooldown = player->GetSpecialCooldown())
+            {
+                state.DroneCooldownPosition = cooldown->Position;
+                state.DroneCooldownRemainingSeconds = cooldown->RemainingSeconds;
+                state.DroneCooldownRemainingRatio = cooldown->RemainingRatio;
+            }
             // 複数の敵が同時に予告しているときは、命中が最も近いものだけを出す。
             for (const EnemyManager::Entry& entry : game.GetEnemies().GetEntries())
             {

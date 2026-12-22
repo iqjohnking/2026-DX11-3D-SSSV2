@@ -62,10 +62,8 @@
         "fontSize": 26.0,
         "textGap": 34.0,
         "textColor": [1.0, 1.0, 1.0, 0.9],
-        "dotTexture": "assets/texture/ui/cutscene_skip_dot.png",
-        "ringDotCount": 24,
-        "ringRadius": 30.0,
-        "ringDotSize": 6.0,
+        "ringRadius": 32.0,
+        "ringThickness": 4.0,
         "ringColor": [1.0, 1.0, 1.0, 1.0],
         "ringEmptyOpacity": 0.25,
         "crossTexture": "assets/texture/ui/cutscene_skip_cross.png",
@@ -75,8 +73,17 @@
         "shakeDistance": 6.0,
         "shakeFrequency": 18.0
     },
+    "droneCooldown": {
+        "dialTexture": "assets/texture/ui/cooldown_dial.png",
+        "offsetRight": 62.0,
+        "offsetDown": 128.0,
+        "radius": 44.0,
+        "ringThickness": 4.0,
+        "ringColor": [1.0, 0.98, 0.953, 0.96],
+        "fontSize": 25.0,
+        "textColor": [1.0, 0.98, 0.953, 1.0]
+    },
     "victory": {
-        "text": "ステージクリア",
         "fontSize": 64.0,
         "topRatio": 0.16,
         "confirmFontSize": 28.0,
@@ -89,7 +96,6 @@
         ]
     },
     "gameOver": {
-        "text": "ゲームオーバー",
         "fontSize": 72.0,
         "topRatio": 0.2,
         "itemFontSize": 40.0,

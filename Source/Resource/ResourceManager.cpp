@@ -69,6 +69,7 @@ std::shared_ptr<const Texture> ResourceManager::LoadTexture(
     // 色用とマスク用では GPU の形式が異なるため、同じファイルでも区別する。
     const std::string key = "file|" + path +
         ((samplingMode == TextureSamplingMode::ColorSRGB) ? "|srgb" : "|raw");
+    m_RequestedTextures.insert(key);
     if (const std::unordered_map<std::string, std::shared_ptr<const Texture>>::iterator found = m_Textures.find(key); found != m_Textures.end())
     {
         return found->second;
@@ -308,6 +309,10 @@ bool ResourceManager::BeginPreload(std::function<bool(const std::atomic_bool&, s
         error = "Could not create the resource upload context.";
         return false;
     }
+    {
+        std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
+        m_RequestedTextures.clear();
+    }
     m_PreloadCancelled = std::make_shared<std::atomic_bool>(false);
     try
     {
@@ -337,6 +342,16 @@ bool ResourceManager::BeginPreload(std::function<bool(const std::atomic_bool&, s
 
 // ===== 終了 =====
 
+void ResourceManager::ReleaseUnusedTextures()
+{
+    std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
+    // モデルの画像はモデル側も参照を持つので、ここでは消えない。
+    std::erase_if(m_Textures, [this](const auto& entry)
+    {
+        return entry.second.use_count() == 1 && !m_RequestedTextures.contains(entry.first);
+    });
+}
+
 void ResourceManager::Shutdown()
 {
     CancelPreload();
@@ -347,6 +362,7 @@ void ResourceManager::Shutdown()
     m_Models.clear();
     m_Shaders.clear();
     m_Textures.clear();
+    m_RequestedTextures.clear();
     m_Sounds.clear();
 }
 

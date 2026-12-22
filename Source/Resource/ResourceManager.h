@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <atomic>
 #include <functional>
 #include <future>
@@ -56,7 +57,10 @@ public:
     /// 場面と音声の Voice を破棄した後、Renderer を終了する前に呼び出す。
     /// キャッシュの参照を外す。利用側が持つ shared_ptr は無効化しない。
     void Shutdown();
-    /// 素材の読み込みを一件開始し、load を別スレッドで呼ぶ。
+    /// 直前の BeginPreload 以降に要求されず、キャッシュ以外の誰も持っていない画像を解放する。
+    /// 先読みしただけの画像を消さないよう、次の場面の初期化が終わってからゲーム側のスレッドで呼ぶ。
+    void ReleaseUnusedTextures();
+    /// 素材の読み込みを一件開始し、load を別スレッドで呼ぶ。画像の要求の記録もここから取り直す。
     /// load は渡された中断フラグを処理の区切りで確認し、中断時は false を返す。
     bool BeginPreload(std::function<bool(const std::atomic_bool&, std::string&)> load, std::string& error);
     /// 読み込み結果を待たずに受け取れる場合に true。失敗した結果も含む。
@@ -85,6 +89,7 @@ private:
     std::recursive_mutex m_CacheMutex;
 
     std::unordered_map<std::string, std::shared_ptr<const Texture>> m_Textures;
+    std::unordered_set<std::string> m_RequestedTextures;
     std::unordered_map<std::string, std::shared_ptr<const Shader>> m_Shaders;
     std::unordered_map<std::string, std::shared_ptr<const StaticModel>> m_Models;
     std::unordered_map<std::string, std::shared_ptr<const SkinnedModel>> m_SkinnedModels;

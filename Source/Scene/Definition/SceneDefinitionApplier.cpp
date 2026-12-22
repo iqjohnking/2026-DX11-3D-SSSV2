@@ -477,6 +477,17 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
 }
 #endif
 
+bool SceneDefinitionApplier::RespawnEnemy(Game& game, const std::string& id, std::string& error)
+{
+    const SceneObjectDefinition* definition = m_Definition.FindObject(id);
+    if (!definition || !IsEnemyType(definition->Type))
+    {
+        error = id + ": enemy placement was not found.";
+        return false;
+    }
+    return CreateObject(game, m_Definition, *definition, error);
+}
+
 // ===== 終了 =====
 
 void SceneDefinitionApplier::Clear()

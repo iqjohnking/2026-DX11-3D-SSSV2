@@ -12,16 +12,15 @@
 class ObjectBase;
 class Transform;
 class LucianSword;
-struct BoundingCapsule;
 
-/// Lucian の攻撃判定。剣・範囲（回転攻撃と反撃）・着地爆発の Collider の開閉と形、命中した相手の記録を持つ。
+/// Lucian の攻撃判定。剣・範囲（回転攻撃と反撃）・着地爆発・子機の光線の Collider の開閉と形、命中した相手の記録を持つ。
 /// Collider は持ち主の ObjectBase に登録し、ここは Id で扱う。開閉の時機は Action制御が決め、命中した後の処理は Lucian が行う。
 class LucianAttackColliders final
 {
 public:
     /// 命中した自分の Collider の働き。Launch は反撃の範囲で敵を浮かせるだけ、Pull は空中反撃の範囲で敵を引き寄せるだけ、
     /// Area は範囲で攻撃を与える。
-    enum class HitKind { None, Sword, Area, Launch, Pull, Shockwave };
+    enum class HitKind { None, Sword, Area, Launch, Pull, Shockwave, Beam };
 
     explicit LucianAttackColliders(ObjectBase& owner) : m_Owner(owner) {}
 
@@ -43,10 +42,11 @@ public:
     /// 中断・着地・Actionの切替。窓と攻撃の Collider をすべて即座に閉じる。
     void Close();
 
-    /// 判定窓と姿勢から剣・範囲判定を更新する。activeAttack が nullptr なら両方とも閉じる。
+    /// 判定窓と姿勢から剣・範囲・光線の判定を更新する。beam は光線が出ている間だけ値を持つ。activeAttack が nullptr なら両方とも閉じる。
     /// 着地爆発は独立して更新し、要求された場合だけ一フレーム有効にする。
     void Update(const AttackSettings* activeAttack, const Transform& transform, const BoundingCapsule& body,
-        const LucianSword& sword, bool isOriginalSwordHidden, const LucianActionSettingsSet& actionSettings);
+        const LucianSword& sword, bool isOriginalSwordHidden, const LucianActionSettingsSet& actionSettings,
+        const std::optional<BoundingCapsule>& beam);
 
     static void SetCounterAreaShape(Collider& area, bool isAirCounter, const Vector3& position, const BoundingCapsule& body,
         const LucianActionSettingsSet& settings);
@@ -88,6 +88,7 @@ private:
     ColliderId m_AreaColliderId = 0;
     // 空中重攻撃の着地爆発の範囲判定。Shockwave イベントの次の判定更新で、一フレームだけ開く。
     ColliderId m_ShockwaveColliderId = 0;
+    ColliderId m_BeamColliderId = 0;
     bool m_IsShockwavePending = false;
     LucianAirHeavyShockwaveSettings m_ShockwaveSettings{};
     Window m_Window;

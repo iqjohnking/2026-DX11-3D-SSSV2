@@ -30,6 +30,8 @@ public:
     bool SetPivot(const DirectX::SimpleMath::Vector2& pivot);
     /// 頂点色の RGB にリニア値、Alpha に不透明度を指定する。各成分は 0～1。
     bool SetColor(const DirectX::SimpleMath::Color& color);
+    /// 専用の PS へ渡す二つの値。PS では TEXCOORD1 で受け取る。既定の PS は使わない。
+    void SetShaderParameters(const DirectX::SimpleMath::Vector2& parameters) { m_ShaderParameters = parameters; }
     void SetVisible(bool isVisible) { m_IsVisible = isVisible; }
     Animation2D& GetAnimation2D() { return m_Animation2D; }
 
@@ -53,6 +55,7 @@ private:
     DirectX::SimpleMath::Vector2 m_UvSize{1.0f, 1.0f};
     DirectX::SimpleMath::Vector2 m_Pivot{0.5f, 0.5f};
     DirectX::SimpleMath::Color m_Color{1.0f, 1.0f, 1.0f, 1.0f};
+    DirectX::SimpleMath::Vector2 m_ShaderParameters{0.0f, 0.0f};
     Animation2D m_Animation2D;
     int m_FramePaddingPixels = 0;
     bool m_IsVisible = true;

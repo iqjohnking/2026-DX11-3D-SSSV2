@@ -89,7 +89,7 @@ void LoadingScreen::Draw(Renderer& renderer, GamepadIcons& icons, const UiTextDa
             const float top = height * m_Data.ErrorTopRatio;
             if (SUCCEEDED(text->SetFont(style)))
             {
-                text->DrawStringUtf8(m_Data.ErrorText, {0.0f, top}, true);
+                text->DrawString(texts.GetText(UiTextId::LoadingError), {0.0f, top}, true);
             }
             // 操作案内はエラー文の 1.5 行下に出す。
             constexpr UiTextId kPrompt = UiTextId::PromptLoadErrorReturnToTitle;

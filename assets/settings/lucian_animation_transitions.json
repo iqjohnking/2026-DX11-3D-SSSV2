@@ -32,7 +32,7 @@
             "from": "DashForward",
             "to": "Run",
             "startMode": "Immediate",
-            "earlySeconds": 0.15,
+            "earlySeconds": 0.0,
             "blendSeconds": 0.15,
             "curve": "Linear",
             "preserveCurrentPose": false,

@@ -7,8 +7,6 @@
 /// 主役の被弾の反応と、倒れた時の停止の設定。assets/settings/player_hit_feedback.json に保存する。
 struct PlayerHitFeedbackSettings
 {
-    /// 中・重の被弾後に受撃判定を閉じる秒数。
-    float InvincibleSeconds = 0.0f;
     /// 画面の乱れと HUD の揺れの長さ。受撃音（GetHit_Noise01）の長さにそろえる。
     float EffectSeconds = 0.0f;
     /// 上下の錯開の最大量（画面に対する比）。

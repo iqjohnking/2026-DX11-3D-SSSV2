@@ -58,12 +58,14 @@ namespace LucianActionTable
         {"JustEvadeAttack", &LucianActionSettingsSet::JustEvadeAttack, true},
         {"AirJustEvadeAttack", &LucianActionSettingsSet::AirJustEvadeAttack, false},
         {"JustEvadeWarp", &LucianActionSettingsSet::JustEvadeWarp, false},
+        {"DroneBeam", &LucianActionSettingsSet::DroneBeam, true},
     };
 
     // ===== 攻撃判定の形 =====
     /// Sword は剣身のカプセル。SpinArea は体の高さの縦カプセル、CounterArea は足元を中心とする縦カプセル（大きさは反撃の浮遊設定）。
     /// 本体の剣を振る形（Sword・SpinArea）だけが剣の軌跡を引く。範囲の形は判定窓を開くたびに命中記録を消し、多段で当たる。
-    enum class LucianAttackShape { None, Sword, SpinArea, CounterArea, AirCounterArea };
+    /// Beam は子機の砲口から伸びるカプセルで、一回の Action で同じ相手に一度だけ当たる。
+    enum class LucianAttackShape { None, Sword, SpinArea, CounterArea, AirCounterArea, Beam };
     constexpr bool IsAreaShape(LucianAttackShape shape) { return shape == LucianAttackShape::SpinArea || shape == LucianAttackShape::CounterArea || shape == LucianAttackShape::AirCounterArea; }
     constexpr bool IsSwordSwung(LucianAttackShape shape) { return shape == LucianAttackShape::Sword || shape == LucianAttackShape::SpinArea; }
 
@@ -116,6 +118,7 @@ namespace LucianActionTable
         {LucianActionState::AirDashBackward, "AirDashBackward", &LucianActionSettingsSet::AirDashBackward, true, true, LucianAttackShape::None, true},
         {LucianActionState::AirJustEvadeAttack, "AirJustEvadeAttack", &LucianActionSettingsSet::AirJustEvadeAttack, true, true, LucianAttackShape::AirCounterArea, true},
         {LucianActionState::JustEvadeWarp, "JustEvadeWarp", &LucianActionSettingsSet::JustEvadeWarp, true, true, LucianAttackShape::None, true},
+        {LucianActionState::DroneBeam, "DroneBeam", &LucianActionSettingsSet::DroneBeam, true, false, LucianAttackShape::Beam, true},
     };
 
     // ===== Animation（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
@@ -147,7 +150,7 @@ namespace LucianActionTable
         {LucianAnimationState::Land, "Land", &LucianAnimationDefinitionSet::Land},
         {LucianAnimationState::HeavyAttack, "HeavyAttack", &LucianAnimationDefinitionSet::HeavyAttack},
         {LucianAnimationState::AirHeavyAttack, "AirHeavyAttack", &LucianAnimationDefinitionSet::AirHeavyAttack},
-        {LucianAnimationState::AirAttack, "AirAttack", &LucianAnimationDefinitionSet::AirAttack},
+        {LucianAnimationState::SpinAttack, "SpinAttack", &LucianAnimationDefinitionSet::SpinAttack},
         {LucianAnimationState::AirAttackA, "AirAttackA", &LucianAnimationDefinitionSet::AirAttackA},
         {LucianAnimationState::AirAttackB, "AirAttackB", &LucianAnimationDefinitionSet::AirAttackB},
         {LucianAnimationState::AirAttackC, "AirAttackC", &LucianAnimationDefinitionSet::AirAttackC},
@@ -156,6 +159,7 @@ namespace LucianActionTable
         {LucianAnimationState::JustEvade, "JustEvade", &LucianAnimationDefinitionSet::JustEvade},
         {LucianAnimationState::JustEvadeAttack, "JustEvadeAttack", &LucianAnimationDefinitionSet::JustEvadeAttack},
         {LucianAnimationState::RunToStop, "RunToStop", &LucianAnimationDefinitionSet::RunToStop},
+        {LucianAnimationState::DroneBeam, "DroneBeam", &LucianAnimationDefinitionSet::DroneBeam},
     };
 
     // ===== 表の整合性（ビルド時に確認する） =====

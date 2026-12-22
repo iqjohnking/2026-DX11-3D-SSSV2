@@ -266,7 +266,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     // 保存済みの設定が壊れていれば元ファイルを残し、中性値で続ける。
     PlayerPreferencesController::Callbacks preferenceCallbacks;
     preferenceCallbacks.Apply = [this](const PlayerPreferencesData& preferences) { return ApplyPlayerPreferences(preferences); };
-    preferenceCallbacks.ShowMessage = [this](const std::string& message)
+    preferenceCallbacks.ShowMessage = [this](std::optional<UiTextId> message)
     {
         if (m_PauseMenu)
         {
@@ -790,7 +790,7 @@ bool Game::UpdatePauseMenu(float realDeltaTime)
         }
         else
         {
-            m_PauseMenu->SetMessage("フォトモードを開けませんでした。");
+            m_PauseMenu->SetMessage(UiTextId::PauseMessagePhotoFailed);
         }
         break;
     case PauseMenu::Command::EndPhoto:
@@ -814,10 +814,10 @@ bool Game::UpdatePauseMenu(float realDeltaTime)
         // 適用できたときだけ採用する。失敗時は現在の設定のまま変わらない。
         if (!m_Preferences.Change(proposed))
         {
-            m_PauseMenu->SetMessage("表示設定を適用できなかったため、変更前の設定を維持しました。");
+            m_PauseMenu->SetMessage(UiTextId::PauseMessageSettingsKept);
             break;
         }
-        m_PauseMenu->SetMessage(std::string());
+        m_PauseMenu->SetMessage(std::nullopt);
         break;
     default:
         break;

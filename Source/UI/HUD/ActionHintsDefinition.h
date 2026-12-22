@@ -1,10 +1,8 @@
 ﻿#pragma once
 
 #include <array>
-#include <string>
-#include "Object/Character/ActionHint.h"
 
-/// 見た目と表示名だけを持つ。動作の条件や入力の割り当ては保存しない。
+/// 見た目だけを持つ。表示名は assets/settings/ui_text.csv、動作の条件と入力の割り当ては別の場所にある。
 struct ActionHintsDefinition
 {
     float ReferenceWidth = 0.0f;
@@ -18,6 +16,4 @@ struct ActionHintsDefinition
     float ShadowOffset = 0.0f;
     std::array<float, 4> Color{};
     std::array<float, 4> ShadowColor{};
-    std::array<std::wstring, static_cast<std::size_t>(ActionHintId::Count)> Labels;
-    std::wstring HoldSuffix;
 };

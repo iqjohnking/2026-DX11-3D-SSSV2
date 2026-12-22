@@ -16,6 +16,16 @@ struct CharacterAppearancePreferences
     bool IsSkirtBoneSpringEnabled = false;
 };
 
+/// 再使用を待っている特殊攻撃の表示値。
+struct SpecialCooldown
+{
+    // 表示を添えるワールド座標。
+    DirectX::SimpleMath::Vector3 Position{};
+    float RemainingSeconds = 0.0f;
+    // 全体に対する残りの割合。1 で始まり 0 で終わる。
+    float RemainingRatio = 0.0f;
+};
+
 /// プレイヤーが操作するキャラクターの抽象基底。
 /// 入力に対する行動と外見は、具体的なキャラクターが実装する。
 class PlayableCharacterBase : public CharacterBase
@@ -50,6 +60,8 @@ public:
     /// outHints の内容を毎回置き換える。呼び出し側の配列は再利用できる。
     virtual void GetActionHints(std::vector<ActionHint>& outHints) const { outHints.clear(); }
     virtual bool IsJustEvadeMessageVisible() const { return false; }
+    /// 特殊攻撃の再使用待ち。待っていなければ nullopt。
+    virtual std::optional<SpecialCooldown> GetSpecialCooldown() const { return std::nullopt; }
     virtual float GetGameTimeScale() const { return 1.0f; }
     /// 場面が勝利演出を始める前に、指定したアニメーションを使えるか確認する。
     virtual bool CanBeginVictory(const VictoryAnimationSettings& settings) const { (void)settings; return false; }

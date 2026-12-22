@@ -15,6 +15,7 @@
 
 #include "Audio/SoundDefinitionsLoader.h"
 #include "Camera/CameraManager.h"
+#include "Core/EnumTable.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Particles/ParticleEffectLoader.h"
@@ -307,7 +308,8 @@ namespace
         usage.IsGaitAccelerationUsed = usage.IsGroundTurnUsed;
         usage.IsDroneHold = &actionSettings == &actionSettingsSet.DroneHold;
         usage.IsDashCurveUsed = IsOneOf(actionSettings, {&actionSettingsSet.DashForward, &actionSettingsSet.DashBackward, &actionSettingsSet.AirDashForward, &actionSettingsSet.AirDashBackward});
-        usage.IsTurnRateUsed = usage.IsGroundTurnUsed || usage.IsDroneHold || usage.IsDashCurveUsed;
+        usage.IsTurnRateUsed = usage.IsGroundTurnUsed || usage.IsDroneHold || usage.IsDashCurveUsed ||
+            &actionSettings == &actionSettingsSet.DroneBeam;
         usage.IsTimeoutUsed = &actionSettings == &actionSettingsSet.CombatIdle;
         usage.IsDirectionMemoryUsed = &actionSettings == &actionSettingsSet.Run;
         usage.IsRootMotionDelayUsed = &actionSettings == &actionSettingsSet.RunToStop;
@@ -762,10 +764,26 @@ namespace
         return isChanged;
     }
 
-    // 接続規則の入力名。LucianTransitionInput と同じ順。
-    constexpr const char* kTransitionInputNames[] =
-        {"Attack pressed", "Attack held", "Heavy attack pressed", "Jump pressed", "Jump held", "Dash pressed", "Just evade succeeded", "Move"};
-    static_assert(std::size(kTransitionInputNames) == static_cast<std::size_t>(LucianTransitionInput::Move) + 1);
+    // 接続規則の入力と表示名。
+    struct TransitionInputName
+    {
+        LucianTransitionInput Input;
+        const char* Name;
+    };
+    constexpr TransitionInputName kTransitionInputNames[] =
+    {
+        {LucianTransitionInput::LightAttackPressed, "Attack pressed"},
+        {LucianTransitionInput::LightAttackHeld, "Attack held"},
+        {LucianTransitionInput::HeavyAttackPressed, "Heavy attack pressed"},
+        {LucianTransitionInput::JumpPressed, "Jump pressed"},
+        {LucianTransitionInput::JumpHeld, "Jump held"},
+        {LucianTransitionInput::DashPressed, "Dash pressed"},
+        {LucianTransitionInput::PodProgramPressed, "Drone program pressed"},
+        {LucianTransitionInput::JustEvadeSucceeded, "Just evade succeeded"},
+        {LucianTransitionInput::Move, "Move"},
+    };
+    static_assert(std::size(kTransitionInputNames) == static_cast<std::size_t>(LucianTransitionInput::Move) + 1, "kTransitionInputNames must list every LucianTransitionInput.");
+    static_assert(EnumTable::HasUniqueValues(kTransitionInputNames, &TransitionInputName::Input), "kTransitionInputNames must not repeat a LucianTransitionInput.");
 
     // 未指定（問わない）・true・false の三択。
     bool SelectCondition(const char* label, std::optional<bool>& value, const char* trueName, const char* falseName)
@@ -793,11 +811,22 @@ namespace
             ImGui::PushID(static_cast<int>(index));
             LucianTransitionRule& rule = rules[index];
             ImGui::Text("#%d", static_cast<int>(index));
-            int input = static_cast<int>(rule.Input);
-            if (ImGui::Combo("Input", &input, kTransitionInputNames, static_cast<int>(std::size(kTransitionInputNames))))
+            if (ImGui::BeginCombo("Input", EnumTable::Find(kTransitionInputNames, &TransitionInputName::Input, rule.Input).Name))
             {
-                rule.Input = static_cast<LucianTransitionInput>(input);
-                isChanged = true;
+                for (const auto& [input, name] : kTransitionInputNames)
+                {
+                    const bool isSelected = input == rule.Input;
+                    if (ImGui::Selectable(name, isSelected) && !isSelected)
+                    {
+                        rule.Input = input;
+                        isChanged = true;
+                    }
+                    if (isSelected)
+                    {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                }
+                ImGui::EndCombo();
             }
             const char* targetName = (rule.Target < LucianActionState::Count) ? LucianActionTable::GetActionStateEntry(rule.Target).Name : "Select";
             if (ImGui::BeginCombo("Target", targetName))
@@ -822,7 +851,8 @@ namespace
             isChanged |= SelectCondition("Grounded", rule.IsGrounded, "Grounded", "Airborne");
             isChanged |= SelectCondition("Direction", rule.HasDirection, "With direction", "Without direction");
             const bool isPressed = rule.Input == LucianTransitionInput::LightAttackPressed || rule.Input == LucianTransitionInput::HeavyAttackPressed ||
-                rule.Input == LucianTransitionInput::JumpPressed || rule.Input == LucianTransitionInput::DashPressed;
+                rule.Input == LucianTransitionInput::JumpPressed || rule.Input == LucianTransitionInput::DashPressed ||
+                rule.Input == LucianTransitionInput::PodProgramPressed;
             const bool isHeld = rule.Input == LucianTransitionInput::LightAttackHeld || rule.Input == LucianTransitionInput::JumpHeld;
             isChanged |= NumberIf(isPressed, "Buffer seconds", rule.BufferSeconds);
             isChanged |= NumberIf(isHeld, "Hold seconds", rule.HoldSeconds);
@@ -1159,9 +1189,9 @@ namespace
 
 void ImGui_LucianSettings::DrawCombat(SceneEditor& editor, LucianCharacter* player, CombatPage page)
 {
-    // 三つの頁は lucian.json の同じ編集稿を共有する。どの頁の Save も三頁分をまとめて書く。
+    // 四つの頁は lucian.json の同じ編集稿を共有する。どの頁の Save も四頁分をまとめて書く。
     const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("LucianCombat", "Player", LucianDataLoader::kCharacterPath, ImGui_SettingsBar::kOnRestart, s_IsLucianCombatModified);
-    ImGui::TextDisabled("Shares one draft with Footsteps & foot IK, Lock-on camera and Just evade: Save writes all three.");
+    ImGui::TextDisabled("Footsteps & foot IK, Lock-on camera, Player hit & defeat and Just evade share one draft: Save writes all four.");
     if (!s_IsLucianCombatLoaded || action == ImGui_SettingsBar::Action::Reload)
     {
         LucianCharacterData loaded;
@@ -1263,6 +1293,11 @@ void ImGui_LucianSettings::DrawCombat(SceneEditor& editor, LucianCharacter* play
         isChanged |= ImGui::Checkbox("Move camera toward drone", &s_LucianCombat.Drone.IsAimCameraFollowEnabled);
         ImGui::SetItemTooltip("While looking up, shifts the camera toward the drone so the player's body does not block the view. Off keeps it centered on the player. Applies immediately.");
     }
+    else if (page == CombatPage::HitInvincibility)
+    {
+        isChanged |= ImGui::DragFloat("Invincible time (sec)", &s_LucianCombat.HitInvincibleSeconds, 0.01f, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("After a medium or heavy hit. Applies immediately.");
+    }
     else
     {
         isChanged |= ImGui::DragFloat("Detection radius scale", &s_LucianCombat.JustEvade.RadiusScale, 0.01f, 0.01f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
@@ -1274,6 +1309,7 @@ void ImGui_LucianSettings::DrawCombat(SceneEditor& editor, LucianCharacter* play
     if (player)
     {
         // 再読み込みや主役の作り直しの後も編集稿と揃うよう、変更時だけでなく毎回渡す。
+        player->SetHitInvincibleSeconds(s_LucianCombat.HitInvincibleSeconds);
         player->SetDroneAimCameraFollowEnabled(s_LucianCombat.Drone.IsAimCameraFollowEnabled);
     }
     if (isChanged)

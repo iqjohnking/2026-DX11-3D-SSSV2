@@ -258,7 +258,7 @@ void PauseMenu::Close()
     m_Screen = Screen::Closed;
     m_IsCapturing = false;
     m_IsHudVisible = true;
-    m_Message.clear();
+    m_Message.reset();
 }
 
 // ===== 細部 =====

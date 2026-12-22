@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <string>
 #include <utility>
 
 // ===== 準備 =====
@@ -16,13 +17,13 @@ void PlayerPreferencesController::Initialize(HWND window, std::span<const Prefer
     if (!PlayerPreferences::Load(m_Current, m_Options, error))
     {
         OutputDebugStringA((error + "\n").c_str());
-        m_Callbacks.ShowMessage("設定ファイルを読み込めませんでした。");
+        m_Callbacks.ShowMessage(UiTextId::PauseMessageSettingsLoadFailed);
     }
     if (!m_Callbacks.Apply(m_Current))
     {
         m_Current = PlayerPreferencesData{};
         m_Callbacks.Apply(m_Current);
-        m_Callbacks.ShowMessage("保存した表示設定を適用できなかったため、初期設定を使用します。");
+        m_Callbacks.ShowMessage(UiTextId::PauseMessageSettingsReset);
     }
 }
 
@@ -78,13 +79,13 @@ bool PlayerPreferencesController::CompleteDisplaySettings(bool isApplied)
     m_HasPendingDisplaySettings = false;
     if (!isApplied || !m_Callbacks.Apply(m_PendingDisplaySettings))
     {
-        ReportDisplayFailure("表示設定を適用できませんでした。");
+        ReportDisplayFailure(UiTextId::PauseMessageDisplayFailed);
         return false;
     }
-    m_DisplaySettingsMessage.clear();
+    m_DisplaySettingsMessage.reset();
     m_Current = m_PendingDisplaySettings;
     m_IsDirty = true;
-    m_Callbacks.ShowMessage(std::string());
+    m_Callbacks.ShowMessage(std::nullopt);
     SaveIfDirty();
     return true;
 }
@@ -96,7 +97,7 @@ void PlayerPreferencesController::RecordDisplayRestoreFailure(int windowMode, in
     m_Current.Resolution = resolution;
     m_IsDirty = true;
     SaveIfDirty();
-    ReportDisplayFailure("表示設定を元に戻せませんでした。");
+    ReportDisplayFailure(UiTextId::PauseMessageDisplayRestoreFailed);
 }
 
 void PlayerPreferencesController::SaveIfDirty()
@@ -113,7 +114,7 @@ void PlayerPreferencesController::SaveIfDirty()
     m_IsDirty = false;
 }
 
-void PlayerPreferencesController::ReportDisplayFailure(const char* message)
+void PlayerPreferencesController::ReportDisplayFailure(UiTextId message)
 {
     m_DisplaySettingsMessage = message;
     m_Callbacks.ShowMessage(m_DisplaySettingsMessage);

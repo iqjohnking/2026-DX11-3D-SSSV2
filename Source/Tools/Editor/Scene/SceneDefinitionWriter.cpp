@@ -419,6 +419,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         document["boundary"] = {{"min", Json::array({Number(boundary.Min.x), Number(boundary.Min.y)})},
             {"max", Json::array({Number(boundary.Max.x), Number(boundary.Max.y)})}};
     }
+    if (definition.Training)
+    {
+        document["training"] = {{"respawnSeconds", Number(definition.Training->RespawnSeconds)}};
+    }
     return document;
 }
 

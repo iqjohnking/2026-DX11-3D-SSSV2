@@ -6,6 +6,7 @@
 #include "Audio/AudioSource.h"
 #include "Collision/CollisionGeometry.h"
 #include <optional>
+#include <utility>
 #include <vector>
 #include <SimpleMath.h>
 #include "Object/Character/ActionHint.h"
@@ -38,6 +39,8 @@ public:
         /// 弱攻撃入力を押している間 true。長押しで次の動作へ移る規則に使う。
         bool IsLightAttackHeld = false;
         bool IsHeavyAttackHeld = false;
+        /// 子機の特殊射撃を押した瞬間だけ true。
+        bool IsPodProgramPressed = false;
     };
 
     /// このフレームに発生した動作イベント。精密回避の成功もここに記録する。
@@ -117,6 +120,12 @@ public:
     // 溜めきった重攻撃を放した後、構えのまま敵へ詰め寄っている間か。この間も無敵。
     bool IsHeavyRushing() const { return m_IsHeavyRushing && m_ActionState == ActionState::HeavyAttack && m_ActionPhase == ActionPhase::Charge; }
     bool HasRunIntent() const { return m_HasRunIntent; }
+    /// 子機を左手の前に構えている間か。構えを解く段階は含まない。
+    bool IsDroneBeamAiming() const { return m_ActionState == ActionState::DroneBeam && m_ActionPhase != ActionPhase::Recovery; }
+    /// 引き絞りの経過秒数と全体の秒数。引き絞った後、構えを解くまでは経過が全体と等しい。構えていなければ nullopt。
+    std::optional<std::pair<float, float>> GetDroneBeamChargeSeconds() const;
+    /// 子機の光線を次に使えるまでの残り秒数。0 なら使える。
+    float GetDroneBeamCooldownRemainingSeconds() const { return m_DroneBeamCooldownRemainingSeconds; }
     /// 現在のActionが与える攻撃。溜めたActionは、放した時点の溜め段階の攻撃を返す。設定がなければ nullptr。
     const AttackSettings* GetActiveAttack() const;
     /// 正式開始ごとに変わる番号。Phaseの切替では変わらないため、命中の重複除外に使う。
@@ -381,6 +390,11 @@ private:
     void MoveDroneHold(MoveStep& step);
     bool CheckGroundDroneHold(const MovementInput& movementInput);
 
+    // 子機の光線（LucianAction_DroneBeam.cpp）。
+    bool BeginDroneBeam(const DirectX::SimpleMath::Vector3& direction);
+    void UpdateDroneBeam(const Input& input);
+    void MoveDroneBeam(MoveStep& step);
+
     // 攻撃共用の移動・計算と刀の準備（LucianAction_AttackCommon.cpp）。
     // 揮刀中は接続時の旋回と前進、収刀中は止まる。連段・重攻撃が使う。
     void MoveSwordAttack(MoveStep& step);
@@ -514,6 +528,7 @@ private:
     bool m_HasUsedAirAttackC = false;
     // 地上回避が終わってからの冷却の残り。0 になるまで次の地上回避は先行入力として待つ。
     float m_DashCooldownRemainingSeconds = 0.0f;
+    float m_DroneBeamCooldownRemainingSeconds = 0.0f;
     bool m_IsDoubleJumpRequested = false;
     // 空中攻撃の跳ね上がり。AirHop イベントが要求し、同じ更新の移動で一度だけ与える。
     bool m_IsAirAttackHopRequested = false;

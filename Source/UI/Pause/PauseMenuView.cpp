@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Core/EnumTable.h"
 #include "UI/Preferences/PlayerPreferences.h"
 
 #include "Graphics/Device/Renderer.h"
@@ -13,22 +14,37 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr UiTextId kPageLabels[] = {UiTextId::PauseCamera, UiTextId::PauseAudio, UiTextId::PauseDisplay, UiTextId::PauseControls};
-    static_assert(std::size(kPageLabels) == static_cast<std::size_t>(PreferencePage::Count));
+    struct PageLabel
+    {
+        PreferencePage Page;
+        UiTextId Text;
+    };
+    constexpr PageLabel kPageLabels[] =
+    {
+        {PreferencePage::Camera, UiTextId::PauseCamera},
+        {PreferencePage::Audio, UiTextId::PauseAudio},
+        {PreferencePage::Display, UiTextId::PauseDisplay},
+        {PreferencePage::Controls, UiTextId::PauseControls},
+    };
+    static_assert(std::size(kPageLabels) == static_cast<std::size_t>(PreferencePage::Count), "kPageLabels must list every PreferencePage.");
+    static_assert(EnumTable::HasUniqueValues(kPageLabels, &PageLabel::Page), "kPageLabels must not repeat a PreferencePage.");
     constexpr UiTextId kToggleLabels[] = {UiTextId::PauseOff, UiTextId::PauseOn};
 
-    // 操作ページの行。並びは RebindableAction と同じで、見出しの行と固定操作の行を挟む。
-    constexpr UiTextId kActionLabels[] =
+    struct ColumnLabel
     {
-        UiTextId::PauseControlsLightAttack, UiTextId::PauseControlsHeavyAttack, UiTextId::PauseControlsDash,
-        UiTextId::PauseControlsJump, UiTextId::PauseControlsLockOn,
-        UiTextId::PauseControlsInteract, UiTextId::PauseControlsCameraReset, UiTextId::PauseControlsWalk,
-        UiTextId::PauseControlsDroneFire,
-        UiTextId::PauseControlsComboModifier, UiTextId::PauseControlsSelfDestruct, UiTextId::PauseControlsDroneProgram,
+        BindingDevice Device;
+        UiTextId Text;
     };
-    static_assert(std::size(kActionLabels) == static_cast<std::size_t>(RebindableAction::Count));
-    constexpr UiTextId kColumnLabels[] = {UiTextId::PauseControlsKeyboard, UiTextId::PauseControlsMouse, UiTextId::PauseControlsGamepad};
-    static_assert(std::size(kColumnLabels) == static_cast<std::size_t>(BindingDevice::Count));
+    constexpr ColumnLabel kColumnLabels[] =
+    {
+        {BindingDevice::Keyboard, UiTextId::PauseControlsKeyboard},
+        {BindingDevice::Mouse, UiTextId::PauseControlsMouse},
+        {BindingDevice::Gamepad, UiTextId::PauseControlsGamepad},
+    };
+    static_assert(std::size(kColumnLabels) == static_cast<std::size_t>(BindingDevice::Count), "kColumnLabels must list every BindingDevice.");
+    static_assert(EnumTable::HasUniqueValues(kColumnLabels, &ColumnLabel::Device), "kColumnLabels must not repeat a BindingDevice.");
+
+    // 操作ページの行。上から順に表示し、見出しの行と固定操作の行を挟む。
     enum class ControlsLineKind { Group, Action, Move, Look };
     struct ControlsLine
     {
@@ -58,6 +74,24 @@ namespace
         {ControlsLineKind::Move, UiTextId::PauseControlsMove},
         {ControlsLineKind::Look, UiTextId::PauseControlsLook},
     };
+    // 操作の行を探す。見出しと固定操作の行は Action を使わないので除く。
+    constexpr const ControlsLine* FindActionLine(RebindableAction action)
+    {
+        for (const ControlsLine& line : kControlsLines)
+        {
+            if (line.Kind == ControlsLineKind::Action && line.Action == action) return &line;
+        }
+        return nullptr;
+    }
+    consteval bool HasEveryActionLine()
+    {
+        for (int action = 0; action < static_cast<int>(RebindableAction::Count); ++action)
+        {
+            if (!FindActionLine(static_cast<RebindableAction>(action))) return false;
+        }
+        return true;
+    }
+    static_assert(HasEveryActionLine(), "kControlsLines must list every RebindableAction.");
     const Color kLockedText(0.45f, 0.45f, 0.45f, 1.0f);
 }
 
@@ -134,14 +168,14 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
         {
             DrawConfirmation(c);
         }
-        if (!state.Message.empty())
+        if (state.Message)
         {
             TextStyle style;
             style.Size = s.FontSize * (h / s.ReferenceHeight);
             style.Color = D2D1::ColorF(s.Text.x, s.Text.y, s.Text.z, s.Text.w);
             if (SUCCEEDED(text->SetFont(style)))
             {
-                text->DrawStringUtf8(state.Message, {w * s.TitleLeft, h * s.MessageTop});
+                text->DrawString(texts.GetText(*state.Message), {w * s.TitleLeft, h * s.MessageTop});
             }
         }
     }
@@ -299,7 +333,7 @@ void PauseMenuView::DrawOptions(const DrawContext& c)
         {
             Band(c, left, h * s.TabTop, w * s.TabWidth, h * s.TabHeight, s.Selected);
         }
-        Text(c, c.Texts.GetText(kPageLabels[page]).c_str(), left, h * s.TabTop, w * s.TabWidth, h * s.TabHeight, isSelected ? s.SelectedText : s.Text, true);
+        Text(c, c.Texts.GetText(EnumTable::Find(kPageLabels, &PageLabel::Page, static_cast<PreferencePage>(page)).Text).c_str(), left, h * s.TabTop, w * s.TabWidth, h * s.TabHeight, isSelected ? s.SelectedText : s.Text, true);
     }
     const std::vector<const PreferenceOption*>& options = c.State.PageOptions;
     const int scroll = std::max(0, c.State.SelectedOption - c.Definition.FocusRow);
@@ -385,7 +419,7 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
     {
         for (int column = 0; column < columnCount; ++column)
         {
-            Text(c, c.Texts.GetText(kColumnLabels[column]).c_str(), cellLeft(column), headerTop, cellWidth, cellHeight, s.Text, true);
+            Text(c, c.Texts.GetText(EnumTable::Find(kColumnLabels, &ColumnLabel::Device, static_cast<BindingDevice>(column)).Text).c_str(), cellLeft(column), headerTop, cellWidth, cellHeight, s.Text, true);
         }
         const PauseControlsNotice& notice = c.State.ControlsNotice;
         const float noticeTop = h * s.TitleTop;
@@ -398,7 +432,7 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
         else if (notice.Type == PauseControlsNotice::Kind::Swapped)
         {
             std::wstring message = c.Texts.GetText(UiTextId::PauseControlsSwapped);
-            const std::wstring& swapped = c.Texts.GetText(kActionLabels[static_cast<std::size_t>(notice.SwappedAction)]);
+            const std::wstring& swapped = c.Texts.GetText(FindActionLine(notice.SwappedAction)->Label);
             if (const std::size_t at = message.find(L"{0}"); at != std::wstring::npos) message.replace(at, 3, swapped);
             Text(c, message.c_str(), left, noticeTop, noticeWidth, noticeHeight, s.Text);
         }

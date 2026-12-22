@@ -166,7 +166,18 @@ namespace
         }
         return bounds;
     }
-    BoundsXZ GetBoundsXZ(const HeightfieldCollider&) { return {}; }
+    BoundsXZ GetBoundsXZ(const HeightfieldCollider& field)
+    {
+        if (!field.Grid) return {};
+
+        // 高さの問い合わせは端に許容差を持つので、隣の地面との継ぎ目を落とさないよう少し広げる。
+        constexpr float kMargin = 0.01f;
+        const float halfX = field.Grid->Width * 0.5f;
+        const float halfZ = field.Grid->Depth * 0.5f;
+        const float extentX = std::abs(field.World._11) * halfX + std::abs(field.World._31) * halfZ + kMargin;
+        const float extentZ = std::abs(field.World._13) * halfX + std::abs(field.World._33) * halfZ + kMargin;
+        return {field.World._41 - extentX, field.World._41 + extentX, field.World._43 - extentZ, field.World._43 + extentZ};
+    }
 
     template <typename Visit>
     void VisitTerrainShape(const Collider& collider, Visit&& visit)

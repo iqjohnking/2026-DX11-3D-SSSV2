@@ -964,6 +964,15 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
                 context + ".min must be smaller than max on both axes.");
             result.Boundary = boundary;
         }
+        if (document.contains("training"))
+        {
+            const std::string context = "Level.training";
+            const Json& value = JsonData::Object(document, "training", "Level");
+            JsonData::CheckKeys(value, {"respawnSeconds"}, true, context);
+            StageTrainingSettings training;
+            JsonData::ReadNonNegative(value, "respawnSeconds", training.RespawnSeconds, context);
+            result.Training = training;
+        }
         // 砂塵の流れる向きは風から取る。
         Require(!result.DistanceFog || result.DistanceFog->DustStrength <= 0.0f || result.Wind.has_value(),
             "Level.distanceFog.dust requires Level.wind (the flow direction).");

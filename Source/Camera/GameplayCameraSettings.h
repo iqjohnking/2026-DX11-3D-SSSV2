@@ -85,6 +85,7 @@ struct CameraOcclusionSettings
     bool IsEnabled = false;
     std::array<Profile, static_cast<std::size_t>(CameraOcclusionGroup::Count)> Groups{};
 
+    Profile& Get(CameraOcclusionGroup group) { return Groups[static_cast<std::size_t>(group)]; }
     const Profile& Get(CameraOcclusionGroup group) const { return Groups[static_cast<std::size_t>(group)]; }
 };
 

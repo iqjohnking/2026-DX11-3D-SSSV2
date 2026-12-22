@@ -39,6 +39,7 @@
     <Filter Include="third_party" />
     <Filter Include="third_party\imgui" />
     <Filter Include="third_party\nlohmann" />
+    <Filter Include="third_party\rapidcsv" />
     <Filter Include="third_party\DirectXTK" />
     <Filter Include="third_party\GameInput" />
     <Filter Include="third_party\assimp" />
@@ -283,6 +284,9 @@
     <ClInclude Include="Source\Math\MathUtil.h">
       <Filter>Source\Math</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Core\EnumTable.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
     <ClInclude Include="Source\File\IniFile.h">
       <Filter>Source\File</Filter>
     </ClInclude>
@@ -312,6 +316,9 @@
     </ClInclude>
     <ClInclude Include="third_party\nlohmann\json.hpp">
       <Filter>third_party\nlohmann</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\rapidcsv\rapidcsv.h">
+      <Filter>third_party\rapidcsv</Filter>
     </ClInclude>
     <ClInclude Include="Source\Graphics\Passes\Shadow\ShadowSettings.h">
       <Filter>Source\Graphics\Passes\Shadow</Filter>
@@ -348,6 +355,9 @@
     <None Include="third_party\nlohmann\LICENSE.MIT">
       <Filter>third_party\nlohmann</Filter>
     </None>
+    <None Include="third_party\rapidcsv\LICENSE">
+      <Filter>third_party\rapidcsv</Filter>
+    </None>
     <None Include="shader\ShadowSampling.hlsli">
       <Filter>shader\Shadow</Filter>
     </None>
@@ -358,6 +368,9 @@
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
     <None Include="assets\stage\sandglass_route_20261201.json">
+      <Filter>assets\stage</Filter>
+    </None>
+    <None Include="assets\stage\training_ground.json">
       <Filter>assets\stage</Filter>
     </None>
   </ItemGroup>
@@ -905,10 +918,16 @@
     <ClCompile Include="Source\UI\Elements\SpriteUI.cpp">
       <Filter>Source\UI\Elements</Filter>
     </ClCompile>
+    <ClCompile Include="Source\UI\Elements\RingGaugeUI.cpp">
+      <Filter>Source\UI\Elements</Filter>
+    </ClCompile>
     <ClInclude Include="Source\UI\Elements\GamepadIcons.h">
       <Filter>Source\UI\Elements</Filter>
     </ClInclude>
     <ClInclude Include="Source\UI\Elements\SpriteUI.h">
+      <Filter>Source\UI\Elements</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\Elements\RingGaugeUI.h">
       <Filter>Source\UI\Elements</Filter>
     </ClInclude>
     <ClCompile Include="Source\Object\Sprite\SpriteBillboard.cpp">
@@ -1130,6 +1149,9 @@
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.h">
       <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianDroneBeam.h">
+      <Filter>Source\Object\Character\Lucian\Effects</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.h">
       <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClInclude>
@@ -1137,6 +1159,9 @@
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClInclude>
     <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.cpp">
+      <Filter>Source\Object\Character\Lucian\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianDroneBeam.cpp">
       <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.cpp">
@@ -1742,6 +1767,9 @@
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_DroneHold.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_DroneBeam.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AnimationEvents.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
@@ -2157,6 +2185,9 @@
     <ClInclude Include="Source\UI\HUD\CutsceneSkipUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
+    <ClInclude Include="Source\UI\HUD\DroneCooldownUI.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
     <ClInclude Include="Source\UI\HUD\CounterWarningUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
@@ -2194,6 +2225,9 @@
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\CutsceneSkipUI.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\DroneCooldownUI.cpp">
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\CounterWarningUI.cpp">
@@ -2395,6 +2429,9 @@
       <Filter>assets\texture\loading</Filter>
     </None>
     <FxCompile Include="shader\SpriteMaskPS.hlsl">
+      <Filter>shader\Sprite</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\RingGaugePS.hlsl">
       <Filter>shader\Sprite</Filter>
     </FxCompile>
   </ItemGroup>

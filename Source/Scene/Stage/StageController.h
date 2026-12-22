@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -89,6 +90,10 @@ private:
     // 敵は配置した位置の区域を一度だけ受け取る。演出や編集で後から足した敵もここで拾う。
     void AssignEnemyAreas(Game& game);
 
+    // ===== 訓練場 =====
+    // 倒されて消えた敵を、設定の秒数を待って配置した場所へ作り直す。
+    void UpdateTraining(Game& game, float deltaTime);
+
     // 配置したキャラクターの被弾を、ヒットストップとカメラの揺れへつなぐ。キャラクター側はどちらも参照しない。
     void BindCharacterFeedback();
 #if defined(_DEBUG)
@@ -108,6 +113,8 @@ private:
     CutsceneDefinition m_Victory;
     std::shared_ptr<StageProgress> m_Progress;
     StageMechanismController m_Mechanisms;
+    // 訓練場で、消えた敵の配置 ID と、消えてからの秒数。
+    std::map<std::string, float> m_RespawnWaitSeconds;
 #if defined(_DEBUG)
     std::uint64_t m_AppliedSettingsRevision = 0;
     std::uint64_t m_AppliedObjectRevision = 0;

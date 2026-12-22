@@ -109,9 +109,9 @@ public:
     void Update2D(const DirectX::SimpleMath::Vector3& characterPosition,
         const DirectX::SimpleMath::Vector3& direction, const DirectX::SimpleMath::Vector3& planeNormal,
         float deltaTime, const DirectX::SimpleMath::Vector3& aimPosition);
-    /// 左手に HandOffset を足した位置へ GrabSpeed で近づき、GrabDistance 以内に入ったら手に固定する。
+    /// 左手に handOffset（Lucian の向きの座標）を足した位置へ GrabSpeed で近づき、GrabDistance 以内に入ったら手に固定する。
     /// Update または Update2D に戻ると手から外れ、それぞれの追従位置へ移る。
-    void UpdateGrab(const DirectX::SimpleMath::Vector3& handPosition, float characterYaw, float deltaTime,
+    void UpdateGrab(const DirectX::SimpleMath::Vector3& handPosition, const DirectX::SimpleMath::Vector3& handOffset, float characterYaw, float deltaTime,
         const DirectX::SimpleMath::Vector3* aimPosition);
     /// 飛行の遅れを含まない、いま付いている側（円弧上）の追従位置。
     DirectX::SimpleMath::Vector3 GetCurrentFollowPosition(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw) const
@@ -120,6 +120,14 @@ public:
     }
     DirectX::SimpleMath::Vector3 GetOrbitCenter2D(const DirectX::SimpleMath::Vector3& characterPosition) const;
     bool IsInHand() const { return m_IsInHand; }
+    const DirectX::SimpleMath::Vector3& GetHandOffset() const { return m_Settings.HandOffset; }
+    /// 最後の更新で受け取った照準点。
+    const std::optional<DirectX::SimpleMath::Vector3>& GetAimPosition() const { return m_AimPosition; }
+    /// 今の機体の向きでの砲口のワールド座標。
+    DirectX::SimpleMath::Vector3 GetMuzzlePosition() const;
+    /// 機体を照準へ向け直し、砲口から照準点への単位ベクトルを返す。照準点がなければ砲口の向き。
+    /// 機体と砲口の間に地形があるときは撃てないので nullopt。
+    std::optional<DirectX::SimpleMath::Vector3> AimMuzzle();
     /// 子機の現在のワールド座標。掴んでいる場合は左手に追従した位置を返す。
     DirectX::SimpleMath::Vector3 GetWorldPosition() const;
 
@@ -134,8 +142,6 @@ public:
     void Fire(CharacterFaction faction);
     /// 通常射撃の継続を切り替える。射撃間隔は子機が管理する。
     bool TryToggleContinuousFire();
-    /// Program 射撃は未実装のため false を返す。
-    bool TryFireProgram();
     /// 発射間隔を deltaTime 秒だけ進め、連射中なら発射時に faction を弾へ渡す。
     void UpdateShooting(CharacterFaction faction, float deltaTime);
     void StopFiring() { m_IsContinuousFireEnabled = false; }

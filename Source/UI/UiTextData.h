@@ -3,7 +3,7 @@
 #include <array>
 #include <string>
 
-/// 操作案内、メニュー、HUD の表示文を設定ファイルから引くための識別子。
+/// 操作案内、メニュー、HUD など、プレイヤーに見せる表示文を設定ファイルから引くための識別子。
 enum class UiTextId
 {
     PausePhoto,
@@ -100,6 +100,29 @@ enum class UiTextId
     PauseControlsReserved,
     PromptChangeBinding,
     PromptCancel,
+    HudVictory,
+    HudGameOver,
+    HudHintAttackA,
+    HudHintAttackB,
+    HudHintAttackC,
+    HudHintHeavyAttack,
+    HudHintAirHeavyAttack,
+    HudHintAirAttack,
+    HudHintJump,
+    HudHintDoubleJump,
+    HudHintDodge,
+    HudHintContinueRun,
+    HudHintJustEvadeCounter,
+    HudHintJustEvadeWarp,
+    HudHintHoldSuffix,
+    LoadingError,
+    PauseMessagePhotoFailed,
+    PauseMessageSettingsKept,
+    PauseMessageSettingsLoadFailed,
+    PauseMessageSettingsReset,
+    PauseMessageDisplayFailed,
+    PauseMessageDisplayRestoreFailed,
+    AppConfirmQuit,
     Count
 };
 
@@ -115,6 +138,6 @@ struct UiTextData
 namespace UiTextLoader
 {
     bool Load(UiTextData& outData, std::string& error);
-    /// 表示中の言語の項目を「ファイル.texts.キー.言語」の形で返す。文中の誤りの報告に使う。
+    /// 表示中の言語の項目を「ファイル.キー.言語」の形で返す。文中の誤りの報告に使う。
     std::string GetEntryPath(UiTextId id);
 }

@@ -7,6 +7,7 @@
 #include "UI/HUD/ActionHintsUI.h"
 #include "UI/HUD/BannerUI.h"
 #include "UI/HUD/CutsceneSkipUI.h"
+#include "UI/HUD/DroneCooldownUI.h"
 #include "UI/HUD/LockOnUI.h"
 #include "UI/HUD/HealthUI.h"
 #include "UI/HUD/CounterWarningUI.h"
@@ -36,6 +37,10 @@ struct GameUIState
     std::optional<DirectX::SimpleMath::Vector3> CounterWarningPosition;
     float CounterWarningProgress = 0.0f;
     CounterWarningType CounterWarningKind = CounterWarningType::JustEvade;
+    // 特殊射撃の再使用待ち。待っていなければ位置を持たない。
+    std::optional<DirectX::SimpleMath::Vector3> DroneCooldownPosition;
+    float DroneCooldownRemainingSeconds = 0.0f;
+    float DroneCooldownRemainingRatio = 0.0f;
     // 演出を飛ばす提示。暗転が 0 より大きい間は HUD と文字を隠して黒だけ描く。
     std::optional<float> SkipPromptElapsed;
     bool IsSkipAllowed = false;
@@ -71,6 +76,7 @@ private:
     VictoryUI m_VictoryUI;
     GameOverUI m_GameOverUI;
     CutsceneSkipUI m_CutsceneSkipUI;
+    DroneCooldownUI m_DroneCooldownUI;
     BannerUI m_BannerUI;
     JustEvadeUISettings m_JustEvadeSettings;
     DirectX::SimpleMath::Vector2 m_ReferenceSize{0.0f, 0.0f};

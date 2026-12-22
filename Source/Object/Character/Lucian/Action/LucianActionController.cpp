@@ -142,6 +142,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
 {
     deltaTime = (std::isfinite(deltaTime) && deltaTime > 0.0f) ? deltaTime : 0.0f;
     m_DashCooldownRemainingSeconds = std::max(m_DashCooldownRemainingSeconds - deltaTime, 0.0f);
+    m_DroneBeamCooldownRemainingSeconds = std::max(m_DroneBeamCooldownRemainingSeconds - deltaTime, 0.0f);
     LucianAnimationController& animationController = m_Character.m_AnimationController;
     UpdateHoldRelease(input);
     UpdateCurrentAction(input);
@@ -390,6 +391,7 @@ bool LucianActionController::IsTransitionInputActive(const LucianTransitionRule&
     case LucianTransitionInput::JumpPressed: return input.IsJumpPressed;
     case LucianTransitionInput::JumpHeld: return input.IsJumpHeld;
     case LucianTransitionInput::DashPressed: return input.IsDashPressed;
+    case LucianTransitionInput::PodProgramPressed: return input.IsPodProgramPressed;
     case LucianTransitionInput::JustEvadeSucceeded: return m_IsJustEvadeRequested;
     case LucianTransitionInput::Move: return HasDirection(input.Direction) && !input.IsWalkRequested;
     }
@@ -444,6 +446,10 @@ std::optional<float> LucianActionController::GetSecondsUntilTransitionOpens(cons
     if (rule.Target == ActionState::AirAttackC && (!m_HasUsedAirAttackB || m_HasUsedAirAttackC)) return std::nullopt;
 
     const std::optional<float> windowSeconds = IsExclusive(m_ActionState) ? GetSecondsUntilWindowOpens(rule.Window) : 0.0f;
+    if (windowSeconds.has_value() && rule.Target == ActionState::DroneBeam)
+    {
+        return std::max(windowSeconds.value(), m_DroneBeamCooldownRemainingSeconds);
+    }
     if (!windowSeconds.has_value() || !IsGroundDash(rule.Target)) return windowSeconds;
 
     // 地上回避の冷却は回避が終わってから数えるため、地上回避中は窓が開いた後にさらに冷却秒数を待つ。
@@ -544,6 +550,7 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     case ActionState::AirDashBackward: return !isGrounded && !m_HasUsedAirDash;
     // 走行中に移動方向を大きく反転したときだけ。先行入力が残っている間は始めない。
     case ActionState::RunTurn180: return !m_BufferedAction.has_value() && CanStartRunTurn(direction);
+    case ActionState::DroneBeam: return isGrounded && m_DroneBeamCooldownRemainingSeconds <= 0.0f;
     // 規則の条件だけで始められるAction。
     case ActionState::DashForward:
     case ActionState::DashBackward:
@@ -648,6 +655,7 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::Landing: return BeginLocomotionAction(actionState);
     case ActionState::DoubleJump: return BeginDoubleJump();
     case ActionState::DroneHold: return BeginDroneHold();
+    case ActionState::DroneBeam: return BeginDroneBeam(horizontal);
     case ActionState::SelfDestruct: return false;
     case ActionState::Dead: return false;
     case ActionState::Count: return false;
@@ -845,6 +853,7 @@ const LucianActionController::ActionHooks& LucianActionController::GetActionHook
         {ActionState::AirDashBackward, &C::UpdateAirDashBackward, &C::MoveAirDash,           &C::CheckGroundAirDash},
         {ActionState::AirJustEvadeAttack, &C::UpdateAirJustEvadeAttack, &C::MoveAirJustEvadeAttack, &C::CheckGroundJustEvadeAttack, &C::SelectJustEvadeAttackEarlyTransition},
         {ActionState::JustEvadeWarp, &C::UpdateJustEvadeWarp, &C::MoveJustEvadeWarp, &C::CheckGroundJustEvadeAttack, &C::SelectJustEvadeAttackEarlyTransition},
+        {ActionState::DroneBeam,       &C::UpdateDroneBeam,       &C::MoveDroneBeam,         &C::CheckGroundForGroundAction},
     };
     static_assert(std::size(kHooks) == static_cast<std::size_t>(ActionState::Count), "kHooks must have one row for every LucianActionState.");
     static_assert(LucianActionTable::IsOrderedByEnum(kHooks, &ActionHooks::State), "kHooks must follow the LucianActionState order.");

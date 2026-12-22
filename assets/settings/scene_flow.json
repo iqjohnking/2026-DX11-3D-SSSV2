@@ -24,7 +24,6 @@
         "framesPerSecond": 30.0,
         "displaySize": 350.0,
         "errorFontSize": 32.0,
-        "errorTopRatio": 0.8,
-        "errorText": "読み込みに失敗しました。"
+        "errorTopRatio": 0.8
     }
 }

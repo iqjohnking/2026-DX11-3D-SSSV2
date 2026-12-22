@@ -12,6 +12,7 @@
 
 #include "Camera/CameraManager.h"
 #include "Camera/GameplayCameraSettingsLoader.h"
+#include "Core/EnumTable.h"
 #include "Core/Game.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
@@ -162,9 +163,13 @@ namespace
         WithPlayer(game, [](LucianCharacter& player) { ImGui_LucianSettings::DrawAfterimage(player); });
     }
 
-    // 主役の被弾の反応（画面の乱れ・HUD の揺れ・無敵・倒れた後の停止）。
-    void DrawPlayerHitFeedback(SceneEditor& editor)
+    // 主役の被弾の反応（画面の乱れ・HUD の揺れ・倒れた後の停止）。無敵の長さは主役の設定が持つ。
+    void DrawPlayerHitFeedback(SceneEditor& editor, Game& game)
     {
+        ImGui::SeparatorText("Invincibility");
+        ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::HitInvincibility);
+        ImGui::Spacing();
+        ImGui::SeparatorText("Screen");
         std::string message;
         const BarAction action = ImGui_SettingsBar::Draw("PlayerHit", "Player when hit or defeated", PlayerHitFeedbackSettingsLoader::kPath, ImGui_SettingsBar::kLive, s_IsPlayerHitModified);
         if (action == BarAction::Save && PlayerHitFeedbackSettingsLoader::Save(PlayerHitFeedback::Settings, message))
@@ -183,7 +188,6 @@ namespace
         PlayerHitFeedbackSettings& settings = PlayerHitFeedback::Settings;
         bool isChanged = false;
         ImGui::SeparatorText("Player hit (medium / heavy)");
-        isChanged |= ImGui::DragFloat("Invincible time (sec)", &settings.InvincibleSeconds, 0.01f, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         isChanged |= ImGui::DragFloat("Effect time (sec)", &settings.EffectSeconds, 0.01f, 0.05f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("Screen glitch and HUD shake length. Match the hit sound (0.7 sec).");
         isChanged |= ImGui::DragFloat("Tear amount", &settings.TearStrength, 0.001f, 0.0f, 0.3f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
@@ -329,12 +333,23 @@ namespace
         {
             ImGui::TextWrapped("When an object blocks the view of the player, it turns see-through. "
                 "Which objects do this is set per object (Camera interaction on the object page); this page sets how it looks.");
-            // CameraOcclusionGroup の順。
-            constexpr const char* kGroupLabels[] = {"Ground (heightmap terrain)", "Terrain objects (platform / ramp / cylinder / building)", "Enemies"};
-            for (std::size_t index = 0; index < std::size(kGroupLabels); ++index)
+            struct GroupLabel
             {
-                CameraOcclusionSettings::Profile& profile = settings.Occlusion.Groups[index];
-                if (!ImGui::TreeNodeEx(kGroupLabels[index], ImGuiTreeNodeFlags_DefaultOpen)) continue;
+                CameraOcclusionGroup Group;
+                const char* Label;
+            };
+            static constexpr GroupLabel kGroupLabels[] =
+            {
+                {CameraOcclusionGroup::Ground, "Ground (heightmap terrain)"},
+                {CameraOcclusionGroup::Terrain, "Terrain objects (platform / ramp / cylinder / building)"},
+                {CameraOcclusionGroup::Enemy, "Enemies"},
+            };
+            static_assert(std::size(kGroupLabels) == static_cast<std::size_t>(CameraOcclusionGroup::Count), "kGroupLabels must list every CameraOcclusionGroup.");
+            static_assert(EnumTable::HasUniqueValues(kGroupLabels, &GroupLabel::Group), "kGroupLabels must not repeat a CameraOcclusionGroup.");
+            for (const auto& [group, label] : kGroupLabels)
+            {
+                CameraOcclusionSettings::Profile& profile = settings.Occlusion.Get(group);
+                if (!ImGui::TreeNodeEx(label, ImGuiTreeNodeFlags_DefaultOpen)) continue;
 
                 isChanged |= ImGui::SliderFloat("Opacity when occluding", &profile.Opacity, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
                 ImGui::SetItemTooltip("How see-through a blocking object becomes. 0 is invisible, 1 does not fade.");
@@ -673,9 +688,11 @@ namespace
         {
             preferences.RequestDisplaySettings(display);
         }
-        if (!preferences.GetDisplaySettingsMessage().empty())
+        if (const std::optional<UiTextId> message = preferences.GetDisplaySettingsMessage())
         {
-            ImGui::TextWrapped("%s", preferences.GetDisplaySettingsMessage().c_str());
+            ImGui::TextUnformatted(*message == UiTextId::PauseMessageDisplayRestoreFailed
+                ? "The display settings could not be restored."
+                : "The display settings could not be applied.");
         }
         int frameLimit = display.FrameLimit;
         const char* frameLimits[] = {"30 FPS", "60 FPS", "Unlimited"};
@@ -778,7 +795,7 @@ namespace
             PageItem(Page::HitCameraShake, "Hit camera shake", "camera hit shake amplitude duration cycles medium heavy",
                 s_IsGameplayCameraModified);
             PageItem(Page::PlayerHit, "Player hit & defeat", "player hit glitch tear color split hud shake invincible death defeated freeze dolly zoom",
-                s_IsPlayerHitModified);
+                s_IsPlayerHitModified || ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::SwordKill, "Sword kill", "sword kill radial blur swing shake", s_IsSwordKillModified);
             PageItem(Page::JustEvade, "Just evade", "just evade ripple radial blur slow motion time scale detection afterimage clone",
                 s_IsJustEvadeModified || ImGui_LucianSettings::IsCombatModified() || ImGui_LucianSettings::IsAfterimageModified());
@@ -838,7 +855,7 @@ namespace
         std::vector<ImGui_GameSettings::UnsavedItem> items;
         if (ImGui_LucianSettings::IsCombatModified())
         {
-            items.push_back({"Footsteps, lock-on camera & just evade (lucian.json)", ImGui_LucianSettings::SaveCombat});
+            items.push_back({"Footsteps, lock-on camera, hit invincibility & just evade (lucian.json)", ImGui_LucianSettings::SaveCombat});
         }
         if (editor.IsLucianModified() && editor.IsLucianLoaded())
         {
@@ -962,7 +979,7 @@ namespace
         case Page::Bullets: ImGui_CombatSettings::DrawBullets(editor); break;
         case Page::HitStop: DrawHitStop(editor); break;
         case Page::HitCameraShake: DrawGameplayCamera(editor, game, true); break;
-        case Page::PlayerHit: DrawPlayerHitFeedback(editor); break;
+        case Page::PlayerHit: DrawPlayerHitFeedback(editor, game); break;
         case Page::SwordKill: DrawSwordKillFeedback(editor); break;
         case Page::JustEvade: DrawJustEvadeFeedback(editor, game); break;
         case Page::AreaCameras: DrawAreaCameras(editor); break;

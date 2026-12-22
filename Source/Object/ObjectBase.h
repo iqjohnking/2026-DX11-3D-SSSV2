@@ -89,7 +89,7 @@ public:
     virtual void OnCollisionExit(const CollisionEvent& event) { (void)event; }
     /// どちらかの Collider が Trigger（Sensor または IsTriggerFlag）の接触を、この側で初めて通知するときに呼ぶ。
     /// @param[in] event 自分から見た接触。参照と Other は通知中だけ有効。弾の移動区間では Other が nullptr のことがある。
-    /// @note Trigger は Collider の役割の組み合わせを問わず、同じオブジェクト内を除く全ての重なりで起きる。
+    /// @note Trigger は Collider の役割の組み合わせを問わず、同じオブジェクト内と、Trigger でない Stage を除く全ての重なりで起きる。
     ///   OnCollision や被弾処理へ自動転送しないので、必要な効果はここで行う。
     /// @note 採否、通知順、効果を実行してよい時点は OnCollisionEnter と同じ。弾の移動区間は当たるたびに Enter で届く。
     virtual void OnTriggerEnter(const CollisionEvent& event) { (void)event; }

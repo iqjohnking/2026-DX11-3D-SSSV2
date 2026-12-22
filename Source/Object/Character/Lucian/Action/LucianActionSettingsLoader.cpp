@@ -159,6 +159,7 @@ namespace
         {"jumpPressed", LucianTransitionInput::JumpPressed},
         {"jumpHeld", LucianTransitionInput::JumpHeld},
         {"dashPressed", LucianTransitionInput::DashPressed},
+        {"podProgramPressed", LucianTransitionInput::PodProgramPressed},
         {"justEvadeSucceeded", LucianTransitionInput::JustEvadeSucceeded},
         {"move", LucianTransitionInput::Move},
     };
@@ -547,6 +548,40 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
             }
             entry.erase("warp");
         }
+        if (member == &LucianActionSettingsSet::DroneBeam)
+        {
+            const std::string beamContext = actionContext + ".beam";
+            const Json& beam = JsonData::Object(entry, "beam", actionContext);
+            LucianDroneBeamSettings& shot = result.DroneBeamShot;
+            JsonData::CheckKeys(beam, {"length", "seconds", "handOffset", "coreRadius", "glowRadius", "afterglowSeconds", "markLength", "markSeconds",
+                "gatherDistance", "orbRadius", "coreColor", "glowColor", "hitEffect"}, true, beamContext);
+            JsonData::ReadPositive(beam, "length", shot.Length, beamContext);
+            JsonData::ReadPositive(beam, "seconds", shot.Seconds, beamContext);
+            JsonData::Read(beam, "handOffset", shot.HandOffset, beamContext);
+            JsonData::ReadPositive(beam, "coreRadius", shot.CoreRadius, beamContext);
+            JsonData::ReadPositive(beam, "glowRadius", shot.GlowRadius, beamContext);
+            JsonData::ReadPositive(beam, "afterglowSeconds", shot.AfterglowSeconds, beamContext);
+            JsonData::ReadPositive(beam, "markLength", shot.MarkLength, beamContext);
+            JsonData::ReadPositive(beam, "markSeconds", shot.MarkSeconds, beamContext);
+            JsonData::ReadPositive(beam, "gatherDistance", shot.GatherDistance, beamContext);
+            JsonData::ReadPositive(beam, "orbRadius", shot.OrbRadius, beamContext);
+            JsonData::Read(beam, "coreColor", shot.CoreColor, beamContext);
+            JsonData::Read(beam, "glowColor", shot.GlowColor, beamContext);
+            JsonData::Read(beam, "hitEffect", shot.HitEffect, beamContext);
+            if (shot.HitEffect.empty())
+            {
+                JsonData::Fail(beamContext + ".hitEffect", "must not be empty.");
+            }
+            if (actionSettings.Phases.size() != 3 || shot.Seconds > actionSettings.Phases[1].DurationSeconds)
+            {
+                JsonData::Fail(beamContext + ".seconds", "requires Charge, Main and Recovery phases and must not exceed the Main durationSeconds.");
+            }
+            if (shot.MarkSeconds >= actionSettings.Phases[0].DurationSeconds)
+            {
+                JsonData::Fail(beamContext + ".markSeconds", "must be shorter than the Charge durationSeconds.");
+            }
+            entry.erase("beam");
+        }
         ReadActionSettings(entry, actionSettings, false, actionContext);
         if (member == &LucianActionSettingsSet::JustEvadeAttack && actionSettings.Attack.Strength != HitStrength::Light)
         {
@@ -803,6 +838,21 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
     document["actions"]["JustEvadeWarp"]["warp"] = {
         {"maxDistance", JsonData::Number(actionSettingsSet.JustEvadeWarpMove.MaxDistance)},
         {"stopDistance", JsonData::Number(actionSettingsSet.JustEvadeWarpMove.StopDistance)}};
+    const LucianDroneBeamSettings& beam = actionSettingsSet.DroneBeamShot;
+    document["actions"]["DroneBeam"]["beam"] = {
+        {"length", JsonData::Number(beam.Length)},
+        {"seconds", JsonData::Number(beam.Seconds)},
+        {"handOffset", {JsonData::Number(beam.HandOffset.x), JsonData::Number(beam.HandOffset.y), JsonData::Number(beam.HandOffset.z)}},
+        {"coreRadius", JsonData::Number(beam.CoreRadius)},
+        {"glowRadius", JsonData::Number(beam.GlowRadius)},
+        {"afterglowSeconds", JsonData::Number(beam.AfterglowSeconds)},
+        {"markLength", JsonData::Number(beam.MarkLength)},
+        {"markSeconds", JsonData::Number(beam.MarkSeconds)},
+        {"gatherDistance", JsonData::Number(beam.GatherDistance)},
+        {"orbRadius", JsonData::Number(beam.OrbRadius)},
+        {"coreColor", {JsonData::Number(beam.CoreColor.x), JsonData::Number(beam.CoreColor.y), JsonData::Number(beam.CoreColor.z)}},
+        {"glowColor", {JsonData::Number(beam.GlowColor.x), JsonData::Number(beam.GlowColor.y), JsonData::Number(beam.GlowColor.z)}},
+        {"hitEffect", beam.HitEffect}};
     document["freeTransitions"] = WriteTransitions(actionSettingsSet.FreeTransitions);
     OrderedJson& shots = document["cameraShots"];
     shots = OrderedJson::object();

@@ -146,7 +146,11 @@ bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
         return FailTransition(game, error);
     }
     m_IsPreloadStarted = false;
-    return InitializePreparedScene(game, error);
+    if (!InitializePreparedScene(game, error)) return false;
+
+    // 前の場面だけが使っていた画像は、次の場面が必要な分を持ってから手放す。
+    resources->ReleaseUnusedTextures();
+    return true;
 }
 
 // TITLE・GAME・RESULT は必ずここから一度だけ Initialize する。

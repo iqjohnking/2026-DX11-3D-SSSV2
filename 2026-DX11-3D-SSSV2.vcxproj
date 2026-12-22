@@ -150,6 +150,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\File\JsonData.h" />
     <ClInclude Include="Source\File\AssetPath.h" />
     <ClInclude Include="Source\Math\MathUtil.h" />
+    <ClInclude Include="Source\Core\EnumTable.h" />
     <ClInclude Include="Source\File\IniFile.h" />
     <ClInclude Include="third_party\imgui\imconfig.h" />
     <ClInclude Include="third_party\imgui\imgui.h" />
@@ -160,12 +161,15 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="third_party\imgui\imstb_textedit.h" />
     <ClInclude Include="third_party\imgui\imstb_truetype.h" />
     <ClInclude Include="third_party\nlohmann\json.hpp" />
+    <ClInclude Include="third_party\rapidcsv\rapidcsv.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_1011.fbx" />
     <None Include="assets\stage\sandglass_route_20261201.json" />
+    <None Include="assets\stage\training_ground.json" />
     <None Include="third_party\imgui\LICENSE.txt" />
     <None Include="third_party\nlohmann\LICENSE.MIT" />
+    <None Include="third_party\rapidcsv\LICENSE" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Input\InputManager.cpp" />
@@ -434,7 +438,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Sprite\SpriteBase.cpp" />
     <ClInclude Include="Source\Object\Sprite\SpriteBase.h" />
     <ClCompile Include="Source\UI\Elements\SpriteUI.cpp" />
+    <ClCompile Include="Source\UI\Elements\RingGaugeUI.cpp" />
     <ClInclude Include="Source\UI\Elements\SpriteUI.h" />
+    <ClInclude Include="Source\UI\Elements\RingGaugeUI.h" />
     <ClInclude Include="Source\UI\Elements\GamepadIcons.h" />
     <ClCompile Include="Source\UI\Elements\GamepadIcons.cpp" />
     <ClCompile Include="Source\Object\Sprite\SpriteBillboard.cpp" />
@@ -529,9 +535,11 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDrone.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianDroneBeam.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSword.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianDroneBeam.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianSwordTrail.h" />
@@ -896,6 +904,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirHeavyAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_DroneHold.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_DroneBeam.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AnimationEvents.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Dash.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirDashForward.cpp" />
@@ -1050,6 +1059,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\UI\HUD\LockOnUI.h" />
     <ClInclude Include="Source\UI\HUD\HealthUI.h" />
     <ClInclude Include="Source\UI\HUD\CutsceneSkipUI.h" />
+    <ClInclude Include="Source\UI\HUD\DroneCooldownUI.h" />
     <ClInclude Include="Source\UI\HUD\CounterWarningUI.h" />
     <ClInclude Include="Source\UI\HUD\VictoryUI.h" />
     <ClInclude Include="Source\UI\HUD\BannerUI.h" />
@@ -1063,6 +1073,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\UI\HUD\LockOnUI.cpp" />
     <ClCompile Include="Source\UI\HUD\HealthUI.cpp" />
     <ClCompile Include="Source\UI\HUD\CutsceneSkipUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\DroneCooldownUI.cpp" />
     <ClCompile Include="Source\UI\HUD\CounterWarningUI.cpp" />
     <ClCompile Include="Source\UI\HUD\VictoryUI.cpp" />
     <ClCompile Include="Source\UI\HUD\BannerUI.cpp" />
@@ -1190,6 +1201,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\texture\result_screen_full.png" />
     <None Include="assets\texture\loading\loading_atlas.dds" />
     <FxCompile Include="shader\SpriteMaskPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\RingGaugePS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>

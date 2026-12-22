@@ -44,7 +44,6 @@ struct HealthUISettings
 /// 勝利表示と確認操作の提示の文字サイズ、画面上の配置、色。
 struct VictoryUISettings
 {
-    std::string Text;
     float FontSize = 0.0f;
     float TopRatio = 0.0f;
     float ConfirmFontSize = 0.0f;
@@ -55,7 +54,6 @@ struct VictoryUISettings
 /// 敗北表示と選択肢の配置、文字サイズ、通常色と選択色。
 struct GameOverUISettings
 {
-    std::string Text;
     float FontSize = 0.0f;
     float TopRatio = 0.0f;
     float ItemFontSize = 0.0f;
@@ -86,10 +84,9 @@ struct CutsceneSkipUISettings
     float FontSize = 0.0f;
     float TextGap = 0.0f;
     DirectX::SimpleMath::Color TextColor{0.0f, 0.0f, 0.0f, 0.0f};
-    std::string DotTexture;
-    int RingDotCount = 0;
+    // 長押しの割合を示す輪の外周の半径と、内側への太さ。
     float RingRadius = 0.0f;
-    float RingDotSize = 0.0f;
+    float RingThickness = 0.0f;
     DirectX::SimpleMath::Color RingColor{0.0f, 0.0f, 0.0f, 0.0f};
     float RingEmptyOpacity = 0.0f;
     std::string CrossTexture;
@@ -98,6 +95,19 @@ struct CutsceneSkipUISettings
     float ShakeSeconds = 0.0f;
     float ShakeDistance = 0.0f;
     float ShakeFrequency = 0.0f;
+};
+
+/// 無人機のそばに出す、特殊射撃の再使用までの残り時間。長さは基準解像度のピクセル。
+struct DroneCooldownUISettings
+{
+    std::string DialTexture;
+    // 無人機の画面位置から盤の中心までのずれ。右と下が正。
+    DirectX::SimpleMath::Vector2 Offset{0.0f, 0.0f};
+    float Radius = 0.0f;
+    float RingThickness = 0.0f;
+    DirectX::SimpleMath::Color RingColor{0.0f, 0.0f, 0.0f, 0.0f};
+    float FontSize = 0.0f;
+    DirectX::SimpleMath::Color TextColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
 /// 演出が出す字卡。長さは基準解像度のピクセル、時間は字卡を出してからの秒数。
@@ -164,6 +174,7 @@ struct GameUISettings
     GameOverUISettings GameOver;
     JustEvadeUISettings JustEvade;
     CutsceneSkipUISettings CutsceneSkip;
+    DroneCooldownUISettings DroneCooldown;
     // 鍵は演出の showBanner が指す名前。
     std::map<std::string, BannerUISettings> Banners;
 };

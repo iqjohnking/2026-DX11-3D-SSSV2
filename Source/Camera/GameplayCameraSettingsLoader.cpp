@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "Camera/GameplayCameraSettings.h"
+#include "Core/EnumTable.h"
 #include "File/JsonData.h"
 #if defined(_DEBUG)
 #include "File/AssetPath.h"
@@ -41,9 +42,20 @@ namespace
         return {DecodeCameraShakeProfile(shake, "medium", context), DecodeCameraShakeProfile(shake, "heavy", context)};
     }
 
-    // CameraOcclusionGroup の順に並べた JSON の鍵。
-    constexpr const char* kOcclusionGroupKeys[] = {"ground", "terrain", "enemy"};
-    static_assert(std::size(kOcclusionGroupKeys) == static_cast<std::size_t>(CameraOcclusionGroup::Count));
+    // 遮蔽物の種類と JSON の鍵。
+    struct OcclusionGroupKey
+    {
+        CameraOcclusionGroup Group;
+        const char* Key;
+    };
+    constexpr OcclusionGroupKey kOcclusionGroupKeys[] =
+    {
+        {CameraOcclusionGroup::Ground, "ground"},
+        {CameraOcclusionGroup::Terrain, "terrain"},
+        {CameraOcclusionGroup::Enemy, "enemy"},
+    };
+    static_assert(std::size(kOcclusionGroupKeys) == static_cast<std::size_t>(CameraOcclusionGroup::Count), "kOcclusionGroupKeys must list every CameraOcclusionGroup.");
+    static_assert(EnumTable::HasUniqueValues(kOcclusionGroupKeys, &OcclusionGroupKey::Group), "kOcclusionGroupKeys must not repeat a CameraOcclusionGroup.");
 
     CameraOcclusionSettings DecodeOcclusion(const Json& document, const std::string& path)
     {
@@ -51,13 +63,12 @@ namespace
         const std::string occlusionContext = path + ".occlusion";
         JsonData::CheckKeys(occlusion, {"ground", "terrain", "enemy"}, true, occlusionContext);
         CameraOcclusionSettings settings;
-        for (std::size_t index = 0; index < std::size(kOcclusionGroupKeys); ++index)
+        for (const auto& [group, key] : kOcclusionGroupKeys)
         {
-            const char* key = kOcclusionGroupKeys[index];
             const Json& value = JsonData::Object(occlusion, key, occlusionContext);
             const std::string context = occlusionContext + "." + key;
             JsonData::CheckKeys(value, {"opacity", "fadeRatePerSecond", "restoreRatePerSecond"}, true, context);
-            CameraOcclusionSettings::Profile& profile = settings.Groups[index];
+            CameraOcclusionSettings::Profile& profile = settings.Get(group);
             JsonData::Read(value, "opacity", profile.Opacity, context);
             if (profile.Opacity < 0.0f || profile.Opacity > 1.0f)
             {
@@ -100,10 +111,10 @@ bool GameplayCameraSettingsLoader::Save(const GameplayCameraSettings& settings, 
         // 中身は全て書き直す。旧形式の鍵が残って検査に落ちないようにする。
         nlohmann::ordered_json& occlusion = document["occlusion"];
         occlusion = nlohmann::ordered_json::object();
-        for (std::size_t index = 0; index < std::size(kOcclusionGroupKeys); ++index)
+        for (const OcclusionGroupKey& entry : kOcclusionGroupKeys)
         {
-            const CameraOcclusionSettings::Profile& profile = settings.Occlusion.Groups[index];
-            nlohmann::ordered_json& group = occlusion[kOcclusionGroupKeys[index]];
+            const CameraOcclusionSettings::Profile& profile = settings.Occlusion.Get(entry.Group);
+            nlohmann::ordered_json& group = occlusion[entry.Key];
             group["opacity"] = JsonData::Number(profile.Opacity);
             group["fadeRatePerSecond"] = JsonData::Number(profile.FadeRatePerSecond);
             group["restoreRatePerSecond"] = JsonData::Number(profile.RestoreRatePerSecond);

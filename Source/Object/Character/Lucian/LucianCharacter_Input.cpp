@@ -48,6 +48,7 @@ LucianActionController::Input LucianCharacter::ReadActionInput(const InputAction
     result.IsHeavyAttackPressed = input->IsPressed(InputAction::HeavyAttack);
     result.IsLightAttackHeld = input->IsDown(InputAction::LightAttack);
     result.IsHeavyAttackHeld = input->IsDown(InputAction::HeavyAttack);
+    result.IsPodProgramPressed = input->IsPressed(InputAction::PodProgram);
     return result;
 }
 
@@ -159,10 +160,6 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     if (input->IsPressed(InputAction::PodFireToggle))
     {
         m_Drone.TryToggleContinuousFire();
-    }
-    if (input->IsPressed(InputAction::PodProgram))
-    {
-        m_Drone.TryFireProgram();
     }
     if (input->IsPressed(InputAction::Interact))
     {

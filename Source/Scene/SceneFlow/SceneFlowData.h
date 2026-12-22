@@ -37,5 +37,4 @@ struct SceneFlowData
     float DisplaySize = 0.0f;
     float ErrorFontSize = 0.0f;
     float ErrorTopRatio = 0.0f;
-    std::string ErrorText;
 };

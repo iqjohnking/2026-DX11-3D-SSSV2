@@ -216,13 +216,13 @@ void LucianDrone::Update(const Vector3& characterPosition, const Vector3& charac
     UpdatePose(position, characterYaw, deltaTime, aimPosition);
 }
 
-void LucianDrone::UpdateGrab(const Vector3& handPosition, float characterYaw, float deltaTime, const Vector3* aimPosition)
+void LucianDrone::UpdateGrab(const Vector3& handPosition, const Vector3& handOffset, float characterYaw, float deltaTime, const Vector3* aimPosition)
 {
     m_IsGrabbing = true;
     m_IsCatchUpActive = false;
     m_OrbitDirection2D = Vector3::Zero;
     const Matrix handWorld = Matrix::CreateRotationY(characterYaw) * Matrix::CreateTranslation(handPosition);
-    const Vector3 targetPosition = Vector3::Transform(m_Settings.HandOffset, handWorld);
+    const Vector3 targetPosition = Vector3::Transform(handOffset, handWorld);
     Vector3 position = m_IsTransformInitialized ? GetWorldPosition() : targetPosition;
     if (!m_IsInHand)
     {
@@ -368,11 +368,15 @@ Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
     return characterPosition + Vector3::Up * m_Settings.OrbitHeight2D;
 }
 
-void LucianDrone::Fire(CharacterFaction faction)
+Vector3 LucianDrone::GetMuzzlePosition() const
 {
-    if (!m_IsTransformInitialized || !m_BulletType) return;
+    const Vector3 rotation = m_Pose.GetLocalTransform().GetRotation();
+    return GetWorldPosition() + Vector3::TransformNormal(m_Settings.Shooting.MuzzleOffset,
+        Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z));
+}
 
-    const LucianDroneShootingSettings& shooting = m_Settings.Shooting;
+std::optional<Vector3> LucianDrone::AimMuzzle()
+{
     // 撃つ瞬間に機体を照準へ向け直し、弾と砲口の向きを揃える。
     float aimYaw = 0.0f;
     float aimRoll = 0.0f;
@@ -380,18 +384,31 @@ void LucianDrone::Fire(CharacterFaction faction)
     {
         SetLocalRotation({0.0f, aimYaw, aimRoll});
     }
-    const Vector3 rotation = m_Pose.GetLocalTransform().GetRotation();
-    const Matrix orientation = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
-    const Vector3 muzzle = GetWorldPosition() + Vector3::TransformNormal(shooting.MuzzleOffset, orientation);
+    const Vector3 muzzle = GetMuzzlePosition();
     float hitT = 1.0f;
     // 発射口だけが壁の反対側に出ても、壁越しに生成しない。
-    if (CollisionSystem::GetInstance()->RaycastStage({GetWorldPosition(), muzzle}, hitT)) return;
+    if (CollisionSystem::GetInstance()->RaycastStage({GetWorldPosition(), muzzle}, hitT)) return std::nullopt;
 
     // 照準があれば実際の砲口から照準点へ、なければ砲口の向き（素材の +X）へ撃つ。
-    Vector3 direction = m_AimPosition ? *m_AimPosition - muzzle : Vector3::TransformNormal(Vector3::UnitX, orientation);
-    if (direction.LengthSquared() <= 1.0e-6f) return;
+    const Vector3 rotation = m_Pose.GetLocalTransform().GetRotation();
+    Vector3 direction = m_AimPosition ? *m_AimPosition - muzzle :
+        Vector3::TransformNormal(Vector3::UnitX, Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z));
+    if (direction.LengthSquared() <= 1.0e-6f) return std::nullopt;
 
     direction.Normalize();
+    return direction;
+}
+
+void LucianDrone::Fire(CharacterFaction faction)
+{
+    if (!m_IsTransformInitialized || !m_BulletType) return;
+
+    const std::optional<Vector3> aimDirection = AimMuzzle();
+    if (!aimDirection) return;
+
+    const LucianDroneShootingSettings& shooting = m_Settings.Shooting;
+    const Vector3& direction = *aimDirection;
+    const Vector3 muzzle = GetMuzzlePosition();
     Bullet bullet;
     bullet.Type = m_BulletType;
     bullet.CameraInteraction = shooting.CameraInteraction;
@@ -419,12 +436,6 @@ bool LucianDrone::TryToggleContinuousFire()
 
     m_IsContinuousFireEnabled = !m_IsContinuousFireEnabled;
     return true;
-}
-
-bool LucianDrone::TryFireProgram()
-{
-    // 未実装。冷却を確認し、Program 弾を発射する。
-    return false;
 }
 
 void LucianDrone::UpdatePose(const Vector3& targetPosition, float facingYaw, float deltaTime,

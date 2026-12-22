@@ -15,6 +15,11 @@ bool LucianCharacter::BeginVictory(const VictoryAnimationSettings& settings)
 
     m_ActionController.CancelActionAndStopMovement();
     m_ActionEffects.Stop();
+    if (m_DroneBeam)
+    {
+        // 倒した一撃の光線と余韻は残し、引き絞りの光だけを消す。
+        m_DroneBeam->ClearCharge();
+    }
     m_Drone.StopFiring();
     m_LockOn.Clear();
     m_JustEvadeMessageRemainingSeconds = 0.0f;

@@ -136,6 +136,7 @@ void SpriteBase::DrawQuad(const Matrix& world)
                            (corners[i].y - m_Pivot.y) * m_Size.y, 0.0f};
         vertex.Color = m_Color;
         vertex.Uv = {uvPosition.x + corners[i].x * uvSize.x, uvPosition.y + corners[i].y * uvSize.y};
+        vertex.Uv1 = m_ShaderParameters;
     }
     m_Renderer.Draw(*m_Texture, m_Vertices, world);
 }

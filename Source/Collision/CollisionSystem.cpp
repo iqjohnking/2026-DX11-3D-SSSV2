@@ -35,6 +35,52 @@ namespace
         }
     }
 
+    // 射線の粗い絞り込みに使う外枠。精密な判定の許容差で当たる分を落とさないよう、少し広げる。
+    // 高度場は高さの範囲を持たないため、無限大の外枠にして必ず精密に調べる。
+    BoundingBoxAABB GetRaycastBounds(const Collider& collider)
+    {
+        constexpr float kMargin = 0.01f;
+        constexpr float kInfinity = std::numeric_limits<float>::infinity();
+        BoundingBoxAABB bounds{Vector3(kInfinity, kInfinity, kInfinity), Vector3(-kInfinity, -kInfinity, -kInfinity)};
+        const auto include = [&bounds](const Vector3& point)
+        {
+            bounds.Min = Vector3::Min(bounds.Min, point);
+            bounds.Max = Vector3::Max(bounds.Max, point);
+        };
+        switch (collider.shape)
+        {
+        case ColliderShape::Quad:
+            for (const Vector3& corner : collider.quad.Corners) include(corner);
+            break;
+        case ColliderShape::Ramp:
+            for (const Vector3& vertex : collider.ramp.Vertices) include(vertex);
+            break;
+        case ColliderShape::OBB:
+        {
+            const BoundingBoxOBB& box = collider.obb;
+            const Vector3 x = box.AxisX * (box.LengthX * 0.5f);
+            const Vector3 y = box.AxisY * (box.LengthY * 0.5f);
+            const Vector3 z = box.AxisZ * (box.LengthZ * 0.5f);
+            const Vector3 extent(std::abs(x.x) + std::abs(y.x) + std::abs(z.x),
+                std::abs(x.y) + std::abs(y.y) + std::abs(z.y), std::abs(x.z) + std::abs(y.z) + std::abs(z.z));
+            include(box.WorldCenter - extent);
+            include(box.WorldCenter + extent);
+            break;
+        }
+        case ColliderShape::Cylinder:
+        {
+            const BoundingCylinder& cylinder = collider.cylinder;
+            const Vector3 extent(cylinder.Radius, cylinder.Height * 0.5f, cylinder.Radius);
+            include(cylinder.Center - extent);
+            include(cylinder.Center + extent);
+            break;
+        }
+        default: return {Vector3(-kInfinity, -kInfinity, -kInfinity), Vector3(kInfinity, kInfinity, kInfinity)};
+        }
+        const Vector3 margin(kMargin, kMargin, kMargin);
+        return {bounds.Min - margin, bounds.Max + margin};
+    }
+
     bool IsContactNeeded(const Collider& a, const Collider& b)
     {
         if (a.IsTrigger() || b.IsTrigger()) return true;
@@ -140,7 +186,7 @@ void CollisionSystem::Update()
     std::vector<CollisionPair> previousPairs = std::move(m_Pairs);
     m_Pairs.clear();
     // 通知中の変更が今回の幾何判定を変えないよう、形状を写してから判定する。
-    const std::vector<CollisionSystem::Entry> entries = CollectColliders();
+    const std::vector<CollisionSystem::Entry> entries = CollectColliders(false);
 
     // 順序に意味がある。pending は previousPairs と m_Pairs の要素を、通知先は objects が保つオブジェクトを指す。
     // pendingBySweep は並べ替え前の添字なので、KeepNearestSweptHits は NotifyPending より先に呼ぶ。
@@ -182,7 +228,7 @@ void CollisionSystem::SubmitSweptAttack(SweptAttack attack)
     m_SweptAttacks.push_back(std::move(attack));
 }
 
-std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
+std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders(bool isStageIncluded) const
 {
     std::vector<Entry> entries;
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
@@ -194,10 +240,10 @@ std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
         object->SynchronizeInheritedTransform();
         for (const Collider& collider : object->GetColliders())
         {
-            if (collider.IsEnabled && collider.shape != ColliderShape::None)
-            {
-                entries.push_back({object->GetId(), collider.GetId(), collider, object.get()});
-            }
+            if (!collider.IsEnabled || collider.shape == ColliderShape::None) continue;
+            if (!isStageIncluded && collider.type == ColliderType::Stage && !collider.IsTrigger()) continue;
+
+            entries.push_back({object->GetId(), collider.GetId(), collider, object.get()});
         }
     }
     return entries;
@@ -250,7 +296,7 @@ std::vector<ObjectBase*> CollisionSystem::Overlap(
     std::vector<ObjectBase*> result;
     if (!collider.IsEnabled) return result;
 
-    for (const CollisionSystem::Entry& entry : CollectColliders())
+    for (const CollisionSystem::Entry& entry : CollectColliders(true))
     {
         ObjectBase* owner = m_Objects.FindObject(entry.Object);
         if (owner != ignored && (isTriggerIncluded || !entry.Shape.IsTrigger()) &&
@@ -267,7 +313,7 @@ void CollisionSystem::RebuildStageCache() const
 {
     m_CachedStageTransformRevision = ObjectBase::GetStageTransformRevision();
     // 容量を残し、毎回の確保を避ける。
-    m_StageColliders.clear();
+    m_OtherStageColliders.clear();
     m_PreviousTerrain.swap(m_StageData.Terrain);
     m_StageData.Terrain.clear();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
@@ -282,7 +328,6 @@ void CollisionSystem::RebuildStageCache() const
             {
                 continue;
             }
-            m_StageColliders.push_back(collider);
             switch (collider.shape)
             {
             case ColliderShape::Quad:
@@ -290,7 +335,7 @@ void CollisionSystem::RebuildStageCache() const
             case ColliderShape::Cylinder:
             case ColliderShape::Ramp:
             case ColliderShape::Heightfield: m_StageData.Terrain.push_back(collider); break;
-            default: break;
+            default: m_OtherStageColliders.push_back(collider); break;
             }
         }
     }
@@ -298,6 +343,11 @@ void CollisionSystem::RebuildStageCache() const
     if (std::ranges::equal(m_PreviousTerrain, m_StageData.Terrain, IsSameTerrain)) return;
 
     ++m_StageData.Revision;
+    m_TerrainBounds.clear();
+    for (const Collider& collider : m_StageData.Terrain)
+    {
+        m_TerrainBounds.push_back(GetRaycastBounds(collider));
+    }
 #ifdef _DEBUG
     EnvironmentSurfaceQuery::DebugVerifyCastDown(m_StageData);
 #endif
@@ -329,7 +379,7 @@ bool CollisionSystem::RaycastStage(const Segment& segment, float& outHitT) const
     EnsureStageCache();
     bool isFound = false;
     outHitT = 1.0f;
-    for (const Collider& collider : m_StageColliders)
+    const auto test = [&](const Collider& collider)
     {
         float hitT = 1.0f;
         if (IntersectSegment(segment, collider, hitT) && hitT < outHitT)
@@ -337,6 +387,18 @@ bool CollisionSystem::RaycastStage(const Segment& segment, float& outHitT) const
             outHitT = hitT;
             isFound = true;
         }
+    };
+    for (std::size_t index = 0; index < m_StageData.Terrain.size(); ++index)
+    {
+        // 外枠に触れない地形は、精密な判定をしない。
+        if (CollisionSegmentAABB(segment, m_TerrainBounds[index]))
+        {
+            test(m_StageData.Terrain[index]);
+        }
+    }
+    for (const Collider& collider : m_OtherStageColliders)
+    {
+        test(collider);
     }
     return isFound;
 }

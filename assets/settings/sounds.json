@@ -229,6 +229,14 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "TitleLogoNoise": {
+            "files": ["assets/sound/se/noise/GetHit_Noise01.wav"],
+            "category": "SE",
+            "loop": false,
+            "volume": 1.0,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "LucianDeath": {
             "files": ["assets/sound/se/boost_junp_2_for_death.wav"],
             "category": "SE",
@@ -247,7 +255,7 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
-        "robot_get_hit_01": {
+        "MeleeHit": {
             "files": [
                 "assets/sound/se/robot_get_hit_01.wav"
             ],

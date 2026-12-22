@@ -5,6 +5,7 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "Camera/Camera.h"
 #include "Collision/Collider.h"
@@ -129,12 +130,28 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         const Vector3 forwardHit = findHit(Segment{origin, origin + forward * m_Drone.GetAimRayDistance()});
         aimPosition = Vector3::Lerp(forwardHit, hitPosition, m_DroneAimBlend);
     }
+    // 光線を放った後は、相手が動いても撃った方向のまま構え続ける。
+    if (!m_ActionController.IsDroneBeamAiming())
+    {
+        m_DroneBeamDirection.reset();
+    }
+    else if (m_DroneBeamDirection)
+    {
+        aimPosition = m_Drone.GetWorldPosition() + *m_DroneBeamDirection * m_Drone.GetAimRayDistance();
+    }
     // ----- 子機を動かす -----
-    if (m_ActionController.GetActionState() == ActionState::DroneHold && m_LeftHandNodeIndex >= 0)
+    if (m_ActionController.IsDroneBeamAiming() && m_LeftHandNodeIndex >= 0)
+    {
+        // 光線を撃つ間は、弓を構えた左手の前に子機を置く。
+        const Matrix handWorld = Transform::ComposeMatrix(m_AnimationController.GetNodeModelMatrix(m_LeftHandNodeIndex), GetWorldMatrix());
+        m_Drone.UpdateGrab(handWorld.Translation(), m_ActionSettings.DroneBeamShot.HandOffset, transform.GetRotation().y, deltaTime,
+            aimPosition ? &*aimPosition : nullptr);
+    }
+    else if (m_ActionController.GetActionState() == ActionState::DroneHold && m_LeftHandNodeIndex >= 0)
     {
         // 子機を掴むActionの間は、左手の現在位置へ飛び、届いたら手に付く。
         const Matrix handWorld = Transform::ComposeMatrix(m_AnimationController.GetNodeModelMatrix(m_LeftHandNodeIndex), GetWorldMatrix());
-        m_Drone.UpdateGrab(handWorld.Translation(), transform.GetRotation().y, deltaTime, aimPosition ? &*aimPosition : nullptr);
+        m_Drone.UpdateGrab(handWorld.Translation(), m_Drone.GetHandOffset(), transform.GetRotation().y, deltaTime, aimPosition ? &*aimPosition : nullptr);
     }
     else if (orbit.IsOnOrbit && aimPosition)
     {
@@ -146,6 +163,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         m_Drone.Update(transform.GetPosition(), GetMovement().GetVelocity(), is2D ? followYaw : droneYaw, deltaTime,
             aimPosition ? &*aimPosition : nullptr);
     }
+    UpdateDroneBeam();
     // ----- カメラの支点と剣 -----
     UpdateDroneCameraPivot(droneYaw, is2D, isLockedOn, deltaTime);
     const Matrix characterWorld = m_ActionController.GetSpinAttackLeanWorld(transform.GetMatrix());
@@ -160,8 +178,75 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         characterWorld,
         m_AnimationController.GetNodeModelMatrix(m_Sword.GetHandNodeIndex()),
         m_AnimationController.GetNodeModelMatrix(m_Sword.GetBackNodeIndex()),
-        IsCombatModeActive(),
+        IsCombatModeActive() && GetActionState() != ActionState::DroneBeam,
         deltaTime);
+}
+
+// 手を放した瞬間に呼ぶ。撃つ方向をここで固定する。
+bool LucianCharacter::FireDroneBeam()
+{
+    if (!m_DroneBeam) return false;
+
+    m_DroneBeamDirection = m_Drone.AimMuzzle();
+    if (!m_DroneBeamDirection) return false;
+
+    m_DroneBeam->Fire(m_ActionSettings.DroneBeamShot);
+    if (UpdateDroneBeamLine() && m_DroneBeamHitEffect)
+    {
+        m_DroneBeamHitEffect->SetDirection(-*m_DroneBeamDirection);
+        m_DroneBeamHitEffect->EmitAt(m_DroneBeam->GetEndPoint());
+    }
+    return true;
+}
+
+// 引き絞りの光と光線を子機に合わせる。落下などで構えが解けたら光線も止める。
+void LucianCharacter::UpdateDroneBeam()
+{
+    if (!m_DroneBeam) return;
+
+    const std::optional<std::pair<float, float>> chargeSeconds = m_ActionController.GetDroneBeamChargeSeconds();
+    if (chargeSeconds && !m_DroneBeamDirection)
+    {
+        m_DroneBeam->SetCharge(m_ActionSettings.DroneBeamShot, m_Drone.GetWorldPosition(), m_Drone.GetMuzzlePosition(),
+            chargeSeconds->first, chargeSeconds->second);
+        return;
+    }
+    m_DroneBeam->ClearCharge();
+    if (!m_DroneBeam->IsFiring()) return;
+
+    if (!m_DroneBeamDirection)
+    {
+        m_DroneBeam->Stop();
+        return;
+    }
+    UpdateDroneBeamLine();
+}
+
+// 最初の壁で光線を止める。
+bool LucianCharacter::UpdateDroneBeamLine()
+{
+    const Vector3 start = m_Drone.GetMuzzlePosition();
+    const Vector3 farEnd = start + *m_DroneBeamDirection * m_ActionSettings.DroneBeamShot.Length;
+    float hitT = 1.0f;
+    const bool isBlocked = CollisionSystem::GetInstance()->RaycastStage({start, farEnd}, hitT) && hitT < 1.0f;
+    m_DroneBeam->SetLine(start, isBlocked ? Vector3::Lerp(start, farEnd, hitT) : farEnd);
+    return isBlocked;
+}
+
+std::optional<BoundingCapsule> LucianCharacter::GetDroneBeamCapsule() const
+{
+    if (!m_DroneBeam || !m_DroneBeam->IsFiring()) return std::nullopt;
+
+    return BoundingCapsule{m_DroneBeam->GetStartPoint(), m_DroneBeam->GetEndPoint(), m_ActionSettings.DroneBeam.AttackHitboxRadius};
+}
+
+std::optional<SpecialCooldown> LucianCharacter::GetSpecialCooldown() const
+{
+    const float remainingSeconds = m_ActionController.GetDroneBeamCooldownRemainingSeconds();
+    const float totalSeconds = m_ActionSettings.DroneBeam.CooldownSeconds;
+    if (remainingSeconds <= 0.0f || totalSeconds <= 0.0f) return std::nullopt;
+
+    return SpecialCooldown{m_Drone.GetWorldPosition(), remainingSeconds, std::min(remainingSeconds / totalSeconds, 1.0f)};
 }
 
 // 2D の区域で、子機が回る平面と環軌道上の向きを決める。aimPosition はロック中の敵の位置。

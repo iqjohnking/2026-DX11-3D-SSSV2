@@ -13,6 +13,10 @@ namespace
 {
     // 現素材で Dress ウェイトを持つスカート。インポート後の並び順には依存しない。
     constexpr const char* kSkirtMeshName = "Cube.003";
+    // 頭を正面へ向け切る・素材へ戻し切るまでの秒数。
+    constexpr float kHeadAimBlendSeconds = 0.05f;
+    // 正面までの回転のうち首が受け持つ割合。残りは頭が回る。
+    constexpr float kNeckAimShare = 0.5f;
 }
 
 // ===== 準備 =====
@@ -30,6 +34,14 @@ bool LucianSecondaryMotion::Initialize(const SkinnedModel& model, const LucianSk
     if (m_HipsNodeIndex < 0 || m_SpineNodeIndex < 0 || skeleton.Nodes[m_SpineNodeIndex].ParentIndex != m_HipsNodeIndex)
     {
         error = "Lucian run lean needs Spine directly below Hips.";
+        return false;
+    }
+
+    m_NeckNodeIndex = skeleton.FindNodeIndex("Neck");
+    m_HeadNodeIndex = skeleton.FindNodeIndex("Head");
+    if (m_NeckNodeIndex < 0 || m_HeadNodeIndex < 0 || skeleton.Nodes[m_HeadNodeIndex].ParentIndex != m_NeckNodeIndex)
+    {
+        error = "Lucian head aim needs Head directly below Neck.";
         return false;
     }
 
@@ -188,6 +200,49 @@ void LucianSecondaryMotion::UpdateRunLean(LucianAnimationController& animation, 
     });
 }
 
+void LucianSecondaryMotion::UpdateHeadAim(LucianAnimationController& animation, float deltaTime)
+{
+    // 次の素材へ混ざり切るまでは横向きの頭が残るので、混合元の間も向け続ける。
+    const bool isAiming = animation.GetDisplayAnimationState() == LucianAnimationState::DroneBeam ||
+        animation.GetTransitionSource() == LucianAnimationState::DroneBeam;
+    const float step = deltaTime / kHeadAimBlendSeconds;
+    m_HeadAimWeight = std::clamp(m_HeadAimWeight + (isAiming ? step : -step), 0.0f, 1.0f);
+    if (m_HeadAimWeight <= 0.0f) return;
+
+    animation.ModifyLocalPose([&](const Skeleton& skeleton, std::vector<Matrix>& localPose)
+    {
+        // 頭のモデル空間の向きを、正面で水平（回転なし）へ share の分だけ近づける回転。
+        const auto turnToFront = [](const Matrix& headModel, float share)
+        {
+            Matrix pose = headModel;
+            Vector3 scale;
+            Quaternion rotation;
+            Vector3 position;
+            if (!pose.Decompose(scale, rotation, position)) return Quaternion::Identity;
+
+            Quaternion toFront;
+            rotation.Inverse(toFront);
+            return Quaternion::Slerp(Quaternion::Identity, toFront, share);
+        };
+        // 関節の位置を変えずに、モデル空間の回転を加える。
+        const auto rotate = [](Matrix& local, const Matrix& parentModel, const Quaternion& turn)
+        {
+            Matrix model = local * parentModel;
+            const Vector3 position = model.Translation();
+            model *= Matrix::CreateFromQuaternion(turn);
+            model.Translation(position);
+            local = model * parentModel.Invert();
+        };
+        const Matrix neckParentModel = animation.GetNodeModelMatrix(skeleton.Nodes[m_NeckNodeIndex].ParentIndex);
+        Matrix& neck = localPose[m_NeckNodeIndex];
+        Matrix& head = localPose[m_HeadNodeIndex];
+        rotate(neck, neckParentModel, turnToFront(head * neck * neckParentModel, kNeckAimShare * m_HeadAimWeight));
+
+        const Matrix neckModel = neck * neckParentModel;
+        rotate(head, neckModel, turnToFront(head * neckModel, m_HeadAimWeight));
+    });
+}
+
 void LucianSecondaryMotion::Update(LucianAnimationController& animation, const Matrix& world, const Vector3& scale,
     bool isGripActive, float deltaTime)
 {
@@ -261,6 +316,7 @@ void LucianSecondaryMotion::UpdateSkirt(LucianAnimationController& animation, co
 void LucianSecondaryMotion::ResetMotion()
 {
     m_RunLeanDegrees = 0.0f;
+    m_HeadAimWeight = 0.0f;
     ResetSkirtMotion();
     for (BoneSpringChain& ear : m_EarSprings)
     {

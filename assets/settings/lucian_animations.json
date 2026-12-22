@@ -90,7 +90,7 @@
             "animationFile": "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx",
             "footIKEnabled": false
         },
-        "AirAttack": {
+        "SpinAttack": {
             "animationFile": "DX11_Lucian_SF_Sword_Air_v3_Anim.fbx",
             "loop": true,
             "footIKEnabled": false
@@ -110,6 +110,9 @@
         "Dying": {
             "animationFile": "DX11_Lucian_SF_Dying_Anim.fbx",
             "footIKEnabled": false
+        },
+        "DroneBeam": {
+            "animationFile": "DX11_Lucian_SF_Standing_Aim_Recoil.fbx"
         },
         "AirFloat": {
             "animationFile": "DX11_Lucian_SF_Air_Flote_Anim.fbx",

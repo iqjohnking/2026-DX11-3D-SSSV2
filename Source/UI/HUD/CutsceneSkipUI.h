@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 
+#include "UI/Elements/RingGaugeUI.h"
 #include "UI/Elements/SpriteUI.h"
 #include "UI/HUD/GameUISettings.h"
 
@@ -22,7 +23,7 @@ public:
 
 private:
     CutsceneSkipUISettings m_Settings;
-    SpriteUI m_Dot;
+    RingGaugeUI m_Ring;
     SpriteUI m_Cross;
     SpriteUI m_Fade;
 };

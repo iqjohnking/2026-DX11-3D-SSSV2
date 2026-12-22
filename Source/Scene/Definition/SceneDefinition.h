@@ -126,6 +126,14 @@ struct StageBoundarySettings
     bool operator==(const StageBoundarySettings&) const = default;
 };
 
+/// 動作を試す関卡の設定。敵は行動せず、倒されると配置した場所へ新しく現れる。
+struct StageTrainingSettings
+{
+    /// 敵が消えてから、次の敵が現れるまでの秒数。
+    float RespawnSeconds = 0.0f;
+    bool operator==(const StageTrainingSettings&) const = default;
+};
+
 /// ステージの表示効果を種類ごとに切り替える。省略時は有効で、描画に必要な素材や設定がある場合に使う。
 struct StageVisualEffectsSettings
 {
@@ -159,6 +167,8 @@ struct SceneDefinition
     /// 流れる向きに wind を使うため、指定時は wind も必須。
     std::optional<DustVeilSettings> DustVeil;
     std::optional<StageBoundarySettings> Boundary;
+    /// 指定した関卡は訓練場になる。未指定なら通常の関卡。
+    std::optional<StageTrainingSettings> Training;
     std::vector<SceneObjectDefinition> Objects;
     std::vector<StageAreaDefinition> StageAreas;
     std::vector<StageMechanismDefinition> Mechanisms;

@@ -22,7 +22,7 @@ enum class LucianActionState
     AttackA, AttackB, AttackC,
     HeavyAttack, AirHeavyAttack, AirAttack, AirAttackB, AirAttackC, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
     DroneHold, SelfDestruct, Dead,
-    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack, JustEvadeWarp,
+    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack, JustEvadeWarp, DroneBeam,
     Count,
 };
 
@@ -118,7 +118,7 @@ struct LucianActionWindowSettings
 };
 
 // 接続規則の入力。Pressed は押した瞬間、Held は押し続けている間、Move は移動入力がある間（歩き指定を除く）。
-enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAttackPressed, JumpPressed, JumpHeld, DashPressed, JustEvadeSucceeded, Move };
+enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAttackPressed, JumpPressed, JumpHeld, DashPressed, PodProgramPressed, JustEvadeSucceeded, Move };
 
 /// 「この時間の範囲で、この入力があり、条件を満たせば Target へ移る」という一行。
 /// 規則の一覧は上から順に試し、最初に始まった（または先行入力として保存した）規則で終える。上の行ほど優先。
@@ -177,6 +177,7 @@ struct LucianActionSettings
     // 回避：この回避の途中で攻撃したときの衝刺攻撃（AttackA の動作）の前進距離。0 は使わない。
     float DashAttackDistance = 0.0f;
     // 地上回避：終わってから次の地上回避を始められるまでの秒数。冷却中の入力は先行入力として残る。
+    // DroneBeam：光線を放ってから次に始められるまでの秒数。放つ前に中断したら冷却しない。
     float CooldownSeconds = 0.0f;
 
     float TimeoutSeconds = 0.0f;
@@ -238,6 +239,32 @@ struct LucianJustEvadeWarpSettings
     float StopDistance = 0.0f;
 };
 
+/// 子機の光線の見た目と届く範囲。判定の太さは Action の AttackHitboxRadius、威力は Attack が持つ。
+struct LucianDroneBeamSettings
+{
+    // 壁がないときの長さと、放ち続ける秒数。
+    float Length = 0.0f;
+    float Seconds = 0.0f;
+    // 弓を構えた左手から子機の中心までの位置（Lucian の向きの座標、前方は -Z）。
+    DirectX::SimpleMath::Vector3 HandOffset{};
+    // 芯と外側の光の半径。放った瞬間が最も太い。
+    float CoreRadius = 0.0f;
+    float GlowRadius = 0.0f;
+    // 光線が消えた後、周りに巻いた光の筋がほどけて消えるまでの秒数。
+    float AfterglowSeconds = 0.0f;
+    // 構えた直後、子機の上に開く三本の線の長さと、消えるまでの秒数。
+    float MarkLength = 0.0f;
+    float MarkSeconds = 0.0f;
+    // 光の筋が集まり始める距離と、引き絞ったときの光の玉の半径。
+    float GatherDistance = 0.0f;
+    float OrbRadius = 0.0f;
+    // リニア RGB。1 を超えると光があふれる。
+    DirectX::SimpleMath::Vector3 CoreColor{};
+    DirectX::SimpleMath::Vector3 GlowColor{};
+    // 敵に当たった位置と、光線が止まった壁へ出す particles.json の effects。
+    std::string HitEffect;
+};
+
 /// 各Actionの完全な設定を保持する集合。値は LucianDataLoader がデータファイルから作る。
 struct LucianActionSettingsSet
 {
@@ -284,6 +311,9 @@ struct LucianActionSettingsSet
     LucianAirCounterPullSettings AirCounterPull;
     LucianActionSettings JustEvadeWarp;
     LucianJustEvadeWarpSettings JustEvadeWarpMove;
+    // 子機を弓に見立てて引き絞り、手を放した瞬間に光線を放つ特殊射撃。
+    LucianActionSettings DroneBeam;
+    LucianDroneBeamSettings DroneBeamShot;
 
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;

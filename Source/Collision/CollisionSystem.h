@@ -70,7 +70,7 @@ public:
     /// 全オブジェクトの移動前に呼ぶ。完全重合時の方向と、押せない者同士の移動制限に使う。
     void BeginFrame();
     /// オブジェクト移動後の形状を集め、接触を判定して通知する。
-    /// @note 手順：有効な物体の有効な Collider を写す → 重なりと弾の移動区間から接触を作る → 前回の接触と比べて Exit・Enter・Stay を決める
+    /// @note 手順：有効な物体の有効な Collider を写す（Trigger でない Stage は除く） → 重なりと弾の移動区間から接触を作る → 前回の接触と比べて Exit・Enter・Stay を決める
     ///   → 物体ごとに ObjectBase::ResolveCollisions で採否と優先度を集める → 弾は最も手前の命中だけ残す
     ///   → Exit を先に、採用された接触を優先度の高い順に OnCollision*・OnTrigger* へ通知 → 弾の OnHit・OnComplete → キャラクターの押し合い。
     /// @note 判定は写した形状で行うので、通知中の変更は今回の判定を変えない。通知中に呼ばれた Update は何もせずに戻る。
@@ -105,7 +105,8 @@ private:
         Collider Shape;
         ObjectBase* Owner;
     };
-    std::vector<Entry> CollectColliders() const;
+    // isStageIncluded が false なら、Trigger でない地形を除く。接触の判定では地形の組み合わせが不要で、数だけが多いため。
+    std::vector<Entry> CollectColliders(bool isStageIncluded) const;
     // 通知前に確定する一組の接触。定義は .cpp に置く。
     struct PendingPair;
     // Update の手順（呼び出し順）
@@ -130,9 +131,12 @@ private:
     ObjectManager& m_Objects;
     std::vector<CollisionPair> m_Pairs;
     bool m_IsUpdating = false;
-    // 地形の写し。RaycastStage は m_StageColliders を、移動は m_StageData を読む。
-    mutable std::vector<Collider> m_StageColliders;
+    // 地形の写し。移動と RaycastStage が読む。
     mutable StageCollisionData m_StageData;
+    // m_StageData.Terrain と同じ順の外枠。Terrain の内容が変わったときだけ作り直す。
+    mutable std::vector<BoundingBoxAABB> m_TerrainBounds;
+    // Terrain に入らない形状（球・カプセルなど）の地形。RaycastStage だけが読む。
+    mutable std::vector<Collider> m_OtherStageColliders;
     // 収集し直した地形が前回と同じかを比べるための写し。
     mutable std::vector<Collider> m_PreviousTerrain;
     mutable std::uint64_t m_CachedStageTransformRevision = 0;

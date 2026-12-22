@@ -24,7 +24,7 @@ bool CutsceneSkipUI::Initialize(const CutsceneSkipUISettings& settings, std::str
         error = "Cannot create cutscene fade texture.";
         return false;
     }
-    if (!m_Dot.Initialize(settings.DotTexture, error) || !m_Cross.Initialize(settings.CrossTexture, error) ||
+    if (!m_Ring.Initialize(error) || !m_Cross.Initialize(settings.CrossTexture, error) ||
         !m_Fade.Initialize(white, error)) return false;
 
     m_Settings = settings;
@@ -58,23 +58,13 @@ void CutsceneSkipUI::DrawPrompt(Renderer& renderer, GamepadIcons& icons, const U
     if (opacity <= 0.0f) return;
 
     icons.DrawInput("cutsceneSkip", center, settings.IconSize * scale, opacity);
-    // 上から時計回りに点を並べ、長押しの割合だけ明るくする。
-    const int litCount = static_cast<int>(std::clamp(holdProgress, 0.0f, 1.0f) * static_cast<float>(settings.RingDotCount));
-    const float dotSize = settings.RingDotSize * scale;
-    const Color litColor = ColorSpace::SrgbToLinear(settings.RingColor);
-    if (m_Dot.SetSize({dotSize, dotSize}))
-    {
-        for (int index = 0; index < settings.RingDotCount; ++index)
-        {
-            Color color = litColor;
-            color.w *= opacity * (index < litCount ? 1.0f : settings.RingEmptyOpacity);
-            if (!m_Dot.SetColor(color)) continue;
-            const float angle = DirectX::XM_2PI * static_cast<float>(index) / static_cast<float>(settings.RingDotCount) - DirectX::XM_PIDIV2;
-            m_Dot.SetWorldPosition({center.x + std::cos(angle) * settings.RingRadius * scale,
-                center.y + std::sin(angle) * settings.RingRadius * scale, 0.0f});
-            m_Dot.Draw();
-        }
-    }
+    // 薄い輪の上に、長押しの割合だけ明るい輪を重ねる。
+    Color ringColor = ColorSpace::SrgbToLinear(settings.RingColor);
+    ringColor.w *= opacity;
+    Color emptyColor = ringColor;
+    emptyColor.w *= settings.RingEmptyOpacity;
+    m_Ring.Draw(center, settings.RingRadius * scale, settings.RingThickness * scale, 1.0f, emptyColor);
+    m_Ring.Draw(center, settings.RingRadius * scale, settings.RingThickness * scale, holdProgress, ringColor);
 
     TextRenderer* text = renderer.GetTextRenderer();
     if (!text) return;

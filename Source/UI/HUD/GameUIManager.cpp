@@ -21,7 +21,8 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
     m_IsHealthFailureReported = false;
     GameUISettings settings;
     if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error) ||
-        !m_CounterWarningUI.Initialize(settings.CounterWarning, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error) || !m_BannerUI.Initialize(settings.Banners, error)) return false;
+        !m_CounterWarningUI.Initialize(settings.CounterWarning, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error) ||
+        !m_DroneCooldownUI.Initialize(settings.DroneCooldown, error) || !m_BannerUI.Initialize(settings.Banners, error)) return false;
 
     ApplySettings(settings, texts);
     return true;
@@ -31,7 +32,7 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
 bool GameUIManager::ApplyEditorSettings(const GameUISettings& settings, const UiTextData& texts, std::string& error)
 {
     if (!m_LockOnUI.ApplyEditorSettings(settings.LockOn, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error) ||
-        !m_BannerUI.Initialize(settings.Banners, error)) return false;
+        !m_DroneCooldownUI.Initialize(settings.DroneCooldown, error) || !m_BannerUI.Initialize(settings.Banners, error)) return false;
     ApplySettings(settings, texts);
     return true;
 }
@@ -89,13 +90,18 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
     {
         m_LockOnUI.Draw(renderer, camera, state.LockOnPosition, state.LockOnTargetId, state.LockOnCandidatePosition, scale);
     }
+    if (state.DroneCooldownPosition)
+    {
+        m_DroneCooldownUI.Draw(renderer, camera, *state.DroneCooldownPosition, state.DroneCooldownRemainingSeconds,
+            state.DroneCooldownRemainingRatio, scale);
+    }
     if (!m_HealthUI.Draw(renderer, state.Health, state.MaxHealth, scale) && !m_IsHealthFailureReported)
     {
         OutputDebugStringA("Health UI could not be drawn.\n");
         m_IsHealthFailureReported = true;
     }
     // 補助表示の失敗でフレームを中断せず、同じ記録を毎フレーム出さない。
-    if (!m_ActionHintsUI.Draw(renderer, icons, state.ActionHints) && !m_IsActionHintsFailureReported)
+    if (!m_ActionHintsUI.Draw(renderer, icons, texts, state.ActionHints) && !m_IsActionHintsFailureReported)
     {
         OutputDebugStringA("Action hints could not be drawn.\n");
         m_IsActionHintsFailureReported = true;

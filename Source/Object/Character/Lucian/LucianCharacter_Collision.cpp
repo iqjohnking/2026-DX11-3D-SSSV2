@@ -10,7 +10,6 @@
 #include <span>
 
 #include "Audio/SoundManager.h"
-#include "Core/PlayerHitFeedback.h"
 #include "Core/JustEvadeFeedback.h"
 #include "Core/SwordKillFeedback.h"
 #include "Collision/Collider.h"
@@ -43,7 +42,7 @@ void LucianCharacter::UpdateAttackColliders()
 {
     // 溜め段階で変わる攻撃も含め、現在のActionが与える攻撃を使う。
     m_AttackColliders.Update(m_ActionController.GetActiveAttack(), GetWorldTransform(), GetMovement().GetCapsule(),
-        m_Sword, m_PhantomSwords.IsOriginalSwordHidden(), m_ActionSettings);
+        m_Sword, m_PhantomSwords.IsOriginalSwordHidden(), m_ActionSettings, GetDroneBeamCapsule());
 }
 
 bool LucianCharacter::IsJustEvading() const
@@ -144,12 +143,15 @@ void LucianCharacter::UpdateHurtAndEvadeColliders()
     // 溜めきった重攻撃の詰め寄りの間も無敵（振りに入ったら戻る）。
     const bool isHeavyRushing = m_ActionController.IsHeavyRushing();
 
+    // 子機の光線は、構えてから構えを解き終えるまで無敵。
+    const bool isDroneBeamActive = actionState == ActionState::DroneBeam;
+
     const bool isGroundDash = actionState == ActionState::DashForward || actionState == ActionState::DashBackward;
     const bool isAirDash = actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward;
     // 空中の精密回避は成功すると空中反撃へ移るので、空中反撃の設定があるときだけ受け付ける。
     const bool hasAirCounter = !m_ActionSettings.AirJustEvadeAttack.Phases.empty();
 
-    const bool isHurtOpen = isPlaying && !isDashInvincible && !isEvadeProtected && !isHitProtected && !isHeavyRushing;
+    const bool isHurtOpen = isPlaying && !isDashInvincible && !isEvadeProtected && !isHitProtected && !isHeavyRushing && !isDroneBeamActive;
     // 精密回避の判定は、回避の無敵時間の間だけ開く。
     const bool isJustEvadeOpen = isDashInvincible && (isGroundDash || (isAirDash && hasAirCounter));
 
@@ -303,6 +305,12 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
         float hitT = 1.0f;
         if (CollisionSystem::GetInstance()->RaycastStage({ownCollider.GetCenter(), targetCenter}, hitT) && hitT < 1.0f) return;
     }
+    else if (hitKind == HitKind::Beam)
+    {
+        // 光線は太さがあるので、中心線が通っていても壁の陰の敵には当てない。
+        float hitT = 1.0f;
+        if (CollisionSystem::GetInstance()->RaycastStage({ownCollider.capsule.StartPoint, targetCenter}, hitT) && hitT < 1.0f) return;
+    }
     else if (IsBlockedByStage(targetCenter))
     {
         return;
@@ -320,6 +328,10 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
         // 爆発の中心から外向きに、水平へ飛ばす。
         direction = targetCenter - ownCollider.GetCenter();
         direction.y = 0.0f;
+    }
+    else if (hitKind == HitKind::Beam)
+    {
+        direction = ownCollider.capsule.EndPoint - ownCollider.capsule.StartPoint;
     }
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
     // 多段攻撃で空中の相手を跳ね上げるのは最後の一撃だけ。
@@ -362,9 +374,14 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
         across = Vector3::Transform(across, DirectX::SimpleMath::Quaternion::CreateFromAxisAngle(toTarget, roll));
         EmitSwordHitEffect(ownCollider, otherCollider, across, knockbackVelocity, false);
     }
+    else if (hitKind == HitKind::Beam && m_DroneBeamHitEffect)
+    {
+        m_DroneBeamHitEffect->SetDirection(-direction);
+        m_DroneBeamHitEffect->EmitAt(targetCenter);
+    }
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
-        sounds->PlayOneShot("robot_get_hit_01");
+        sounds->PlayOneShot("MeleeHit");
     }
 }
 
@@ -425,7 +442,7 @@ void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
         }
         if (isStrong && isSurvived)
         {
-            m_HitInvincibilityRemainingSeconds = PlayerHitFeedback::Settings.InvincibleSeconds;
+            m_HitInvincibilityRemainingSeconds = m_HitInvincibleSeconds;
         }
     }
     const bool isKnockback = hit.Attack.Strength == HitStrength::Medium || hit.Attack.Strength == HitStrength::Heavy;

@@ -27,7 +27,7 @@ void GameOverUI::Draw(Renderer& renderer, GamepadIcons& icons, const UiTextData&
     style.Color = {gameOver.Color.x, gameOver.Color.y, gameOver.Color.z, gameOver.Color.w};
     if (SUCCEEDED(text->SetFont(style)))
     {
-        text->DrawStringUtf8(gameOver.Text, {0.0f, height * gameOver.TopRatio}, true);
+        text->DrawString(texts.GetText(UiTextId::HudGameOver), {0.0f, height * gameOver.TopRatio}, true);
     }
 
     style.Size = gameOver.ItemFontSize * scale;

@@ -1,10 +1,12 @@
 ﻿#pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 #include <SimpleMath.h>
 #include "UI/Pause/PauseMenuDefinition.h"
 #include "Graphics/UI/PauseMenuRenderer.h"
+#include "UI/UiTextData.h"
 
 class Renderer;
 class TextRenderer;
@@ -36,7 +38,7 @@ struct PauseMenuViewState
     PauseControlsNotice ControlsNotice;
     // 帯の向き。0 は斜め、1 は操作ページの縦。
     float ControlsRibbonProgress = 0.0f;
-    std::string Message;
+    std::optional<UiTextId> Message;
     std::vector<const PreferenceOption*> PageOptions;
 };
 

@@ -384,7 +384,7 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
             m_InputManager->SetActive(false);
             const int result = MessageBoxW(
                 m_Window,
-                L"ゲームを終了しますか？",
+                m_Game->GetUiTexts().GetText(UiTextId::AppConfirmQuit).c_str(),
                 kWindowTitle,
                 MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
             m_IsModalDialogOpen = false;

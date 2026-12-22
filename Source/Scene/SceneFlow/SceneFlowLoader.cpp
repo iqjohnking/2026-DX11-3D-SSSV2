@@ -43,7 +43,7 @@ bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
 
         const std::string context = path + ".loading";
         const nlohmann::json& loading = JsonData::Object(document, "loading", path);
-        JsonData::CheckKeys(loading, {"texture", "columns", "rows", "frameCount", "frameWidth", "frameHeight", "paddingPixels", "framesPerSecond", "displaySize", "errorFontSize", "errorTopRatio", "errorText"}, true, context);
+        JsonData::CheckKeys(loading, {"texture", "columns", "rows", "frameCount", "frameWidth", "frameHeight", "paddingPixels", "framesPerSecond", "displaySize", "errorFontSize", "errorTopRatio"}, true, context);
         JsonData::Read(loading, "texture", data.LoadingTexture, context);
         JsonData::Read(loading, "columns", data.Columns, context);
         JsonData::Read(loading, "rows", data.Rows, context);
@@ -55,7 +55,6 @@ bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
         JsonData::Read(loading, "displaySize", data.DisplaySize, context);
         JsonData::Read(loading, "errorFontSize", data.ErrorFontSize, context);
         JsonData::Read(loading, "errorTopRatio", data.ErrorTopRatio, context);
-        JsonData::Read(loading, "errorText", data.ErrorText, context);
         if (data.LoadingTexture.empty())
         {
             JsonData::Fail(context + ".texture", "must not be empty.");
@@ -99,10 +98,6 @@ bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
         if (data.ErrorTopRatio < 0.0f || data.ErrorTopRatio > 1.0f)
         {
             JsonData::Fail(context + ".errorTopRatio", "must be between 0 and 1.");
-        }
-        if (data.ErrorText.empty())
-        {
-            JsonData::Fail(context + ".errorText", "must not be empty.");
         }
         outData = std::move(data);
         error.clear();

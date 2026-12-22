@@ -700,12 +700,17 @@ namespace
             ReadBurstEffectName(effects, "dash", data.FootContactEffects.Dash, effectContext);
             document.erase("footContactEffects");
         }
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "hitInvincibleSeconds", "movement", "footIK", "skirt", "sword", "drone",
             "droneHoldSway", "runLean", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "afterimage", "phantomSwords", "death"}, true, context);
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
         {
             JsonData::Fail(context + ".maxHealth", "must be positive.");
+        }
+        JsonData::ReadNonNegative(document, "hitInvincibleSeconds", data.HitInvincibleSeconds, context);
+        if (data.HitInvincibleSeconds > 5.0f)
+        {
+            JsonData::Fail(context + ".hitInvincibleSeconds", "must be 5 or less.");
         }
 
         ReadMovement(document, data, context);
@@ -951,6 +956,7 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
         OrderedJson document = JsonFile::LoadOrdered(path);
         DecodeCharacter(document);
+        document["hitInvincibleSeconds"] = JsonData::Number(data.HitInvincibleSeconds);
         OrderedJson& foot = document["footIK"];
         foot["searchUp"] = JsonData::Number(data.FootIK.SearchUp);
         foot["contactRange"] = JsonData::Number(data.FootIK.ContactRange);

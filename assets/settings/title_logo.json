@@ -49,7 +49,7 @@
     },
     "intro": {
         "texture": "assets/texture/title_climax/intro.png",
-        "sound": "PlayerHitLight",
+        "sound": "TitleLogoNoise",
         "frames": [
             {
                 "ms": 165,

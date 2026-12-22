@@ -181,8 +181,16 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 
         if (!m_Character.GetMovement().IsGrounded() && !IsAirAction(m_ActionState)) return;
 
+        const LucianActionTable::LucianAttackShape shape = LucianActionTable::GetActionStateEntry(m_ActionState).AttackShape;
+        if (shape == LucianActionTable::LucianAttackShape::Beam)
+        {
+            // 砲口が壁に埋まって撃てなかったときは、冷却も始めない。
+            if (!m_Character.FireDroneBeam()) return;
+
+            m_DroneBeamCooldownRemainingSeconds = settings->CooldownSeconds;
+        }
         // 判定の形・命中記録・軌跡は LucianAttackColliders が決める。
-        m_Character.m_AttackColliders.OpenWindow(LucianActionTable::GetActionStateEntry(m_ActionState).AttackShape, *settings);
+        m_Character.m_AttackColliders.OpenWindow(shape, *settings);
     }
     else if (kind == LucianActionEventKind::Shockwave)
     {

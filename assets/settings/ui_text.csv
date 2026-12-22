@@ -1,0 +1,118 @@
+﻿id,en,ja,zh-TW
+pause.photo,Photo Mode,フォトモード,拍照模式
+pause.options,Options,オプション,設定
+pause.main.resume,Resume Game,ゲームに戻る,繼續遊戲
+pause.main.returnToTitle,Return to Title,タイトルに戻る,返回標題
+pause.page.camera,Camera,カメラ,鏡頭
+pause.page.audio,Audio,オーディオ,音效
+pause.page.display,Display,表示,顯示
+pause.choice.off,Off,オフ,關閉
+pause.choice.on,On,オン,開啟
+pause.choice.shadow.low,Low,低,低
+pause.choice.shadow.standard,Standard,標準,標準
+pause.choice.shadow.high,High,高,高
+pause.choice.skirt.cloth,Cloth,クロス,布料
+pause.choice.skirt.bone,Bone,ボーン,骨骼
+prompt.start,!input(menuConfirm) Start,!input(menuConfirm) ゲームを始める,!input(menuConfirm) 開始遊戲
+prompt.move,!input(cameraMove) Move,!input(cameraMove) 移動,!input(cameraMove) 移動
+prompt.height,!input(cameraHeight) Height,!input(cameraHeight) 上下移動,!input(cameraHeight) 升降
+prompt.look,!input(cameraLook) Look,!input(cameraLook) 視点,!input(cameraLook) 視角
+prompt.toggleHud,!input(menuToggleHud) Toggle HUD,!input(menuToggleHud) HUD切替,!input(menuToggleHud) 切換 HUD
+prompt.back,!input(menuBack) Back,!input(menuBack) 戻る,!input(menuBack) 返回
+prompt.backOrPause,!input(menuBack)!input(pause) Back,!input(menuBack)!input(pause) 戻る,!input(menuBack)!input(pause) 返回
+prompt.select,!input(menuVertical) Select,!input(menuVertical) 選択,!input(menuVertical) 選擇
+prompt.selectDirections,!input(menuDirections) Select,!input(menuDirections) 選択,!input(menuDirections) 選擇
+prompt.adjust,!input(menuHorizontal) Adjust,!input(menuHorizontal) 調整,!input(menuHorizontal) 調整
+prompt.changeTab,!input(menuPreviousPage)!input(menuNextPage) Change Tab,!input(menuPreviousPage)!input(menuNextPage) ページ切替,!input(menuPreviousPage)!input(menuNextPage) 切換分頁
+prompt.resetItem,!input(menuResetItem) Reset Item,!input(menuResetItem) 項目リセット,!input(menuResetItem) 重設項目
+prompt.resetTab,!input(menuResetPage) Reset Tab,!input(menuResetPage) ページリセット,!input(menuResetPage) 重設分頁
+prompt.confirm,!input(menuConfirm) Confirm,!input(menuConfirm) 決定,!input(menuConfirm) 確認
+prompt.returnToTitle,!input(menuConfirm) Return to Title,!input(menuConfirm) タイトル画面に戻る,!input(menuConfirm) 返回標題畫面
+prompt.loadErrorReturnToTitle,!input(menuBack) Return to Title,!input(menuBack) タイトル画面に戻る,!input(menuBack) 返回標題畫面
+prompt.viewResult,!input(menuConfirm) View Results,!input(menuConfirm) リザルトへ,!input(menuConfirm) 前往結算畫面
+prompt.retry,!input(menuConfirm) Retry,!input(menuConfirm) リトライ,!input(menuConfirm) 重試
+prompt.holdToSkip,Hold to skip,長押しでスキップ,長按跳過
+pause.confirm.resetPage,Reset this tab to defaults?,このページの設定を初期値に戻しますか？,要將此分頁恢復預設值嗎？
+pause.confirm.returnToTitle,Return to the title screen?,タイトル画面に戻りますか？,要返回標題畫面嗎？
+pause.confirm.resetItem,Reset this item to its default?,この項目を初期値に戻しますか？,要將此項目恢復預設值嗎？
+pause.confirm.yes,Yes,はい,是
+pause.confirm.no,No,いいえ,否
+pause.setting.cameraViewMovement,View-Based Move & Auto Turn,視点基準移動・自動旋回,依視角移動與自動轉向
+pause.setting.invertLookY,Invert Stick Y,スティック上下反転,反轉搖桿上下
+pause.setting.invertLookX,Invert Stick X,スティック左右反転,反轉搖桿左右
+pause.setting.invertMouseY,Invert Mouse Y,マウス上下反転,反轉滑鼠上下
+pause.setting.invertMouseX,Invert Mouse X,マウス左右反転,反轉滑鼠左右
+pause.setting.mouseSensitivity,Mouse Sensitivity,マウス感度,滑鼠靈敏度
+pause.setting.lookSensitivity,Stick Sensitivity,スティック感度,搖桿靈敏度
+pause.setting.masterVolume,Master Volume,全体音量,主音量
+pause.setting.bgmVolume,Music Volume,BGM 音量,背景音樂音量
+pause.setting.seVolume,Sound Effects Volume,効果音音量,音效音量
+pause.setting.windowMode,Window Mode,画面モード,視窗模式
+pause.setting.resolution,Resolution,解像度,解析度
+pause.choice.windowed,Windowed,ウィンドウ,視窗
+pause.choice.borderless,Borderless,ボーダーレス,無邊框
+pause.choice.720p,720p,720p,720p
+pause.choice.900p,900p,900p,900p
+pause.choice.1080p,1080p,1080p,1080p
+pause.choice.1440p,1440p,1440p,1440p
+pause.choice.2160p,2160p,2160p,2160p
+pause.setting.frameLimit,Frame Rate Limit,フレームレート上限,FPS 上限
+pause.choice.fps30,30 FPS,30 FPS,30 FPS
+pause.choice.fps60,60 FPS,60 FPS,60 FPS
+pause.choice.fpsUnlimited,Unlimited,無制限,無限制
+pause.setting.shadowQuality,Shadow Quality,影の品質,陰影品質
+pause.setting.skirtMotion,Skirt Motion,スカートの揺れ,裙擺擺動
+hud.health.label,HP: ,体力：,體力：
+hud.justEvade,Just Evade,ジャスト回避,精準閃避
+hud.justEvadeCounterReady,Counter Ready,特殊反撃可能,可使用特殊反擊
+pause.page.controls,Controls,操作,操作
+pause.controls.keyboard,Keyboard,キーボード,鍵盤
+pause.controls.mouse,Mouse,マウス,滑鼠
+pause.controls.gamepad,Gamepad,ゲームパッド,手把
+pause.controls.group.combat,Combat,戦闘,戰鬥
+pause.controls.group.general,General,一般,一般
+pause.controls.group.drone,Drone,ドローン,無人機
+pause.controls.group.combo,Button Combos,組み合わせ操作,組合鍵操作
+pause.controls.group.fixed,Movement (Fixed),移動（固定）,移動（固定）
+pause.controls.lightAttack,Light Attack,弱攻撃,輕攻擊
+pause.controls.heavyAttack,Heavy Attack,強攻撃,重攻擊
+pause.controls.dash,Dash,ダッシュ,衝刺
+pause.controls.jump,Jump,ジャンプ,跳躍
+pause.controls.lockOn,Lock On,ロックオン,鎖定
+pause.controls.selfDestruct,Self-Destruct,自爆,自爆
+pause.controls.interact,Interact,調べる,互動
+pause.controls.cameraReset,Reset Camera,カメラリセット,鏡頭重置
+pause.controls.walk,Walk,歩く,步行
+pause.controls.droneFire,Drone Fire,ドローン射撃,無人機射擊
+pause.controls.comboModifier,Combo Button,組み合わせボタン,組合鍵（按住）
+pause.controls.droneProgram,Drone Special,ドローン特殊攻撃,無人機特殊攻擊
+pause.controls.move,Move,移動,移動
+pause.controls.look,Camera,視点,視角
+pause.controls.waiting,Press a key,入力してください,請按鍵
+pause.controls.swapped,Swapped with {0},{0} と入れ替えました,已與「{0}」互換
+pause.controls.reserved,This input cannot be assigned,この入力は割り当てられません,此按鍵無法設定
+prompt.changeBinding,!input(menuConfirm) Change,!input(menuConfirm) 変更,!input(menuConfirm) 變更
+prompt.cancel,!input(pause) Cancel,!input(pause) キャンセル,!input(pause) 取消
+hud.victory,Stage Clear,ステージクリア,過關
+hud.gameOver,Game Over,ゲームオーバー,遊戲結束
+hud.hint.attackA,Attack A,攻撃 A,攻擊 A
+hud.hint.attackB,Attack B,攻撃 B,攻擊 B
+hud.hint.attackC,Attack C,攻撃 C,攻擊 C
+hud.hint.heavyAttack,Heavy Attack,強攻撃,重攻擊
+hud.hint.airHeavyAttack,Air Heavy Attack,空中強攻撃,空中重攻擊
+hud.hint.airAttack,Air Attack,空中攻撃,空中攻擊
+hud.hint.jump,Jump,ジャンプ,跳躍
+hud.hint.doubleJump,Double Jump,二段ジャンプ,二段跳
+hud.hint.dodge,Dodge,回避,閃避
+hud.hint.continueRun,Keep Dashing,ダッシュを続ける,持續衝刺
+hud.hint.justEvadeCounter,Special Counter,特殊反撃,特殊反擊
+hud.hint.justEvadeWarp,Warp Strike,瞬間追撃,瞬間追擊
+hud.hint.holdSuffix, (Hold),（長押し）,（長按）
+loading.error,Loading failed.,読み込みに失敗しました。,讀取失敗。
+pause.message.photoFailed,Photo Mode could not be opened.,フォトモードを開けませんでした。,無法開啟拍照模式。
+pause.message.settingsKept,"The display settings could not be applied, so the previous settings were kept.",表示設定を適用できなかったため、変更前の設定を維持しました。,無法套用顯示設定，已保留變更前的設定。
+pause.message.settingsLoadFailed,The settings file could not be loaded.,設定ファイルを読み込めませんでした。,無法讀取設定檔。
+pause.message.settingsReset,"The saved display settings could not be applied, so the default settings are used.",保存した表示設定を適用できなかったため、初期設定を使用します。,無法套用已儲存的顯示設定，改用預設設定。
+pause.message.displayFailed,The display settings could not be applied.,表示設定を適用できませんでした。,無法套用顯示設定。
+pause.message.displayRestoreFailed,The display settings could not be restored.,表示設定を元に戻せませんでした。,無法還原顯示設定。
+app.confirmQuit,Quit the game?,ゲームを終了しますか？,要結束遊戲嗎？

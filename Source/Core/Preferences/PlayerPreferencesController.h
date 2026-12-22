@@ -2,11 +2,12 @@
 
 #include <Windows.h>
 #include <functional>
+#include <optional>
 #include <span>
-#include <string>
 #include <vector>
 
 #include "UI/Preferences/PlayerPreferences.h"
+#include "UI/UiTextData.h"
 
 /// プレイヤー設定の正本と、ウィンドウの切替を待つ画面設定を持つ。
 /// 一時停止メニューと開発用画面は変更を要求するだけで、採否と保存はこのクラスが決める。
@@ -18,8 +19,8 @@ public:
     {
         /// 画面以外の値を各システムへ適用する。false なら何も変えていないので、採用しない。
         std::function<bool(const PlayerPreferencesData&)> Apply;
-        /// 一時停止メニューへ知らせる文。空文字は表示を消す。
-        std::function<void(const std::string&)> ShowMessage;
+        /// 一時停止メニューへ知らせる文。値がなければ表示を消す。
+        std::function<void(std::optional<UiTextId>)> ShowMessage;
     };
 
     /// 保存済みの設定を読み、適用する。読み込みに失敗したらファイルと現在値を保つ。適用に失敗したら初期値を試す。
@@ -42,7 +43,7 @@ public:
     bool CompleteDisplaySettings(bool isApplied);
     /// 表示設定を元に戻せなかった場合に、実際の表示モードと解像度を記録し、復元に失敗したことを知らせる。
     void RecordDisplayRestoreFailure(int windowMode, int resolution);
-    const std::string& GetDisplaySettingsMessage() const { return m_DisplaySettingsMessage; }
+    std::optional<UiTextId> GetDisplaySettingsMessage() const { return m_DisplaySettingsMessage; }
 #if defined(_DEBUG)
     void SetFrameLimit(int limit);
 #endif
@@ -51,7 +52,7 @@ public:
     void SaveIfDirty();
 
 private:
-    void ReportDisplayFailure(const char* message);
+    void ReportDisplayFailure(UiTextId message);
 
     HWND m_Window = nullptr;
     // 一時停止メニューの定義から写した、保存時の検証に使う項目の範囲。
@@ -60,6 +61,6 @@ private:
     PlayerPreferencesData m_Current;
     PlayerPreferencesData m_PendingDisplaySettings;
     bool m_HasPendingDisplaySettings = false;
-    std::string m_DisplaySettingsMessage;
+    std::optional<UiTextId> m_DisplaySettingsMessage;
     bool m_IsDirty = false;
 };

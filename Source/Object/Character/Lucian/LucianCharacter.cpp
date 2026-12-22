@@ -86,6 +86,9 @@ bool LucianCharacter::Initialize(std::string& error)
         m_SwordKillHitEffect = ParticleEffectLoader::Create(data.Sword.KillHitEffect, error);
         if (!m_SwordKillHitEffect) return false;
     }
+    m_DroneBeamHitEffect = ParticleEffectLoader::Create(data.ActionSettings.DroneBeamShot.HitEffect, error);
+    if (!m_DroneBeamHitEffect) return false;
+
     const auto initializeFootEffect = [&error](const std::string& name, std::unique_ptr<ParticleEffect>& effect)
     {
         effect = name.empty() ? nullptr : ParticleEffectLoader::Create(name, error);
@@ -97,6 +100,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_DashFootEffectSpacing = footEffects.DashSpacing;
 
     ResetMaxHealth(data.MaxHealth);
+    m_HitInvincibleSeconds = data.HitInvincibleSeconds;
     // ----- モデルと描画資源 -----
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources)
@@ -204,6 +208,12 @@ bool LucianCharacter::Initialize(std::string& error)
     ObjectManager::GetInstance()->Add(afterimages);
     m_Afterimages = std::move(afterimages);
 
+    std::shared_ptr<LucianDroneBeam> droneBeam = std::make_shared<LucianDroneBeam>();
+    if (!droneBeam->Initialize(error)) return false;
+
+    ObjectManager::GetInstance()->Add(droneBeam);
+    m_DroneBeam = std::move(droneBeam);
+
     // ----- 描画効果 -----
     // 描画効果の読み込み失敗では Lucian を止めず、中性値のまま続けて報告する。
     LucianRenderingSettings renderingSettings;
@@ -265,6 +275,7 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
         }
     }
     if (!data.Sword.HitEffect.empty() && !ParticleEffectLoader::Preload(data.Sword.HitEffect, cancelled, error)) return false;
+    if (!ParticleEffectLoader::Preload(data.ActionSettings.DroneBeamShot.HitEffect, cancelled, error)) return false;
     const std::string& droneHitEffect = data.Drone.Shooting.HitEffect;
     if (!droneHitEffect.empty() && !ParticleEffectLoader::Preload(droneHitEffect, cancelled, error)) return false;
     const std::string& droneMuzzleEffect = data.Drone.Shooting.MuzzleEffect;
@@ -280,6 +291,7 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
         preloadFootEffect(footEffects.Dash) &&
         LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
         LucianAfterimages::PreloadResources(cancelled, error) &&
+        LucianDroneBeam::PreloadResources(cancelled, error) &&
         LucianDrone::PreloadResources(cancelled, error);
 }
 
@@ -344,6 +356,10 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         {
             m_Afterimages->Clear();
         }
+        if (m_DroneBeam)
+        {
+            m_DroneBeam->Stop();
+        }
         UpdateDeathPresentation(gameDeltaTime);
         return;
     }
@@ -393,7 +409,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         {
             m_PresentationActionResult = m_ActionController.TryStart(m_PresentationAction.value(), m_PresentationDirection);
         }
-        // Actionを中断しない操作（子機の連射切替・Program・ロックオン・自爆の長押し）。
+        // Actionを中断しない操作（子機の連射切替・ロックオン・自爆の長押し）。
         if (!m_IsActionPresentationActive)
         {
             UpdateIndependentInput(realDeltaTime);
@@ -430,6 +446,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         movement.GetAreaMovementSettings().Mode == AreaMovementMode::Free3D;
     const float moveTurnRadians = m_ActionController.GetMoveTurnRadiansThisFrame();
     m_SecondaryMotion.UpdateRunLean(m_AnimationController, isGroundRunning, horizontalSpeed, moveTurnRadians, gameDeltaTime);
+    m_SecondaryMotion.UpdateHeadAim(m_AnimationController, gameDeltaTime);
     // 腰が傾いた姿勢から、足を地面へ合わせる。
     m_AnimationController.ApplyFootIK(movement.IsGrounded(), GetWorldTransform(), collision, gameDeltaTime);
     m_SecondaryMotion.UpdateDroneHoldSway(IsDroneHoldGripActive(), velocityBeforeMovement, velocityAfterMovement, gameDeltaTime);
@@ -458,7 +475,9 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     UpdateHurtAndEvadeColliders();
 
     // ===== 6. 子機の射撃（このフレームの子機の位置と照準を使う） =====
-    if (!m_IsActionPresentationActive && IsInputEnabled() && !m_AnimationController.IsPreviewing())
+    // 光線の構えから撃ち終わるまでは、通常の射撃を止める。
+    if (!m_IsActionPresentationActive && IsInputEnabled() && !m_AnimationController.IsPreviewing() &&
+        GetActionState() != ActionState::DroneBeam)
     {
         m_Drone.UpdateShooting(GetFaction(), gameDeltaTime);
     }

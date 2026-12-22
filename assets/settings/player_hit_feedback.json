@@ -1,6 +1,5 @@
 {
     "formatVersion": 1,
-    "invincibleSeconds": 1.0,
     "effectSeconds": 0.7,
     "tearStrength": 0.06,
     "rgbSplit": 0.012,

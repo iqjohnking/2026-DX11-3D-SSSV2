@@ -109,6 +109,14 @@ bool StageController::Initialize(Game& game, std::string& error)
         selection ? selection->LightingSettings : definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f,
         selection ? selection->Weather : definition.DefaultWeather };
 
+    // 訓練場では敵を動かさず、登場演出も省いてすぐに操作を始める。
+    m_RespawnWaitSeconds.clear();
+    if (definition.Training)
+    {
+        game.GetEnemies().SetCombatEnabled(false);
+        return true;
+    }
+
     // 登場演出。終わるまで操作と敵の行動を止める。
     CutsceneDefinition intro;
     if (!CutsceneLoader::Load("stage_intro", intro, error)) return false;
@@ -131,6 +139,7 @@ void StageController::Update(Game& game, float deltaTime)
     if (IsGameplayActive() && !game.IsPaused())
     {
         m_Mechanisms.UpdateDoors(deltaTime);
+        UpdateTraining(game, deltaTime);
     }
 }
 
@@ -300,6 +309,39 @@ void StageController::AssignEnemyAreas(Game& game)
         const std::optional<std::size_t> index = selector.GetCurrentAreaIndex();
         entry.Enemy->AssignArea(selection.MovementSettings, std::move(engageBounds),
             index ? definition.StageAreas[*index].FlyingEnemyHeight : std::nullopt);
+    }
+}
+
+// ===== 訓練場 =====
+
+void StageController::UpdateTraining(Game& game, float deltaTime)
+{
+    const SceneDefinition& definition = GetDefinition();
+    if (!definition.Training) return;
+
+    bool isRespawned = false;
+    for (const SceneObjectDefinition& object : definition.Objects)
+    {
+        if (!IsEnemyType(object.Type) || m_DefinitionApplier->FindObject(object.Id)) continue;
+
+        float& waitSeconds = m_RespawnWaitSeconds[object.Id];
+        waitSeconds += deltaTime;
+        if (waitSeconds < definition.Training->RespawnSeconds) continue;
+
+        m_RespawnWaitSeconds.erase(object.Id);
+        std::string error;
+        if (m_DefinitionApplier->RespawnEnemy(game, object.Id, error))
+        {
+            isRespawned = true;
+        }
+        else
+        {
+            OutputDebugStringA(("StageController: respawn failed: " + error + "\n").c_str());
+        }
+    }
+    if (isRespawned)
+    {
+        BindCharacterFeedback();
     }
 }
 

@@ -36,6 +36,11 @@ void LucianAttackColliders::Initialize(const LucianAirHeavyShockwaveSettings& sh
     shockwaveCollider.type = ColliderType::Hitbox;
     shockwaveCollider.IsEnabled = false;
     m_ShockwaveColliderId = m_Owner.AddCollider(std::move(shockwaveCollider)).GetId();
+    Collider beam;
+    beam.shape = ColliderShape::Capsule;
+    beam.type = ColliderType::Hitbox;
+    beam.IsEnabled = false;
+    m_BeamColliderId = m_Owner.AddCollider(std::move(beam)).GetId();
 }
 
 // ===== 開始 =====
@@ -89,7 +94,8 @@ void LucianAttackColliders::FireShockwave()
 // ===== 毎フレーム =====
 
 void LucianAttackColliders::Update(const AttackSettings* activeAttack, const Transform& transform, const BoundingCapsule& body,
-    const LucianSword& sword, bool isOriginalSwordHidden, const LucianActionSettingsSet& actionSettings)
+    const LucianSword& sword, bool isOriginalSwordHidden, const LucianActionSettingsSet& actionSettings,
+    const std::optional<BoundingCapsule>& beam)
 {
     UpdateShockwave(transform);
     const bool isActive = activeAttack && m_Window.IsActive();
@@ -102,6 +108,16 @@ void LucianAttackColliders::Update(const AttackSettings* activeAttack, const Tra
     else if (Collider* area = m_Owner.FindCollider(m_AreaColliderId))
     {
         area->IsEnabled = false;
+    }
+
+    if (Collider* beamCollider = m_Owner.FindCollider(m_BeamColliderId))
+    {
+        beamCollider->IsEnabled = shape == LucianActionTable::LucianAttackShape::Beam && beam.has_value();
+        if (beamCollider->IsEnabled)
+        {
+            beamCollider->capsule = *beam;
+            beamCollider->Attack = *activeAttack;
+        }
     }
 
     // 回転攻撃の剣と分身の剣は描画だけ。本体の剣の判定は Sword の形で、剣が見えている間だけ開く。
@@ -137,7 +153,7 @@ void LucianAttackColliders::Close()
 {
     m_Window.IsOpen = m_Window.IsPassedThisFrame = false;
     m_IsShockwavePending = false;
-    for (const ColliderId id : {m_SwordColliderId, m_AreaColliderId, m_ShockwaveColliderId})
+    for (const ColliderId id : {m_SwordColliderId, m_AreaColliderId, m_ShockwaveColliderId, m_BeamColliderId})
     {
         if (Collider* collider = m_Owner.FindCollider(id))
         {
@@ -157,6 +173,7 @@ LucianAttackColliders::HitKind LucianAttackColliders::GetHitKind(ColliderId ownC
         return HitKind::Area;
     }
     if (ownColliderId == m_ShockwaveColliderId) return HitKind::Shockwave;
+    if (ownColliderId == m_BeamColliderId) return HitKind::Beam;
     if (ownColliderId == m_SwordColliderId) return HitKind::Sword;
     return HitKind::None;
 }

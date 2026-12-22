@@ -13,7 +13,7 @@ namespace
 {
     using Json = nlohmann::json;
     constexpr int kFormatVersion = 1;
-    constexpr std::initializer_list<const char*> kKeys = {"formatVersion", "invincibleSeconds", "effectSeconds", "tearStrength",
+    constexpr std::initializer_list<const char*> kKeys = {"formatVersion", "effectSeconds", "tearStrength",
         "rgbSplit", "hudShakePixels", "lightHudShakePixels", "deathStopSeconds", "deathFieldOfViewScale"};
 
     void ReadRange(const Json& document, const char* key, float& value, float max)
@@ -31,7 +31,6 @@ namespace
         JsonData::RequireFormatVersion(document, kFormatVersion, path);
         JsonData::CheckKeys(document, kKeys, true, path);
         PlayerHitFeedbackSettings settings;
-        ReadRange(document, "invincibleSeconds", settings.InvincibleSeconds, 5.0f);
         JsonData::ReadPositive(document, "effectSeconds", settings.EffectSeconds, path);
         if (settings.EffectSeconds > 3.0f) JsonData::Fail(path + ".effectSeconds", "must be 3 or less.");
         ReadRange(document, "tearStrength", settings.TearStrength, 0.3f);
@@ -67,7 +66,6 @@ bool PlayerHitFeedbackSettingsLoader::Save(const PlayerHitFeedbackSettings& sett
     {
         const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
         nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
-        document["invincibleSeconds"] = JsonData::Number(settings.InvincibleSeconds);
         document["effectSeconds"] = JsonData::Number(settings.EffectSeconds);
         document["tearStrength"] = JsonData::Number(settings.TearStrength);
         document["rgbSplit"] = JsonData::Number(settings.RgbSplit);

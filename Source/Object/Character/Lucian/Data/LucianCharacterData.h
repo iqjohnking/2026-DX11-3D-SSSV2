@@ -91,6 +91,8 @@ struct LucianFootContactEffectSettings
 struct LucianCharacterData
 {
     int MaxHealth = 1;
+    // 中・重の被弾の後に受撃判定を閉じる秒数。
+    float HitInvincibleSeconds = 0.0f;
     // 重力だけを使う。ジャンプ初速は Actions.JumpStart から渡す。
     CharacterMovementComponent::Settings Movement{};
     FootIK::Settings FootIK{};
