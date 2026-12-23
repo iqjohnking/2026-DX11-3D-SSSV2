@@ -5186,8 +5186,8 @@
     "visualEffects": {
         "skybox": true,
         "distanceFog": true,
-        "fogDust": true,
-        "dustVeil": true,
+        "heightFog": true,
+        "dustNoise": true,
         "windParticles": true,
         "footprints": true,
         "terrainTextureBlend": true,
@@ -5201,31 +5201,44 @@
             "height": 6.0
         }
     },
-    "distanceFog": {
-        "start": 5.0,
-        "end": 60.0,
-        "strength": 0.14,
-        "dust": {
-            "strength": 1.0,
-            "scale": 0.08,
-            "speed": 7.0
+    "fog": {
+        "distance": {
+            "start": 5.0,
+            "end": 60.0,
+            "strength": 0.14
+        },
+        "heightFog": {
+            "color": [
+                0.9117647,
+                0.5564446,
+                0.20112453
+            ],
+            "density": 0.03,
+            "heightFalloff": 0.2,
+            "startDistance": 6.0,
+            "maxOpacity": 0.26,
+            "skyDistance": 150.0
+        },
+        "dustNoise": {
+            "color": [
+                0.9117647,
+                0.5564446,
+                0.20112453
+            ],
+            "strength": 0.5,
+            "startDistance": 6.0,
+            "scale": 0.04,
+            "stretch": 4.0
         }
-    },
-    "dustVeil": {
-        "color": [
-            0.9117647,
-            0.5564446,
-            0.20112453
-        ],
-        "strength": 0.4,
-        "height": 5.0,
-        "start": 6.0,
-        "streakScale": 0.04,
-        "speed": 10.0
     },
     "defaultWeather": "sand",
     "wind": {
         "directionDegrees": 25.0,
+        "speed": 10.0,
+        "dustNoiseInfluence": 1.0,
+        "sandInfluence": 0.35,
+        "rainInfluence": 0.055,
+        "snowInfluence": 0.035,
         "effect": "DesertSandDrift"
     },
     "boundary": {

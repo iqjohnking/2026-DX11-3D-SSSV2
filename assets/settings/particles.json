@@ -1410,13 +1410,14 @@
                 "assets/texture/particle/sand_drift_atlas.png"
             ],
             "facing": "ground",
+            "inheritVelocity": 1.0,
             "velocityMin": [
-                2.0,
+                -1.5,
                 0.0,
                 -0.4
             ],
             "velocityMax": [
-                5.0,
+                1.5,
                 0.0,
                 0.4
             ],
@@ -1491,13 +1492,14 @@
             "randomAtlasRow": true,
             "facing": "velocity",
             "velocityStretch": 0.08,
+            "inheritVelocity": 3.0,
             "velocityMin": [
-                8.0,
+                -2.5,
                 0.0,
                 -0.8
             ],
             "velocityMax": [
-                13.0,
+                2.5,
                 0.0,
                 0.8
             ],
@@ -1560,13 +1562,14 @@
                 "assets/texture/particle/soft_glow.png"
             ],
             "facing": "velocity",
+            "inheritVelocity": 1.0,
             "velocityMin": [
-                0.3,
+                -0.25,
                 -14.0,
                 -0.3
             ],
             "velocityMax": [
-                0.8,
+                0.25,
                 -11.0,
                 0.3
             ],
@@ -1622,13 +1625,14 @@
             "textures": [
                 "assets/texture/particle/soft_glow.png"
             ],
+            "inheritVelocity": 1.0,
             "velocityMin": [
-                0.05,
+                -0.3,
                 -1.25,
                 -0.32
             ],
             "velocityMax": [
-                0.65,
+                0.3,
                 -0.8,
                 0.32
             ],

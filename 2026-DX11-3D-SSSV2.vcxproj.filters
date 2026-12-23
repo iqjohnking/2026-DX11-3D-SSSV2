@@ -449,7 +449,7 @@
     <ClInclude Include="Source\Collision\HeightfieldCollider.h">
       <Filter>Source\Collision</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Graphics\Passes\PostProcess\DistanceFogSettings.h">
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\FogSettings.h">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClInclude>
     <ClInclude Include="Source\Collision\AttackSettings.h">
@@ -1675,7 +1675,7 @@
     <FxCompile Include="shader\ShadowMapViewPS.hlsl">
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
-    <FxCompile Include="shader\DistanceFogPS.hlsl">
+    <FxCompile Include="shader\FogPS.hlsl">
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
     <FxCompile Include="shader\FullscreenVS.hlsl">

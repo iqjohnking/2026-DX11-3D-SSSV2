@@ -91,14 +91,9 @@ namespace
         return color;
     }
 
-    // 霧の色は関卡の backgroundColor を使う。砂塵の流れる向きは wind から取る。
-    DistanceFogSettings ReadDistanceFog(const Json& value, const std::string& context, const SceneDefinition& level)
+    DistanceFogSettings ReadDistanceFog(const Json& value, const std::string& context)
     {
-        JsonData::CheckKeys(value, {"start", "end", "strength", "dust"}, false, context);
-        for (const char* key : {"start", "end", "strength"})
-        {
-            Require(value.contains(key), context + "." + key + " is missing.");
-        }
+        JsonData::CheckKeys(value, {"start", "end", "strength"}, true, context);
         DistanceFogSettings fog;
         JsonData::Read(value, "start", fog.Start, context);
         JsonData::Read(value, "end", fog.End, context);
@@ -107,20 +102,6 @@ namespace
             context + ".start and end must be ordered and non-negative.");
         Require(std::isfinite(fog.Strength) && fog.Strength >= 0.0f && fog.Strength <= 1.0f,
             context + ".strength must be within 0..1.");
-        Require(level.BackgroundColor.has_value(), context + " requires a level backgroundColor (the fog color).");
-        if (value.contains("dust"))
-        {
-            const std::string dustContext = context + ".dust";
-            const Json& dust = JsonData::Object(value, "dust", context);
-            JsonData::CheckKeys(dust, {"strength", "scale", "speed"}, true, dustContext);
-            JsonData::Read(dust, "strength", fog.DustStrength, dustContext);
-            JsonData::Read(dust, "scale", fog.DustScale, dustContext);
-            JsonData::Read(dust, "speed", fog.DustSpeed, dustContext);
-            Require(std::isfinite(fog.DustStrength) && fog.DustStrength >= 0.0f && fog.DustStrength <= 1.0f,
-                dustContext + ".strength must be within 0..1.");
-            Require(std::isfinite(fog.DustScale) && fog.DustScale > 0.0f, dustContext + ".scale must be positive.");
-            Require(std::isfinite(fog.DustSpeed) && fog.DustSpeed >= 0.0f, dustContext + ".speed must not be negative.");
-        }
         return fog;
     }
 
@@ -135,26 +116,66 @@ namespace
         throw std::runtime_error(context + "." + key + ": unknown weather: " + name);
     }
 
-    DustVeilSettings ReadDustVeil(const Json& value, const std::string& context, const SceneDefinition& level)
+    Vector3 ReadFogColor(const Json& value, const std::string& context)
     {
-        JsonData::CheckKeys(value, {"color", "strength", "height", "start", "streakScale", "speed"}, true, context);
-        DustVeilSettings veil;
-        JsonData::Read(value, "color", veil.Color, context);
-        JsonData::Read(value, "strength", veil.Strength, context);
-        JsonData::Read(value, "height", veil.Height, context);
-        JsonData::Read(value, "start", veil.Start, context);
-        JsonData::Read(value, "streakScale", veil.StreakScale, context);
-        JsonData::Read(value, "speed", veil.Speed, context);
-        Require(std::isfinite(veil.Color.x) && std::isfinite(veil.Color.y) && std::isfinite(veil.Color.z) &&
-            veil.Color.x >= 0.0f && veil.Color.y >= 0.0f && veil.Color.z >= 0.0f &&
-            veil.Color.x <= 1.0f && veil.Color.y <= 1.0f && veil.Color.z <= 1.0f, context + ".color must be three numbers within 0..1.");
-        Require(std::isfinite(veil.Strength) && veil.Strength >= 0.0f && veil.Strength <= 1.0f, context + ".strength must be within 0..1.");
-        Require(std::isfinite(veil.Height) && veil.Height > 0.0f, context + ".height must be positive.");
-        Require(std::isfinite(veil.Start) && veil.Start >= 0.0f, context + ".start must not be negative.");
-        Require(std::isfinite(veil.StreakScale) && veil.StreakScale > 0.0f, context + ".streakScale must be positive.");
-        Require(std::isfinite(veil.Speed) && veil.Speed >= 0.0f, context + ".speed must not be negative.");
-        Require(level.Wind.has_value(), context + " requires Level.wind (the flow direction).");
-        return veil;
+        Vector3 color;
+        JsonData::Read(value, "color", color, context);
+        Require(color.x >= 0.0f && color.y >= 0.0f && color.z >= 0.0f &&
+            color.x <= 1.0f && color.y <= 1.0f && color.z <= 1.0f, context + ".color must be three numbers within 0..1.");
+        return color;
+    }
+
+    HeightFogSettings ReadHeightFog(const Json& value, const std::string& context)
+    {
+        JsonData::CheckKeys(value, {"color", "density", "heightFalloff", "startDistance", "maxOpacity", "skyDistance"}, true, context);
+        HeightFogSettings heightFog;
+        heightFog.Color = ReadFogColor(value, context);
+        JsonData::ReadNonNegative(value, "density", heightFog.Density, context);
+        JsonData::ReadNonNegative(value, "heightFalloff", heightFog.HeightFalloff, context);
+        JsonData::ReadNonNegative(value, "startDistance", heightFog.StartDistance, context);
+        JsonData::ReadNonNegative(value, "maxOpacity", heightFog.MaxOpacity, context);
+        JsonData::ReadPositive(value, "skyDistance", heightFog.SkyDistance, context);
+        Require(heightFog.MaxOpacity <= 1.0f, context + ".maxOpacity must be within 0..1.");
+        return heightFog;
+    }
+
+    DustNoiseSettings ReadDustNoise(const Json& value, const std::string& context)
+    {
+        JsonData::CheckKeys(value, {"color", "strength", "startDistance", "scale", "stretch"}, true, context);
+        DustNoiseSettings noise;
+        noise.Color = ReadFogColor(value, context);
+        JsonData::ReadNonNegative(value, "strength", noise.Strength, context);
+        JsonData::ReadNonNegative(value, "startDistance", noise.StartDistance, context);
+        JsonData::ReadPositive(value, "scale", noise.Scale, context);
+        JsonData::ReadPositive(value, "stretch", noise.Stretch, context);
+        Require(noise.Strength <= 1.0f, context + ".strength must be within 0..1.");
+        return noise;
+    }
+
+    FogSettings ReadFog(const Json& object, const std::string& context, const SceneDefinition& level)
+    {
+        Require(!object.contains("distanceFog") && !object.contains("heightFog"),
+            context + ": use fog.distance and fog.heightFog inside fog.");
+        FogSettings fog;
+        if (!object.contains("fog")) return fog;
+
+        const Json& value = JsonData::Object(object, "fog", context);
+        const std::string path = context + ".fog";
+        JsonData::CheckKeys(value, {"distance", "heightFog", "dustNoise"}, false, path);
+        if (value.contains("distance"))
+        {
+            Require(level.BackgroundColor.has_value(), path + ".distance requires Level.backgroundColor.");
+            fog.Distance = ReadDistanceFog(JsonData::Object(value, "distance", path), path + ".distance");
+        }
+        if (value.contains("heightFog"))
+        {
+            fog.HeightFog = ReadHeightFog(JsonData::Object(value, "heightFog", path), path + ".heightFog");
+        }
+        if (value.contains("dustNoise"))
+        {
+            fog.DustNoise = ReadDustNoise(JsonData::Object(value, "dustNoise", path), path + ".dustNoise");
+        }
+        return fog;
     }
 
     // ----- 配置オブジェクト -----
@@ -897,12 +918,12 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
         {
             const std::string context = "Level.visualEffects";
             const Json& value = JsonData::Object(document, "visualEffects", "Level");
-            JsonData::CheckKeys(value, {"skybox", "distanceFog", "fogDust", "dustVeil", "windParticles", "footprints",
+            JsonData::CheckKeys(value, {"skybox", "distanceFog", "heightFog", "dustNoise", "windParticles", "footprints",
                 "terrainTextureBlend", "terrainDistanceDetail", "terrainSlopeShade", "terrainColorVariation", "buildingDust"}, false, context);
             JsonData::Read(value, "skybox", result.VisualEffects.IsSkyboxEnabled, context);
             JsonData::Read(value, "distanceFog", result.VisualEffects.IsDistanceFogEnabled, context);
-            JsonData::Read(value, "fogDust", result.VisualEffects.IsFogDustEnabled, context);
-            JsonData::Read(value, "dustVeil", result.VisualEffects.IsDustVeilEnabled, context);
+            JsonData::Read(value, "heightFog", result.VisualEffects.IsHeightFogEnabled, context);
+            JsonData::Read(value, "dustNoise", result.VisualEffects.IsDustNoiseEnabled, context);
             JsonData::Read(value, "windParticles", result.VisualEffects.IsWindParticlesEnabled, context);
             JsonData::Read(value, "footprints", result.VisualEffects.IsFootprintsEnabled, context);
             JsonData::Read(value, "terrainTextureBlend", result.VisualEffects.IsTerrainTextureBlendEnabled, context);
@@ -923,32 +944,30 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
                 JsonData::ReadPositive(dust, "height", settings.Height, dustContext);
             }
         }
-        if (document.contains("distanceFog"))
-        {
-            result.DistanceFog = ReadDistanceFog(JsonData::Object(document, "distanceFog", "Level"), "Level.distanceFog", result);
-        }
         if (document.contains("wind"))
         {
             const std::string context = "Level.wind";
             const Json& value = JsonData::Object(document, "wind", "Level");
-            JsonData::CheckKeys(value, {"directionDegrees", "effect"}, true, context);
-            StageWindSettings wind;
+            JsonData::CheckKeys(value, {"directionDegrees", "speed", "dustNoiseInfluence", "sandInfluence",
+                "rainInfluence", "snowInfluence", "effect"}, false, context);
+            StageWindSettings& wind = result.Wind;
             JsonData::Read(value, "directionDegrees", wind.DirectionDegrees, context);
-            JsonData::Read(value, "effect", wind.Effect, context);
-            Require(std::isfinite(wind.DirectionDegrees), context + ".directionDegrees must be finite.");
-            Require(!wind.Effect.empty(), context + ".effect must name a looping effect in assets/settings/particles.json.");
-            result.Wind = wind;
-            // 以前の配置は wind だけで関卡全体に砂を出していた。
-            result.DefaultWeather = StageWeather::Sand;
+            JsonData::ReadNonNegative(value, "speed", wind.Speed, context);
+            JsonData::ReadNonNegative(value, "dustNoiseInfluence", wind.DustNoiseInfluence, context);
+            JsonData::ReadNonNegative(value, "sandInfluence", wind.SandInfluence, context);
+            JsonData::ReadNonNegative(value, "rainInfluence", wind.RainInfluence, context);
+            JsonData::ReadNonNegative(value, "snowInfluence", wind.SnowInfluence, context);
+            if (value.contains("effect"))
+            {
+                JsonData::Read(value, "effect", wind.Effect, context);
+                Require(!wind.Effect.empty(), context + ".effect must name a looping effect in assets/settings/particles.json.");
+            }
         }
         if (document.contains("defaultWeather"))
         {
             result.DefaultWeather = ReadWeather(document, "defaultWeather", "Level");
         }
-        if (document.contains("dustVeil"))
-        {
-            result.DustVeil = ReadDustVeil(JsonData::Object(document, "dustVeil", "Level"), "Level.dustVeil", result);
-        }
+        result.Fog = ReadFog(document, "Level", result);
         if (document.contains("boundary"))
         {
             const std::string context = "Level.boundary";
@@ -973,9 +992,6 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
             JsonData::ReadNonNegative(value, "respawnSeconds", training.RespawnSeconds, context);
             result.Training = training;
         }
-        // 砂塵の流れる向きは風から取る。
-        Require(!result.DistanceFog || result.DistanceFog->DustStrength <= 0.0f || result.Wind.has_value(),
-            "Level.distanceFog.dust requires Level.wind (the flow direction).");
         const nlohmann::json& objects = document.at("objects");
         Require(objects.is_array(), "objects must be an array.");
         std::set<std::string> objectIds;
@@ -1027,16 +1043,7 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
             Require(!id.empty(), "Lighting profile ID must not be empty.");
             AreaLightingSettings profile = ReadLighting(value);
             const std::string context = "lighting.profiles." + id;
-            if (value.contains("distanceFog"))
-            {
-                profile.DistanceFog = ReadDistanceFog(JsonData::Object(value, "distanceFog", context), context + ".distanceFog", result);
-                Require(profile.DistanceFog->DustStrength <= 0.0f || result.Wind.has_value(),
-                    context + ".distanceFog.dust requires Level.wind (the flow direction).");
-            }
-            if (value.contains("dustVeil"))
-            {
-                profile.DustVeil = ReadDustVeil(JsonData::Object(value, "dustVeil", context), context + ".dustVeil", result);
-            }
+            profile.Fog = ReadFog(value, context, result);
             result.LightingProfiles.emplace(id, std::move(profile));
         }
         Require(result.CameraProfiles.contains(result.DefaultCameraProfileId), "Default camera profile was not found.");

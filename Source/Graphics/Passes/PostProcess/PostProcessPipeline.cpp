@@ -18,36 +18,39 @@ namespace
     static_assert(sizeof(SkyboxBuffer) == 80);
     static_assert(offsetof(SkyboxBuffer, InverseRenderSize) == 64);
 
-    struct DistanceFogBuffer
+    struct FogBuffer
     {
         DirectX::SimpleMath::Matrix InverseViewProjection;
         DirectX::SimpleMath::Vector3 CameraPosition;
-        float FogStart;
-        DirectX::SimpleMath::Vector3 FogColor;
-        float FogEnd;
-        float FogStrength;
-        float DustStrength;
-        float DustScale;
-        float Padding0;
-        DirectX::SimpleMath::Vector2 DustOffset;
-        float Padding1[2];
-        DirectX::SimpleMath::Vector3 VeilColor;
-        float VeilStrength;
-        float VeilHeight;
-        float VeilStart;
-        float VeilStreakScale;
-        float VeilTravel;
-        DirectX::SimpleMath::Vector2 VeilWindDirection;
-        float Padding2[2];
+        float DistanceStart;
+        DirectX::SimpleMath::Vector3 BackgroundColor;
+        float DistanceEnd;
+        DirectX::SimpleMath::Vector3 HeightFogColor;
+        float DistanceStrength;
+        float Density;
+        float HeightFalloff;
+        float StartDistance;
+        float MaxOpacity;
+        float SkyDistance;
+        float DustNoiseStrength;
+        float DustNoiseScale;
+        float DustNoiseStretch;
+        DirectX::SimpleMath::Vector2 WindDirection;
+        float NoisePhase;
+        float NoisePeriod;
+        DirectX::SimpleMath::Vector3 DustNoiseColor;
+        float DustNoiseStartDistance;
     };
-    static_assert(sizeof(DistanceFogBuffer) == 176);
-    static_assert(offsetof(DistanceFogBuffer, VeilColor) == 128);
-    static_assert(offsetof(DistanceFogBuffer, VeilHeight) == 144);
-    static_assert(offsetof(DistanceFogBuffer, VeilWindDirection) == 160);
-    static_assert(offsetof(DistanceFogBuffer, DustOffset) == 112);
-    static_assert(offsetof(DistanceFogBuffer, CameraPosition) == 64);
-    static_assert(offsetof(DistanceFogBuffer, FogColor) == 80);
-    static_assert(offsetof(DistanceFogBuffer, FogStrength) == 96);
+    static_assert(sizeof(FogBuffer) == 176);
+    static_assert(offsetof(FogBuffer, DustNoiseColor) == 160);
+    static_assert(offsetof(FogBuffer, DustNoiseStartDistance) == 172);
+    static_assert(offsetof(FogBuffer, CameraPosition) == 64);
+    static_assert(offsetof(FogBuffer, BackgroundColor) == 80);
+    static_assert(offsetof(FogBuffer, HeightFogColor) == 96);
+    static_assert(offsetof(FogBuffer, Density) == 112);
+    static_assert(offsetof(FogBuffer, SkyDistance) == 128);
+    static_assert(offsetof(FogBuffer, WindDirection) == 144);
+    static_assert(offsetof(FogBuffer, NoisePeriod) == 156);
 }
 
 // ===== 準備 =====
@@ -82,17 +85,16 @@ HRESULT PostProcessPipeline::Initialize(Renderer& renderer)
     result = m_Skybox.Initialize(renderer, "shader/SkyboxPS.cso", sizeof(SkyboxBuffer));
     if (FAILED(result)) return result;
 
-    return m_DistanceFog.Initialize(renderer, "shader/DistanceFogPS.cso", sizeof(DistanceFogBuffer));
+    return m_Fog.Initialize(renderer, "shader/FogPS.cso", sizeof(FogBuffer));
 }
 
-HRESULT PostProcessPipeline::ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings* fog,
-    const DustVeilSettings* veil, const DirectX::SimpleMath::Color& fogColor)
+HRESULT PostProcessPipeline::ApplyFog(Renderer& renderer, const Camera& camera, const FogData& fog)
 {
-    const DistanceFogSettings noFog{};
-    const DustVeilSettings noVeil{};
-    const DistanceFogSettings& fogSettings = (fog && fog->Strength > 0.0f) ? *fog : noFog;
-    const DustVeilSettings& veilSettings = (veil && veil->Strength > 0.0f) ? *veil : noVeil;
-    if (fogSettings.Strength <= 0.0f && veilSettings.Strength <= 0.0f) return S_OK;
+    const DistanceFogSettings& distance = fog.Distance;
+    const HeightFogSettings& heightFog = fog.HeightFog;
+    const bool hasHeightFog = heightFog.Density > 0.0f && heightFog.MaxOpacity > 0.0f;
+    const DustNoiseSettings& noise = fog.DustNoise;
+    if (distance.Strength <= 0.0f && !hasHeightFog && noise.Strength <= 0.0f) return S_OK;
 
     ID3D11DeviceContext* context = renderer.GetContext();
     ID3D11ShaderResourceView* depth = renderer.GetDepthShaderResource();
@@ -101,14 +103,15 @@ HRESULT PostProcessPipeline::ApplyDistanceFog(Renderer& renderer, const Camera& 
     const UINT width = m_Scene.GetWidth(), height = m_Scene.GetHeight();
     const DirectX::SimpleMath::Matrix viewProjection =
         camera.GetViewMatrix() * camera.GetProjectionMatrix(static_cast<float>(width) / static_cast<float>(height));
-    const DistanceFogBuffer data{viewProjection.Invert(), camera.GetPosition(), fogSettings.Start,
-        {fogColor.x, fogColor.y, fogColor.z}, fogSettings.End, fogSettings.Strength, fogSettings.DustStrength, fogSettings.DustScale, 0.0f,
-        fogSettings.DustOffset, {}, veilSettings.Color, veilSettings.Strength, veilSettings.Height, veilSettings.Start,
-        veilSettings.StreakScale, veilSettings.Travel, veilSettings.WindDirection, {}};
+    const FogBuffer data{viewProjection.Invert(), camera.GetPosition(), distance.Start,
+        fog.BackgroundColor, distance.End, heightFog.Color, distance.Strength,
+        heightFog.Density, heightFog.HeightFalloff, heightFog.StartDistance, heightFog.MaxOpacity,
+        heightFog.SkyDistance, noise.Strength, noise.Scale, noise.Stretch,
+        fog.WindDirection, fog.NoisePhase, FogData::kNoisePeriod, noise.Color, noise.StartDistance};
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
     context->RSGetState(previousRasterizer.GetAddressOf());
     // 全画面パスは深度を外して描くので、同じ深度を読める。結果を別の画像へ書き、描画先と入れ替える。
-    const HRESULT result = m_DistanceFog.Execute(renderer, m_Scene.GetView(), m_WorkA.GetTarget(), width, height, &data, depth);
+    const HRESULT result = m_Fog.Execute(renderer, m_Scene.GetView(), m_WorkA.GetTarget(), width, height, &data, depth);
     if (SUCCEEDED(result))
     {
         std::swap(m_Scene, m_WorkA);
@@ -184,7 +187,7 @@ HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,
 
 void PostProcessPipeline::Shutdown()
 {
-    m_DistanceFog.Shutdown();
+    m_Fog.Shutdown();
     m_Skybox.Shutdown();
     m_OutputTransform.Shutdown();
     m_ScreenGlitch.Shutdown();

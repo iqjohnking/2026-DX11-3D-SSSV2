@@ -36,46 +36,56 @@ namespace
         if (!from)
         {
             a.Strength = 0.0f;
-            a.DustStrength = 0.0f;
         }
         if (!to)
         {
             b.Strength = 0.0f;
-            b.DustStrength = 0.0f;
         }
         DistanceFogSettings result = a;
         result.Start = LerpFloat(a.Start, b.Start, t);
         result.End = LerpFloat(a.End, b.End, t);
         result.Strength = LerpFloat(a.Strength, b.Strength, t);
-        result.DustStrength = LerpFloat(a.DustStrength, b.DustStrength, t);
-        // shortcut: 模様の細かさが違う組の間では、漸変中に砂塵の模様が少し流れる。目立つようなら細かさは切り替え時に固定する。
-        result.DustScale = LerpFloat(a.DustScale, b.DustScale, t);
-        result.DustSpeed = LerpFloat(a.DustSpeed, b.DustSpeed, t);
         return result;
     }
 
-    std::optional<DustVeilSettings> LerpVeil(
-        const std::optional<DustVeilSettings>& from, const std::optional<DustVeilSettings>& to, float t)
+    std::optional<HeightFogSettings> LerpHeightFog(
+        const std::optional<HeightFogSettings>& from, const std::optional<HeightFogSettings>& to, float t)
     {
         if (!from && !to) return std::nullopt;
 
-        DustVeilSettings a = from ? *from : *to;
-        DustVeilSettings b = to ? *to : *from;
+        HeightFogSettings a = from ? *from : *to;
+        HeightFogSettings b = to ? *to : *from;
         if (!from)
         {
-            a.Strength = 0.0f;
+            a.Density = 0.0f;
         }
         if (!to)
         {
-            b.Strength = 0.0f;
+            b.Density = 0.0f;
         }
-        DustVeilSettings result = a;
+        HeightFogSettings result = a;
         result.Color = Vector3::Lerp(a.Color, b.Color, t);
-        result.Strength = LerpFloat(a.Strength, b.Strength, t);
-        result.Height = LerpFloat(a.Height, b.Height, t);
-        result.Start = LerpFloat(a.Start, b.Start, t);
-        result.StreakScale = LerpFloat(a.StreakScale, b.StreakScale, t);
-        result.Speed = LerpFloat(a.Speed, b.Speed, t);
+        result.Density = LerpFloat(a.Density, b.Density, t);
+        result.HeightFalloff = LerpFloat(a.HeightFalloff, b.HeightFalloff, t);
+        result.StartDistance = LerpFloat(a.StartDistance, b.StartDistance, t);
+        result.MaxOpacity = LerpFloat(a.MaxOpacity, b.MaxOpacity, t);
+        result.SkyDistance = LerpFloat(a.SkyDistance, b.SkyDistance, t);
+        return result;
+    }
+
+    std::optional<DustNoiseSettings> LerpDustNoise(
+        const std::optional<DustNoiseSettings>& from, const std::optional<DustNoiseSettings>& to, float t)
+    {
+        if (!from && !to) return std::nullopt;
+
+        const DustNoiseSettings& a = from ? *from : *to;
+        const DustNoiseSettings& b = to ? *to : *from;
+        DustNoiseSettings result;
+        result.Color = Vector3::Lerp(a.Color, b.Color, t);
+        result.Strength = LerpFloat(from ? a.Strength : 0.0f, to ? b.Strength : 0.0f, t);
+        result.StartDistance = LerpFloat(a.StartDistance, b.StartDistance, t);
+        result.Scale = LerpFloat(a.Scale, b.Scale, t);
+        result.Stretch = LerpFloat(a.Stretch, b.Stretch, t);
         return result;
     }
 }
@@ -142,7 +152,8 @@ AreaLightingSettings LightingBlender::Lerp(const AreaLightingSettings& from, con
     }
     result.Toon.BodyToon = LerpToon(from.Toon.BodyToon, to.Toon.BodyToon, t);
     result.Toon.FaceToon = LerpToon(from.Toon.FaceToon, to.Toon.FaceToon, t);
-    result.DistanceFog = LerpFog(from.DistanceFog, to.DistanceFog, t);
-    result.DustVeil = LerpVeil(from.DustVeil, to.DustVeil, t);
+    result.Fog.Distance = LerpFog(from.Fog.Distance, to.Fog.Distance, t);
+    result.Fog.DustNoise = LerpDustNoise(from.Fog.DustNoise, to.Fog.DustNoise, t);
+    result.Fog.HeightFog = LerpHeightFog(from.Fog.HeightFog, to.Fog.HeightFog, t);
     return result;
 }

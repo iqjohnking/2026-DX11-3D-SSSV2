@@ -232,7 +232,7 @@ void GameScene::ApplyAreaSettings()
     if (const std::optional<StageController::AreaRequest> request = m_Stage.TakeAreaRequest())
     {
         BlendLighting(request->Target, request->BlendSeconds);
-        m_Environment.SetWeather(request->Weather);
+        m_Environment.SetWeather(request->Weather, GetDefinition().Wind);
     }
 }
 

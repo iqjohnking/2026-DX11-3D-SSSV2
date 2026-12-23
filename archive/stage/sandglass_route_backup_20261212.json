@@ -4721,7 +4721,7 @@
         "skybox": true,
         "distanceFog": true,
         "fogDust": true,
-        "dustVeil": true,
+        "heightFog": true,
         "windParticles": true,
         "footprints": true,
         "terrainTextureBlend": true,
@@ -4745,7 +4745,7 @@
             "speed": 7.0
         }
     },
-    "dustVeil": {
+    "heightFog": {
         "color": [
             0.9117647,
             0.5564446,

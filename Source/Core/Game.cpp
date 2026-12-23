@@ -54,7 +54,7 @@
 #include "Graphics/Passes/GroundDecalPass.h"
 #include "Graphics/Passes/FootprintSettings.h"
 #include "Graphics/Passes/FootprintSettingsLoader.h"
-#include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
+#include "Graphics/Passes/PostProcess/FogSettings.h"
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
 #include "Graphics/Settings/RenderingSettingsData.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
@@ -1047,17 +1047,9 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
     objects.Draw(RenderLayer::World3D, camera);
     // 不透明な弾は深度を書き、後の半透明・粒子に遮蔽を残す。
     m_Bullets->DrawOpaque();
-    // 距離霧は不透明物の深度だけで決める。深度を書かない半透明・粒子には掛けない。
-    // 低空の紗幕も同じ全画面処理で重ねる。霧の色は背景色なので、背景色が無ければ霧だけ省く。
-    const std::optional<DistanceFogSettings> fog = scene.GetDistanceFog();
-    const std::optional<DustVeilSettings> veil = scene.GetDustVeil();
-    const std::optional<DirectX::SimpleMath::Color> fogColor = scene.GetBackgroundColor();
-    if ((fog && fogColor) || veil)
-    {
-        const HRESULT fogResult = m_PostProcess.ApplyDistanceFog(*m_Renderer, camera, (fog && fogColor) ? &*fog : nullptr,
-            veil ? &*veil : nullptr, fogColor.value_or(DirectX::SimpleMath::Color{}));
-        if (FAILED(fogResult)) return fogResult;
-    }
+    // 屈折用の画像を取り出す前に、不透明物と空にだけ霧をかける。
+    const HRESULT fogResult = m_PostProcess.ApplyFog(*m_Renderer, camera, scene.GetFog());
+    if (FAILED(fogResult)) return fogResult;
 
     const auto worldObjects = objects.GetObjects();
     const bool hasRefraction = std::any_of(worldObjects.begin(), worldObjects.end(), [](const std::shared_ptr<ObjectBase>& object)

@@ -4,7 +4,7 @@
 #include <SimpleMath.h>
 
 #include "Graphics/Passes/PostProcess/BloomPass.h"
-#include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
+#include "Graphics/Passes/PostProcess/FogSettings.h"
 #include "Graphics/Passes/PostProcess/ToneMappingPass.h"
 #include "Graphics/Passes/PostProcess/ColorGradingPass.h"
 #include "Graphics/Passes/PostProcess/FxaaPass.h"
@@ -25,10 +25,8 @@ public:
     HRESULT BeginScene(Renderer& renderer,
         const std::optional<DirectX::SimpleMath::Color>& backgroundColor = std::nullopt,
         const Camera* camera = nullptr, const Texture* skybox = nullptr);
-    /// 不透明物を描いた後、半透明・粒子の前に呼ぶ。深度の距離で描画画像を fogColor へ混ぜる。
-    /// fog と veil は個別に nullptr で無効にできる。両方が無効なら描画しない。
-    HRESULT ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings* fog, const DustVeilSettings* veil,
-        const DirectX::SimpleMath::Color& fogColor);
+    /// 不透明物の描画後、半透明・粒子の前に距離霧と砂塵を合成する。
+    HRESULT ApplyFog(Renderer& renderer, const Camera& camera, const FogData& fog);
     /// 現在の HDR 色を後処理用の一時画像にコピーし、半透明描画中だけ参照させる。
     ID3D11ShaderResourceView* CaptureSceneColor(Renderer& renderer);
     /// Bloom、トーンマッピング、色補正、表示用変換を適用し、設定に応じて FXAA を通す。放射ぼかしと乱れの量があれば最後に掛ける。
@@ -58,5 +56,5 @@ private:
     ScreenGlitchPass m_ScreenGlitch;
     FullscreenPass m_OutputTransform;
     FullscreenPass m_Skybox;
-    FullscreenPass m_DistanceFog;
+    FullscreenPass m_Fog;
 };

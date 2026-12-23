@@ -7,7 +7,7 @@
 #include <atomic>
 #include <memory>
 #include <optional>
-#include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
+#include "Graphics/Passes/PostProcess/FogSettings.h"
 
 class Game;
 class Renderer;
@@ -29,8 +29,7 @@ public:
     virtual SceneName GetName() const = 0;
     virtual std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const { return std::nullopt; }
     virtual const Texture* GetSkyboxTexture() const { return nullptr; }
-    virtual std::optional<DistanceFogSettings> GetDistanceFog() const { return std::nullopt; }
-    virtual std::optional<DustVeilSettings> GetDustVeil() const { return std::nullopt; }
+    virtual FogData GetFog() const { return {}; }
     /// 足跡を描ける地形があるかを返す。false の場合は Game が足跡マップの更新と描画への適用を省く。
     virtual bool HasFootprintTerrain() const { return false; }
     virtual bool IsFootprintDrawingEnabled() const { return false; }

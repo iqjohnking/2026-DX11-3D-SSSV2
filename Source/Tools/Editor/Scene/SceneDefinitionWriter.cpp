@@ -148,23 +148,27 @@ namespace
             {"minLight", Number(settings.MinLight)}};
     }
 
-    // 光源と Toon の設定を一つの JSON データにまとめる。
-    Json WriteDistanceFog(const DistanceFogSettings& fog)
+    void WriteFog(Json& object, const FogSettings& fog)
     {
-        Json result = {{"start", Number(fog.Start)}, {"end", Number(fog.End)}, {"strength", Number(fog.Strength)}};
-        if (fog.DustScale > 0.0f || fog.DustStrength > 0.0f)
+        if (fog.Distance)
         {
-            result["dust"] = {{"strength", Number(fog.DustStrength)}, {"scale", Number(fog.DustScale)},
-                {"speed", Number(fog.DustSpeed)}};
+            const DistanceFogSettings& distance = *fog.Distance;
+            object["fog"]["distance"] = {{"start", Number(distance.Start)}, {"end", Number(distance.End)},
+                {"strength", Number(distance.Strength)}};
         }
-        return result;
-    }
-
-    Json WriteDustVeil(const DustVeilSettings& veil)
-    {
-        return {{"color", JsonData::Numbers(veil.Color)}, {"strength", Number(veil.Strength)},
-            {"height", Number(veil.Height)}, {"start", Number(veil.Start)}, {"streakScale", Number(veil.StreakScale)},
-            {"speed", Number(veil.Speed)}};
+        if (fog.HeightFog)
+        {
+            const HeightFogSettings& heightFog = *fog.HeightFog;
+            object["fog"]["heightFog"] = {{"color", JsonData::Numbers(heightFog.Color)}, {"density", Number(heightFog.Density)},
+                {"heightFalloff", Number(heightFog.HeightFalloff)}, {"startDistance", Number(heightFog.StartDistance)},
+                {"maxOpacity", Number(heightFog.MaxOpacity)}, {"skyDistance", Number(heightFog.SkyDistance)}};
+        }
+        if (fog.DustNoise)
+        {
+            const DustNoiseSettings& noise = *fog.DustNoise;
+            object["fog"]["dustNoise"] = {{"color", JsonData::Numbers(noise.Color)}, {"strength", Number(noise.Strength)},
+                {"startDistance", Number(noise.StartDistance)}, {"scale", Number(noise.Scale)}, {"stretch", Number(noise.Stretch)}};
+        }
     }
 
     Json WriteLighting(const AreaLightingSettings& settings)
@@ -176,14 +180,7 @@ namespace
             {"toon", {{"body", WriteToonArea(settings.Toon.BodyToon)},
                 {"face", WriteToonArea(settings.Toon.FaceToon)}}}};
         // 上書きしない霧は書かず、関卡の霧を使わせる。
-        if (settings.DistanceFog)
-        {
-            result["distanceFog"] = WriteDistanceFog(*settings.DistanceFog);
-        }
-        if (settings.DustVeil)
-        {
-            result["dustVeil"] = WriteDustVeil(*settings.DustVeil);
-        }
+        WriteFog(result, settings.Fog);
         return result;
     }
 }
@@ -388,8 +385,8 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         document["visualEffects"] = {
             {"skybox", effects.IsSkyboxEnabled},
             {"distanceFog", effects.IsDistanceFogEnabled},
-            {"fogDust", effects.IsFogDustEnabled},
-            {"dustVeil", effects.IsDustVeilEnabled},
+            {"heightFog", effects.IsHeightFogEnabled},
+            {"dustNoise", effects.IsDustNoiseEnabled},
             {"windParticles", effects.IsWindParticlesEnabled},
             {"footprints", effects.IsFootprintsEnabled},
             {"terrainTextureBlend", effects.IsTerrainTextureBlendEnabled},
@@ -400,18 +397,18 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
                 {"topStrength", Number(effects.BuildingDust.TopStrength)}, {"width", Number(effects.BuildingDust.Width)},
                 {"height", Number(effects.BuildingDust.Height)}}}};
     }
-    if (definition.DistanceFog)
-    {
-        document["distanceFog"] = WriteDistanceFog(*definition.DistanceFog);
-    }
-    if (definition.DustVeil)
-    {
-        document["dustVeil"] = WriteDustVeil(*definition.DustVeil);
-    }
+    WriteFog(document, definition.Fog);
     document["defaultWeather"] = weatherKey(definition.DefaultWeather);
-    if (definition.Wind)
+    const StageWindSettings& wind = definition.Wind;
+    if (wind != StageWindSettings{})
     {
-        document["wind"] = {{"directionDegrees", Number(definition.Wind->DirectionDegrees)}, {"effect", definition.Wind->Effect}};
+        document["wind"] = {{"directionDegrees", Number(wind.DirectionDegrees)}, {"speed", Number(wind.Speed)},
+            {"dustNoiseInfluence", Number(wind.DustNoiseInfluence)}, {"sandInfluence", Number(wind.SandInfluence)},
+            {"rainInfluence", Number(wind.RainInfluence)}, {"snowInfluence", Number(wind.SnowInfluence)}};
+        if (!wind.Effect.empty())
+        {
+            document["wind"]["effect"] = wind.Effect;
+        }
     }
     if (definition.Boundary)
     {

@@ -554,7 +554,7 @@ namespace
                 ImGui::Separator();
                 ImGui::Spacing();
                 Item(editor, Kind::Stage, {}, "Stage settings",
-                    "name default camera lighting clip near far movement rail fog dust veil sky ground environment");
+                    "name default camera lighting clip near far movement rail weather wind rain snow sand distance height fog dust noise particle sky ground environment");
                 const SceneDefinition& definition = editor.GetDefinition();
                 DrawSceneLayout(editor, definition);
                 DrawStageProfiles(editor, definition);
@@ -567,110 +567,153 @@ namespace
     bool DrawDistanceFogFields(DistanceFogSettings& fog)
     {
         bool isChanged = ImGui::DragFloat("Fog start", &fog.Start, 0.5f, 0.0f, fog.End - 0.1f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("カメラからこの距離（ワールド単位）で霧がかかり始める。");
+        ImGui_Tooltip::Show("カメラからこの距離までは背景色を混ぜません。大きくすると手前がくっきり見えます。");
         isChanged |= ImGui::DragFloat("Fog end", &fog.End, 0.5f, fog.Start + 0.1f, 10000.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("この距離で霧の濃さが Fog strength に達する。");
+        ImGui_Tooltip::Show("背景色の割合が Fog strength に達する距離です。遠くの建物をもっと残したいときは大きくします。");
         isChanged |= ImGui::SliderFloat("Fog strength", &fog.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("遠くで背景色へ混ぜる最大の割合。0 で霧なし。");
+        ImGui_Tooltip::Show("遠景に背景色を混ぜる割合です。0 で距離霧なし、1 で Fog end より遠くは背景色だけになります。");
         return isChanged;
     }
 
-    // 遠景の砂塵の数値。風の向きを使うため、wind がある関卡だけで表示する。
-    bool DrawFogDustFields(DistanceFogSettings& fog)
+    bool DrawStageWind(StageWindSettings& wind, StageWeather weather)
     {
-        bool isChanged = ImGui::SliderFloat("Dust strength", &fog.DustStrength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("霧の濃さを、風下へ流れる雑音で上下させる幅。0 で砂塵なし。霧のかかる所だけに見える。");
-        isChanged |= ImGui::DragFloat("Dust scale", &fog.DustScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("砂塵の塊の細かさ。大きいほど塊が小さい（0.03 で約 33 単位の塊）。砂塵を使う時は 0 にできない。");
-        if (fog.DustStrength > 0.0f && fog.DustScale <= 0.0f)
+        if (weather == StageWeather::None) return false;
+
+        ImGui::SeparatorText("Stage Wind");
+        ImGui_Tooltip::Show("ステージ全体で共通の風です。エリアで天気が変わっても風向きと風速は共通です。");
+        constexpr auto kClamp = ImGuiSliderFlags_AlwaysClamp;
+        bool isChanged = ImGui::DragFloat("Wind direction", &wind.DirectionDegrees, 0.5f, -360.0f, 360.0f, "%.1f deg", kClamp);
+        ImGui_Tooltip::Show("風が進む向きです。0 度は +X、90 度は +Z、180 度は -X、270 度は -Z です。");
+        isChanged |= ImGui::DragFloat("Wind speed", &wind.Speed, 0.1f, 0.0f, 100.0f, "%.2f", kClamp);
+        ImGui_Tooltip::Show("毎秒進む距離です。0 にすると風による移動が止まります。粒子のばらつきや雨・雪の落下は残ります。",
+            "風速に下の倍率を掛けます。粒子には新しく発生するものから反映されます。");
+        if (weather == StageWeather::Sand)
         {
-            ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Set Dust scale to use dust.");
+            isChanged |= ImGui::DragFloat("Dust noise influence", &wind.DustNoiseInfluence, 0.01f, 0.0f, 10.0f, "%.3f", kClamp);
+            ImGui_Tooltip::Show("砂の模様が流れる速さの倍率です。1 で風速と同じ、0 で模様だけが止まります。");
+            isChanged |= ImGui::DragFloat("Sand influence", &wind.SandInfluence, 0.005f, 0.0f, 10.0f, "%.3f", kClamp);
+            ImGui_Tooltip::Show("地面と空中の砂粒が風に流される強さです。大きいほど遠くまで流れます。砂の模様には影響しません。");
         }
-        isChanged |= ImGui::DragFloat("Dust speed", &fog.DustSpeed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("砂塵が風下へ流れる速さ（ワールド単位/秒）。");
+        else if (weather == StageWeather::Rain)
+        {
+            isChanged |= ImGui::DragFloat("Rain influence", &wind.RainInfluence, 0.001f, 0.0f, 10.0f, "%.3f", kClamp);
+            ImGui_Tooltip::Show("雨粒が風に流される強さです。大きいほど雨が斜めに降ります。落下速度は変わりません。");
+        }
+        else if (weather == StageWeather::Snow)
+        {
+            isChanged |= ImGui::DragFloat("Snow influence", &wind.SnowInfluence, 0.001f, 0.0f, 10.0f, "%.3f", kClamp);
+            ImGui_Tooltip::Show("雪が風に流される強さです。0 でも雪は少し揺れながら落ちます。");
+        }
         return isChanged;
     }
 
-    bool DrawGroundWind(SceneDefinition& definition)
+    bool DrawSandParticles(SceneDefinition& definition)
     {
-        bool isChanged = false;
-        if (definition.Wind || definition.DefaultWeather == StageWeather::Sand ||
-            std::any_of(definition.StageAreas.begin(), definition.StageAreas.end(),
-                [](const StageAreaDefinition& area) { return area.Weather == StageWeather::Sand; }))
-        {
-            ImGui::SeparatorText("Ground wind");
-            isChanged = ImGui::Checkbox("Enable ground wind particles", &definition.VisualEffects.IsWindParticlesEnabled);
-            ImGui::SetItemTooltip("プレイヤーの周りで、地面に沿って風に流れる砂の粒子を表示します。");
-        }
+        ImGui::SeparatorText("Particle");
+        ImGui_Tooltip::Show("天気に応じて砂粒、雨、雪が出ます。風の強さは Stage Wind で調整します。");
+        const bool isChanged = ImGui::Checkbox("Enable sand particles", &definition.VisualEffects.IsWindParticlesEnabled);
+        ImGui_Tooltip::Show("砂嵐のときに地面と空中の砂粒を表示します。オフにしても雨、雪、砂の模様は残ります。");
         return isChanged;
     }
 
-    // 距離霧と遠景の砂塵。値はすぐ画面に出る。霧の追加・削除はファイルで行う（色に backgroundColor が要るため）。
+    // 距離霧の色はステージの背景色を使う。
     bool DrawDistanceFog(SceneDefinition& definition)
     {
-        ImGui::SeparatorText("Distance fog");
-        if (!definition.DistanceFog)
+        ImGui::SeparatorText("Distance Fog");
+        ImGui_Tooltip::Show("遠くの地形や建物を背景色になじませます。高さや風の影響は受けません。");
+        if (!definition.Fog.Distance)
         {
-            ImGui::TextDisabled("No distanceFog in this stage file (it also needs backgroundColor).");
+            ImGui::TextDisabled("No fog.distance in this stage file (it also needs backgroundColor).");
             return false;
         }
-        DistanceFogSettings& fog = *definition.DistanceFog;
+        DistanceFogSettings& fog = *definition.Fog.Distance;
         bool isChanged = ImGui::Checkbox("Enable distance fog", &definition.VisualEffects.IsDistanceFogEnabled);
-        ImGui_Tooltip::Show("カメラから遠い物ほど背景色になじませ、奥行きを出します。");
+        ImGui_Tooltip::Show("距離霧だけを切り替えます。オフにしても Height Fog と砂粒は残ります。");
         isChanged |= DrawDistanceFogFields(fog);
-        if (!definition.Wind)
-        {
-            ImGui::TextDisabled("Dust needs a level wind (its flow direction).");
-            return isChanged;
-        }
-        isChanged |= ImGui::Checkbox("Enable fog dust", &definition.VisualEffects.IsFogDustEnabled);
-        ImGui_Tooltip::Show("風に流れる砂ぼこりで、遠くの霧の濃さにむらをつけます。距離霧が有効なときに表示されます。");
-        isChanged |= DrawFogDustFields(fog);
         return isChanged;
     }
 
-    // 紗幕の数値。関卡と光源 profile の上書きで共用する。
-    bool DrawDustVeilFields(DustVeilSettings& veil)
+    // ステージと Area の両方で同じ項目を編集する。
+    bool DrawHeightFogFields(HeightFogSettings& heightFog)
     {
-        bool isChanged = ImGui::ColorEdit3("Veil color", &veil.Color.x, ImGuiColorEditFlags_Float);
-        ImGui::SetItemTooltip("紗幕の色（リニア値）。霧より少し明るい砂色にすると空気中の砂に見える。");
-        isChanged |= ImGui::SliderFloat("Veil strength", &veil.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("最も濃い所で色を混ぜる割合。0 で紗幕なし。");
-        isChanged |= ImGui::DragFloat("Veil height", &veil.Height, 0.1f, 0.5f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("層の厚さ（ワールド単位）。この高さごとに薄くなる。大きいほど高い所まで霞む。");
-        isChanged |= ImGui::DragFloat("Veil start", &veil.Start, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("カメラからこの距離より近い所には掛けない（2 倍の距離で全量）。");
-        isChanged |= ImGui::DragFloat("Veil streak scale", &veil.StreakScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("筋の細かさ。大きいほど筋が短く細い（横は風向きの 4 倍細かい）。");
-        isChanged |= ImGui::DragFloat("Veil speed", &veil.Speed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("筋が風下へ流れる速さ（ワールド単位/秒）。");
+        bool isChanged = ImGui::ColorEdit3("Height fog color", &heightFog.Color.x, ImGuiColorEditFlags_Float);
+        ImGui_Tooltip::Show("地表や地平線にかかる霧の色です。色見本をクリックすると色を選べます。");
+        constexpr auto kClamp = ImGuiSliderFlags_AlwaysClamp;
+        isChanged |= ImGui::DragFloat("Density", &heightFog.Density, 0.0001f, 0.0f, 1.0f, "%.5f", kClamp);
+        ImGui_Tooltip::Show("距離が伸びるにつれて霧が濃くなる速さです。大きいほど近くからかすみ、0 で消えます。",
+            "遠景の濃さに上限を付けたいときは Max opacity を調整します。");
+        isChanged |= ImGui::DragFloat("Height falloff", &heightFog.HeightFalloff, 0.001f, 0.0f, 2.0f, "%.4f", kClamp);
+        ImGui_Tooltip::Show("高い場所ほど霧を薄くします。大きいほど地表付近に集中し、0 で高さによる差がなくなります。");
+        isChanged |= ImGui::DragFloat("Start distance", &heightFog.StartDistance, 0.1f, 0.0f, 1000.0f, "%.1f", kClamp);
+        ImGui_Tooltip::Show("カメラから霧がかかり始めるまでの距離です。手前のキャラクターがかすむときは大きくします。");
+        isChanged |= ImGui::SliderFloat("Max opacity", &heightFog.MaxOpacity, 0.0f, 1.0f, "%.3f", kClamp);
+        ImGui_Tooltip::Show("霧が最も濃い場所で、景色をどこまで覆うかを決めます。0.3 なら最大 30％、0 で消えます。");
+        isChanged |= ImGui::DragFloat("Sky distance", &heightFog.SkyDistance, 1.0f, 0.1f, 10000.0f, "%.1f", kClamp);
+        ImGui_Tooltip::Show("空にだけ使う距離です。大きいほど地平線がかすみます。Start distance 以下で空の霧が消えます。");
         return isChanged;
     }
 
-    // 低空の沙塵の紗幕。風の向きを使うため、wind がある関卡だけで追加できる。
-    bool DrawDustVeil(SceneDefinition& definition)
+    bool DrawDustNoiseFields(DustNoiseSettings& noise)
     {
-        ImGui::SeparatorText("Dust veil (low air)");
-        if (!definition.Wind)
+        constexpr auto kClamp = ImGuiSliderFlags_AlwaysClamp;
+        bool isChanged = ImGui::ColorEdit3("Dust color", &noise.Color.x, ImGuiColorEditFlags_Float);
+        ImGui_Tooltip::Show("流れる砂の模様だけの色です。地面と違う色にすると動きが見やすくなります。");
+        isChanged |= ImGui::SliderFloat("Noise strength", &noise.Strength, 0.0f, 1.0f, "%.2f", kClamp);
+        ImGui_Tooltip::Show("砂の模様が景色を覆う割合の上限です。0 で模様だけが消えます。");
+        isChanged |= ImGui::DragFloat("Noise start distance", &noise.StartDistance, 0.1f, 0.0f, 1000.0f, "%.1f", kClamp);
+        ImGui_Tooltip::Show("カメラからこの距離で模様が出始め、2 倍の距離で通常の濃さになります。0 で手前から表示します。");
+        isChanged |= ImGui::DragFloat("Noise scale", &noise.Scale, 0.001f, 0.001f, 1.0f, "%.4f", kClamp);
+        ImGui_Tooltip::Show("模様の細かさです。小さくすると大きな塊に、大きくすると細かい模様になります。");
+        isChanged |= ImGui::DragFloat("Noise stretch", &noise.Stretch, 0.1f, 1.0f, 32.0f, "%.2f", kClamp);
+        ImGui_Tooltip::Show("1 では縦横が同じ比率です。大きくすると風向きに沿った細い筋になります。");
+        return isChanged;
+    }
+
+    bool DrawDustNoise(SceneDefinition& definition)
+    {
+        ImGui::SeparatorText("Dust Noise");
+        ImGui_Tooltip::Show("砂嵐のときに地形や建物の前を流れる砂の模様です。流れる速さは Stage Wind の Dust noise influence で調整します。");
+        if (!definition.Fog.DustNoise)
         {
-            ImGui::TextDisabled("Dust veil needs a level wind (its flow direction).");
-            return false;
-        }
-        if (!definition.DustVeil)
-        {
-            if (!ImGui::Button("Add dust veil")) return false;
-            definition.DustVeil = DustVeilSettings{};
-            definition.DustVeil->Strength = 0.4f;
+            const bool isAdded = ImGui::Button("Add dust noise");
+            ImGui_Tooltip::Show("砂の模様を追加します。色を選び、Noise strength を上げてください。");
+            if (!isAdded) return false;
+            definition.Fog.DustNoise = DustNoiseSettings{};
             return true;
         }
-        bool isChanged = ImGui::Checkbox("Enable dust veil", &definition.VisualEffects.IsDustVeilEnabled);
-        ImGui::SetItemTooltip("地面近くを風に沿って流れる、薄い砂ぼこりの層を表示します。");
-        isChanged |= DrawDustVeilFields(*definition.DustVeil);
-        if (ImGui::Button("Remove dust veil"))
+        bool isChanged = ImGui::Checkbox("Enable dust noise", &definition.VisualEffects.IsDustNoiseEnabled);
+        ImGui_Tooltip::Show("流れる砂の模様だけを切り替えます。距離霧、高度フォグ、砂粒には影響しません。");
+        isChanged |= DrawDustNoiseFields(*definition.Fog.DustNoise);
+        if (ImGui::Button("Remove dust noise"))
         {
-            definition.DustVeil.reset();
+            definition.Fog.DustNoise.reset();
             isChanged = true;
         }
+        ImGui_Tooltip::Show("ステージの模様の設定を削除します。一時的に隠すには Enable dust noise をオフにします。");
+        return isChanged;
+    }
+
+    bool DrawHeightFog(SceneDefinition& definition)
+    {
+        ImGui::SeparatorText("Height Fog");
+        ImGui_Tooltip::Show("天気に関係なく地表付近や空にかかる霧です。高さによって濃さが変わります。");
+        if (!definition.Fog.HeightFog)
+        {
+            const bool isAdded = ImGui::Button("Add height fog");
+            ImGui_Tooltip::Show("高度フォグの設定を追加します。色を選び、Density と Max opacity を 0 より大きくすると表示されます。");
+            if (!isAdded) return false;
+            definition.Fog.HeightFog = HeightFogSettings{};
+            return true;
+        }
+        bool isChanged = ImGui::Checkbox("Enable height fog", &definition.VisualEffects.IsHeightFogEnabled);
+        ImGui_Tooltip::Show("高度フォグだけを切り替えます。設定を残したまま見た目を比較できます。");
+        isChanged |= DrawHeightFogFields(*definition.Fog.HeightFog);
+        if (ImGui::Button("Remove height fog"))
+        {
+            definition.Fog.HeightFog.reset();
+            isChanged = true;
+        }
+        ImGui_Tooltip::Show("ステージの高度フォグの設定を削除します。一時的に隠すだけなら Enable height fog をオフにします。");
         return isChanged;
     }
 
@@ -751,12 +794,6 @@ namespace
         SceneDefinition definition = editor.GetDefinition();
         bool isChanged = EditText("Stage name", definition.Name);
         ImGui::SetItemTooltip("ステージの名前。保存ファイル名とは別の表示用の名前。");
-        std::optional<StageWeather> weather = definition.DefaultWeather;
-        if (SelectWeather("Default weather", weather, false))
-        {
-            definition.DefaultWeather = *weather;
-            isChanged = true;
-        }
         isChanged |= SelectProfile("Default camera", definition.CameraProfiles, definition.DefaultCameraProfileId, false);
         ImGui::SetItemTooltip("Area の外、またはカメラ profile を指定していない Area で使うカメラ設定。");
         isChanged |= SelectProfile("Default lighting", definition.LightingProfiles, definition.DefaultLightingProfileId, false);
@@ -776,10 +813,23 @@ namespace
         ImGui::SetItemTooltip("カメラからこの距離より近いものは描画しない（ワールド単位）。\n小さすぎると深度の精度が落ち、ちらつきやすくなる。");
         isChanged |= ImGui::DragFloat("Far clip", &definition.FarPlane, 1.0f, definition.NearPlane, 1000000.0f);
         ImGui::SetItemTooltip("カメラからこの距離より遠いものは描画しない（ワールド単位）。");
-        // 霧の砂塵と紗幕は風に流れるので、風を先に置く。
-        isChanged |= DrawGroundWind(definition);
+        ImGui::SeparatorText("Weather");
+        ImGui_Tooltip::Show("ステージの基本の天気です。エリアごとに天気だけを切り替えられます。");
+        std::optional<StageWeather> weather = definition.DefaultWeather;
+        if (SelectWeather("Default weather", weather, false))
+        {
+            definition.DefaultWeather = *weather;
+            isChanged = true;
+        }
+        ImGui_Tooltip::Show("None は天気の粒子と砂の模様を消します。Blowing sand は砂、Rain は雨、Snow は雪です。霧は別に設定します。");
+        isChanged |= DrawStageWind(definition.Wind, definition.DefaultWeather);
         isChanged |= DrawDistanceFog(definition);
-        isChanged |= DrawDustVeil(definition);
+        isChanged |= DrawHeightFog(definition);
+        if (definition.DefaultWeather == StageWeather::Sand)
+        {
+            isChanged |= DrawDustNoise(definition);
+            isChanged |= DrawSandParticles(definition);
+        }
         isChanged |= DrawStageVisualEffects(definition);
         if (isChanged)
         {
@@ -1341,6 +1391,7 @@ namespace
         isChanged |= ImGui::InputInt("Priority", &area.Priority);
         ImGui::TextDisabled("Highest priority wins; later areas win ties.");
         isChanged |= SelectWeather("Area weather", area.Weather, true);
+        ImGui_Tooltip::Show("このエリアの天気です。Use stage default でステージの天気を使います。None でも高度フォグは残ります。");
         isChanged |= SelectProfile("Camera profile", definition.CameraProfiles, area.CameraProfileId, true);
         const bool isCameraJump = ImGui::Button("Edit camera profile");
         ImGui::SetItemTooltip("Opens Settings > Camera > Area cameras (this stage) with this area's camera selected.");
@@ -1421,45 +1472,66 @@ namespace
     bool DrawFogOverrides(const SceneDefinition& definition, AreaLightingSettings& profile)
     {
         bool isChanged = false;
-        ImGui::SeparatorText("Distance fog override");
-        if (!definition.DistanceFog)
+        ImGui::SeparatorText("Distance Fog override");
+        ImGui_Tooltip::Show("この光源設定を使うエリアの距離霧を調整します。");
+        if (!definition.Fog.Distance)
         {
-            ImGui::TextDisabled("Needs a level distanceFog to start from.");
+            ImGui::TextDisabled("Needs a level fog.distance to start from.");
         }
         else
         {
-            bool isOverridden = profile.DistanceFog.has_value();
+            bool isOverridden = profile.Fog.Distance.has_value();
             if (ImGui::Checkbox("Override distance fog", &isOverridden))
             {
-                profile.DistanceFog = isOverridden ? definition.DistanceFog : std::nullopt;
+                profile.Fog.Distance = isOverridden ? definition.Fog.Distance : std::nullopt;
                 isChanged = true;
             }
             ImGui::SetItemTooltip("この profile を使う Area だけ距離霧を変えます。外すとステージの距離霧を使います。");
-            if (profile.DistanceFog)
+            if (profile.Fog.Distance)
             {
-                isChanged |= DrawDistanceFogFields(*profile.DistanceFog);
-                if (definition.Wind)
-                {
-                    isChanged |= DrawFogDustFields(*profile.DistanceFog);
-                }
+                isChanged |= DrawDistanceFogFields(*profile.Fog.Distance);
             }
         }
-        ImGui::SeparatorText("Dust veil override");
-        if (!definition.Wind)
+        ImGui::SeparatorText("Height Fog override");
+        ImGui_Tooltip::Show("この光源設定を使うエリアの高度フォグを調整します。");
+        bool isHeightOverridden = profile.Fog.HeightFog.has_value();
+        if (ImGui::Checkbox("Override height fog", &isHeightOverridden))
         {
-            ImGui::TextDisabled("Dust veil needs a level wind (its flow direction).");
-            return isChanged;
-        }
-        bool isOverridden = profile.DustVeil.has_value();
-        if (ImGui::Checkbox("Override dust veil", &isOverridden))
-        {
-            profile.DustVeil = isOverridden ? std::optional<DustVeilSettings>(definition.DustVeil.value_or(DustVeilSettings{})) : std::nullopt;
+            if (isHeightOverridden)
+            {
+                profile.Fog.HeightFog = definition.Fog.HeightFog.value_or(HeightFogSettings{});
+            }
+            else
+            {
+                profile.Fog.HeightFog.reset();
+            }
             isChanged = true;
         }
-        ImGui::SetItemTooltip("この profile を使う Area だけ紗幕を変えます。室内などで消す時は Veil strength を 0 にします。");
-        if (profile.DustVeil)
+        ImGui_Tooltip::Show("高度フォグだけを上書きします。オフにするとステージの設定に戻ります。");
+        if (profile.Fog.HeightFog)
         {
-            isChanged |= DrawDustVeilFields(*profile.DustVeil);
+            isChanged |= DrawHeightFogFields(*profile.Fog.HeightFog);
+        }
+
+        ImGui::SeparatorText("Dust Noise override");
+        ImGui_Tooltip::Show("この光源設定を使うエリアの砂の模様を調整します。");
+        bool isNoiseOverridden = profile.Fog.DustNoise.has_value();
+        if (ImGui::Checkbox("Override dust noise", &isNoiseOverridden))
+        {
+            if (isNoiseOverridden)
+            {
+                profile.Fog.DustNoise = definition.Fog.DustNoise.value_or(DustNoiseSettings{});
+            }
+            else
+            {
+                profile.Fog.DustNoise.reset();
+            }
+            isChanged = true;
+        }
+        ImGui_Tooltip::Show("砂の模様だけを上書きします。このエリアだけで消すには Noise strength を 0 にします。");
+        if (profile.Fog.DustNoise)
+        {
+            isChanged |= DrawDustNoiseFields(*profile.Fog.DustNoise);
         }
         return isChanged;
     }

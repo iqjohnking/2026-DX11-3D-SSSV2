@@ -10,7 +10,7 @@
 #include "Camera/AreaCameraSettings.h"
 #include "Collision/CollisionGeometry.h"
 #include "Camera/CameraInteractionSettings.h"
-#include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
+#include "Graphics/Passes/PostProcess/FogSettings.h"
 #include "Graphics/Model/PlatformAtlasSettings.h"
 #include "Object/Terrain/BuildingDustSettings.h"
 #include "Object/Transform.h"
@@ -107,12 +107,16 @@ struct StageMechanismDefinition
     bool operator==(const StageMechanismDefinition&) const = default;
 };
 
-// ゲームの読み込みとエディターが共用する、ステージ全体の配置データ。
-// 関卡全体の風。風砂の素材と粒子の流れる向きを指定する。
+/// ステージ共通の風。各倍率は横方向の流れにだけ使う。
 struct StageWindSettings
 {
-    /// XZ 平面で +X から +Z へ測った角度。
+    /// 風が進む向き。XZ 平面で +X から +Z へ測った角度。
     float DirectionDegrees = 0.0f;
+    float Speed = 0.0f;
+    float DustNoiseInfluence = 1.0f;
+    float SandInfluence = 1.0f;
+    float RainInfluence = 1.0f;
+    float SnowInfluence = 1.0f;
     /// assets/settings/particles.json の循環エフェクト名。
     std::string Effect;
     bool operator==(const StageWindSettings&) const = default;
@@ -139,8 +143,8 @@ struct StageVisualEffectsSettings
 {
     bool IsSkyboxEnabled = true;
     bool IsDistanceFogEnabled = true;
-    bool IsFogDustEnabled = true;
-    bool IsDustVeilEnabled = true;
+    bool IsHeightFogEnabled = true;
+    bool IsDustNoiseEnabled = true;
     bool IsWindParticlesEnabled = true;
     bool IsFootprintsEnabled = true;
     bool IsTerrainTextureBlendEnabled = true;
@@ -160,12 +164,10 @@ struct SceneDefinition
     std::optional<DirectX::SimpleMath::Color> BackgroundColor;
     std::string SkyboxTexture;
     StageVisualEffectsSettings VisualEffects;
-    /// 色は BackgroundColor を使うため、指定時は BackgroundColor も必須。
-    std::optional<DistanceFogSettings> DistanceFog;
+    /// 距離霧はステージの背景色を使う。
+    FogSettings Fog;
     StageWeather DefaultWeather = StageWeather::None;
-    std::optional<StageWindSettings> Wind;
-    /// 流れる向きに wind を使うため、指定時は wind も必須。
-    std::optional<DustVeilSettings> DustVeil;
+    StageWindSettings Wind;
     std::optional<StageBoundarySettings> Boundary;
     /// 指定した関卡は訓練場になる。未指定なら通常の関卡。
     std::optional<StageTrainingSettings> Training;
@@ -225,17 +227,21 @@ struct SceneDefinition
 
         return nullptr;
     }
-    /// 指定した光源設定をコピーし、未指定の距離霧と砂の薄幕をステージ既定値で補う。profileId は登録済みの ID を渡す。
+    /// 指定した光源設定をコピーし、未指定の霧と砂の模様をステージ既定値で補う。profileId は登録済みの ID を渡す。
     AreaLightingSettings GetResolvedLighting(const std::string& profileId) const
     {
         AreaLightingSettings lighting = LightingProfiles.at(profileId);
-        if (!lighting.DistanceFog)
+        if (!lighting.Fog.Distance)
         {
-            lighting.DistanceFog = DistanceFog;
+            lighting.Fog.Distance = Fog.Distance;
         }
-        if (!lighting.DustVeil)
+        if (!lighting.Fog.HeightFog)
         {
-            lighting.DustVeil = DustVeil;
+            lighting.Fog.HeightFog = Fog.HeightFog;
+        }
+        if (!lighting.Fog.DustNoise)
+        {
+            lighting.Fog.DustNoise = Fog.DustNoise;
         }
         return lighting;
     }

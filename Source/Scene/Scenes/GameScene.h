@@ -21,8 +21,7 @@ public:
     SceneName GetName() const override { return SceneName::GAME; }
     std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return StageEnvironment::GetBackgroundColor(GetDefinition()); }
     const Texture* GetSkyboxTexture() const override { return m_Environment.GetSkyboxTexture(GetDefinition()); }
-    std::optional<DistanceFogSettings> GetDistanceFog() const override { return m_Environment.GetDistanceFog(GetDefinition(), GetLighting()); }
-    std::optional<DustVeilSettings> GetDustVeil() const override { return m_Environment.GetDustVeil(GetDefinition(), GetLighting()); }
+    FogData GetFog() const override { return m_Environment.GetFog(GetDefinition(), GetLighting()); }
     bool HasFootprintTerrain() const override { return StageEnvironment::HasFootprintTerrain(GetDefinition()); }
     bool IsFootprintDrawingEnabled() const override { return StageEnvironment::IsFootprintDrawingEnabled(GetDefinition()); }
     bool Initialize(Game& game, std::string& error) override;

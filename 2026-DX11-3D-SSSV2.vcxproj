@@ -223,7 +223,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Collision\Collider.h" />
     <ClInclude Include="Source\Collision\HitInfo.h" />
     <ClInclude Include="Source\Collision\HeightfieldCollider.h" />
-    <ClInclude Include="Source\Graphics\Passes\PostProcess\DistanceFogSettings.h" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\FogSettings.h" />
     <ClInclude Include="Source\Camera\CameraInteractionSettings.h" />
     <ClInclude Include="Source\Camera\CameraInteractionState.h" />
     <ClInclude Include="Source\Camera\CameraInteractionSettingsLoader.h" />
@@ -837,7 +837,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <EntryPointName>main</EntryPointName>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
-    <FxCompile Include="shader\DistanceFogPS.hlsl">
+    <FxCompile Include="shader\FogPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>

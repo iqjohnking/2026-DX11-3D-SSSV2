@@ -45,8 +45,8 @@ bool StageEnvironment::Initialize(const SceneDefinition& definition, std::string
 #if defined(_DEBUG)
 bool StageEnvironment::PrepareWeatherChanges(const SceneDefinition& current, const SceneDefinition& definition, std::string& error)
 {
-    // 風素材を変えた編集稿は ApplyChanges が拒否するので、発射元にも取り込まない。
-    if (definition.Wind != current.Wind) return true;
+    // 砂の素材の変更は ApplyChanges が拒否するため、ここでも反映しない。
+    if (definition.Wind.Effect != current.Wind.Effect) return true;
     return m_Weather.PrepareEffects(definition, error);
 }
 #endif
@@ -64,22 +64,26 @@ const Texture* StageEnvironment::GetSkyboxTexture(const SceneDefinition& definit
     return m_SkyboxTexture.get();
 }
 
-std::optional<DistanceFogSettings> StageEnvironment::GetDistanceFog(const SceneDefinition& definition, const AreaLightingSettings& lighting) const
+FogData StageEnvironment::GetFog(const SceneDefinition& definition, const AreaLightingSettings& lighting) const
 {
-    if (!definition.VisualEffects.IsDistanceFogEnabled) return std::nullopt;
-
-    // 関卡の霧か Area の上書きを、漸変の途中も含めて使う。
-    std::optional<DistanceFogSettings> fog = lighting.DistanceFog;
-    if (fog)
+    FogData fog;
+    if (definition.VisualEffects.IsDistanceFogEnabled && lighting.Fog.Distance && definition.BackgroundColor)
     {
-        m_Weather.ApplyFogDust(*fog, definition.VisualEffects.IsFogDustEnabled);
+        fog.Distance = *lighting.Fog.Distance;
+        const auto& color = *definition.BackgroundColor;
+        fog.BackgroundColor = {color.x, color.y, color.z};
+    }
+    if (definition.VisualEffects.IsHeightFogEnabled && lighting.Fog.HeightFog)
+    {
+        fog.HeightFog = *lighting.Fog.HeightFog;
+    }
+    if (m_Weather.IsSandActive() && definition.VisualEffects.IsDustNoiseEnabled && lighting.Fog.DustNoise)
+    {
+        fog.DustNoise = *lighting.Fog.DustNoise;
+        fog.WindDirection = m_Weather.GetWindDirection();
+        fog.NoisePhase = m_Weather.GetNoisePhase();
     }
     return fog;
-}
-
-std::optional<DustVeilSettings> StageEnvironment::GetDustVeil(const SceneDefinition& definition, const AreaLightingSettings& lighting) const
-{
-    return m_Weather.GetDustVeil(lighting.DustVeil, definition.VisualEffects.IsDustVeilEnabled);
 }
 
 bool StageEnvironment::HasFootprintTerrain(const SceneDefinition& definition)
