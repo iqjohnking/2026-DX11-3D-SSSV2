@@ -37,6 +37,7 @@ class EnemyManager;
 class ObjectManager;
 class CollisionSystem;
 class InputActions;
+enum class InputAction;
 
 /// Lucian 本体。資源・入力・Action制御・姿勢・装備・描画を協調する。
 class LucianCharacter final : public PlayableCharacterBase
@@ -58,6 +59,7 @@ public:
     void OnTransformApplied() override;
     void OnInheritedTransformChanged() override;
     void ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged) override;
+    void LatchInputDuringHitStop() override;
 
     // ===== 設定 =====
     const LucianActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
@@ -202,6 +204,8 @@ private:
 
     // ===== 入力・移動 =====
     LucianActionController::Input ReadActionInput(const InputActions* input, const DirectX::SimpleMath::Vector3& moveInput) const;
+    // このフレームに押したか、直前のヒットストップ中に押していれば true。
+    bool IsActionPressed(const InputActions& input, InputAction action) const;
     // 移動スティックの値を、区画の移動方式とカメラに合わせたワールド方向へ変える。
     Vector3 GetMoveDirection(const Vector3& moveInput) const;
     Vector3 BuildMoveDirection(const Vector3& moveInput) const;
@@ -316,6 +320,10 @@ private:
     Vector3 m_HeldMoveInput{};
     Vector3 m_HeldMoveDirection{};
     float m_DirectionHoldRemaining = 0.0f;
+
+    // ----- ヒットストップ中の入力 -----
+    // 停止中に押した操作。再開した最初の更新で使い、そこで消す。
+    std::vector<InputAction> m_LatchedActions;
 
     // ----- ロックオン・カメラ -----
     // 同じ世界の敵。世界は Lucian より長く生きる。ロックオンの候補と交戦の判断に使う。

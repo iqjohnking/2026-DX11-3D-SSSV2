@@ -14,6 +14,12 @@ namespace
 {
     // 左スティックの倒し量がこの値より小さいと Walk、以上は Jog。速度は連続変化させない二段階。キーボードは常に 1。
     constexpr float kStickWalkMaxTilt = 0.45f;
+    // ヒットストップ中に押しても、再開後に使う操作。
+    constexpr InputAction kLatchedActions[] =
+    {
+        InputAction::Dash, InputAction::Jump, InputAction::LightAttack, InputAction::HeavyAttack,
+        InputAction::PodProgram, InputAction::PodFireToggle, InputAction::LockOn
+    };
 }
 
 void LucianCharacter::GetActionHints(std::vector<ActionHint>& outHints) const
@@ -26,6 +32,27 @@ void LucianCharacter::GetActionHints(std::vector<ActionHint>& outHints) const
 LucianCharacter::ActionResult LucianCharacter::TryStartAction(ActionState actionState, const DirectX::SimpleMath::Vector3& direction)
 {
     return m_ActionController.TryStart(actionState, direction);
+}
+
+void LucianCharacter::LatchInputDuringHitStop()
+{
+    if (!IsInputEnabled() || m_IsActionPresentationActive) return;
+
+    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
+    if (!input) return;
+
+    for (const InputAction action : kLatchedActions)
+    {
+        if (input->IsPressed(action))
+        {
+            m_LatchedActions.push_back(action);
+        }
+    }
+}
+
+bool LucianCharacter::IsActionPressed(const InputActions& input, InputAction action) const
+{
+    return input.IsPressed(action) || std::ranges::find(m_LatchedActions, action) != m_LatchedActions.end();
 }
 
 LucianActionController::Input LucianCharacter::ReadActionInput(const InputActions* input, const Vector3& moveInput) const
@@ -41,14 +68,14 @@ LucianActionController::Input LucianCharacter::ReadActionInput(const InputAction
     const float moveTilt = moveInput.Length();
     const bool isStickWalk = moveTilt > 0.0f && moveTilt < kStickWalkMaxTilt && !result.IsDashHeld && !m_ActionController.HasRunIntent();
     result.IsWalkRequested = input->IsDown(InputAction::Walk) || isStickWalk;
-    result.IsDashPressed = input->IsPressed(InputAction::Dash);
-    result.IsJumpPressed = input->IsPressed(InputAction::Jump);
+    result.IsDashPressed = IsActionPressed(*input, InputAction::Dash);
+    result.IsJumpPressed = IsActionPressed(*input, InputAction::Jump);
     result.IsJumpHeld = input->IsDown(InputAction::Jump);
-    result.IsLightAttackPressed = input->IsPressed(InputAction::LightAttack);
-    result.IsHeavyAttackPressed = input->IsPressed(InputAction::HeavyAttack);
+    result.IsLightAttackPressed = IsActionPressed(*input, InputAction::LightAttack);
+    result.IsHeavyAttackPressed = IsActionPressed(*input, InputAction::HeavyAttack);
     result.IsLightAttackHeld = input->IsDown(InputAction::LightAttack);
     result.IsHeavyAttackHeld = input->IsDown(InputAction::HeavyAttack);
-    result.IsPodProgramPressed = input->IsPressed(InputAction::PodProgram);
+    result.IsPodProgramPressed = IsActionPressed(*input, InputAction::PodProgram);
     return result;
 }
 
@@ -157,7 +184,7 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     if (!input) return;
 
-    if (input->IsPressed(InputAction::PodFireToggle))
+    if (IsActionPressed(*input, InputAction::PodFireToggle))
     {
         m_Drone.TryToggleContinuousFire();
     }
@@ -178,7 +205,7 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     {
         TryChangeLockOnTarget(*switchDirection);
     }
-    else if (input->IsPressed(InputAction::LockOn))
+    else if (IsActionPressed(*input, InputAction::LockOn))
     {
         TryToggleLockOn();
     }

@@ -160,6 +160,8 @@ struct LucianActionSettings
     // 攻撃判定は剣身に沿ったカプセル。これはその太さ（ワールド単位）。前進窓とは独立。
     float AttackHitboxRadius = 0.0f;
     AttackSettings Attack; // ダメージ・方向規則・被弾反応。判定の有効期間とは独立。
+    // 剣を振るときに引く軌跡（sword_trails.json の styles の名前）。空なら Attack の強度の軌跡を使う。
+    std::string SwordTrail;
 
     float StartSpeed = 0.0f;
     // AirDroneBeam では、AirHop イベントの反動で後ろへ押される初速。Deceleration で 0 まで落とす。

@@ -18,8 +18,10 @@
         "intensity": 2.0,
         "distortionPixels": 12.0,
         "brightnessGain": 0.32,
+        "startDelaySeconds": 0.0,
         "lifetimeSeconds": 0.22,
         "bladeStartRatio": 0.4,
+        "tailNarrowing": 0.0,
         "subdivisions": 4,
         "maxPoints": 48,
         "breakDistance": 2.0
@@ -51,6 +53,14 @@
             "distortionPixels": 60.0,
             "brightnessGain": 5.0,
             "lifetimeSeconds": 0.3
+        },
+        "Launch": {
+            "distortionPixels": 60.0,
+            "brightnessGain": 5.0,
+            "startDelaySeconds": 0.03,
+            "lifetimeSeconds": 0.11,
+            "bladeStartRatio": 0.35,
+            "tailNarrowing": 0.92
         }
     }
 }

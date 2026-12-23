@@ -2,6 +2,8 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "Collision/AttackSettings.h"
 #include "Collision/Collider.h"
@@ -53,8 +55,8 @@ public:
     HitKind GetHitKind(ColliderId ownColliderId) const;
     // 今の窓が剣を振る形か。命中効果を剣の振りの向きで出すかに使う。
     bool IsSwordSwung() const { return LucianActionTable::IsSwordSwung(m_Window.Shape); }
-    /// 剣を振る判定窓の軌跡の強さ。窓が閉じても、そのフレームに判定が有効だった場合は値を返す。
-    std::optional<HitStrength> GetTrailStrength() const;
+    /// 剣を振る判定窓が引く軌跡の名前。引かないときは空。窓が閉じても、そのフレームに判定が有効だった場合は名前を返す。
+    std::string_view GetTrailStyleName() const;
 
     /// 同じ攻撃で命中済みの相手。actionInstanceId が前回と違えば先に消す。
     HitTargetRecord& GetHitTargets(std::uint64_t actionInstanceId);
@@ -71,7 +73,7 @@ private:
         LucianActionTable::LucianAttackShape Shape = LucianActionTable::LucianAttackShape::None;
         AreaMode Mode = AreaMode::Damage;
         float SwordRadius = 0.0f;
-        HitStrength Strength = HitStrength::None;
+        std::string TrailStyleName;
         bool IsOpen = false;
         // 一フレームで開閉した窓も、そのフレームの衝突判定と軌跡へ渡す。
         bool IsPassedThisFrame = false;

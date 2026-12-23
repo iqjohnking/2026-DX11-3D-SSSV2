@@ -1794,15 +1794,12 @@ void ImGui_LucianSettings::DrawSwordTrail(LucianCharacter& character)
     }
 
     ImGui::BeginChild("Sword trail settings");
-    constexpr const char* kStrengthNames[] = {"Light", "Medium", "Heavy"};
-    static_assert(std::size(kStrengthNames) == LucianSwordTrailStyleSet::kStyleCount);
     LucianSwordTrailStyleSet styles = trail->GetStyles();
     bool isChanged = false;
-    for (std::size_t index = 0; index < styles.Styles.size(); ++index)
+    for (LucianSwordTrailSettings& style : styles.Styles)
     {
-        LucianSwordTrailSettings& style = styles.Styles[index];
-        ImGui::PushID(kStrengthNames[index]);
-        ImGui::SeparatorText(kStrengthNames[index]);
+        ImGui::PushID(style.Name.c_str());
+        ImGui::SeparatorText(style.Name.c_str());
         if (style.Blend == LucianSwordTrailBlend::Refraction)
         {
             isChanged |= ImGui::DragFloat("Distortion (pixels)", &style.DistortionPixels,

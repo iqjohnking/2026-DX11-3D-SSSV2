@@ -9,6 +9,26 @@
     },
     "transitions": [
         {
+            "from": "AttackA",
+            "to": "LaunchAttack",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.08,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "AttackARecovery",
+            "to": "LaunchAttack",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.08,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
             "from": "LaunchAttack",
             "to": "LaunchRiseAttack",
             "startMode": "Immediate",

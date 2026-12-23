@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "Collision/CollisionGeometry.h"
+#include "Object/Character/Lucian/Data/LucianSwordTrailSettings.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 #include "Object/ObjectBase.h"
 #include "Object/Transform.h"
@@ -61,7 +62,12 @@ void LucianAttackColliders::OpenWindow(LucianActionTable::LucianAttackShape shap
     m_Window.Shape = shape;
     m_Window.Mode = AreaMode::Damage;
     m_Window.SwordRadius = radius;
-    m_Window.Strength = settings.Attack.Strength;
+    // Actionが軌跡を指定していなければ、攻撃の強さの軌跡を使う。
+    m_Window.TrailStyleName = settings.SwordTrail;
+    if (m_Window.TrailStyleName.empty())
+    {
+        m_Window.TrailStyleName = LucianSwordTrailStyleSet::GetStrengthName(settings.Attack.Strength);
+    }
     m_Window.IsOpen = m_Window.IsPassedThisFrame = true;
 }
 
@@ -178,11 +184,12 @@ LucianAttackColliders::HitKind LucianAttackColliders::GetHitKind(ColliderId ownC
     return HitKind::None;
 }
 
-std::optional<HitStrength> LucianAttackColliders::GetTrailStrength() const
+std::string_view LucianAttackColliders::GetTrailStyleName() const
 {
     // 剣を振る形なら、このフレームの途中で閉じた窓も軌跡に使う。
-    const bool isTrailDrawn = m_Window.IsActive() && LucianActionTable::IsSwordSwung(m_Window.Shape);
-    return isTrailDrawn ? std::optional<HitStrength>(m_Window.Strength) : std::nullopt;
+    if (!m_Window.IsActive() || !LucianActionTable::IsSwordSwung(m_Window.Shape)) return {};
+
+    return m_Window.TrailStyleName;
 }
 
 HitTargetRecord& LucianAttackColliders::GetHitTargets(std::uint64_t actionInstanceId)

@@ -102,7 +102,8 @@ bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings
     m_HasPreviousTip = false;
     m_WasInCombatMode = false;
     m_TipVelocity = Vector3::Zero;
-    m_TrailStrength.reset();
+    m_TrailStyleName.clear();
+    m_TrailSwingSeconds = 0.0f;
     m_PreviousTrailBodyPosition.reset();
     return true;
 }
@@ -302,13 +303,14 @@ void LucianSword::UpdateTrail(float deltaTime)
     }
     m_PreviousTrailBodyPosition = bodyPosition;
 
-    if (!m_TrailStrength || !m_IsBackFollowInitialized)
+    if (m_TrailStyleName.empty() || !m_IsBackFollowInitialized)
     {
         trail->EndSegment();
         return;
     }
-    const Vector3 root = Vector3::Lerp(m_BladeWorldStart, m_BladeWorldEnd, trail->GetBladeStartRatio(*m_TrailStrength));
-    trail->AddSample(*m_TrailStrength, root, m_BladeWorldEnd, 0, m_IsTrailFollowingBody);
+    const Vector3 root = Vector3::Lerp(m_BladeWorldStart, m_BladeWorldEnd, trail->GetBladeStartRatio(m_TrailStyleName));
+    trail->AddSample(m_TrailStyleName, m_TrailSwingSeconds, root, m_BladeWorldEnd, 0, m_IsTrailFollowingBody);
+    m_TrailSwingSeconds += deltaTime;
 }
 
 // 現在の剣の姿勢で剣身の両端をワールドへ移す。太さはキャラクターの拡大率に合わせる。
@@ -324,12 +326,13 @@ bool LucianSword::TryGetBladeCapsule(float radius, BoundingCapsule& outCapsule) 
     return true;
 }
 
-void LucianSword::AddTrailSample(const Matrix& pose, std::uint64_t streamId)
+void LucianSword::AddTrailSample(const Matrix& pose, float swingSeconds, std::uint64_t streamId)
 {
     const std::shared_ptr<LucianSwordTrail> trail = m_Trail.lock();
     if (!trail) return;
 
     const Matrix world = Matrix::CreateScale(kModelScale) * pose;
-    const Vector3 rootLocal = Vector3::Lerp(m_BladeLocalStart, m_BladeLocalEnd, trail->GetBladeStartRatio(HitStrength::Light));
-    trail->AddSample(HitStrength::Light, Vector3::Transform(rootLocal, world), Vector3::Transform(m_BladeLocalEnd, world), streamId);
+    const char* styleName = LucianSwordTrailStyleSet::GetStrengthName(HitStrength::Light);
+    const Vector3 rootLocal = Vector3::Lerp(m_BladeLocalStart, m_BladeLocalEnd, trail->GetBladeStartRatio(styleName));
+    trail->AddSample(styleName, swingSeconds, Vector3::Transform(rootLocal, world), Vector3::Transform(m_BladeLocalEnd, world), streamId);
 }

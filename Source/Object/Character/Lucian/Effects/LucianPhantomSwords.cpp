@@ -83,7 +83,7 @@ void LucianPhantomSwords::Update(const Matrix& characterWorld, float deltaSecond
         const Matrix pose = Matrix::CreateFromQuaternion(Quaternion::Slerp(slash.StartRotation, slash.EndRotation, progress)) *
             Matrix::CreateRotationY(slash.Angle) * Matrix::CreateTranslation(offset) * characterWorld;
         m_ActivePoses.push_back(pose);
-        sword.AddTrailSample(pose, streamId);
+        sword.AddTrailSample(pose, m_ElapsedSeconds - slash.StartSeconds, streamId);
     }
 }
 

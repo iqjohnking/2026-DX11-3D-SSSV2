@@ -313,7 +313,7 @@ namespace
     // requireAll は defaults 用。各動作は差分だけを書く。
     void ReadActionSettings(const Json& object, LucianActionSettings& actionSettings, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"attackHitboxRadius", "attack", "startSpeed", "maxSpeed",
+        JsonData::CheckKeys(object, {"attackHitboxRadius", "attack", "swordTrail", "startSpeed", "maxSpeed",
             "acceleration", "deceleration", "turnDegreesPerSecond", "minimumTurnSpeedScale",
             "accelerationSeconds", "decelerationSeconds", "plantSeconds", "minDurationSeconds", "dashAttackDistance", "cooldownSeconds",
             "timeoutSeconds", "directionMemorySeconds", "rootMotionDelaySeconds",
@@ -324,6 +324,7 @@ namespace
         {
             AttackSettingsLoader::Read(JsonData::Object(object, "attack", context), actionSettings.Attack, isAllRequired, context + ".attack");
         }
+        JsonData::Read(object, "swordTrail", actionSettings.SwordTrail, context);
         JsonData::Read(object, "startSpeed", actionSettings.StartSpeed, context);
         JsonData::Read(object, "maxSpeed", actionSettings.MaxSpeed, context);
         JsonData::Read(object, "acceleration", actionSettings.Acceleration, context);
@@ -609,8 +610,8 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
         }
         if (member == &LucianActionSettingsSet::LaunchRiseAttack)
         {
-            // 同じ一撃の続きなので、攻撃の値は切り上げの方だけに書く。
-            for (const char* key : {"attack", "attackHitboxRadius"})
+            // 同じ一撃の続きなので、攻撃の値と軌跡は切り上げの方だけに書く。
+            for (const char* key : {"attack", "attackHitboxRadius", "swordTrail"})
             {
                 if (entry.contains(key))
                 {
@@ -803,6 +804,7 @@ namespace
         result["jumpVelocity"] = JsonData::Number(value.JumpVelocity);
         result["jumpGraceSeconds"] = JsonData::Number(value.JumpGraceSeconds);
         result["attack"] = WriteAttack(value.Attack);
+        result["swordTrail"] = value.SwordTrail;
         result["events"] = OrderedJson::array();
         for (const LucianActionEventDefinition& event : value.Events)
         {

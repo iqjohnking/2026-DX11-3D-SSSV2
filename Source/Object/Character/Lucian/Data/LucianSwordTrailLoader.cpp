@@ -1,7 +1,5 @@
 ﻿#include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
 
-#include <cmath>
-#include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -18,13 +16,10 @@ namespace
     using Json = nlohmann::json;
     constexpr int kFormatVersion = 1;
 
-    // 強度の名前と、LucianSwordTrailStyleSet 内の並びの対応。
-    constexpr const char* kStyleNames[LucianSwordTrailStyleSet::kStyleCount] = {"Light", "Medium", "Heavy"};
-
     void ReadStyle(const Json& object, LucianSwordTrailSettings& style, bool isAllRequired, const std::string& context)
     {
-        constexpr const char* kKeys[] = {"texture", "blend", "startColor", "endColor", "intensity", "lifetimeSeconds",
-            "bladeStartRatio", "subdivisions", "maxPoints", "breakDistance", "distortionPixels", "brightnessGain"};
+        constexpr const char* kKeys[] = {"texture", "blend", "startColor", "endColor", "intensity", "startDelaySeconds", "lifetimeSeconds",
+            "bladeStartRatio", "tailNarrowing", "subdivisions", "maxPoints", "breakDistance", "distortionPixels", "brightnessGain"};
         JsonData::CheckKeys(object, kKeys, false, context);
         JsonData::Read(object, "texture", style.TexturePath, context);
         JsonData::ReadEnum(object, "blend", style.Blend, {
@@ -48,8 +43,10 @@ namespace
         JsonData::ReadNonNegative(object, "intensity", style.Intensity, context);
         JsonData::ReadNonNegative(object, "distortionPixels", style.DistortionPixels, context);
         JsonData::ReadNonNegative(object, "brightnessGain", style.BrightnessGain, context);
+        JsonData::ReadNonNegative(object, "startDelaySeconds", style.StartDelaySeconds, context);
         JsonData::ReadPositive(object, "lifetimeSeconds", style.LifetimeSeconds, context);
         JsonData::Read(object, "bladeStartRatio", style.BladeStartRatio, context);
+        JsonData::Read(object, "tailNarrowing", style.TailNarrowing, context);
         JsonData::Read(object, "subdivisions", style.Subdivisions, context);
         JsonData::Read(object, "maxPoints", style.MaxPoints, context);
         JsonData::ReadPositive(object, "breakDistance", style.BreakDistance, context);
@@ -64,6 +61,10 @@ namespace
         if (style.BladeStartRatio < 0.0f || style.BladeStartRatio > 1.0f)
         {
             JsonData::Fail(context + ".bladeStartRatio", "must be 0 to 1.");
+        }
+        if (style.TailNarrowing < 0.0f || style.TailNarrowing > 1.0f)
+        {
+            JsonData::Fail(context + ".tailNarrowing", "must be 0 to 1.");
         }
         if (style.Subdivisions < 0)
         {
@@ -86,17 +87,27 @@ namespace
         Validate(defaults, defaultsContext);
         const Json& styles = JsonData::Object(document, "styles", context);
         const std::string stylesContext = context + ".styles";
-        // 強度の名前は固定。未知の名前は打ち間違いとして拒否し、三つとも必須にする。
-        JsonData::CheckKeys(styles, kStyleNames, true, stylesContext);
         LucianSwordTrailStyleSet result;
-        for (std::size_t index = 0; index < LucianSwordTrailStyleSet::kStyleCount; ++index)
+        const auto addStyle = [&](const std::string& name)
         {
-            const std::string styleContext = stylesContext + "." + kStyleNames[index];
-            const Json& value = JsonData::Object(styles, kStyleNames[index], stylesContext);
+            const std::string styleContext = stylesContext + "." + name;
             LucianSwordTrailSettings style = defaults;
-            ReadStyle(value, style, false, styleContext);
+            style.Name = name;
+            ReadStyle(JsonData::Object(styles, name.c_str(), stylesContext), style, false, styleContext);
             Validate(style, styleContext);
-            result.Styles[index] = std::move(style);
+            result.Styles.push_back(std::move(style));
+        };
+        // 強度ごとの三つは必須。残りは、Actionが名前で指定する軌跡。
+        for (const char* name : LucianSwordTrailStyleSet::kStrengthNames)
+        {
+            addStyle(name);
+        }
+        for (const auto& [name, value] : styles.items())
+        {
+            if (!result.Find(name))
+            {
+                addStyle(name);
+            }
         }
         return result;
     }
@@ -128,18 +139,18 @@ bool LucianSwordTrailLoader::SaveRefraction(const LucianSwordTrailStyleSet& styl
         const LucianSwordTrailStyleSet savedStyles = DecodeStyles(document);
         const nlohmann::ordered_json& defaults = document.at("defaults");
         nlohmann::ordered_json& entries = document.at("styles");
-        for (std::size_t index = 0; index < styles.Styles.size(); ++index)
+        for (const LucianSwordTrailSettings& edited : styles.Styles)
         {
-            const LucianSwordTrailSettings& edited = styles.Styles[index];
-            const LucianSwordTrailSettings& saved = savedStyles.Styles[index];
-            if (edited.Blend != LucianSwordTrailBlend::Refraction || saved.Blend != LucianSwordTrailBlend::Refraction) continue;
+            // 起動後にファイルから消された軌跡は、書き戻さない。
+            const LucianSwordTrailSettings* saved = savedStyles.Find(edited.Name);
+            if (!saved || edited.Blend != LucianSwordTrailBlend::Refraction || saved->Blend != LucianSwordTrailBlend::Refraction) continue;
 
-            nlohmann::ordered_json& entry = entries.at(kStyleNames[index]);
-            if (edited.DistortionPixels != saved.DistortionPixels)
+            nlohmann::ordered_json& entry = entries.at(edited.Name);
+            if (edited.DistortionPixels != saved->DistortionPixels)
             {
                 JsonData::WriteDiff(entry, defaults, "distortionPixels", JsonData::Number(edited.DistortionPixels));
             }
-            if (edited.BrightnessGain != saved.BrightnessGain)
+            if (edited.BrightnessGain != saved->BrightnessGain)
             {
                 JsonData::WriteDiff(entry, defaults, "brightnessGain", JsonData::Number(edited.BrightnessGain));
             }

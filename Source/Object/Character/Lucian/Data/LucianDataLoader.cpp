@@ -23,6 +23,7 @@
 #include "Object/Character/CharacterMovementSettingsLoader.h"
 #include "Object/Character/Lucian/Action/LucianActionSettingsLoader.h"
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
+#include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
 #include "Object/Character/Lucian/Effects/LucianSwordTrail.h"
 #if defined(_DEBUG)
 #include "File/JsonFile.h"
@@ -1066,11 +1067,33 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
     std::vector<SoundDefinition> sounds;
     if (!SoundDefinitionsLoader::Load(sounds, error)) return false;
 
+    LucianSwordTrailStyleSet trailStyles;
+    if (!LucianSwordTrailLoader::Load(trailStyles, error)) return false;
+
     for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
     {
         const char* name = row.Name;
         const LucianActionTable::SettingsMember member = row.Settings;
         const LucianActionSettings& actionSettings = actionSettingsSet.*member;
+        if (!actionSettings.SwordTrail.empty())
+        {
+            const std::string context = std::string(name) + ".swordTrail: ";
+            const bool isSwordSwung = std::any_of(std::begin(LucianActionTable::kActionStates), std::end(LucianActionTable::kActionStates),
+                [member](const LucianActionTable::ActionStateEntry& entry)
+                {
+                    return entry.Settings == member && LucianActionTable::IsSwordSwung(entry.AttackShape);
+                });
+            if (!isSwordSwung)
+            {
+                error = context + "only actions that swing the sword draw a trail.";
+                return false;
+            }
+            if (!trailStyles.Find(actionSettings.SwordTrail))
+            {
+                error = context + "unknown " + actionSettings.SwordTrail + " (not in the styles of " + LucianSwordTrailLoader::kPath + ")";
+                return false;
+            }
+        }
         for (std::size_t index = 0; index < actionSettings.Events.size(); ++index)
         {
             const LucianActionEventDefinition& event = actionSettings.Events[index];

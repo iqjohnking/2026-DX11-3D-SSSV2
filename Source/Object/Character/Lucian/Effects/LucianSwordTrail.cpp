@@ -19,12 +19,6 @@ namespace
     constexpr const char* kVertexShaderPath = "shader/SpriteVS.cso";
     constexpr const char* kPixelShaderPath = "shader/ParticlePS.cso";
     constexpr const char* kRefractionShaderPath = "shader/SwordTrailRefractionPS.cso";
-
-    // 強度を Styles の添字へ。None は呼び出し側で除外済み。
-    std::size_t ToStyleIndex(HitStrength strength)
-    {
-        return static_cast<std::size_t>(strength) - 1;
-    }
 }
 
 // ===== 準備 =====
@@ -57,13 +51,12 @@ bool LucianSwordTrail::Initialize(const LucianSwordTrailStyleSet& styles, std::s
         error = "ResourceManager is unavailable.";
         return false;
     }
-    std::array<std::shared_ptr<const Texture>, LucianSwordTrailStyleSet::kStyleCount> textures;
+    std::vector<std::shared_ptr<const Texture>> textures;
     std::size_t maxVertices = 0;
-    for (std::size_t index = 0; index < styles.Styles.size(); ++index)
+    for (const LucianSwordTrailSettings& style : styles.Styles)
     {
-        const LucianSwordTrailSettings& style = styles.Styles[index];
-        textures[index] = resources->LoadTexture(style.TexturePath, error, TextureSamplingMode::ColorSRGB);
-        if (!textures[index]) return false;
+        textures.push_back(resources->LoadTexture(style.TexturePath, error, TextureSamplingMode::ColorSRGB));
+        if (!textures.back()) return false;
 
         // 補間後の点は (記録点数 - 1) × (補間区間 + 1) + 1 以下。頂点は一点につき二つ。
         const std::size_t vertices = static_cast<std::size_t>(style.MaxPoints) * (static_cast<std::size_t>(style.Subdivisions) + 1) * 2;
@@ -90,10 +83,14 @@ bool LucianSwordTrail::Initialize(const LucianSwordTrailStyleSet& styles, std::s
 #if defined(_DEBUG)
 void LucianSwordTrail::SetRefractionSettings(const LucianSwordTrailStyleSet& styles)
 {
-    for (std::size_t index = 0; index < m_Styles.Styles.size(); ++index)
+    for (LucianSwordTrailSettings& style : m_Styles.Styles)
     {
-        m_Styles.Styles[index].DistortionPixels = styles.Styles[index].DistortionPixels;
-        m_Styles.Styles[index].BrightnessGain = styles.Styles[index].BrightnessGain;
+        // 渡される一覧は読み直したファイルのこともあり、種類の数が違いうるため名前で合わせる。
+        const LucianSwordTrailSettings* source = styles.Find(style.Name);
+        if (!source) continue;
+
+        style.DistortionPixels = source->DistortionPixels;
+        style.BrightnessGain = source->BrightnessGain;
     }
 }
 #endif
@@ -161,9 +158,9 @@ bool LucianSwordTrail::HasRefractiveSegments() const
     });
 }
 
-float LucianSwordTrail::GetBladeStartRatio(HitStrength strength) const
+float LucianSwordTrail::GetBladeStartRatio(std::string_view styleName) const
 {
-    const LucianSwordTrailSettings* style = m_Styles.Find(strength);
+    const LucianSwordTrailSettings* style = m_Styles.Find(styleName);
     if (style)
     {
         return style->BladeStartRatio;
@@ -205,18 +202,19 @@ void LucianSwordTrail::MoveFollowingSegments(const Vector3& displacement)
     }
 }
 
-void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, const Vector3& tip, std::uint64_t streamId, bool isFollowingBody)
+void LucianSwordTrail::AddSample(std::string_view styleName, float swingSeconds, const Vector3& root, const Vector3& tip,
+    std::uint64_t streamId, bool isFollowingBody)
 {
     if (!IsActive()) return;
 
-    const LucianSwordTrailSettings* style = m_Styles.Find(strength);
-    if (!style) return;
+    const LucianSwordTrailSettings* style = m_Styles.Find(styleName);
+    if (!style || swingSeconds < style->StartDelaySeconds) return;
 
     const Matrix world = GetWorldMatrix();
     const Matrix inverseWorld = world.Invert();
     const Vector3 localRoot = Vector3::Transform(root, inverseWorld);
     const Vector3 localTip = Vector3::Transform(tip, inverseWorld);
-    const std::size_t styleIndex = ToStyleIndex(strength);
+    const std::size_t styleIndex = static_cast<std::size_t>(style - m_Styles.Styles.data());
     std::size_t selected = m_Segments.size();
     for (std::size_t index = m_Segments.size(); index > 0; --index)
     {
@@ -272,7 +270,8 @@ std::size_t LucianSwordTrail::BuildVertices(const Segment& segment, std::vector<
         vertex.Color = color;
         // ponytail: 帯の長さ方向の座標は既存の第2 UV で渡す。
         vertex.Uv1.x = ribbonProgress;
-        vertex.Position = root;
+        // 切っ先の弧は保ち、古い側の刀根だけを切っ先へ寄せて尾を細くする。
+        vertex.Position = Vector3::Lerp(root, tip, style.TailNarrowing * progress);
         vertex.Uv = {progress, 0.0f};
         outVertices.push_back(vertex);
         vertex.Position = tip;

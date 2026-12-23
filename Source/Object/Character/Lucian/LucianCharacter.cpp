@@ -419,6 +419,8 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         // 対象の失効を確認し、死亡・削除時は次の敵を探す。
         UpdateLockOn(realDeltaTime);
     }
+    // ヒットストップ中に押した操作は、再開した最初の更新だけで使う。
+    m_LatchedActions.clear();
 
     // 回避と反撃の無敵が終わった次のフレームから、追加分を実時間で数える。
     if (!isJustEvadingAtFrameStart && !IsJustEvading())

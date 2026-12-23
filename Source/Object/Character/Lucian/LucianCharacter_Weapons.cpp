@@ -184,7 +184,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
 
     // 空中重攻撃は剣をほとんど振らず、落下で軌跡を引くため、その場に残す。
     const bool isTrailFollowingBody = m_ActionController.GetActionState() != ActionState::AirHeavyAttack;
-    m_Sword.SetTrailSwing(m_AttackColliders.GetTrailStrength(), isTrailFollowingBody);
+    m_Sword.SetTrailSwing(m_AttackColliders.GetTrailStyleName(), isTrailFollowingBody);
     // Animator の現在姿勢を渡す。武器側はキャラクターや入力を読み取らない。
     m_Sword.Update(
         characterWorld,

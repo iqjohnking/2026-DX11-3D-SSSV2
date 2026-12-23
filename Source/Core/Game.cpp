@@ -948,8 +948,8 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
     }
 }
 
-// 二つの判定は開発版のデバッグ死亡だけが使う。
-float Game::PreparePlayer(ControlMode controlMode, [[maybe_unused]] bool isGameplayActive, [[maybe_unused]] bool isHitStopFrame)
+// isGameplayActive は開発版のデバッグ死亡だけが使う。
+float Game::PreparePlayer(ControlMode controlMode, [[maybe_unused]] bool isGameplayActive, bool isHitStopFrame)
 {
     // 主役の精密回避によるスロー。世界の更新にだけ掛け、カメラと UI は実時間のまま。
     float gameTimeScale = 1.0f;
@@ -958,6 +958,10 @@ float Game::PreparePlayer(ControlMode controlMode, [[maybe_unused]] bool isGamep
     {
         gameTimeScale = player->GetGameTimeScale();
         player->SetGameInputEnabled(controlMode == ControlMode::Gameplay);
+        if (isHitStopFrame)
+        {
+            player->LatchInputDuringHitStop();
+        }
         player->ApplyAppearancePreferences(
             {m_Preferences.GetCurrent().SkirtMotion == PlayerPreferencesData::kSkirtMotionBoneSpring});
         player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,

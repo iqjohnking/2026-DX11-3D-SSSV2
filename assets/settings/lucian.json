@@ -345,6 +345,7 @@
             "shakeSeconds": 0.12,
             "hitStopSeconds": 0.0
         },
+        "swordTrail": "",
         "startSpeed": 0.0,
         "maxSpeed": 0.0,
         "acceleration": 0.0,
@@ -1103,15 +1104,15 @@
                     "startActionRatio": 0.4642857,
                     "endActionRatio": 1.0,
                     "grounded": true,
-                    "bufferSeconds": 0.12
+                    "bufferSeconds": 0.3
                 },
                 {
                     "input": "heavyAttackPressed",
                     "target": "LaunchAttack",
-                    "startActionRatio": 0.4642857,
+                    "startActionRatio": 0.36,
                     "endActionRatio": 1.0,
                     "grounded": true,
-                    "bufferSeconds": 0.12
+                    "bufferSeconds": 0.3
                 },
                 {
                     "input": "attackHeld",
@@ -1721,8 +1722,8 @@
             "decelerationSeconds": 0.1,
             "attack": {
                 "damage": 10,
-                "airSlamSpeed": 20.0,
-                "knockbackSeconds": 0.3,
+                "airPopUpHeight": 0.15,
+                "airPopUpSeconds": 0.8,
                 "strength": "Light"
             },
             "events": [
@@ -2039,8 +2040,10 @@
             "attack": {
                 "damage": 10,
                 "knockbackSpeed": 0.0,
-                "strength": "Heavy"
+                "strength": "Heavy",
+                "hitStopSeconds": 0.08
             },
+            "swordTrail": "Launch",
             "events": [
                 {
                     "name": "Sound:AttackC",
@@ -2095,9 +2098,10 @@
                     "name": "Charge",
                     "animation": "LaunchAttack",
                     "end": "Time",
-                    "durationSeconds": 0.19,
+                    "durationSeconds": 0.12,
                     "allowLedgeFall": false,
                     "playback": {
+                        "playbackSpeed": 1.5833333,
                         "holdClipRatio": 0.2
                     }
                 },

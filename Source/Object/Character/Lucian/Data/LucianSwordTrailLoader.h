@@ -8,7 +8,7 @@ namespace LucianSwordTrailLoader
 {
     constexpr const char* kPath = "assets/settings/sword_trails.json";
 
-    /// Light／Medium／Heavy の三つが必ず揃っている。
+    /// Light／Medium／Heavy の三つは必ず揃っている。それ以外の名前は、Actionの swordTrail から指定する軌跡。
     bool Load(LucianSwordTrailStyleSet& outStyles, std::string& error);
 #if defined(_DEBUG)
     /// 屈折の強さと明るさだけを保存する。

@@ -7,8 +7,8 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <SimpleMath.h>
-#include "Collision/AttackSettings.h"
 #include "Object/Transform.h"
 #include "Graphics/Material/ModelAppearance.h"
 
@@ -53,11 +53,15 @@ public:
         const DirectX::SimpleMath::Matrix& backNodeModel,
         bool isInCombatMode,
         float deltaTime);
-    /// 軌跡の強度を設定する。次に時間が進む更新で使い、nullopt なら今の軌跡の記録を終える。
+    /// 引く軌跡の種類（sword_trails.json の styles の名前）を設定する。次に時間が進む更新で使い、空なら今の軌跡の記録を終える。
     /// isFollowingBody なら軌跡は本体の移動に付いていく。false は振った場所に残す。
-    void SetTrailSwing(std::optional<HitStrength> strength, bool isFollowingBody)
+    void SetTrailSwing(std::string_view styleName, bool isFollowingBody)
     {
-        m_TrailStrength = strength;
+        if (m_TrailStyleName != styleName)
+        {
+            m_TrailStyleName = styleName;
+            m_TrailSwingSeconds = 0.0f;
+        }
         m_IsTrailFollowingBody = isFollowingBody;
     }
     /// 剣身に沿ったワールド座標のカプセルを求める。radius には主役の最大軸の拡縮率を掛ける。
@@ -71,8 +75,8 @@ public:
     /// 分身のワールド姿勢 poses に剣のモデル固有の拡縮を加えて描く。
     void DrawCopies(std::span<const DirectX::SimpleMath::Matrix> poses, const AlphaDitherParams& alphaDither, float cameraOpacity);
     void DrawCopiesShadow(std::span<const DirectX::SimpleMath::Matrix> poses);
-    /// pose の剣身を軌跡へ加える。streamId ごとに別の一本として引く（0 は本体の剣）。
-    void AddTrailSample(const DirectX::SimpleMath::Matrix& pose, std::uint64_t streamId);
+    /// pose の剣身を軌跡へ加える。swingSeconds はその一振りの経過時間。streamId ごとに別の一本として引く（0 は本体の剣）。
+    void AddTrailSample(const DirectX::SimpleMath::Matrix& pose, float swingSeconds, std::uint64_t streamId);
     void EndTrail(std::uint64_t streamId);
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
     /// ObjectManager が管理する軌跡を弱参照で登録する。
@@ -90,7 +94,7 @@ public:
 private:
     // モデル姿勢が決まった後の処理。剣身の両端を求め、切っ先の速度と軌跡を更新する。
     void OnPoseUpdated(bool isInCombatMode, float deltaTime);
-    // 本体に付いて動く軌跡を進め、軌跡の強度が指定されている間、その姿勢の刀根と切っ先を軌跡へ渡す。
+    // 本体に付いて動く軌跡を進め、軌跡の種類が指定されている間、その姿勢の刀根と切っ先を軌跡へ渡す。
     void UpdateTrail(float deltaTime);
     // 切っ先の移動速度を更新する。deltaTime が 0 の呼び出しは姿勢だけ記録し、速度は変えない。
     void UpdateTipVelocity(bool isInCombatMode, float deltaTime);
@@ -116,7 +120,9 @@ private:
     DirectX::SimpleMath::Vector3 m_TipVelocity{};
     bool m_HasPreviousTip = false;
     bool m_WasInCombatMode = false;
-    std::optional<HitStrength> m_TrailStrength;
+    // 引いている軌跡の種類と、引き始めてからの時間。空なら引いていない。
+    std::string m_TrailStyleName;
+    float m_TrailSwingSeconds = 0.0f;
     bool m_IsTrailFollowingBody = false;
     // 前回の軌跡の更新での本体の位置。進んだ分だけ軌跡を動かす。
     std::optional<DirectX::SimpleMath::Vector3> m_PreviousTrailBodyPosition;

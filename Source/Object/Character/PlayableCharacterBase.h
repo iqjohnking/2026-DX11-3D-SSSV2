@@ -35,6 +35,8 @@ public:
     void SetInputEnabled(bool isEnabled) { m_IsInputEnabled = isEnabled; }
     void SetGameInputEnabled(bool isEnabled) { m_IsGameInputEnabled = isEnabled; }
     bool IsInputEnabled() const { return m_IsInputEnabled && m_IsGameInputEnabled; }
+    /// ヒットストップ中は更新が止まるため、Game がその間だけ毎フレーム呼ぶ。押した操作を再開後に使うかはキャラクターが決める。
+    virtual void LatchInputDuringHitStop() {}
     /// 更新前にゲームプレイカメラを借用する。カメラが使われていない場合は nullptr を渡し、移動の基準角も消す。
     void SetGameplayCamera(const Camera* camera, std::optional<float> movementYaw = std::nullopt)
     {

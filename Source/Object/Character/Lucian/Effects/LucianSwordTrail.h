@@ -1,14 +1,13 @@
 ﻿#pragma once
 
-#include <array>
 #include <atomic>
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <SimpleMath.h>
 
-#include "Collision/AttackSettings.h"
 #include "Graphics/Effects/TrailRenderer.h"
 #include "Object/Character/Lucian/Data/LucianSwordTrailSettings.h"
 #include "Object/ObjectBase.h"
@@ -26,11 +25,12 @@ public:
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     LucianSwordTrail() = default;
     bool Initialize(const LucianSwordTrailStyleSet& styles, std::string& error);
-    /// 刀身の長さのうち、軌跡を引く刀根の位置の割合は強度ごとの設定にある。
-    float GetBladeStartRatio(HitStrength strength) const;
-    /// ワールド座標の刀根と切っ先を記録する。同じ streamId の軌跡が閉じたか、強度が変わったか、切っ先が設定距離を超えて離れた場合は別の軌跡を始める。
+    /// 刀身の長さのうち、軌跡を引く刀根の位置の割合。styleName は sword_trails.json の styles の名前。
+    float GetBladeStartRatio(std::string_view styleName) const;
+    /// ワールド座標の刀根と切っ先を記録する。同じ streamId の軌跡が閉じたか、種類が変わったか、切っ先が設定距離を超えて離れた場合は別の軌跡を始める。
+    /// swingSeconds は振り始めからの時間。種類ごとの引き始めの時間に達するまでは記録しない。
     /// isFollowingBody は始めた時に決まり、その軌跡は消えるまで MoveFollowingSegments で動く。
-    void AddSample(HitStrength strength, const DirectX::SimpleMath::Vector3& root, const DirectX::SimpleMath::Vector3& tip,
+    void AddSample(std::string_view styleName, float swingSeconds, const DirectX::SimpleMath::Vector3& root, const DirectX::SimpleMath::Vector3& tip,
         std::uint64_t streamId = 0, bool isFollowingBody = false);
     /// 本体に付いて動く軌跡を、本体が進んだ分（ワールド座標）だけ平行移動する。向きの変化には付いていかない。
     void MoveFollowingSegments(const DirectX::SimpleMath::Vector3& displacement);
@@ -57,7 +57,7 @@ private:
         DirectX::SimpleMath::Vector3 Tip;
         float AgeSeconds = 0.0f;
     };
-    // 一本の軌跡。作った時の強度の見た目を、消えるまで使い続ける。
+    // 一本の軌跡。作った時の種類の見た目を、消えるまで使い続ける。
     struct Segment
     {
         std::size_t StyleIndex = 0;
@@ -72,7 +72,8 @@ private:
     std::size_t BuildVertices(const Segment& segment, std::vector<Vertex3D>& outVertices) const;
 
     LucianSwordTrailStyleSet m_Styles{};
-    std::array<std::shared_ptr<const Texture>, LucianSwordTrailStyleSet::kStyleCount> m_Textures;
+    // m_Styles.Styles と同じ並び。
+    std::vector<std::shared_ptr<const Texture>> m_Textures;
     TrailRenderer m_Renderer;
     std::vector<Segment> m_Segments;
     std::vector<Vertex3D> m_ScratchVertices;
