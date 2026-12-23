@@ -9,6 +9,16 @@
     },
     "transitions": [
         {
+            "from": "LaunchAttack",
+            "to": "LaunchRiseAttack",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.0,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
             "from": "AirAttackA",
             "to": "AirAttackB",
             "startMode": "Immediate",

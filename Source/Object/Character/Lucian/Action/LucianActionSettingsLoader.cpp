@@ -156,6 +156,7 @@ namespace
         {"attackPressed", LucianTransitionInput::LightAttackPressed},
         {"attackHeld", LucianTransitionInput::LightAttackHeld},
         {"heavyAttackPressed", LucianTransitionInput::HeavyAttackPressed},
+        {"heavyAttackHeld", LucianTransitionInput::HeavyAttackHeld},
         {"jumpPressed", LucianTransitionInput::JumpPressed},
         {"jumpHeld", LucianTransitionInput::JumpHeld},
         {"dashPressed", LucianTransitionInput::DashPressed},
@@ -572,15 +573,57 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
             {
                 JsonData::Fail(beamContext + ".hitEffect", "must not be empty.");
             }
+            entry.erase("beam");
+        }
+        if (member == &LucianActionSettingsSet::AirDroneBeam)
+        {
+            // 地上版と共用する値を書いても使われないため、書かれていたら知らせる。
+            for (const char* key : {"attack", "attackHitboxRadius", "turnDegreesPerSecond", "cooldownSeconds"})
+            {
+                if (entry.contains(key))
+                {
+                    JsonData::Fail(actionContext + "." + key, "is shared with DroneBeam; set it there.");
+                }
+            }
+        }
+        if (member == &LucianActionSettingsSet::LaunchAttack)
+        {
+            const std::string launchContext = actionContext + ".launch";
+            const Json& launch = JsonData::Object(entry, "launch", actionContext);
+            JsonData::CheckKeys(launch, {"riseHeight", "riseSeconds", "enemyHoldSeconds"}, true, launchContext);
+            JsonData::ReadPositive(launch, "riseHeight", result.Launch.RiseHeight, launchContext);
+            JsonData::ReadPositive(launch, "riseSeconds", result.Launch.RiseSeconds, launchContext);
+            JsonData::ReadNonNegative(launch, "enemyHoldSeconds", result.Launch.EnemyHoldSeconds, launchContext);
+            entry.erase("launch");
+        }
+        if (member == &LucianActionSettingsSet::LaunchRiseAttack)
+        {
+            // 同じ一撃の続きなので、攻撃の値は切り上げの方だけに書く。
+            for (const char* key : {"attack", "attackHitboxRadius"})
+            {
+                if (entry.contains(key))
+                {
+                    JsonData::Fail(actionContext + "." + key, "is shared with LaunchAttack; set it there.");
+                }
+            }
+            // 浮かせる設定は、表で先にある LaunchAttack から読み終えている。
+            if (actionSettings.Phases.front().DurationSeconds < result.Launch.RiseSeconds)
+            {
+                JsonData::Fail(actionContext + ".phases[0].durationSeconds", "must not be shorter than LaunchAttack.launch.riseSeconds.");
+            }
+        }
+        if (member == &LucianActionSettingsSet::DroneBeam || member == &LucianActionSettingsSet::AirDroneBeam)
+        {
+            // 光線の設定は、表で先にある DroneBeam から読み終えている。
+            const LucianDroneBeamSettings& shot = result.DroneBeamShot;
             if (actionSettings.Phases.size() != 3 || shot.Seconds > actionSettings.Phases[1].DurationSeconds)
             {
-                JsonData::Fail(beamContext + ".seconds", "requires Charge, Main and Recovery phases and must not exceed the Main durationSeconds.");
+                JsonData::Fail(actionContext + ".phases", "requires Charge, Main and Recovery, and Main must not be shorter than DroneBeam.beam.seconds.");
             }
             if (shot.MarkSeconds >= actionSettings.Phases[0].DurationSeconds)
             {
-                JsonData::Fail(beamContext + ".markSeconds", "must be shorter than the Charge durationSeconds.");
+                JsonData::Fail(actionContext + ".phases", "Charge must be longer than DroneBeam.beam.markSeconds.");
             }
-            entry.erase("beam");
         }
         ReadActionSettings(entry, actionSettings, false, actionContext);
         if (member == &LucianActionSettingsSet::JustEvadeAttack && actionSettings.Attack.Strength != HitStrength::Light)
@@ -838,6 +881,10 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
     document["actions"]["JustEvadeWarp"]["warp"] = {
         {"maxDistance", JsonData::Number(actionSettingsSet.JustEvadeWarpMove.MaxDistance)},
         {"stopDistance", JsonData::Number(actionSettingsSet.JustEvadeWarpMove.StopDistance)}};
+    document["actions"]["LaunchAttack"]["launch"] = {
+        {"riseHeight", JsonData::Number(actionSettingsSet.Launch.RiseHeight)},
+        {"riseSeconds", JsonData::Number(actionSettingsSet.Launch.RiseSeconds)},
+        {"enemyHoldSeconds", JsonData::Number(actionSettingsSet.Launch.EnemyHoldSeconds)}};
     const LucianDroneBeamSettings& beam = actionSettingsSet.DroneBeamShot;
     document["actions"]["DroneBeam"]["beam"] = {
         {"length", JsonData::Number(beam.Length)},

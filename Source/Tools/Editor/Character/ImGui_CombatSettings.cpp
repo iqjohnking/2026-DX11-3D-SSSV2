@@ -167,6 +167,8 @@ namespace
         isChanged |= HdrColor("Hit flash color (linear)", data.Body.HitFlashColor, "攻撃を受けた時に体へ重ねる色（リニア RGB）。");
         isChanged |= Float("Gravity", data.Movement.Gravity, 0.1f, -200.0f, 0.0f, "%.1f", "落下の加速度（ワールド単位/秒²）。負の値で下向き。打ち上げられた後の落ちる速さが変わる。");
         isChanged |= Float("Body push weight", data.Movement.BodyPushWeight, 0.05f, 0.0f, 100.0f, "%.2f", "他のキャラクターと体が重なった時の押されにくさ。\n相手との比で押し出す量を分ける。大きいほど動かされにくく、0 は全く押されない。");
+        isChanged |= ImGui::Checkbox("Heavy", &data.Movement.IsHeavy);
+        ImGui::SetItemTooltip("重い敵。切り上げや反撃など、どの攻撃でも浮かされない。ダメージは普通に受ける。");
         return isChanged;
     }
 

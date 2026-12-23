@@ -273,6 +273,9 @@ namespace
         bool IsGaitAccelerationUsed = false;
         bool IsTurnRateUsed = false;
         bool IsDroneHold = false;
+        bool IsAirDroneBeam = false;
+        // 攻撃の値を借りているActionの名前。自身の値を使うなら nullptr。
+        const char* SharedAttackName = nullptr;
         bool IsGroundTurnUsed = false;
         bool IsDashCurveUsed = false;
         bool IsTimeoutUsed = false;
@@ -303,7 +306,7 @@ namespace
         FieldUsage usage;
         // 地上移動の速度は Walk／Jog／Run、空中の上限は AirIdle、回避と回転派生は自身の値を読む。
         usage.IsMaxSpeedUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run, &actionSettingsSet.AirIdle, &actionSettingsSet.DashForward, &actionSettingsSet.DashBackward, &actionSettingsSet.AirDashForward, &actionSettingsSet.AirDashBackward,
-            &actionSettingsSet.SpinAttack, &actionSettingsSet.DroneHold});
+            &actionSettingsSet.SpinAttack, &actionSettingsSet.DroneHold, &actionSettingsSet.AirDroneBeam});
         usage.IsGroundTurnUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run});
         usage.IsGaitAccelerationUsed = usage.IsGroundTurnUsed;
         usage.IsDroneHold = &actionSettings == &actionSettingsSet.DroneHold;
@@ -315,13 +318,22 @@ namespace
         usage.IsRootMotionDelayUsed = &actionSettings == &actionSettingsSet.RunToStop;
         usage.IsDirectionDotUsed = IsOneOf(actionSettings, {&actionSettingsSet.RunTurn180, &actionSettingsSet.DashForward});
         usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack,
-            &actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC});
-        usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC});
+            &actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC, &actionSettingsSet.LaunchAttack});
+        usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC, &actionSettingsSet.AirDroneBeam});
         usage.IsJumpGraceUsed = &actionSettings == &actionSettingsSet.JumpStart;
         usage.IsAttack = IsAttackActionSettings(actionSettingsSet, actionSettings);
-        usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack});
+        usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.LaunchAttack});
         usage.IsAirHeavy = &actionSettings == &actionSettingsSet.AirHeavyAttack;
         usage.IsAirAttack = IsOneOf(actionSettings, {&actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC});
+        usage.IsAirDroneBeam = &actionSettings == &actionSettingsSet.AirDroneBeam;
+        if (usage.IsAirDroneBeam)
+        {
+            usage.SharedAttackName = "DroneBeam";
+        }
+        else if (&actionSettings == &actionSettingsSet.LaunchRiseAttack)
+        {
+            usage.SharedAttackName = "LaunchAttack";
+        }
         usage.IsDeath = &actionSettings == &actionSettingsSet.Dead;
         usage.IsSpin = IsOneOf(actionSettings, {&actionSettingsSet.SpinAttack, &actionSettingsSet.JustEvade});
         usage.IsGroundSpin = &actionSettings == &actionSettingsSet.SpinAttack;
@@ -388,7 +400,7 @@ namespace
                 isChanged |= SliderIf(isForwardUsed, "Move start clip ratio", phase.MoveStartClipRatio);
                 isChanged |= SliderIf(isForwardUsed, "Move end clip ratio", phase.MoveEndClipRatio);
                 isChanged |= NumberIf(usage.IsDeath || (usage.IsAirHeavy && phase.Phase == LucianPhase::Rise), "Rise height", phase.RiseHeight);
-                isChanged |= NumberIf(usage.IsDroneHold || usage.IsAirAttack || (usage.IsAirHeavy && (phase.Phase == LucianPhase::Fall || phase.Phase == LucianPhase::Landing)),
+                isChanged |= NumberIf(usage.IsDroneHold || usage.IsAirAttack || (usage.IsAirDroneBeam && phase.Phase != LucianPhase::Charge) || (usage.IsAirHeavy && (phase.Phase == LucianPhase::Fall || phase.Phase == LucianPhase::Landing)),
                     "Fall speed", phase.FallSpeed);
                 isChanged |= NumberIf(usage.IsSpin, "Spin turns", phase.SpinTurns);
                 isChanged |= NumberIf(usage.IsGroundSpin, "Spin lean (deg)", phase.SpinLeanDegrees);
@@ -775,6 +787,7 @@ namespace
         {LucianTransitionInput::LightAttackPressed, "Attack pressed"},
         {LucianTransitionInput::LightAttackHeld, "Attack held"},
         {LucianTransitionInput::HeavyAttackPressed, "Heavy attack pressed"},
+        {LucianTransitionInput::HeavyAttackHeld, "Heavy attack held"},
         {LucianTransitionInput::JumpPressed, "Jump pressed"},
         {LucianTransitionInput::JumpHeld, "Jump held"},
         {LucianTransitionInput::DashPressed, "Dash pressed"},
@@ -853,7 +866,8 @@ namespace
             const bool isPressed = rule.Input == LucianTransitionInput::LightAttackPressed || rule.Input == LucianTransitionInput::HeavyAttackPressed ||
                 rule.Input == LucianTransitionInput::JumpPressed || rule.Input == LucianTransitionInput::DashPressed ||
                 rule.Input == LucianTransitionInput::PodProgramPressed;
-            const bool isHeld = rule.Input == LucianTransitionInput::LightAttackHeld || rule.Input == LucianTransitionInput::JumpHeld;
+            const bool isHeld = rule.Input == LucianTransitionInput::LightAttackHeld || rule.Input == LucianTransitionInput::HeavyAttackHeld ||
+                rule.Input == LucianTransitionInput::JumpHeld;
             isChanged |= NumberIf(isPressed, "Buffer seconds", rule.BufferSeconds);
             isChanged |= NumberIf(isHeld, "Hold seconds", rule.HoldSeconds);
             if (index > 0 && ImGui::Button("Move up"))
@@ -1454,17 +1468,26 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= Number("Stop distance", warp.StopDistance);
         ImGui::SetItemTooltip("Measured from the surface of the enemy body. Move time is the phase duration.");
     }
+    if ((&actionSettings == &editor.ActionSettings.LaunchAttack || &actionSettings == &editor.ActionSettings.LaunchRiseAttack) &&
+        ImGui::CollapsingHeader("Launch", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        LucianLaunchSettings& launch = editor.ActionSettings.Launch;
+        isChanged |= Number("Rise height", launch.RiseHeight);
+        isChanged |= Number("Rise seconds", launch.RiseSeconds);
+        isChanged |= Number("Enemy hold seconds", launch.EnemyHoldSeconds);
+        ImGui::SetItemTooltip("敵が上がり切ってから落ち始めるまでの時間です。主役は LaunchRiseAttack の Main が終わるまで留まります。");
+    }
     if (ImGui::CollapsingHeader("Movement and input"))
     {
         ImGui::TextDisabled("Grayed-out fields are not read by this action.");
         isChanged |= NumberIf(usage.IsGaitAccelerationUsed, "Start Speed", actionSettings.StartSpeed);
-        isChanged |= NumberIf(usage.IsMaxSpeedUsed, "Max Speed", actionSettings.MaxSpeed);
+        isChanged |= NumberIf(usage.IsMaxSpeedUsed, usage.IsAirDroneBeam ? "Recoil speed" : "Max Speed", actionSettings.MaxSpeed);
         isChanged |= NumberIf(usage.IsGaitAccelerationUsed, "Acceleration", actionSettings.Acceleration);
-        isChanged |= NumberIf(usage.IsGaitAccelerationUsed, "Deceleration", actionSettings.Deceleration);
+        isChanged |= NumberIf(usage.IsGaitAccelerationUsed || usage.IsAirDroneBeam, "Deceleration", actionSettings.Deceleration);
         isChanged |= NumberIf(usage.IsTurnRateUsed, "Turn Degrees Per Second", actionSettings.TurnDegreesPerSecond);
         isChanged |= NumberIf(usage.IsGroundTurnUsed, "Minimum Turn Speed Scale", actionSettings.MinimumTurnSpeedScale);
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Acceleration Seconds", actionSettings.AccelerationSeconds);
-        isChanged |= NumberIf(usage.IsDashCurveUsed || usage.IsAirAttack, "Deceleration Seconds", actionSettings.DecelerationSeconds);
+        isChanged |= NumberIf(usage.IsDashCurveUsed || usage.IsAirAttack || usage.IsAirDroneBeam, "Deceleration Seconds", actionSettings.DecelerationSeconds);
         if (usage.IsAirAttack)
         {
             ImGui::SetItemTooltip("空中攻撃を始めてから、水平の慣性が 0 になるまでの秒数です。0 はその場で止まります。");
@@ -1498,7 +1521,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     }
     if (ImGui::CollapsingHeader("Attack and hitbox"))
     {
-        ImGui::BeginDisabled(!usage.IsAttack);
+        ImGui::BeginDisabled(!usage.IsAttack || usage.SharedAttackName);
         const char* hitboxRadiusLabel = usage.IsGroundSpin ? "Area hitbox radius" : "Blade hitbox radius";
         isChanged |= Number(hitboxRadiusLabel, actionSettings.AttackHitboxRadius);
         isChanged |= DrawAttack(actionSettings.Attack);
@@ -1506,6 +1529,10 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         if (!usage.IsAttack)
         {
             ImGui::TextDisabled("Only attack actions use the hitbox and attack settings.");
+        }
+        if (usage.SharedAttackName)
+        {
+            ImGui::TextDisabled("Shared with %s. Edit them there.", usage.SharedAttackName);
         }
     }
     if (ImGui::CollapsingHeader("Charge levels"))

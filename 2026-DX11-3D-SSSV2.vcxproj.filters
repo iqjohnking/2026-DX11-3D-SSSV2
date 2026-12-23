@@ -1758,6 +1758,9 @@
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_HeavyAttack.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_LaunchAttack.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirHeavyAttack.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>

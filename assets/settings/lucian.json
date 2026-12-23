@@ -681,6 +681,22 @@
                     "isEndExclusive": true
                 },
                 {
+                    "input": "podProgramPressed",
+                    "target": "DroneBeam",
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
+                    "isEndExclusive": true,
+                    "grounded": true
+                },
+                {
+                    "input": "podProgramPressed",
+                    "target": "AirDroneBeam",
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
+                    "isEndExclusive": true,
+                    "grounded": false
+                },
+                {
                     "input": "attackPressed",
                     "target": "JustEvadeWarp",
                     "startActionRatio": 0.0,
@@ -1082,6 +1098,14 @@
                 {
                     "input": "attackPressed",
                     "target": "AttackB",
+                    "startActionRatio": 0.4642857,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "bufferSeconds": 0.12
+                },
+                {
+                    "input": "heavyAttackPressed",
+                    "target": "LaunchAttack",
                     "startActionRatio": 0.4642857,
                     "endActionRatio": 1.0,
                     "grounded": true,
@@ -1820,14 +1844,12 @@
                 {
                     "name": "HitboxOn",
                     "phase": "Main",
-                    "atClipRatio": 0.27,
-                    "repeat": "once"
+                    "atPhaseSeconds": 0.0
                 },
                 {
                     "name": "Sound:RobotElectricDischarge",
                     "phase": "Main",
-                    "atClipRatio": 0.27,
-                    "repeat": "once"
+                    "atPhaseSeconds": 0.0
                 },
                 {
                     "name": "HitboxOff",
@@ -1878,22 +1900,21 @@
                     "name": "Charge",
                     "animation": "DroneBeam",
                     "end": "Time",
-                    "durationSeconds": 0.8,
+                    "durationSeconds": 0.585,
                     "allowLedgeFall": false,
                     "playback": {
-                        "playbackSpeed": 0.25,
-                        "holdClipRatio": 0.24
+                        "holdClipRatio": 0.3545
                     }
                 },
                 {
                     "name": "Main",
                     "animation": "DroneBeam",
                     "end": "Time",
-                    "durationSeconds": 0.58,
+                    "durationSeconds": 0.565,
                     "allowLedgeFall": false,
                     "playback": {
-                        "startClipRatio": 0.24,
-                        "holdClipRatio": 0.53
+                        "startClipRatio": 0.3545,
+                        "holdClipRatio": 0.697
                     }
                 },
                 {
@@ -1901,8 +1922,251 @@
                     "animation": "DroneBeam",
                     "end": "Animation",
                     "playback": {
-                        "playbackSpeed": 1.2,
-                        "startClipRatio": 0.53
+                        "startClipRatio": 0.697
+                    }
+                }
+            ]
+        },
+        "AirDroneBeam": {
+            "maxSpeed": 3.0,
+            "deceleration": 8.0,
+            "decelerationSeconds": 0.12,
+            "jumpVelocity": 3.0,
+            "events": [
+                {
+                    "name": "Sound:RobotElectricCharge",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "AirHop",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Sound:RobotElectricDischarge",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.43
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "dashPressed",
+                    "target": "AirDashForward",
+                    "phase": "Charge",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "hasDirection": true
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "AirDashBackward",
+                    "phase": "Charge",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "hasDirection": false
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "AirDashForward",
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "hasDirection": true
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "AirDashBackward",
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "hasDirection": false
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Charge",
+                    "animation": "AirDroneBeam",
+                    "end": "Time",
+                    "durationSeconds": 0.585,
+                    "playback": {
+                        "holdClipRatio": 0.3545
+                    }
+                },
+                {
+                    "name": "Main",
+                    "animation": "AirDroneBeam",
+                    "end": "Time",
+                    "durationSeconds": 0.565,
+                    "fallSpeed": 1.5,
+                    "playback": {
+                        "startClipRatio": 0.3545,
+                        "holdClipRatio": 0.697
+                    }
+                },
+                {
+                    "name": "Recovery",
+                    "animation": "AirDroneBeam",
+                    "end": "Animation",
+                    "playback": {
+                        "startClipRatio": 0.697
+                    }
+                }
+            ]
+        },
+        "LaunchAttack": {
+            "launch": {
+                "riseHeight": 2.0,
+                "riseSeconds": 0.2,
+                "enemyHoldSeconds": 0.6
+            },
+            "attack": {
+                "damage": 10,
+                "knockbackSpeed": 0.0,
+                "strength": "Heavy"
+            },
+            "events": [
+                {
+                    "name": "Sound:AttackC",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.01
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.14
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "heavyAttackHeld",
+                    "target": "LaunchRiseAttack",
+                    "phase": "Charge",
+                    "startPhaseRatio": 1.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true
+                },
+                {
+                    "input": "jumpPressed",
+                    "target": "JumpStart",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.19,
+                    "endPhaseRatio": 1.0,
+                    "bufferSeconds": 0.3
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Charge",
+                    "animation": "LaunchAttack",
+                    "end": "Time",
+                    "durationSeconds": 0.19,
+                    "allowLedgeFall": false,
+                    "playback": {
+                        "holdClipRatio": 0.2
+                    }
+                },
+                {
+                    "name": "Main",
+                    "animation": "LaunchAttack",
+                    "end": "Animation",
+                    "allowLedgeFall": false,
+                    "playback": {
+                        "startClipRatio": 0.2
+                    }
+                }
+            ]
+        },
+        "LaunchRiseAttack": {
+            "events": [
+                {
+                    "name": "Sound:AttackC",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.01
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.14
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttack",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.42,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "bufferSeconds": 0.3
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "AirDashForward",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.42,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.3
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "AirDashBackward",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.42,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.3
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "LaunchRiseAttack",
+                    "end": "Time",
+                    "durationSeconds": 0.48,
+                    "playback": {
+                        "startClipRatio": 0.2
                     }
                 }
             ]
@@ -1969,6 +2233,12 @@
             "input": "podProgramPressed",
             "target": "DroneBeam",
             "grounded": true,
+            "bufferSeconds": 0.15
+        },
+        {
+            "input": "podProgramPressed",
+            "target": "AirDroneBeam",
+            "grounded": false,
             "bufferSeconds": 0.15
         },
         {

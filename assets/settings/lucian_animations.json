@@ -112,7 +112,19 @@
             "footIKEnabled": false
         },
         "DroneBeam": {
-            "animationFile": "DX11_Lucian_SF_Standing_Aim_Recoil.fbx"
+            "animationFile": "DX11_Lucian_SF_DroneBeam_Anim.fbx",
+            "footIKEnabled": false
+        },
+        "AirDroneBeam": {
+            "animationFile": "DX11_Lucian_SF_Air_DroneBeam_Anim.fbx",
+            "footIKEnabled": false
+        },
+        "LaunchAttack": {
+            "animationFile": "DX11_Lucian_SF_Sword_Upper_Anim.fbx"
+        },
+        "LaunchRiseAttack": {
+            "animationFile": "DX11_Lucian_SF_Sword_UpperRise_Anim.fbx",
+            "footIKEnabled": false
         },
         "AirFloat": {
             "animationFile": "DX11_Lucian_SF_Air_Flote_Anim.fbx",

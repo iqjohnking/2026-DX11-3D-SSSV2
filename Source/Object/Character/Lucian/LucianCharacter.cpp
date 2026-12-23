@@ -446,7 +446,6 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         movement.GetAreaMovementSettings().Mode == AreaMovementMode::Free3D;
     const float moveTurnRadians = m_ActionController.GetMoveTurnRadiansThisFrame();
     m_SecondaryMotion.UpdateRunLean(m_AnimationController, isGroundRunning, horizontalSpeed, moveTurnRadians, gameDeltaTime);
-    m_SecondaryMotion.UpdateHeadAim(m_AnimationController, gameDeltaTime);
     // 腰が傾いた姿勢から、足を地面へ合わせる。
     m_AnimationController.ApplyFootIK(movement.IsGrounded(), GetWorldTransform(), collision, gameDeltaTime);
     m_SecondaryMotion.UpdateDroneHoldSway(IsDroneHoldGripActive(), velocityBeforeMovement, velocityAfterMovement, gameDeltaTime);
@@ -477,7 +476,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ===== 6. 子機の射撃（このフレームの子機の位置と照準を使う） =====
     // 光線の構えから撃ち終わるまでは、通常の射撃を止める。
     if (!m_IsActionPresentationActive && IsInputEnabled() && !m_AnimationController.IsPreviewing() &&
-        GetActionState() != ActionState::DroneBeam)
+        !m_ActionController.IsDroneBeamActive())
     {
         m_Drone.UpdateShooting(GetFaction(), gameDeltaTime);
     }

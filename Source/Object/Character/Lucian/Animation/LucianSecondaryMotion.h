@@ -14,7 +14,6 @@ class MeshRenderer;
 class LucianAnimationController;
 
 /// Lucian の見た目を補う。スカートと耳の揺れ、子機を掴んだ時と走って曲がる時の傾きを持つ。
-/// 弓を構える間は、横向きの素材の頭を正面へ向ける。
 /// 走行の傾きは足の IK の前、耳とスカートは IK の後に更新する。
 /// world は回転攻撃の傾きを含む主役の行列。isGripActive は子機を左手で掴んでいる間だけ true（Lucian が判定する）。
 class LucianSecondaryMotion final
@@ -34,9 +33,6 @@ public:
     /// 接地して走りながら曲がる時に、腰と背骨へ傾きを加える。Foot IK より先に呼ぶ。
     void UpdateRunLean(LucianAnimationController& animation, bool isGroundRunning,
         float horizontalSpeed, float moveTurnRadians, float deltaTime);
-
-    /// 子機の光線の素材は体を横へ開いて構え、頭も横を向いたままなので、首と頭を主役の正面へ向ける。耳より先に呼ぶ。
-    void UpdateHeadAim(LucianAnimationController& animation, float deltaTime);
 
     /// 耳、スカートの順に揺らす。耳は頭の最終姿勢、スカートは足の最終姿勢を使う。
     void Update(LucianAnimationController& animation, const DirectX::SimpleMath::Matrix& world,
@@ -86,10 +82,6 @@ private:
     int m_HandNodeIndex = -1;
     LucianRunLeanSettings m_RunLeanSettings{};
     float m_RunLeanDegrees = 0.0f;
-    // 頭を正面へ向ける割合。0 は素材のまま、1 は正面。
-    float m_HeadAimWeight = 0.0f;
-    int m_NeckNodeIndex = -1;
-    int m_HeadNodeIndex = -1;
     int m_HipsNodeIndex = -1;
     int m_SpineNodeIndex = -1;
 };

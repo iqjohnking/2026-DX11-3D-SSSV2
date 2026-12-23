@@ -144,7 +144,7 @@ void LucianCharacter::UpdateHurtAndEvadeColliders()
     const bool isHeavyRushing = m_ActionController.IsHeavyRushing();
 
     // 子機の光線は、構えてから構えを解き終えるまで無敵。
-    const bool isDroneBeamActive = actionState == ActionState::DroneBeam;
+    const bool isDroneBeamActive = m_ActionController.IsDroneBeamActive();
 
     const bool isGroundDash = actionState == ActionState::DashForward || actionState == ActionState::DashBackward;
     const bool isAirDash = actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward;
@@ -340,6 +340,12 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
         hit.Attack.AirPopUpHeight = 0.0f;
     }
     character->TakeHit(hit);
+    // 切り上げは、倒しきれなかった敵を真上へ浮かせ、追撃できる間だけ空中に留める。
+    if (m_ActionController.IsLaunchAttackActive() && character->IsAlive())
+    {
+        const LucianLaunchSettings& launch = m_ActionSettings.Launch;
+        character->StartLift(launch.RiseHeight, launch.RiseSeconds, launch.EnemyHoldSeconds);
+    }
     const Vector3 knockbackVelocity = character->GetMovement().GetKnockbackVelocity();
     // 本体の剣を振る形は、剣の振りの向きで命中効果を出す。
     const bool isSwordSwung = hitKind == HitKind::Sword || (isAttackArea && m_AttackColliders.IsSwordSwung());

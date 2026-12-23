@@ -11,6 +11,7 @@
 #include "Collision/Collider.h"
 #include "Collision/CollisionGeometry.h"
 #include "Collision/CollisionSystem.h"
+#include "Graphics/Model/SkinnedModel.h"
 #include "Object/ObjectManager.h"
 
 namespace
@@ -139,12 +140,23 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
     {
         aimPosition = m_Drone.GetWorldPosition() + *m_DroneBeamDirection * m_Drone.GetAimRayDistance();
     }
+    else if (!is2D && !isLockedOn)
+    {
+        // ロックしていなければ、カメラが上を向いていても、体の正面へ水平に撃つ。
+        const Vector3 forward = Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(followYaw));
+        aimPosition = m_Drone.GetWorldPosition() + forward * m_Drone.GetAimRayDistance();
+    }
     // ----- 子機を動かす -----
     if (m_ActionController.IsDroneBeamAiming() && m_LeftHandNodeIndex >= 0)
     {
-        // 光線を撃つ間は、弓を構えた左手の前に子機を置く。
-        const Matrix handWorld = Transform::ComposeMatrix(m_AnimationController.GetNodeModelMatrix(m_LeftHandNodeIndex), GetWorldMatrix());
-        m_Drone.UpdateGrab(handWorld.Translation(), m_ActionSettings.DroneBeamShot.HandOffset, transform.GetRotation().y, deltaTime,
+        // 光線を撃つ間は、手を放す瞬間の左手の前に子機を置き続ける。体が回る間も反動で手が上がっても動かさない。
+        if (!m_DroneBeamDirection)
+        {
+            const LucianActionPhaseSettings& release = m_ActionSettings.Find(GetActionState())->Phases[1];
+            m_DroneBeamHandPosition = Vector3::Transform(m_AnimationController.SampleNodePosition(
+                m_Model->GetSkeleton(), release.Animation, release.Playback.StartClipRatio, m_LeftHandNodeIndex), GetWorldMatrix());
+        }
+        m_Drone.UpdateGrab(m_DroneBeamHandPosition, m_ActionSettings.DroneBeamShot.HandOffset, followYaw, deltaTime,
             aimPosition ? &*aimPosition : nullptr);
     }
     else if (m_ActionController.GetActionState() == ActionState::DroneHold && m_LeftHandNodeIndex >= 0)
@@ -178,7 +190,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         characterWorld,
         m_AnimationController.GetNodeModelMatrix(m_Sword.GetHandNodeIndex()),
         m_AnimationController.GetNodeModelMatrix(m_Sword.GetBackNodeIndex()),
-        IsCombatModeActive() && GetActionState() != ActionState::DroneBeam,
+        IsCombatModeActive() && !m_ActionController.IsDroneBeamActive(),
         deltaTime);
 }
 

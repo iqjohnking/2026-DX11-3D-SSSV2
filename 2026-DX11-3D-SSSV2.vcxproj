@@ -901,6 +901,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackB.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackC.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_HeavyAttack.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_LaunchAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirHeavyAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_DroneHold.cpp" />

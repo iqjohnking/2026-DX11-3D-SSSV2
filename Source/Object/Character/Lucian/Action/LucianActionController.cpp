@@ -388,6 +388,7 @@ bool LucianActionController::IsTransitionInputActive(const LucianTransitionRule&
     case LucianTransitionInput::LightAttackPressed: return input.IsLightAttackPressed;
     case LucianTransitionInput::LightAttackHeld: return input.IsLightAttackHeld;
     case LucianTransitionInput::HeavyAttackPressed: return input.IsHeavyAttackPressed;
+    case LucianTransitionInput::HeavyAttackHeld: return input.IsHeavyAttackHeld;
     case LucianTransitionInput::JumpPressed: return input.IsJumpPressed;
     case LucianTransitionInput::JumpHeld: return input.IsJumpHeld;
     case LucianTransitionInput::DashPressed: return input.IsDashPressed;
@@ -446,7 +447,7 @@ std::optional<float> LucianActionController::GetSecondsUntilTransitionOpens(cons
     if (rule.Target == ActionState::AirAttackC && (!m_HasUsedAirAttackB || m_HasUsedAirAttackC)) return std::nullopt;
 
     const std::optional<float> windowSeconds = IsExclusive(m_ActionState) ? GetSecondsUntilWindowOpens(rule.Window) : 0.0f;
-    if (windowSeconds.has_value() && rule.Target == ActionState::DroneBeam)
+    if (windowSeconds.has_value() && IsDroneBeam(rule.Target))
     {
         return std::max(windowSeconds.value(), m_DroneBeamCooldownRemainingSeconds);
     }
@@ -551,6 +552,7 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     // 走行中に移動方向を大きく反転したときだけ。先行入力が残っている間は始めない。
     case ActionState::RunTurn180: return !m_BufferedAction.has_value() && CanStartRunTurn(direction);
     case ActionState::DroneBeam: return isGrounded && m_DroneBeamCooldownRemainingSeconds <= 0.0f;
+    case ActionState::AirDroneBeam: return !isGrounded && m_DroneBeamCooldownRemainingSeconds <= 0.0f;
     // 規則の条件だけで始められるAction。
     case ActionState::DashForward:
     case ActionState::DashBackward:
@@ -563,6 +565,8 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     case ActionState::AirAttackB:
     case ActionState::AirAttackC:
     case ActionState::SpinAttack:
+    case ActionState::LaunchAttack:
+    case ActionState::LaunchRiseAttack:
     case ActionState::DroneHold: return true;
     // 総表で移り先にしていない状態。上の確認でここには来ない。SelfDestruct は未実装。
     case ActionState::Locomotion:
@@ -607,7 +611,7 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     // ロック中、近くの敵への攻撃はスティックではなく敵の方向を使う。転向の仕組みは同じで、方向の出どころだけが変わる。
     // 2D の区域は攻撃の向きを移動軸に保つため、3D の自由移動だけで行う。
     const bool isAssistedAttack = (actionState == ActionState::AttackA || actionState == ActionState::AttackB ||
-        actionState == ActionState::AttackC || IsHeavyAttack(actionState) || IsAirLightAttack(actionState)) &&
+        actionState == ActionState::AttackC || actionState == ActionState::LaunchAttack || IsHeavyAttack(actionState) || IsAirLightAttack(actionState)) &&
         m_Character.GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D;
     if (isAssistedAttack)
     {
@@ -654,8 +658,11 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::Airborne: return BeginLocomotionAction(actionState);
     case ActionState::Landing: return BeginLocomotionAction(actionState);
     case ActionState::DoubleJump: return BeginDoubleJump();
+    case ActionState::LaunchAttack: return BeginLaunchAttack(horizontal);
+    case ActionState::LaunchRiseAttack: return BeginLaunchRiseAttack();
     case ActionState::DroneHold: return BeginDroneHold();
-    case ActionState::DroneBeam: return BeginDroneBeam(horizontal);
+    case ActionState::DroneBeam:
+    case ActionState::AirDroneBeam: return BeginDroneBeam(actionState, horizontal);
     case ActionState::SelfDestruct: return false;
     case ActionState::Dead: return false;
     case ActionState::Count: return false;
@@ -711,6 +718,10 @@ void LucianActionController::InitializeActionState(ActionState actionState)
     else if (m_ActionState == ActionState::JustEvadeWarp)
     {
         EndJustEvadeWarp();
+    }
+    else if (m_ActionState == ActionState::LaunchRiseAttack)
+    {
+        m_Character.GetMovement().StopLift();
     }
     m_Character.m_AttackColliders.Close();
     StartDashCooldown();
@@ -854,6 +865,9 @@ const LucianActionController::ActionHooks& LucianActionController::GetActionHook
         {ActionState::AirJustEvadeAttack, &C::UpdateAirJustEvadeAttack, &C::MoveAirJustEvadeAttack, &C::CheckGroundJustEvadeAttack, &C::SelectJustEvadeAttackEarlyTransition},
         {ActionState::JustEvadeWarp, &C::UpdateJustEvadeWarp, &C::MoveJustEvadeWarp, &C::CheckGroundJustEvadeAttack, &C::SelectJustEvadeAttackEarlyTransition},
         {ActionState::DroneBeam,       &C::UpdateDroneBeam,       &C::MoveDroneBeam,         &C::CheckGroundForGroundAction},
+        {ActionState::AirDroneBeam,    &C::UpdateDroneBeam,       &C::MoveAirDroneBeam,      &C::CheckGroundAirDroneBeam},
+        {ActionState::LaunchAttack,    &C::UpdateLaunchAttack,    &C::MoveSwordAttack,       &C::CheckGroundForGroundAction},
+        {ActionState::LaunchRiseAttack, &C::UpdateLaunchRiseAttack, &C::MoveLaunchRiseAttack, &C::CheckGroundJustEvadeAttack, &C::SelectJustEvadeAttackEarlyTransition},
     };
     static_assert(std::size(kHooks) == static_cast<std::size_t>(ActionState::Count), "kHooks must have one row for every LucianActionState.");
     static_assert(LucianActionTable::IsOrderedByEnum(kHooks, &ActionHooks::State), "kHooks must follow the LucianActionState order.");
@@ -1095,6 +1109,10 @@ void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEne
     {
         EndJustEvadeWarp();
     }
+    else if (m_ActionState == ActionState::LaunchRiseAttack)
+    {
+        m_Character.GetMovement().StopLift();
+    }
     EndActionEvents(isKeepingRunCameraShot);
     m_Character.m_AttackColliders.Close();
     StartDashCooldown();
@@ -1150,11 +1168,21 @@ const LucianActionPhaseSettings* LucianActionController::GetCurrentPhaseSettings
     return nullptr;
 }
 
+const LucianActionSettings* LucianActionController::FindAttackSettings() const
+{
+    switch (m_ActionState)
+    {
+    case ActionState::AirDroneBeam: return &m_Character.m_ActionSettings.DroneBeam;
+    case ActionState::LaunchRiseAttack: return &m_Character.m_ActionSettings.LaunchAttack;
+    default: return m_Character.m_ActionSettings.Find(m_ActionState);
+    }
+}
+
 const LucianActionSettings* LucianActionController::GetAttackPhaseActionSettings() const
 {
     if (!IsInNonRecoveryAttackPhase()) return nullptr;
 
-    return m_Character.m_ActionSettings.Find(m_ActionState);
+    return FindAttackSettings();
 }
 
 LucianAnimationState LucianActionController::GetFirstPhaseAnimation(ActionState actionState) const
@@ -1284,7 +1312,7 @@ std::optional<float> LucianActionController::GetSecondsUntilPhaseEnd() const
 
 const AttackSettings* LucianActionController::GetActiveAttack() const
 {
-    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_ActionState);
+    const LucianActionSettings* settings = FindAttackSettings();
     if (!settings) return nullptr;
 
     if (m_ChargeLevelIndex.has_value())

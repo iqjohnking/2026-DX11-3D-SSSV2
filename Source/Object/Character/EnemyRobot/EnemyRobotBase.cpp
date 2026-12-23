@@ -252,6 +252,9 @@ void EnemyRobotBase::OnTransformApplied()
 void EnemyRobotBase::StartLift(float height, float riseSeconds, float holdSeconds)
 {
     EnemyBase::StartLift(height, riseSeconds, holdSeconds);
+    // 重くて浮かなかったときは、行動も中断しない。
+    if (!GetMovement().IsLiftActive()) return;
+
     if (IsAlive() && GetActionState() != ActionState::Damaged)
     {
         GetActionController().OnDamaged();

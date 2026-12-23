@@ -3,7 +3,8 @@
     "maxHealth": 600,
     "movement": {
         "gravity": -24.0,
-        "bodyPushWeight": 0.0
+        "bodyPushWeight": 0.0,
+        "isHeavy": true
     },
     "body": {
         "radius": 1.2,

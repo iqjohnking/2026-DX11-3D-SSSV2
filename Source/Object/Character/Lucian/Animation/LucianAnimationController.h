@@ -153,6 +153,8 @@ public:
     const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_Animator.GetBoneMatrices(); }
     DirectX::SimpleMath::Matrix GetNodeModelMatrix(int nodeIndex) const
     { return m_Animator.GetNodeModelMatrix(nodeIndex); }
+    /// 素材の clipRatio（0～1）での骨の位置（モデル空間）。表示中の姿勢には触れない。素材がなければ原点。
+    DirectX::SimpleMath::Vector3 SampleNodePosition(const Skeleton& skeleton, State state, float clipRatio, int nodeIndex) const;
     /// 表示中の姿勢へ後処理を重ねる。Foot IK と同じく、再生の更新の後に呼ぶ。
     void ModifyLocalPose(const std::function<void(const Skeleton&, std::vector<DirectX::SimpleMath::Matrix>&)>& modifier)
     { m_Animator.ModifyLocalPose(modifier); }

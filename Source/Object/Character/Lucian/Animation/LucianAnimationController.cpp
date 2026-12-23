@@ -830,6 +830,22 @@ std::shared_ptr<const AnimationClip> LucianAnimationController::GetClip(State st
     return nullptr;
 }
 
+DirectX::SimpleMath::Vector3 LucianAnimationController::SampleNodePosition(
+    const Skeleton& skeleton, State state, float clipRatio, int nodeIndex) const
+{
+    using namespace DirectX::SimpleMath;
+    const std::shared_ptr<const AnimationClip> clip = GetClip(state);
+    if (!clip) return Vector3::Zero;
+
+    Matrix model = Matrix::Identity;
+    for (int index = nodeIndex; index >= 0; index = skeleton.Nodes[index].ParentIndex)
+    {
+        const AnimationTransform local = clip->SampleTransform(index, clip->Duration * clipRatio, skeleton.Nodes[index].Local);
+        model *= Matrix::CreateScale(local.Scale) * Matrix::CreateFromQuaternion(local.Rotation) * Matrix::CreateTranslation(local.Position);
+    }
+    return (model * skeleton.RootInverse).Translation();
+}
+
 void LucianAnimationController::SelectClipBySwingFoot(State state)
 {
     const std::size_t index = static_cast<std::size_t>(state);

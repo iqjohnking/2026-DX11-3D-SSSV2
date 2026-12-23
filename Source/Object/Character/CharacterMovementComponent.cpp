@@ -317,6 +317,9 @@ void CharacterMovementComponent::StartKnockback(const Vector3& velocity, float s
 
 void CharacterMovementComponent::StartLift(float height, float riseSeconds, float holdSeconds)
 {
+    // 重い体は、どの攻撃からも浮かされない。
+    if (m_Settings.IsHeavy) return;
+
     if (!std::isfinite(height) || height <= 0.0f || !std::isfinite(riseSeconds) || riseSeconds <= 0.0f ||
         !std::isfinite(holdSeconds) || holdSeconds < 0.0f) return;
 

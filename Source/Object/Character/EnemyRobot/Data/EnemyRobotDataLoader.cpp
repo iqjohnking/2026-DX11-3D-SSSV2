@@ -132,9 +132,10 @@ namespace
         }
 
         const Json& movement = JsonData::Object(document, "movement", context);
-        JsonData::CheckKeys(movement, {"gravity", "bodyPushWeight"}, true, context + ".movement");
+        JsonData::CheckKeys(movement, {"gravity", "bodyPushWeight", "isHeavy"}, true, context + ".movement");
         JsonData::Read(movement, "gravity", data.Movement.Gravity, context + ".movement");
         JsonData::Read(movement, "bodyPushWeight", data.Movement.BodyPushWeight, context + ".movement");
+        JsonData::Read(movement, "isHeavy", data.Movement.IsHeavy, context + ".movement");
         if (data.Movement.BodyPushWeight < 0.0f)
         {
             JsonData::Fail(context + ".movement.bodyPushWeight", "must not be negative.");
@@ -488,6 +489,7 @@ namespace
         document["maxHealth"] = data.MaxHealth;
         document["movement"]["gravity"] = JsonData::Number(data.Movement.Gravity);
         document["movement"]["bodyPushWeight"] = JsonData::Number(data.Movement.BodyPushWeight);
+        document["movement"]["isHeavy"] = data.Movement.IsHeavy;
         OrderedJson& body = document["body"];
         body["radius"] = JsonData::Number(data.Body.Radius);
         body["height"] = JsonData::Number(data.Body.Height);

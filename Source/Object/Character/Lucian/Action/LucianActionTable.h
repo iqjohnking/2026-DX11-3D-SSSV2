@@ -59,6 +59,9 @@ namespace LucianActionTable
         {"AirJustEvadeAttack", &LucianActionSettingsSet::AirJustEvadeAttack, false},
         {"JustEvadeWarp", &LucianActionSettingsSet::JustEvadeWarp, false},
         {"DroneBeam", &LucianActionSettingsSet::DroneBeam, true},
+        {"AirDroneBeam", &LucianActionSettingsSet::AirDroneBeam, true},
+        {"LaunchAttack", &LucianActionSettingsSet::LaunchAttack, true},
+        {"LaunchRiseAttack", &LucianActionSettingsSet::LaunchRiseAttack, true},
     };
 
     // ===== 攻撃判定の形 =====
@@ -119,6 +122,9 @@ namespace LucianActionTable
         {LucianActionState::AirJustEvadeAttack, "AirJustEvadeAttack", &LucianActionSettingsSet::AirJustEvadeAttack, true, true, LucianAttackShape::AirCounterArea, true},
         {LucianActionState::JustEvadeWarp, "JustEvadeWarp", &LucianActionSettingsSet::JustEvadeWarp, true, true, LucianAttackShape::None, true},
         {LucianActionState::DroneBeam, "DroneBeam", &LucianActionSettingsSet::DroneBeam, true, false, LucianAttackShape::Beam, true},
+        {LucianActionState::AirDroneBeam, "AirDroneBeam", &LucianActionSettingsSet::AirDroneBeam, true, true, LucianAttackShape::Beam, true},
+        {LucianActionState::LaunchAttack, "LaunchAttack", &LucianActionSettingsSet::LaunchAttack, true, false, LucianAttackShape::Sword, true},
+        {LucianActionState::LaunchRiseAttack, "LaunchRiseAttack", &LucianActionSettingsSet::LaunchRiseAttack, true, true, LucianAttackShape::Sword, true},
     };
 
     // ===== Animation（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
@@ -160,6 +166,9 @@ namespace LucianActionTable
         {LucianAnimationState::JustEvadeAttack, "JustEvadeAttack", &LucianAnimationDefinitionSet::JustEvadeAttack},
         {LucianAnimationState::RunToStop, "RunToStop", &LucianAnimationDefinitionSet::RunToStop},
         {LucianAnimationState::DroneBeam, "DroneBeam", &LucianAnimationDefinitionSet::DroneBeam},
+        {LucianAnimationState::AirDroneBeam, "AirDroneBeam", &LucianAnimationDefinitionSet::AirDroneBeam},
+        {LucianAnimationState::LaunchAttack, "LaunchAttack", &LucianAnimationDefinitionSet::LaunchAttack},
+        {LucianAnimationState::LaunchRiseAttack, "LaunchRiseAttack", &LucianAnimationDefinitionSet::LaunchRiseAttack},
     };
 
     // ===== 表の整合性（ビルド時に確認する） =====

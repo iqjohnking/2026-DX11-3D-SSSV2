@@ -368,6 +368,8 @@ private:
     std::shared_ptr<LucianDroneBeam> m_DroneBeam;
     // 光線を放った方向。放ってから構えを解くまで値を持つ。
     std::optional<DirectX::SimpleMath::Vector3> m_DroneBeamDirection;
+    // 子機を構える左手の位置（ワールド座標）。放った後は更新せず、反動で体が動いても子機と光線をその場に残す。
+    DirectX::SimpleMath::Vector3 m_DroneBeamHandPosition{};
     std::unique_ptr<ParticleEffect> m_DroneBeamHitEffect;
     // Actionイベントの粒子エフェクト。発射元と使用中のものを持ち、剣の更新の後に動かす。
     LucianActionEffects m_ActionEffects;

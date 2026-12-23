@@ -120,8 +120,12 @@ public:
     // 溜めきった重攻撃を放した後、構えのまま敵へ詰め寄っている間か。この間も無敵。
     bool IsHeavyRushing() const { return m_IsHeavyRushing && m_ActionState == ActionState::HeavyAttack && m_ActionPhase == ActionPhase::Charge; }
     bool HasRunIntent() const { return m_HasRunIntent; }
+    /// 当てた敵を浮かせる切り上げ（地上に残る版・一緒に浮く版）の途中か。
+    bool IsLaunchAttackActive() const { return IsLaunchAttack(m_ActionState); }
+    /// 子機の光線（地上・空中）を構え始めてから、構えを解き終えるまでの間か。
+    bool IsDroneBeamActive() const { return IsDroneBeam(m_ActionState); }
     /// 子機を左手の前に構えている間か。構えを解く段階は含まない。
-    bool IsDroneBeamAiming() const { return m_ActionState == ActionState::DroneBeam && m_ActionPhase != ActionPhase::Recovery; }
+    bool IsDroneBeamAiming() const { return IsDroneBeamActive() && m_ActionPhase != ActionPhase::Recovery; }
     /// 引き絞りの経過秒数と全体の秒数。引き絞った後、構えを解くまでは経過が全体と等しい。構えていなければ nullopt。
     std::optional<std::pair<float, float>> GetDroneBeamChargeSeconds() const;
     /// 子機の光線を次に使えるまでの残り秒数。0 なら使える。
@@ -252,7 +256,9 @@ private:
     // ----- 状態と時間の問い合わせ -----
     const LucianActionSettings* GetCurrentActionSettings() const;
     const LucianActionPhaseSettings* GetCurrentPhaseSettings() const;
-    // 攻撃の収刀以外の段階でだけ、現在の動作設定を返す。
+    // 現在のActionの攻撃・判定・冷却を持つ設定。空中の光線と、浮き上がる切り上げは地上版の設定を使う。設定がなければ nullptr。
+    const LucianActionSettings* FindAttackSettings() const;
+    // 攻撃の収刀以外の段階でだけ、FindAttackSettings を返す。
     const LucianActionSettings* GetAttackPhaseActionSettings() const;
     // Actionの最初のPhaseのAnimation。設定がなければ Count。
     LucianAnimationState GetFirstPhaseAnimation(ActionState actionState) const;
@@ -384,6 +390,13 @@ private:
     void UpdateSpinAttack(const Input& input);
     void MoveSpinAttack(MoveStep& step);
 
+    // 切り上げ（LucianAction_LaunchAttack.cpp）。地上版の移動は MoveSwordAttack を使う。
+    bool BeginLaunchAttack(const DirectX::SimpleMath::Vector3& direction);
+    void UpdateLaunchAttack(const Input& input);
+    bool BeginLaunchRiseAttack();
+    void UpdateLaunchRiseAttack(const Input& input);
+    void MoveLaunchRiseAttack(MoveStep& step);
+
     // 子機を掴む（LucianAction_DroneHold.cpp）。
     bool BeginDroneHold();
     void UpdateDroneHold(const Input& input);
@@ -391,9 +404,13 @@ private:
     bool CheckGroundDroneHold(const MovementInput& movementInput);
 
     // 子機の光線（LucianAction_DroneBeam.cpp）。
-    bool BeginDroneBeam(const DirectX::SimpleMath::Vector3& direction);
+    bool BeginDroneBeam(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
     void UpdateDroneBeam(const Input& input);
     void MoveDroneBeam(MoveStep& step);
+    void MoveAirDroneBeam(MoveStep& step);
+    bool CheckGroundAirDroneBeam(const MovementInput& movementInput);
+    // 引き絞っている間、狙う相手へ体を向ける。
+    void TurnToDroneBeamTarget(float deltaTime);
 
     // 攻撃共用の移動・計算と刀の準備（LucianAction_AttackCommon.cpp）。
     // 揮刀中は接続時の旋回と前進、収刀中は止まる。連段・重攻撃が使う。
@@ -411,6 +428,8 @@ private:
     static bool IsGroundDash(ActionState actionState) { return actionState == ActionState::DashForward || actionState == ActionState::DashBackward; }
     static bool IsDash(ActionState actionState) { return actionState == ActionState::DashForward || actionState == ActionState::DashBackward || actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward; }
     static bool IsAirLightAttack(ActionState actionState) { return actionState == ActionState::AirAttack || actionState == ActionState::AirAttackB || actionState == ActionState::AirAttackC; }
+    static bool IsDroneBeam(ActionState actionState) { return actionState == ActionState::DroneBeam || actionState == ActionState::AirDroneBeam; }
+    static bool IsLaunchAttack(ActionState actionState) { return actionState == ActionState::LaunchAttack || actionState == ActionState::LaunchRiseAttack; }
     static bool IsHeavyAttack(ActionState actionState) { return actionState == ActionState::HeavyAttack || actionState == ActionState::AirHeavyAttack; }
     // 空中で始まり、接地でPhaseが進むAction。地上Actionの「空中へ出たら終える」規則を受けない。
     static bool IsAirAction(ActionState actionState) { return LucianActionTable::GetActionStateEntry(actionState).IsAirAction; }
@@ -423,8 +442,8 @@ private:
     // 押し続けで成り立つ入力か。押した瞬間の入力と違い、毎フレーム試し直す。
     static bool IsHeldTransitionInput(LucianTransitionInput transitionInput)
     {
-        return transitionInput == LucianTransitionInput::LightAttackHeld || transitionInput == LucianTransitionInput::JumpHeld ||
-            transitionInput == LucianTransitionInput::Move;
+        return transitionInput == LucianTransitionInput::LightAttackHeld || transitionInput == LucianTransitionInput::HeavyAttackHeld ||
+            transitionInput == LucianTransitionInput::JumpHeld || transitionInput == LucianTransitionInput::Move;
     }
     // Hold Phaseの入力を押し続けているか（LucianAction_HeavyAttack.cpp）。
     bool IsHoldInputHeld(const Input& input) const;
@@ -530,7 +549,7 @@ private:
     float m_DashCooldownRemainingSeconds = 0.0f;
     float m_DroneBeamCooldownRemainingSeconds = 0.0f;
     bool m_IsDoubleJumpRequested = false;
-    // 空中攻撃の跳ね上がり。AirHop イベントが要求し、同じ更新の移動で一度だけ与える。
+    // 空中攻撃の跳ね上がりと、空中の光線の反動。AirHop イベントが要求し、同じ更新の移動で一度だけ与える。
     bool m_IsAirAttackHopRequested = false;
     // 押し続けの規則（holdSeconds）ごとの押下秒数。添字は現在の規則の一覧と同じ。一覧が変わったら数え直す。
     std::vector<float> m_TransitionHoldSeconds;

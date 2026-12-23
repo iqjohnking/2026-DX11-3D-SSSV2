@@ -226,7 +226,8 @@ bool LucianTransitionRule::IsValid(const std::vector<LucianActionPhaseSettings>*
     const bool isPressed = Input == LucianTransitionInput::LightAttackPressed || Input == LucianTransitionInput::HeavyAttackPressed ||
         Input == LucianTransitionInput::JumpPressed || Input == LucianTransitionInput::DashPressed ||
         Input == LucianTransitionInput::PodProgramPressed;
-    const bool isHeld = Input == LucianTransitionInput::LightAttackHeld || Input == LucianTransitionInput::JumpHeld;
+    const bool isHeld = Input == LucianTransitionInput::LightAttackHeld || Input == LucianTransitionInput::HeavyAttackHeld ||
+        Input == LucianTransitionInput::JumpHeld;
     // 先行入力は押した瞬間の入力だけ、押下秒数は押し続けの入力だけが意味を持つ。
     if (BufferSeconds > 0.0f && !isPressed) return false;
 
@@ -333,11 +334,11 @@ bool LucianActionSettingsSet::IsValid() const
         {
             if (!HasExactPhaseSequence(actionSettings, {LucianPhase::Rise, LucianPhase::Hover, LucianPhase::Fall, LucianPhase::Landing})) return false;
         }
-        else if (&actionSettings == &HeavyAttack)
+        else if (&actionSettings == &HeavyAttack || &actionSettings == &LaunchAttack)
         {
             if (!HasExactPhaseSequence(actionSettings, {LucianPhase::Charge, LucianPhase::Main})) return false;
         }
-        else if (&actionSettings == &DroneBeam)
+        else if (&actionSettings == &DroneBeam || &actionSettings == &AirDroneBeam)
         {
             if (!HasExactPhaseSequence(actionSettings, {LucianPhase::Charge, LucianPhase::Main, LucianPhase::Recovery})) return false;
         }
@@ -428,14 +429,28 @@ bool LucianActionSettingsSet::IsValid() const
         swing.Playback.StartClipRatio != charge.Playback.StopClipRatio) return false;
 
     // 子機の光線：同じ素材で、引き絞り・放つ・構えを解くを続ける。途中で姿勢が飛ばないよう、再生範囲をつなげる。
-    const LucianActionPhaseSettings& draw = DroneBeam.Phases[0];
-    const LucianActionPhaseSettings& release = DroneBeam.Phases[1];
-    const LucianActionPhaseSettings& lower = DroneBeam.Phases[2];
-    if (draw.End != End::Time || draw.DurationSeconds <= 0.0f || release.End != End::Time || lower.End != End::Animation ||
-        draw.Animation != release.Animation || release.Animation != lower.Animation ||
-        release.Playback.StartClipRatio != draw.Playback.StopClipRatio ||
-        lower.Playback.StartClipRatio != release.Playback.StopClipRatio ||
-        DroneBeamShot.Seconds > release.DurationSeconds) return false;
+    for (const LucianActionSettings* actionSettings : {&DroneBeam, &AirDroneBeam})
+    {
+        const LucianActionPhaseSettings& draw = actionSettings->Phases[0];
+        const LucianActionPhaseSettings& release = actionSettings->Phases[1];
+        const LucianActionPhaseSettings& lower = actionSettings->Phases[2];
+        if (draw.End != End::Time || draw.DurationSeconds <= 0.0f || release.End != End::Time || lower.End != End::Animation ||
+            draw.Animation != release.Animation || release.Animation != lower.Animation ||
+            release.Playback.StartClipRatio != draw.Playback.StopClipRatio ||
+            lower.Playback.StartClipRatio != release.Playback.StopClipRatio ||
+            DroneBeamShot.Seconds > release.DurationSeconds) return false;
+    }
+
+    // 切り上げ：同じ素材の構えから振りへ続く。浮き上がる版は、上がり切るまでは終えない。
+    const LucianActionPhaseSettings& windup = LaunchAttack.Phases[0];
+    const LucianActionPhaseSettings& uppercut = LaunchAttack.Phases[1];
+    const LucianActionPhaseSettings& launchRise = LaunchRiseAttack.Phases[0];
+    if (windup.End != End::Time || windup.DurationSeconds <= 0.0f || uppercut.End != End::Animation ||
+        windup.Animation != uppercut.Animation || uppercut.Playback.StartClipRatio != windup.Playback.StopClipRatio ||
+        launchRise.End != End::Time || launchRise.DurationSeconds < Launch.RiseSeconds ||
+        !MathUtil::IsNonNegative(Launch.RiseHeight) || Launch.RiseHeight <= 0.0f ||
+        !MathUtil::IsNonNegative(Launch.RiseSeconds) || Launch.RiseSeconds <= 0.0f ||
+        !MathUtil::IsNonNegative(Launch.EnemyHoldSeconds)) return false;
 
     // 空中重攻撃：同じ素材を継続するため、開始位置を飛ばさず、姿勢だけを保持する。
     for (const LucianActionPhaseSettings& phase : AirHeavyAttack.Phases)

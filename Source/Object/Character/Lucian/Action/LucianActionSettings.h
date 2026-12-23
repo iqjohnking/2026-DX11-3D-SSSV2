@@ -22,7 +22,7 @@ enum class LucianActionState
     AttackA, AttackB, AttackC,
     HeavyAttack, AirHeavyAttack, AirAttack, AirAttackB, AirAttackC, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
     DroneHold, SelfDestruct, Dead,
-    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack, JustEvadeWarp, DroneBeam,
+    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack, JustEvadeWarp, DroneBeam, AirDroneBeam, LaunchAttack, LaunchRiseAttack,
     Count,
 };
 
@@ -51,7 +51,7 @@ struct LucianActionPhaseSettings
     float MoveStartClipRatio = 0.0f;
     float MoveEndClipRatio = 1.0f;
     float RiseHeight = 0.0f;
-    // 下降速度。空中攻撃では落ちる速さの上限で、0 は抑えない。
+    // 下降速度。空中攻撃と空中の光線では落ちる速さの上限で、0 は抑えない。
     float FallSpeed = 0.0f;
     // Phaseの間に水平に回る回数。整数なら開始時の向きへ戻る。0 は回らない。
     // SlowMotion の待機は負の値で逆方向へ回せる。
@@ -118,7 +118,7 @@ struct LucianActionWindowSettings
 };
 
 // 接続規則の入力。Pressed は押した瞬間、Held は押し続けている間、Move は移動入力がある間（歩き指定を除く）。
-enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAttackPressed, JumpPressed, JumpHeld, DashPressed, PodProgramPressed, JustEvadeSucceeded, Move };
+enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAttackPressed, HeavyAttackHeld, JumpPressed, JumpHeld, DashPressed, PodProgramPressed, JustEvadeSucceeded, Move };
 
 /// 「この時間の範囲で、この入力があり、条件を満たせば Target へ移る」という一行。
 /// 規則の一覧は上から順に試し、最初に始まった（または先行入力として保存した）規則で終える。上の行ほど優先。
@@ -162,6 +162,7 @@ struct LucianActionSettings
     AttackSettings Attack; // ダメージ・方向規則・被弾反応。判定の有効期間とは独立。
 
     float StartSpeed = 0.0f;
+    // AirDroneBeam では、AirHop イベントの反動で後ろへ押される初速。Deceleration で 0 まで落とす。
     float MaxSpeed = 0.0f;
     float Acceleration = 0.0f;
     float Deceleration = 0.0f;
@@ -187,7 +188,7 @@ struct LucianActionSettings
     float RootMotionDelaySeconds = 0.0f;
     float DirectionDot = 0.0f;
     float TurnSeconds = 0.0f;
-    // JumpStart は接地ジャンプ、DoubleJump は空中ジャンプ、AirAttack／AirAttackB／AirAttackC は AirHop イベントで小さく跳ね上がる初速。他のActionでは使わない。
+    // JumpStart は接地ジャンプ、DoubleJump は空中ジャンプ、AirAttack／AirAttackB／AirAttackC／AirDroneBeam は AirHop イベントで小さく跳ね上がる初速。他のActionでは使わない。
     float JumpVelocity = 0.0f;
     // 足場を離れてから地上ジャンプを受け付ける時間。
     float JumpGraceSeconds = 0.0f;
@@ -237,6 +238,16 @@ struct LucianJustEvadeWarpSettings
     float MaxDistance = 0.0f;
     // 敵の体の表面から止まる位置までの距離。
     float StopDistance = 0.0f;
+};
+
+/// 切り上げで浮かせる高さと時間。主役（LaunchRiseAttack だけ）と敵は同じ高さへ同じ時間で上がる。
+struct LucianLaunchSettings
+{
+    float RiseHeight = 0.0f;
+    // 上がり切るまでの秒数。主役はその後、LaunchRiseAttack が終わるまで同じ高さに留まる。
+    float RiseSeconds = 0.0f;
+    // 敵が上がり切ってから落ち始めるまでの秒数。
+    float EnemyHoldSeconds = 0.0f;
 };
 
 /// 子機の光線の見た目と届く範囲。判定の太さは Action の AttackHitboxRadius、威力は Attack が持つ。
@@ -314,6 +325,13 @@ struct LucianActionSettingsSet
     // 子機を弓に見立てて引き絞り、手を放した瞬間に光線を放つ特殊射撃。
     LucianActionSettings DroneBeam;
     LucianDroneBeamSettings DroneBeamShot;
+    // 空中で放つ版。光線の見た目・攻撃・旋回・冷却は DroneBeam の値を使い、自身は素材・時間・空中での動きだけを持つ。
+    LucianActionSettings AirDroneBeam;
+    // 連段の途中の重攻撃で出す切り上げ。敵だけを浮かせ、自身は地上に残る。
+    LucianActionSettings LaunchAttack;
+    LucianLaunchSettings Launch;
+    // 切り上げの構えの終わりまで重攻撃を押し続けたときの続き。敵と一緒に浮き上がる。攻撃は LaunchAttack の値を使う。
+    LucianActionSettings LaunchRiseAttack;
 
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;
