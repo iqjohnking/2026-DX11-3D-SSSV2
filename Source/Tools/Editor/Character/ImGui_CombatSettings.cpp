@@ -134,24 +134,21 @@ namespace
         bool isChanged = Int("Damage", attack.Damage, 1, 9999, "当たった相手の体力から引く量。1 以上。");
         int strength = static_cast<int>(attack.Strength);
         const bool isStrengthChanged = ImGui::Combo("Hit strength", &strength, "None\0Light\0Medium\0Heavy\0");
-        ImGui::SetItemTooltip("受けた側の反応の強さ。\nNone: 体力だけ減り、姿勢は変わらない。\nLight: その場でモデルが小さく揺れる（Shake の二項目を使う）。\n"
-            "Medium: 後ろへ押し出される（Knockback の二項目を使う）。カメラも中の揺れ。\nHeavy: 押し出しに加えて上へ打ち上げる（Launch speed も使う）。カメラは大の揺れ。");
+        ImGui::SetItemTooltip("衝撃力。受けた側の重さ（Weight）と比べて、被弾の状態が決まる。\n重さより弱い: 閃光とダメージだけ。\n重さ以上: 行動を中断させる。\n"
+            "Heavy が Heavy より軽い相手に当たった時だけ、撃ち飛ばす。\nNone はどの重さにも反応を起こさない。カメラの揺れも衝撃力で決まる。");
         if (isStrengthChanged)
         {
             attack.Strength = static_cast<HitStrength>(strength);
             isChanged = true;
         }
-        const bool isKnockback = attack.Strength == HitStrength::Medium || attack.Strength == HitStrength::Heavy;
-        ImGui::BeginDisabled(!isKnockback);
-        isChanged |= Float("Knockback speed", attack.KnockbackSpeed, 0.05f, 0.0f, 100.0f, "%.2f", "押し出す水平方向の初速（ワールド単位/秒）。Medium と Heavy だけが使う。");
-        isChanged |= Float("Knockback seconds", attack.KnockbackSeconds, 0.01f, 0.0f, 10.0f, "%.2f", "押し出しが続く秒数。この間、受けた側は次の行動へ移れない。Medium と Heavy だけが使う。");
-        ImGui::EndDisabled();
+        ImGui::BeginDisabled(attack.Strength == HitStrength::None);
+        isChanged |= Float("Knockback speed", attack.KnockbackSpeed, 0.05f, 0.0f, 100.0f, "%.2f", "押し出す水平方向の初速（ワールド単位/秒）。0 なら動かず、モデルだけが揺れる。");
+        isChanged |= Float("Knockback seconds", attack.KnockbackSeconds, 0.01f, 0.0f, 10.0f, "%.2f", "押し出しが続く秒数。この間、受けた側は次の行動へ移れない。");
         ImGui::BeginDisabled(attack.Strength != HitStrength::Heavy);
-        isChanged |= Float("Launch speed", attack.LaunchSpeed, 0.05f, 0.0f, 100.0f, "%.2f", "上向きの初速。0 なら水平にだけ飛ぶ。Heavy だけが使う。");
+        isChanged |= Float("Launch speed", attack.LaunchSpeed, 0.05f, 0.0f, 100.0f, "%.2f", "撃ち飛ばした時の上向きの初速。0 なら水平にだけ飛ぶ。Heavy だけが使う。");
         ImGui::EndDisabled();
-        ImGui::BeginDisabled(attack.Strength != HitStrength::Light);
-        isChanged |= Float("Shake distance", attack.ShakeDistance, 0.005f, 0.0f, 10.0f, "%.3f", "モデルが揺れる幅（ワールド単位）。位置は動かず、見た目だけ揺れる。Light だけが使う。");
-        isChanged |= Float("Shake seconds", attack.ShakeSeconds, 0.01f, 0.0f, 10.0f, "%.2f", "モデルが揺れる秒数。Light だけが使う。");
+        isChanged |= Float("Shake distance", attack.ShakeDistance, 0.005f, 0.0f, 10.0f, "%.3f", "モデルが揺れる幅（ワールド単位）。位置は動かず、見た目だけ揺れる。Knockback speed が 0 の攻撃だけが使う。");
+        isChanged |= Float("Shake seconds", attack.ShakeSeconds, 0.01f, 0.0f, 10.0f, "%.2f", "モデルが揺れる秒数。Knockback speed が 0 の攻撃だけが使う。");
         ImGui::EndDisabled();
         return isChanged;
     }
@@ -166,9 +163,14 @@ namespace
         isChanged |= Float("Hit flash seconds", data.Body.HitFlashSeconds, 0.005f, 0.0f, 10.0f, "%.3f", "攻撃を受けた時に体が光る秒数。0 で光らない。");
         isChanged |= HdrColor("Hit flash color (linear)", data.Body.HitFlashColor, "攻撃を受けた時に体へ重ねる色（リニア RGB）。");
         isChanged |= Float("Gravity", data.Movement.Gravity, 0.1f, -200.0f, 0.0f, "%.1f", "落下の加速度（ワールド単位/秒²）。負の値で下向き。打ち上げられた後の落ちる速さが変わる。");
-        isChanged |= Float("Body push weight", data.Movement.BodyPushWeight, 0.05f, 0.0f, 100.0f, "%.2f", "他のキャラクターと体が重なった時の押されにくさ。\n相手との比で押し出す量を分ける。大きいほど動かされにくく、0 は全く押されない。");
-        isChanged |= ImGui::Checkbox("Heavy", &data.Movement.IsHeavy);
-        ImGui::SetItemTooltip("重い敵。切り上げや反撃など、どの攻撃でも浮かされない。ダメージは普通に受ける。");
+        int weight = static_cast<int>(data.Movement.Weight);
+        if (ImGui::Combo("Weight", &weight, "None\0Light\0Medium\0Heavy\0SuperHeavy\0"))
+        {
+            data.Movement.Weight = static_cast<CharacterWeight>(weight);
+            isChanged = true;
+        }
+        ImGui::SetItemTooltip("体の重さ。\n被弾: 攻撃の Hit strength が重さ以上なら行動を中断し、Heavy の攻撃は Heavy より軽い相手を撃ち飛ばす。SuperHeavy は反応しない。\n"
+            "押し合い: 体が重なった時は軽い方だけが退き、同じ重さなら半分ずつ退く。");
         return isChanged;
     }
 
@@ -575,14 +577,6 @@ void ImGui_CombatSettings::DrawEnemyBoss(SceneEditor& editor)
     ImGui::TextWrapped("The boss walks toward the player, discharges electricity when close, and shoots from farther away. It rests between attacks.");
     bool isChanged = DrawBody(data);
     isChanged |= Float("Model scale", data.ModelScale, 0.01f, 0.01f, 20.0f, "%.2f", "見た目の大きさの倍率。当たり判定の大きさは Body radius と Body height で別に決める。");
-    constexpr const char* kStaggerStrengths[] = {"Light", "Medium", "Heavy"};
-    int stagger = std::clamp(static_cast<int>(data.StaggerStrength) - 1, 0, 2);
-    if (ImGui::Combo("Stagger from", &stagger, kStaggerStrengths, 3))
-    {
-        data.StaggerStrength = static_cast<HitStrength>(stagger + 1);
-        isChanged = true;
-    }
-    ImGui::SetItemTooltip("この強さ以上の攻撃を受けた時だけ、ひるむ動作をする。弱い攻撃は体が光るだけ。");
 
     ImGui::SeparatorText("Movement");
     isChanged |= DrawAction("Walk (approach)", data.Actions.Walk, kAllFields, "Used whenever the player is inside the detection range.");

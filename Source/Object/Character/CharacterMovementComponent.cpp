@@ -292,8 +292,7 @@ struct CharacterMovementComponent::MovementStep
 bool CharacterMovementComponent::SetSettings(const Settings& settings)
 {
     if (!std::isfinite(settings.Gravity) || settings.Gravity > 0.0f ||
-        !std::isfinite(settings.JumpVelocity) || settings.JumpVelocity < 0.0f ||
-        !std::isfinite(settings.BodyPushWeight) || settings.BodyPushWeight < 0.0f)
+        !std::isfinite(settings.JumpVelocity) || settings.JumpVelocity < 0.0f)
     {
         return false;
     }
@@ -317,9 +316,6 @@ void CharacterMovementComponent::StartKnockback(const Vector3& velocity, float s
 
 void CharacterMovementComponent::StartLift(float height, float riseSeconds, float holdSeconds)
 {
-    // 重い体は、どの攻撃からも浮かされない。
-    if (m_Settings.IsHeavy) return;
-
     if (!std::isfinite(height) || height <= 0.0f || !std::isfinite(riseSeconds) || riseSeconds <= 0.0f ||
         !std::isfinite(holdSeconds) || holdSeconds < 0.0f) return;
 

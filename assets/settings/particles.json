@@ -1,6 +1,7 @@
 {
     "formatVersion": 4,
     "emitterDefaults": {
+        "sandTint": false,
         "textures": [],
         "burstCount": 0,
         "facing": "cameraPlane",
@@ -1238,6 +1239,7 @@
             "maxParticles": 128
         },
         "LucianJogSandDust": {
+            "sandTint": true,
             "textures": [
                 "assets/texture/particle/sand_step_variants.png"
             ],
@@ -1278,6 +1280,7 @@
             "alphaCurve": "easeOut"
         },
         "LucianRunSandDust": {
+            "sandTint": true,
             "textures": [
                 "assets/texture/particle/sand_step_variants.png"
             ],
@@ -1317,6 +1320,7 @@
             "maxParticles": 12
         },
         "LucianLandingSandDust": {
+            "sandTint": true,
             "textures": [
                 "assets/texture/particle/sand_step_variants.png"
             ],
@@ -1356,6 +1360,7 @@
             "maxParticles": 12
         },
         "LucianDashSandDust": {
+            "sandTint": true,
             "textures": [
                 "assets/texture/particle/sand_step_variants.png"
             ],
@@ -1406,6 +1411,7 @@
             "scaleCurve": "easeOut"
         },
         "DesertSandDrift": {
+            "sandTint": true,
             "textures": [
                 "assets/texture/particle/sand_drift_atlas.png"
             ],
@@ -1482,6 +1488,7 @@
             "randomAtlasRow": true
         },
         "DesertSandAir": {
+            "sandTint": true,
             "textures": [
                 "assets/texture/particle/sand_drift_atlas.png"
             ],

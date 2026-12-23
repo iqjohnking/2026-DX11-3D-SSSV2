@@ -60,7 +60,7 @@ public:
 
     // ===== 毎フレーム =====
     void Update(float deltaTime);
-    void Draw();
+    void Draw(const DirectX::SimpleMath::Vector3& sandTint);
 
     // ===== 終了 =====
     void ClearEmitter(EmitterId emitter);
@@ -143,7 +143,8 @@ private:
     float RandomFloat(float minValue, float maxValue);
     int RandomInt(int minValue, int maxValue);
     void DrawParticle(const Emitter& emitter, const Particle& particle,
-        const DirectX::SimpleMath::Vector3& cameraPosition, const DirectX::SimpleMath::Matrix& view);
+        const DirectX::SimpleMath::Vector3& cameraPosition, const DirectX::SimpleMath::Matrix& view,
+        const DirectX::SimpleMath::Vector3& sandTint);
     void FlushBatch();
     void ApplyDrawState(const BatchState& state, const DirectX::SimpleMath::Color& tint, const DirectX::SimpleMath::Vector2& uvOffset);
 

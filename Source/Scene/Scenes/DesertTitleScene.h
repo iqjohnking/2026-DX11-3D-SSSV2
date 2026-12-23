@@ -20,9 +20,8 @@ public:
     /// Editor が検証した配置で、ファイルを読み直さずに作り直す。
     explicit DesertTitleScene(SceneDefinition definition) : m_Definition(std::move(definition)), m_IsFileLoadPending(false) {}
     SceneName GetName() const override { return SceneName::Title; }
-    std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return StageEnvironment::GetBackgroundColor(GetDefinition()); }
-    const Texture* GetSkyboxTexture() const override { return m_Environment.GetSkyboxTexture(GetDefinition()); }
-    FogData GetFog() const override { return m_Environment.GetFog(GetDefinition(), GetLighting()); }
+    DayNightSettings GetDayNight() const override { return GetDefinition().DayNight; }
+    EnvironmentData GetEnvironment(float night) const override { return m_Environment.GetRenderData(night); }
     bool HasFootprintTerrain() const override { return StageEnvironment::HasFootprintTerrain(GetDefinition()); }
     bool IsFootprintDrawingEnabled() const override { return StageEnvironment::IsFootprintDrawingEnabled(GetDefinition()); }
     bool IsPreloadRequired() const override { return true; }

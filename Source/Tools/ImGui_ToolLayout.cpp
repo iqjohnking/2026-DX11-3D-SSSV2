@@ -15,9 +15,9 @@ namespace
     constexpr std::array<const char*, static_cast<size_t>(Panel::Count)> kNames = {
         "Scene Contents (F3)", "Inspector (F3)", "Runtime Camera (F3)", "Runtime Lighting (F3)",
         "Performance (F3)", "Action Editor (F3)###Animation Transitions (F3)", "Depth Buffer (F3)", "UI (F3)",
-        "Settings (F3)###Game Settings (F3)", "Particle Effects (F3)", "Movement Debug (temporary)", "Cutscene Editor (F3)"
+        "Settings (F3)###Game Settings (F3)", "Particle Effects (F3)", "Movement Debug (temporary)", "Cutscene Editor (F3)", "Runtime Environment (F3)"
     };
-    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false, false, false, false, true, false};
+    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false, false, false, false, true, false, true};
     std::array<bool, kNames.size()> s_Open = kDefaultOpen;
     // F3 が閉じている間に選んだ配置の初期化。次に F3 を開いたときに行う。
     bool s_IsLayoutResetPending = false;
@@ -45,7 +45,7 @@ namespace
         }
         ImGui::Separator();
         ImGui::TextDisabled("Runtime inspection");
-        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance, Panel::Depth, Panel::MovementDebug})
+        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Environment, Panel::Performance, Panel::Depth, Panel::MovementDebug})
         {
             PanelMenuItem(panel, isToolsVisible, requests);
         }
@@ -123,7 +123,7 @@ namespace
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Cutscenes), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Animation), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::UI), right);
-        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance})
+        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Environment, Panel::Performance})
         {
             ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(panel), bottom);
         }

@@ -76,12 +76,16 @@ struct StageAreaDefinition
     BoundingBoxAABB Bounds{};
     int Priority = 0;
     std::string RailPathId;
+    /// 接地して入る区画。経路付きレールは端点を含む入口から接続する。
+    bool IsGroundedEntryRequired = false;
     std::string CameraProfileId;
     std::string LightingProfileId;
+    std::string EnvironmentProfileId;
     /// 未指定ならステージの天気を使う。None ならこの区画では天気の効果を止める。
     std::optional<StageWeather> Weather;
-    /// 区画に入るときに光源と霧などを切り替える秒数。未指定ならステージの LightingBlendSeconds。
+    /// 区画に入るときに光源を切り替える秒数。未指定ならステージの LightingBlendSeconds。
     std::optional<float> LightingBlendSeconds;
+    std::optional<float> EnvironmentBlendSeconds;
     /// この区画の浮遊型の敵が保つ、真下の地形からの高さ。未指定なら敵の設定（hoverHeightAboveGround）。
     std::optional<float> FlyingEnemyHeight;
     AreaMovementSettings MovementSettings;
@@ -141,10 +145,6 @@ struct StageTrainingSettings
 /// ステージの表示効果を種類ごとに切り替える。省略時は有効で、描画に必要な素材や設定がある場合に使う。
 struct StageVisualEffectsSettings
 {
-    bool IsSkyboxEnabled = true;
-    bool IsDistanceFogEnabled = true;
-    bool IsHeightFogEnabled = true;
-    bool IsDustNoiseEnabled = true;
     bool IsWindParticlesEnabled = true;
     bool IsFootprintsEnabled = true;
     bool IsTerrainTextureBlendEnabled = true;
@@ -160,12 +160,9 @@ struct SceneDefinition
 {
     std::string Name;
     std::string PlayerId;
-    /// リニア色。距離霧の色と HDR 背景で共用する。
-    std::optional<DirectX::SimpleMath::Color> BackgroundColor;
     std::string SkyboxTexture;
     StageVisualEffectsSettings VisualEffects;
-    /// 距離霧はステージの背景色を使う。
-    FogSettings Fog;
+    DayNightSettings DayNight;
     StageWeather DefaultWeather = StageWeather::None;
     StageWindSettings Wind;
     std::optional<StageBoundarySettings> Boundary;
@@ -180,7 +177,10 @@ struct SceneDefinition
     std::string DefaultLightingProfileId = "default";
     std::map<std::string, AreaCameraSettings> CameraProfiles;
     std::map<std::string, AreaLightingSettings> LightingProfiles;
-    /// Area を切り替える時の光源・霧の漸変秒数。0 は即時。
+    std::string DefaultEnvironmentProfileId = "default";
+    std::map<std::string, AreaEnvironmentSettings> EnvironmentProfiles;
+    float EnvironmentBlendSeconds = 0.0f;
+    /// Area を切り替える時の光源の漸変秒数。0 は即時。
     float LightingBlendSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 CameraPosition{4.0f, 2.3f, -7.0f};
     DirectX::SimpleMath::Vector3 CameraTarget{0.0f, 0.9f, -3.0f};
@@ -226,24 +226,6 @@ struct SceneDefinition
         }
 
         return nullptr;
-    }
-    /// 指定した光源設定をコピーし、未指定の霧と砂の模様をステージ既定値で補う。profileId は登録済みの ID を渡す。
-    AreaLightingSettings GetResolvedLighting(const std::string& profileId) const
-    {
-        AreaLightingSettings lighting = LightingProfiles.at(profileId);
-        if (!lighting.Fog.Distance)
-        {
-            lighting.Fog.Distance = Fog.Distance;
-        }
-        if (!lighting.Fog.HeightFog)
-        {
-            lighting.Fog.HeightFog = Fog.HeightFog;
-        }
-        if (!lighting.Fog.DustNoise)
-        {
-            lighting.Fog.DustNoise = Fog.DustNoise;
-        }
-        return lighting;
     }
     // 配置の親子関係をたどってワールド姿勢を求める。
     Transform GetObjectWorldTransform(const SceneObjectDefinition& object) const

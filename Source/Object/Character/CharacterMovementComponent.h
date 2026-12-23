@@ -4,6 +4,7 @@
 #include "Collision/CollisionGeometry.h"
 #include "Collision/EnvironmentSurfaceQuery.h"
 #include "Object/Character/AreaMovementSettings.h"
+#include "Object/Character/CharacterWeight.h"
 
 class Transform;
 class ObjectBase;
@@ -22,8 +23,7 @@ public:
         // 調整値は各キャラクターの設定ファイルから設定する。
         float Gravity = 0.0f;
         float JumpVelocity = 0.0f;
-        float BodyPushWeight = 0.0f; // 0 は押されない。自分の移動は止めない。
-        bool IsHeavy = false; // true なら StartLift・StartPopUp で浮かない。吹き飛びと引き寄せは受ける。
+        CharacterWeight Weight = CharacterWeight::None;
     };
 
     // ===== 準備 =====
@@ -36,7 +36,7 @@ public:
     // ===== 開始 =====
     /// 外力は入力速度より優先し、時間とともに減衰する。上下の速度は開始時に一度だけ適用する。
     void StartKnockback(const Vector3& velocity, float seconds);
-    /// riseSeconds で height まで持ち上げ、その後 holdSeconds だけ同じ高さで浮いたままにする。Settings::IsHeavy なら何もしない。
+    /// riseSeconds で height まで持ち上げ、その後 holdSeconds だけ同じ高さで浮いたままにする。
     void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f);
     /// 今の高さから height まで弧を描いて跳ね上がり、seconds で元の高さへ戻る。その後は通常の重力で落ちる。静止はしない。
     void StartPopUp(float height, float seconds);

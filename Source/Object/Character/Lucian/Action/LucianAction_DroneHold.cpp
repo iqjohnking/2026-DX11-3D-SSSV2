@@ -26,7 +26,7 @@ bool LucianActionController::BeginDroneHold()
 
 // ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
 
-// 跳躍を放したら子機を放す。接地は CheckGroundDroneHold、Medium／Heavy の被弾は OnKnockback が終える。
+// 跳躍を放したら子機を放す。接地は CheckGroundDroneHold、行動を中断する被弾は OnKnockback が終える。
 void LucianActionController::UpdateDroneHold(const Input& input)
 {
     if (!input.IsJumpHeld)

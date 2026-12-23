@@ -25,69 +25,6 @@ namespace
         result.IsTwoToneEnabled = (t < 0.5f) ? from.IsTwoToneEnabled : to.IsTwoToneEnabled;
         return result;
     }
-
-    std::optional<DistanceFogSettings> LerpFog(
-        const std::optional<DistanceFogSettings>& from, const std::optional<DistanceFogSettings>& to, float t)
-    {
-        if (!from && !to) return std::nullopt;
-
-        DistanceFogSettings a = from ? *from : *to;
-        DistanceFogSettings b = to ? *to : *from;
-        if (!from)
-        {
-            a.Strength = 0.0f;
-        }
-        if (!to)
-        {
-            b.Strength = 0.0f;
-        }
-        DistanceFogSettings result = a;
-        result.Start = LerpFloat(a.Start, b.Start, t);
-        result.End = LerpFloat(a.End, b.End, t);
-        result.Strength = LerpFloat(a.Strength, b.Strength, t);
-        return result;
-    }
-
-    std::optional<HeightFogSettings> LerpHeightFog(
-        const std::optional<HeightFogSettings>& from, const std::optional<HeightFogSettings>& to, float t)
-    {
-        if (!from && !to) return std::nullopt;
-
-        HeightFogSettings a = from ? *from : *to;
-        HeightFogSettings b = to ? *to : *from;
-        if (!from)
-        {
-            a.Density = 0.0f;
-        }
-        if (!to)
-        {
-            b.Density = 0.0f;
-        }
-        HeightFogSettings result = a;
-        result.Color = Vector3::Lerp(a.Color, b.Color, t);
-        result.Density = LerpFloat(a.Density, b.Density, t);
-        result.HeightFalloff = LerpFloat(a.HeightFalloff, b.HeightFalloff, t);
-        result.StartDistance = LerpFloat(a.StartDistance, b.StartDistance, t);
-        result.MaxOpacity = LerpFloat(a.MaxOpacity, b.MaxOpacity, t);
-        result.SkyDistance = LerpFloat(a.SkyDistance, b.SkyDistance, t);
-        return result;
-    }
-
-    std::optional<DustNoiseSettings> LerpDustNoise(
-        const std::optional<DustNoiseSettings>& from, const std::optional<DustNoiseSettings>& to, float t)
-    {
-        if (!from && !to) return std::nullopt;
-
-        const DustNoiseSettings& a = from ? *from : *to;
-        const DustNoiseSettings& b = to ? *to : *from;
-        DustNoiseSettings result;
-        result.Color = Vector3::Lerp(a.Color, b.Color, t);
-        result.Strength = LerpFloat(from ? a.Strength : 0.0f, to ? b.Strength : 0.0f, t);
-        result.StartDistance = LerpFloat(a.StartDistance, b.StartDistance, t);
-        result.Scale = LerpFloat(a.Scale, b.Scale, t);
-        result.Stretch = LerpFloat(a.Stretch, b.Stretch, t);
-        return result;
-    }
 }
 
 // ===== 毎フレーム =====
@@ -152,8 +89,49 @@ AreaLightingSettings LightingBlender::Lerp(const AreaLightingSettings& from, con
     }
     result.Toon.BodyToon = LerpToon(from.Toon.BodyToon, to.Toon.BodyToon, t);
     result.Toon.FaceToon = LerpToon(from.Toon.FaceToon, to.Toon.FaceToon, t);
-    result.Fog.Distance = LerpFog(from.Fog.Distance, to.Fog.Distance, t);
-    result.Fog.DustNoise = LerpDustNoise(from.Fog.DustNoise, to.Fog.DustNoise, t);
-    result.Fog.HeightFog = LerpHeightFog(from.Fog.HeightFog, to.Fog.HeightFog, t);
+    const MoonlightSettings& a = from.Moonlight;
+    const MoonlightSettings& b = to.Moonlight;
+    MoonlightSettings& moon = result.Moonlight;
+    const float yawDelta = std::remainder(b.MoonYawDegrees - a.MoonYawDegrees, 360.0f);
+    moon.MoonYawDegrees = a.MoonYawDegrees + yawDelta * t;
+    moon.MoonPitchDegrees = LerpFloat(a.MoonPitchDegrees, b.MoonPitchDegrees, t);
+    moon.MoonIntensity = LerpFloat(a.MoonIntensity, b.MoonIntensity, t);
+    moon.MoonColor = Vector3::Lerp(a.MoonColor, b.MoonColor, t);
+    moon.NightAmbient = Vector3::Lerp(a.NightAmbient, b.NightAmbient, t);
+    moon.NightShadow = Vector3::Lerp(a.NightShadow, b.NightShadow, t);
     return result;
+}
+
+float LightingBlender::GetDaylight(const DayNightSettings& cycle, const Vector4& direction)
+{
+    const float length = DirectX::SimpleMath::Vector3(direction).Length();
+    if (length <= 1.0e-6f || cycle.StartDegrees <= cycle.NightDegrees) return 1.0f;
+
+    const float pitch = DirectX::XMConvertToDegrees(std::asin(std::clamp(-direction.y / length, -1.0f, 1.0f)));
+    // 角度と方向の往復誤差で、夜の境界に影が残らないようにする。
+    constexpr float kAngleEpsilon = 1.0e-5f;
+    if (pitch <= cycle.NightDegrees + kAngleEpsilon) return 0.0f;
+    if (pitch >= cycle.StartDegrees - kAngleEpsilon) return 1.0f;
+    const float t = (pitch - cycle.NightDegrees) / (cycle.StartDegrees - cycle.NightDegrees);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+DirectionalLightSettings LightingBlender::GetRenderLight(float night, float surfaceSaturation) const
+{
+    DirectionalLightSettings light = m_Current.Directional;
+    if (night > 0.0f)
+    {
+        const MoonlightSettings& settings = m_Current.Moonlight;
+        const float yaw = DirectX::XMConvertToRadians(settings.MoonYawDegrees);
+        const float pitch = DirectX::XMConvertToRadians(settings.MoonPitchDegrees);
+        const float horizontal = std::cos(pitch);
+        light.MoonDirection = {horizontal * std::sin(yaw), -std::sin(pitch), horizontal * std::cos(yaw), night};
+        const Vector3 moon = settings.MoonColor * settings.MoonIntensity;
+        light.MoonColor = Vector4(moon.x, moon.y, moon.z, surfaceSaturation);
+        const Vector3& shadow = settings.NightShadow;
+        light.NightShadow = Vector4(shadow.x, shadow.y, shadow.z, 0.0f);
+        const Vector3& ambient = settings.NightAmbient;
+        light.Ambient = Color::Lerp(light.Ambient, Color(ambient.x, ambient.y, ambient.z, 1.0f), night);
+    }
+    return light;
 }

@@ -5,6 +5,8 @@
 #include "Graphics/Material/Texture.h"
 #include "Graphics/Material/ColorSpace.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <utility>
 
@@ -14,9 +16,14 @@ namespace
     {
         DirectX::SimpleMath::Matrix InverseViewProjection;
         DirectX::SimpleMath::Vector4 InverseRenderSize;
+        DirectX::SimpleMath::Vector4 NightSky;
+        DirectX::SimpleMath::Vector4 Background;
     };
-    static_assert(sizeof(SkyboxBuffer) == 80);
+    static_assert(sizeof(SkyboxBuffer) == 112);
     static_assert(offsetof(SkyboxBuffer, InverseRenderSize) == 64);
+
+    static_assert(offsetof(SkyboxBuffer, NightSky) == 80);
+    static_assert(offsetof(SkyboxBuffer, Background) == 96);
 
     struct FogBuffer
     {
@@ -141,7 +148,7 @@ ID3D11ShaderResourceView* PostProcessPipeline::CaptureSceneColor(Renderer& rende
 // ===== 開始 =====
 
 HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,
-    const std::optional<DirectX::SimpleMath::Color>& backgroundColor, const Camera* camera, const Texture* skybox)
+    const SkyData& sky, const Camera* camera)
 {
     ID3D11Device* device = renderer.GetDevice();
     ID3D11DeviceContext* context = renderer.GetContext();
@@ -159,12 +166,15 @@ HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,
 
     ID3D11RenderTargetView* target = m_Scene.GetTarget();
     context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
-    const DirectX::SimpleMath::Color background = backgroundColor.value_or(ColorSpace::SrgbToLinear(DirectX::SimpleMath::Color(
+    const DirectX::SimpleMath::Color background = sky.BackgroundColor.value_or(ColorSpace::SrgbToLinear(DirectX::SimpleMath::Color(
         Renderer::kBackgroundColor[0], Renderer::kBackgroundColor[1],
         Renderer::kBackgroundColor[2], Renderer::kBackgroundColor[3])));
-    const float clearColor[] = {background.x, background.y, background.z, background.w};
+    const DirectX::SimpleMath::Vector3& nightSky = sky.NightColor;
+    const DirectX::SimpleMath::Vector3 backgroundRgb(background.x, background.y, background.z);
+    const DirectX::SimpleMath::Vector3 clear = DirectX::SimpleMath::Vector3::Lerp(backgroundRgb, nightSky, sky.Night);
+    const float clearColor[] = {clear.x, clear.y, clear.z, background.w};
     context->ClearRenderTargetView(target, clearColor);
-    if (skybox && camera)
+    if (sky.TextureMap && camera && sky.Opacity > 0.0f)
     {
         const float renderWidth = static_cast<float>(width);
         const float renderHeight = static_cast<float>(height);
@@ -172,10 +182,11 @@ HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,
         // 回転だけを使い、カメラが移動しても空は動かさない。
         view.Translation(DirectX::SimpleMath::Vector3::Zero);
         const DirectX::SimpleMath::Matrix projection = camera->GetProjectionMatrix(renderWidth / renderHeight);
-        const SkyboxBuffer data{(view * projection).Invert(), {1.0f / renderWidth, 1.0f / renderHeight, 0.0f, 0.0f}};
+        const SkyboxBuffer data{(view * projection).Invert(), {1.0f / renderWidth, 1.0f / renderHeight, 0.0f, 0.0f},
+            {nightSky.x, nightSky.y, nightSky.z, sky.Night}, {clear.x, clear.y, clear.z, sky.Opacity}};
         Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
         context->RSGetState(previousRasterizer.GetAddressOf());
-        result = m_Skybox.Execute(renderer, skybox->GetShaderResourceView(), target, width, height, &data);
+        result = m_Skybox.Execute(renderer, sky.TextureMap->GetShaderResourceView(), target, width, height, &data);
         context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
         context->RSSetState(previousRasterizer.Get());
         if (FAILED(result)) return result;

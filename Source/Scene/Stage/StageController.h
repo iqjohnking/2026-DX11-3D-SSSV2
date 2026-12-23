@@ -34,6 +34,8 @@ public:
     {
         AreaLightingSettings Target;
         float BlendSeconds = 0.0f;
+        AreaEnvironmentSettings Environment;
+        float EnvironmentBlendSeconds = 0.0f;
         StageWeather Weather = StageWeather::None;
     };
     bool Initialize(Game& game, std::string& error);

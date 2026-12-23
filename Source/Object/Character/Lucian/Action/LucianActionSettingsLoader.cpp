@@ -405,7 +405,17 @@ namespace
         LucianJustEvadeAttackSettings& lift, const std::string& context)
     {
         const char* fallKey = isLegacy ? "enemyHoldSeconds" : "enemyFallSeconds";
-        JsonData::CheckKeys(object, {"radius", "verticalRange", "riseHeight", "riseSeconds", "invisibleSeconds", fallKey}, true, context);
+        if (isLegacy)
+        {
+            // 旧形式は衝撃力を持たず、どの敵も浮かせていた。
+            JsonData::CheckKeys(object, {"radius", "verticalRange", "riseHeight", "riseSeconds", "invisibleSeconds", fallKey}, true, context);
+            lift.Strength = HitStrength::Heavy;
+        }
+        else
+        {
+            JsonData::CheckKeys(object, {"strength", "radius", "verticalRange", "riseHeight", "riseSeconds", "invisibleSeconds", fallKey}, true, context);
+            AttackSettingsLoader::ReadStrength(object, "strength", lift.Strength, context);
+        }
         JsonData::ReadPositive(object, "radius", lift.Radius, context);
         JsonData::ReadPositive(object, "verticalRange", lift.VerticalRange, context);
         JsonData::ReadPositive(object, "riseHeight", lift.RiseHeight, context);
@@ -516,7 +526,8 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
         {
             const std::string pullContext = actionContext + ".pull";
             const Json& pull = JsonData::Object(entry, "pull", actionContext);
-            JsonData::CheckKeys(pull, {"radius", "distance", "stopDistance", "seconds"}, true, pullContext);
+            JsonData::CheckKeys(pull, {"strength", "radius", "distance", "stopDistance", "seconds"}, true, pullContext);
+            AttackSettingsLoader::ReadStrength(pull, "strength", result.AirCounterPull.Strength, pullContext);
             JsonData::ReadPositive(pull, "radius", result.AirCounterPull.Radius, pullContext);
             JsonData::ReadPositive(pull, "distance", result.AirCounterPull.Distance, pullContext);
             JsonData::ReadPositive(pull, "stopDistance", result.AirCounterPull.StopDistance, pullContext);
@@ -865,6 +876,7 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
     }
     const LucianJustEvadeAttackSettings& lift = actionSettingsSet.JustEvadeAttackLift;
     document["actions"]["JustEvadeAttack"]["lift"] = {
+        {"strength", AttackSettingsLoader::GetStrengthName(lift.Strength)},
         {"radius", JsonData::Number(lift.Radius)},
         {"verticalRange", JsonData::Number(lift.VerticalRange)},
         {"riseHeight", JsonData::Number(lift.RiseHeight)},
@@ -875,6 +887,7 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
     {
         const LucianAirCounterPullSettings& pull = actionSettingsSet.AirCounterPull;
         document["actions"]["AirJustEvadeAttack"]["pull"] = {
+            {"strength", AttackSettingsLoader::GetStrengthName(pull.Strength)},
             {"radius", JsonData::Number(pull.Radius)}, {"distance", JsonData::Number(pull.Distance)},
             {"stopDistance", JsonData::Number(pull.StopDistance)}, {"seconds", JsonData::Number(pull.Seconds)}};
     }

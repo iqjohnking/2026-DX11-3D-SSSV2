@@ -106,6 +106,16 @@ void StageBuilding::OnTransformApplied()
     UpdateCollision();
 }
 
+void StageBuilding::UpdateBuriedColliders(std::span<const HeightfieldCollider> grounds)
+{
+    for (Collider& collider : GetColliders())
+    {
+        const bool isBuried = (collider.shape == ColliderShape::Ramp) ? IsBelowHeightfields(collider.ramp.Vertices, grounds) :
+            IsBelowHeightfields(GetCornersOBB(collider.obb), grounds);
+        collider.IsEnabled = !isBuried;
+    }
+}
+
 // ===== 毎フレーム =====
 
 #if defined(_DEBUG)
@@ -159,6 +169,8 @@ void StageBuilding::UpdateCollision()
     for (std::size_t i = 0; i < m_CollisionShapes.size(); ++i)
     {
         const StageBuildingCollisionShape& shape = m_CollisionShapes[i];
+        // 前の位置での埋没判定は使えない。呼び出し側が UpdateBuriedColliders で判定し直すまでは当たりを残す。
+        colliders[i].IsEnabled = true;
         // 形状の Y 軸回転を先に適用し、その後で建物全体を回す。
         const Matrix shapeRotation = Matrix::CreateRotationY(shape.Yaw) * buildingRotation;
         if (shape.Type == StageBuildingCollisionShape::Kind::Frustum)

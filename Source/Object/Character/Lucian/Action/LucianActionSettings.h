@@ -213,6 +213,8 @@ struct LucianActionSettings
 
 struct LucianJustEvadeAttackSettings
 {
+    // 敵を浮かせる衝撃力。斬撃の Attack とは別に持つ。
+    HitStrength Strength = HitStrength::None;
     float Radius = 0.0f;
     float VerticalRange = 0.0f;
     float RiseHeight = 0.0f;
@@ -226,6 +228,8 @@ struct LucianJustEvadeAttackSettings
 
 struct LucianAirCounterPullSettings
 {
+    // 敵を引き寄せる衝撃力。斬撃の Attack とは別に持つ。
+    HitStrength Strength = HitStrength::None;
     float Radius = 0.0f;
     float Distance = 0.0f;
     float StopDistance = 0.0f;

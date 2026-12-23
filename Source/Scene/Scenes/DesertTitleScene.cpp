@@ -56,7 +56,8 @@ bool DesertTitleScene::Initialize(Game& game, std::string& error)
         return false;
     }
     // 区画の切り替えはないので、関卡の基本の光源と天気だけを使う。
-    BlendLighting(definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f);
+    BlendLighting(definition.LightingProfiles.at(definition.DefaultLightingProfileId), 0.0f);
+    m_Environment.BlendTo(definition.EnvironmentProfiles.at(definition.DefaultEnvironmentProfileId), 0.0f);
     m_Environment.SetWeather(definition.DefaultWeather, definition.Wind);
     m_Environment.UpdateParticles(definition, player->GetWorldPosition());
 
@@ -103,7 +104,8 @@ void DesertTitleScene::Update(Game& game, float deltaTime)
     {
         m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
         const SceneDefinition& definition = GetDefinition();
-        BlendLighting(definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f);
+        BlendLighting(definition.LightingProfiles.at(definition.DefaultLightingProfileId), 0.0f);
+        m_Environment.BlendTo(definition.EnvironmentProfiles.at(definition.DefaultEnvironmentProfileId), 0.0f);
         m_Environment.SetWeather(definition.DefaultWeather, definition.Wind);
         if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
         {
@@ -112,7 +114,7 @@ void DesertTitleScene::Update(Game& game, float deltaTime)
         }
     }
 #endif
-    m_Environment.UpdateDust(GetLighting(), deltaTime);
+    m_Environment.Update(deltaTime);
     UpdateLightingBlend(deltaTime);
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     if (!input) return;

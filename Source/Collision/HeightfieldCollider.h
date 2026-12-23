@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <span>
 #include <vector>
 #include "Collision/CollisionGeometry.h"
 
@@ -39,6 +40,9 @@ struct HeightfieldCollider
 
 // ワールド X/Z の真上・真下にある面の高さと法線。範囲外なら false。
 bool FindHeightfieldSurface(const HeightfieldCollider& field, const Vector3& worldPosition, float& outHeight, Vector3& outNormal);
+/// 点を囲む箱が、足元の面より完全に低ければ true。隣り合う高度場の継ぎ目をまたいでもよい。
+/// 面に触れる形、範囲からはみ出す形、傾いた面の下で判断できない形は false。
+bool IsBelowHeightfields(std::span<const Vector3> points, std::span<const HeightfieldCollider> fields);
 bool CollisionSegmentHeightfield(const Segment& segment, const HeightfieldCollider& field, float* hitT = nullptr);
 bool IsCollisionSphereHeightfield(const CollisionBoundingSphere& sphere, const HeightfieldCollider& field);
 bool IsCollisionCapsuleHeightfield(const BoundingCapsule& capsule, const HeightfieldCollider& field);

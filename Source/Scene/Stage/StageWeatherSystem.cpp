@@ -126,14 +126,14 @@ void StageWeatherSystem::UpdateParticles(const DirectX::SimpleMath::Vector3& pla
     }
 }
 
-void StageWeatherSystem::UpdateDust(const AreaLightingSettings& lighting, float deltaTime)
+void StageWeatherSystem::UpdateDust(const FogSettings& fog, float deltaTime)
 {
     if (!IsSandActive()) return;
 
     // 格子単位で巻き戻し、Area の切り替えで縮尺が変わっても位相を保つ。
-    if (lighting.Fog.DustNoise)
+    if (fog.DustNoise)
     {
-        const auto& noise = *lighting.Fog.DustNoise;
+        const auto& noise = *fog.DustNoise;
         m_NoisePhase = std::fmod(m_NoisePhase + m_DustNoiseSpeed * noise.Scale * deltaTime, FogData::kNoisePeriod);
     }
 }

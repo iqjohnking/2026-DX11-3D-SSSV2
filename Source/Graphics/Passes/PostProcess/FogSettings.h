@@ -35,7 +35,7 @@ struct HeightFogSettings
     bool operator==(const HeightFogSettings&) const = default;
 };
 
-/// Area では未指定の項目だけステージから引き継ぐ。
+/// 環境ごとに使う効果を指定する。
 struct FogSettings
 {
     std::optional<DistanceFogSettings> Distance;
@@ -54,4 +54,24 @@ struct FogData
     DustNoiseSettings DustNoise;
     DirectX::SimpleMath::Vector2 WindDirection{};
     float NoisePhase = 0.0f;
+};
+
+class Texture;
+
+/// 描画中だけステージのキューブマップを借りる。
+struct SkyData
+{
+    const Texture* TextureMap = nullptr;
+    std::optional<DirectX::SimpleMath::Color> BackgroundColor;
+    DirectX::SimpleMath::Vector3 NightColor{};
+    float Night = 0.0f;
+    float Opacity = 0.0f;
+};
+
+struct EnvironmentData
+{
+    SkyData Sky;
+    FogData Fog;
+    DirectX::SimpleMath::Vector3 SandTint = DirectX::SimpleMath::Vector3::One;
+    float SurfaceSaturation = 1.0f;
 };

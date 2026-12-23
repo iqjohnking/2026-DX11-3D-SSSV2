@@ -87,11 +87,74 @@
         ]
     },
     "formatVersion": 2,
+    "dayNight": {
+        "startDegrees": 35.0,
+        "nightDegrees": 30.0
+    },
+    "environment": {
+        "defaultProfileId": "default",
+        "blendSeconds": 1.0,
+        "profiles": {
+            "default": {
+                "skybox": true,
+                "distanceFog": true,
+                "heightFog": true,
+                "dustNoise": true,
+                "nightSurfaceSaturation": 0.32,
+                "nightSky": [
+                    0.032,
+                    0.09,
+                    0.36
+                ],
+                "nightSkyBrightness": 0.65,
+                "nightFog": [
+                    0.075,
+                    0.125,
+                    0.285
+                ],
+                "nightHeightFog": [
+                    0.11,
+                    0.145,
+                    0.31
+                ],
+                "nightDust": [
+                    0.15,
+                    0.16,
+                    0.31
+                ],
+                "nightSandTint": [
+                    0.23,
+                    0.35,
+                    0.74
+                ]
+            }
+        }
+    },
     "lighting": {
         "defaultProfileId": "default",
         "blendSeconds": 1.0,
         "profiles": {
             "default": {
+                "moonlight": {
+                    "moonYawDegrees": -50.0,
+                    "moonPitchDegrees": 58.0,
+                    "moonIntensity": 0.68,
+                    "moonColor": [
+                        0.44,
+                        0.61,
+                        1.0
+                    ],
+                    "nightShadow": [
+                        0.065,
+                        0.086,
+                        0.21
+                    ],
+                    "nightAmbient": [
+                        0.115,
+                        0.145,
+                        0.25
+                    ]
+                },
                 "directional": {
                     "ambient": [
                         0.15000000596046448,

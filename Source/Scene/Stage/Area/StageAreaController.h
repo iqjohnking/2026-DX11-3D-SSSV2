@@ -9,9 +9,10 @@ struct StageAreaSelection
     AreaMovementSettings MovementSettings;
     /// 戻り値の参照先はステージデータ。受け手は設定値をコピーし、ポインタを保持しない。
     const AreaCameraSettings* CameraSettings = nullptr;
-    /// ステージ既定値で不足分を補った光源・霧の設定。切替時間は LightingBlendSeconds に持つ。
     AreaLightingSettings LightingSettings;
     float LightingBlendSeconds = 0.0f;
+    AreaEnvironmentSettings Environment;
+    float EnvironmentBlendSeconds = 0.0f;
     StageWeather Weather = StageWeather::None;
 };
 
@@ -22,11 +23,18 @@ public:
     /// プレイヤーのワールド位置から Area を選ぶ。選択が変わらなければ空を返す。
     std::optional<StageAreaSelection> Update(
         const DirectX::SimpleMath::Vector3& playerPosition,
-        const SceneDefinition& definition);
+        const SceneDefinition& definition,
+        bool isGrounded = true);
     void Reset();
+#if defined(_DEBUG)
+    void Refresh(const SceneDefinition& definition);
+#endif
     std::optional<std::size_t> GetCurrentAreaIndex() const { return m_CurrentAreaIndex; }
 
 private:
     std::optional<std::size_t> m_CurrentAreaIndex;
     bool m_IsAreaSelected = false;
+#if defined(_DEBUG)
+    std::string m_SelectedAreaId;
+#endif
 };

@@ -119,6 +119,7 @@ struct ParticleEmitterSettings
     bool IsTextureSequenceEnabled = false;
     float AnimationLoopSeconds = 0.0f;
     bool IsAdditive = false;
+    bool IsSandTintEnabled = false;
     bool IsFrameAspectRatioUsed = false;
 
     // 0 は手動発射だけ。連続発射は秒間隔で指定する。

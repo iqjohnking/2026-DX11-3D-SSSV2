@@ -276,7 +276,7 @@ void LucianActionController::ClearBufferedAction()
     m_BufferedAction.reset();
 }
 
-// 被弾Actionを伴う攻撃（ノックバック）による強制中断。Action・先行入力・先行表示をすべて捨てる。
+// 行動を中断する被弾（HitReaction の Stagger と Launch）による強制中断。Action・先行入力・先行表示をすべて捨てる。
 // ノックバック中は CanHandleActionInput が入力を拒否するため、終わるまで新しいActionは始まらない。
 void LucianActionController::OnKnockback()
 {

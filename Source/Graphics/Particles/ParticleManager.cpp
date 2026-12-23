@@ -621,7 +621,7 @@ void ParticleManager::Update(float deltaTime)
                   [](const std::pair<const EmitterId, Emitter>& entry) { return !entry.second.IsRegistered && entry.second.Particles.empty(); });
 }
 
-void ParticleManager::Draw()
+void ParticleManager::Draw(const Vector3& sandTint)
 {
     // ----- 描画できるか -----
     if (!m_Shader || !m_VertexBuffer || !m_DrawBuffer) return;
@@ -685,7 +685,7 @@ void ParticleManager::Draw()
     // 同じ描画状態の板が続く間は積んでおき、状態が変わるか満杯になったときに一回で描く。
     for (const DrawEntry& entry : m_DrawOrder)
     {
-        DrawParticle(*entry.Source, *entry.Target, cameraPosition, view);
+        DrawParticle(*entry.Source, *entry.Target, cameraPosition, view, sandTint);
     }
 
     // ----- 後始末 -----
@@ -698,7 +698,8 @@ void ParticleManager::Draw()
     }
 }
 
-void ParticleManager::DrawParticle(const Emitter& emitter, const Particle& particle, const Vector3& cameraPosition, const Matrix& view)
+void ParticleManager::DrawParticle(const Emitter& emitter, const Particle& particle, const Vector3& cameraPosition,
+    const Matrix& view, const Vector3& sandTint)
 {
     const ParticleEmitterSettings& settings = emitter.Settings;
     // 連番なら寿命の進度で画像を選び、そうでなければ発生時に決めた画像を使う。
@@ -709,7 +710,13 @@ void ParticleManager::DrawParticle(const Emitter& emitter, const Particle& parti
     const std::shared_ptr<const Texture>& texture = emitter.Textures[std::min(textureIndex, emitter.Textures.size() - 1)];
     if (!texture || !texture->IsLoaded()) return;
 
-    const ParticleLook look = CalculateLook(particle, settings, progress);
+    ParticleLook look = CalculateLook(particle, settings, progress);
+    if (settings.IsSandTintEnabled)
+    {
+        look.Tint.x *= sandTint.x;
+        look.Tint.y *= sandTint.y;
+        look.Tint.z *= sandTint.z;
+    }
     // この組が前の粒子と同じなら、同じ描画にまとめられる。
     BatchState state{texture.get(), settings.IsAdditive, look.IsWrapped, settings.SoftDistance, look.IsEroded};
 #if defined(_DEBUG)

@@ -7,7 +7,6 @@
 #include "Graphics/Particles/ParticleEffect.h"
 #include "Scene/Stage/StageWeather.h"
 
-struct AreaLightingSettings;
 struct SceneDefinition;
 struct StageWindSettings;
 
@@ -20,7 +19,8 @@ public:
     void SetWeather(StageWeather weather, const StageWindSettings& wind);
     /// プレイヤーのワールド位置をもとに、現在の天気の発生位置を更新する。
     void UpdateParticles(const DirectX::SimpleMath::Vector3& playerPosition, bool isSandEmissionEnabled);
-    void UpdateDust(const AreaLightingSettings& lighting, float deltaTime);
+    void UpdateDust(const FogSettings& fog, float deltaTime);
+    StageWeather GetWeather() const { return m_Weather; }
     bool IsSandActive() const { return m_Weather == StageWeather::Sand; }
     const DirectX::SimpleMath::Vector2& GetWindDirection() const { return m_WindDirection; }
     float GetNoisePhase() const { return m_NoisePhase; }

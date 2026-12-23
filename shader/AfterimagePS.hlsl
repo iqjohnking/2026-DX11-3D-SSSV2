@@ -26,9 +26,11 @@ float4 main(in PixelInput input) : SV_Target
 
     float3 normal = normalize(input.Normal);
     float halfLambert = dot(normal, normalize(-Light.Direction.xyz)) * 0.5f + 0.5f;
+    float moonLambert = dot(normal, -Light.MoonDirection.xyz) * 0.5f + 0.5f;
+    float3 diffuse = lerp(Light.Diffuse.rgb * halfLambert, Light.MoonColor.rgb * moonLambert, Light.MoonDirection.w);
     // 貼圖の色は使わず、Tint.rgb の単色で塗る（透明部分の判定だけ貼圖を使う）。
     float3 baseLit = InstanceTint.rgb;
-    return float4(baseLit * (Light.Diffuse.rgb * halfLambert + Light.Ambient.rgb) + Material.Emissive.rgb, alpha);
+    return float4(baseLit * (diffuse + Light.Ambient.rgb) + Material.Emissive.rgb, alpha);
 }
 
 /// @endcond

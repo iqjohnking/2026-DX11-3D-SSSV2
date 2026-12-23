@@ -26,9 +26,10 @@ public:
         Renderer& renderer,
         const Camera& camera,
         const DirectionalLightSettings& light,
+        float daylight,
         // 各段の視点を設定した後に呼ぶ。影を落とす物の DrawShadow を描く。
         const std::function<void()>& drawShadowCasters);
-    void BindForLighting(Renderer& renderer) const;
+    void BindForLighting(Renderer& renderer, float daylight = 1.0f) const;
     const ShadowSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(Renderer& renderer, const ShadowSettings& settings);
     unsigned int GetResolution() const;

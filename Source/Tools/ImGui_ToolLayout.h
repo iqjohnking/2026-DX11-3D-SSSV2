@@ -7,7 +7,7 @@
 /// 開発用 ImGui ウィンドウのドッキング配置、開閉状態、配置の保存を扱う。
 namespace ImGui_ToolLayout
 {
-    enum class Panel { Stage, Inspector, Camera, Lighting, Performance, Animation, Depth, UI, GameSettings, ParticleEffects, MovementDebug, Cutscenes, Count };
+    enum class Panel { Stage, Inspector, Camera, Lighting, Performance, Animation, Depth, UI, GameSettings, ParticleEffects, MovementDebug, Cutscenes, Environment, Count };
 
     // 上端の列に出す F1 編集モードの状態。Operation と ClickHint は IsEnabled の間だけ使う。
     struct EditorStatus

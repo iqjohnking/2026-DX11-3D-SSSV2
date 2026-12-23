@@ -52,6 +52,9 @@ struct DirectionalLightData
     float4 Ambient;
     float4 Diffuse;
     float4 Direction;
+    float4 MoonDirection;
+    float4 MoonColor;
+    float4 NightShadow;
 };
 
 cbuffer WVP : register(b0)

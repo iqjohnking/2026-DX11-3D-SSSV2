@@ -1019,6 +1019,9 @@
     <ClInclude Include="Source\Object\Character\CharacterFaction.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\CharacterWeight.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\PlayableCharacterBase.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
@@ -1576,7 +1579,13 @@
     <ClInclude Include="Source\Object\Character\CharacterMovementComponent.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\CharacterMovementSettingsLoader.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
     <ClCompile Include="Source\Object\Character\CharacterMovementComponent.cpp">
+      <Filter>Source\Object\Character</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\CharacterMovementSettingsLoader.cpp">
       <Filter>Source\Object\Character</Filter>
     </ClCompile>
     <ClInclude Include="Source\Collision\CharacterBodyPush.h">

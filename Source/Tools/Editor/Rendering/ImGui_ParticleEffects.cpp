@@ -577,6 +577,8 @@ namespace
         }
 
         bool isChanged = false;
+        isChanged |= Tooltip(ImGui::Checkbox("Night sand tint", &s.IsSandTintEnabled),
+            "日没に合わせて砂粒に夜の色を掛けます。色は Sunset で調整します。");
         isChanged |= Tooltip(ImGui::Checkbox("Additive blend", &s.IsAdditive),
             "背景に明るさを足します。炎や火花などの発光に向いています。オフにすると通常の半透明合成になります。");
         isChanged |= Tooltip(ImGui::DragFloat("Soft edge distance", &s.SoftDistance, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),

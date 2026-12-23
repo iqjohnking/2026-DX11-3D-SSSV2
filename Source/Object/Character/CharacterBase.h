@@ -39,8 +39,10 @@ public:
     virtual void OnFootprintContact(const DirectX::SimpleMath::Vector3&, FootprintContact) {}
     CharacterMovementComponent& GetMovement() { return m_Movement; }
     const CharacterMovementComponent& GetMovement() const { return m_Movement; }
-    /// 打ち上げ。既定は移動だけを持ち上げる。打ち上げ中の行動を決める種類は上書きする。
-    virtual void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f) { m_Movement.StartLift(height, riseSeconds, holdSeconds); }
+    /// 被弾の状態を決める時の重さ。既定は設定のまま。行動によって踏ん張る種類は上書きする。
+    virtual CharacterWeight GetHitWeight() const { return m_Movement.GetSettings().Weight; }
+    /// 相手の攻撃による打ち上げ。strength で Launch になる時だけ浮く。既定は移動だけを持ち上げ、打ち上げ中の行動を決める種類は上書きする。
+    virtual void StartLift(HitStrength strength, float height, float riseSeconds, float holdSeconds = 0.0f);
     virtual void StopLift() { m_Movement.StopLift(); }
     /// 衝突通知後の押し戻しを反映する。実際の移動量でカプセル・円柱・球をずらし、派生側へ補正後の通知を送る。
     void ApplyBodyPush(const Vector3& displacement, const StageCollisionData& collision);
@@ -56,7 +58,7 @@ protected:
     virtual void OnBodyPushed() {}
     // 有効な被弾ごとに、体力を減らす前に一度だけ呼ぶ。被弾の反応はこの一つで受ける。
     // survived は被弾後も生存する場合に true。死亡する被弾では OnDeath が続けて呼ばれる。
-    // 既定は揺れとノックバックの開始だけで、特定の攻撃者を参照しない。派生側は基底を呼んでから固有の反応を足す。
+    // 既定は揺れと移動の開始だけで、特定の攻撃者を参照しない。派生側は基底を呼んでから固有の反応を足す。
     virtual void ApplyHitReaction(const HitInfo& hit, bool isSurvived);
     void UpdateHitReaction(float deltaTime);
     DirectX::SimpleMath::Matrix GetHitModelWorld() const;

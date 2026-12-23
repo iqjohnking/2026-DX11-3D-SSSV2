@@ -15,8 +15,7 @@ namespace AttackSettingsLoader
         JsonData::Read(object, "damage", attack.Damage, context);
         JsonData::ReadEnum(object, "type", attack.Type, {{"Melee", AttackType::Melee}, {"Ranged", AttackType::Ranged}},
             context);
-        JsonData::ReadEnum(object, "strength", attack.Strength, {{"None", HitStrength::None},
-            {"Light", HitStrength::Light}, {"Medium", HitStrength::Medium}, {"Heavy", HitStrength::Heavy}}, context);
+        ReadStrength(object, "strength", attack.Strength, context);
         JsonData::Read(object, "knockbackSpeed", attack.KnockbackSpeed, context);
         JsonData::Read(object, "launchSpeed", attack.LaunchSpeed, context);
         JsonData::ReadNonNegative(object, "airPopUpHeight", attack.AirPopUpHeight, context);
@@ -36,12 +35,23 @@ namespace AttackSettingsLoader
         JsonData::Read(object, "hitStopSeconds", attack.HitStopSeconds, context);
     }
 
+    void ReadStrength(const Json& object, const char* key, HitStrength& strength, const std::string& context)
+    {
+        JsonData::ReadEnum(object, key, strength, {{"None", HitStrength::None},
+            {"Light", HitStrength::Light}, {"Medium", HitStrength::Medium}, {"Heavy", HitStrength::Heavy}}, context);
+    }
+
+    const char* GetStrengthName(HitStrength strength)
+    {
+        constexpr const char* kStrengths[] = {"None", "Light", "Medium", "Heavy"};
+        return kStrengths[static_cast<int>(strength)];
+    }
+
     void Write(nlohmann::ordered_json& object, const AttackSettings& attack)
     {
-        constexpr const char* strengths[] = {"None", "Light", "Medium", "Heavy"};
         object["damage"] = attack.Damage;
         object["type"] = (attack.Type == AttackType::Melee) ? "Melee" : "Ranged";
-        object["strength"] = strengths[static_cast<int>(attack.Strength)];
+        object["strength"] = GetStrengthName(attack.Strength);
         object["knockbackSpeed"] = JsonData::Number(attack.KnockbackSpeed);
         object["launchSpeed"] = JsonData::Number(attack.LaunchSpeed);
         object["airPopUpHeight"] = JsonData::Number(attack.AirPopUpHeight);

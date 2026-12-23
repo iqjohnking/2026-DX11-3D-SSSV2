@@ -71,7 +71,7 @@ void GameScene::Update(Game& game, float deltaTime)
     {
         UpdateWeatherParticles();
     }
-    m_Environment.UpdateDust(GetLighting(), deltaTime);
+    m_Environment.Update(deltaTime);
     // 演出中も漸変は進める。
     UpdateLightingBlend(deltaTime);
 }
@@ -232,6 +232,7 @@ void GameScene::ApplyAreaSettings()
     if (const std::optional<StageController::AreaRequest> request = m_Stage.TakeAreaRequest())
     {
         BlendLighting(request->Target, request->BlendSeconds);
+        m_Environment.BlendTo(request->Environment, request->EnvironmentBlendSeconds);
         m_Environment.SetWeather(request->Weather, GetDefinition().Wind);
     }
 }

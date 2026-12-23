@@ -1023,21 +1023,24 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
     }
     m_FootprintMap.Bind(*m_Renderer, hasFootprintTerrain && scene.IsFootprintDrawingEnabled());
 
-    // 3D 世界と半透明エフェクトを HDR へ描き、まとめて後処理する。
-    const HRESULT sceneResult = m_PostProcess.BeginScene(*m_Renderer, scene.GetBackgroundColor(),
-        &camera, scene.GetSkyboxTexture());
+    // 光源と環境は同じ日夜比率で描く。
+    const float daylight = scene.GetDaylight();
+    const float night = 1.0f - daylight;
+    const EnvironmentData environment = scene.GetEnvironment(night);
+    const DirectionalLightSettings light = scene.GetRenderLight(night, environment.SurfaceSaturation);
+    const HRESULT sceneResult = m_PostProcess.BeginScene(*m_Renderer, environment.Sky, &camera);
     if (FAILED(sceneResult))
     {
         return sceneResult;
     }
 
     // 本描画で使う陰影を先に生成する。陰影パスは描画先を HDR へ戻す。
-    m_ShadowMapPass.Render(*m_Renderer, camera, scene.GetDirectionalLight(), [&objects] { objects.DrawShadow(); });
-    m_ShadowMapPass.BindForLighting(*m_Renderer);
+    m_ShadowMapPass.Render(*m_Renderer, camera, light, daylight, [&objects] { objects.DrawShadow(); });
+    m_ShadowMapPass.BindForLighting(*m_Renderer, daylight);
 
     // 場面のカメラと光源を設定し、不透明な 3D オブジェクトを描く。
     m_Renderer->BeginOpaque(camera);
-    m_Renderer->SetDirectionalLight(scene.GetDirectionalLight());
+    m_Renderer->SetDirectionalLight(light);
     m_Renderer->SetToonParams(scene.GetToonSettings());
 #if defined(_DEBUG)
     m_Renderer->SetNormalDebug(
@@ -1048,7 +1051,7 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
     // 不透明な弾は深度を書き、後の半透明・粒子に遮蔽を残す。
     m_Bullets->DrawOpaque();
     // 屈折用の画像を取り出す前に、不透明物と空にだけ霧をかける。
-    const HRESULT fogResult = m_PostProcess.ApplyFog(*m_Renderer, camera, scene.GetFog());
+    const HRESULT fogResult = m_PostProcess.ApplyFog(*m_Renderer, camera, environment.Fog);
     if (FAILED(fogResult)) return fogResult;
 
     const auto worldObjects = objects.GetObjects();
@@ -1094,7 +1097,7 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
     // 粒子は法線表示の対象にしない。
     m_Renderer->SetNormalDebug(false, m_DebugManager->GetNormalDebugLength());
 #endif
-    m_ParticleManager->Draw();
+    m_ParticleManager->Draw(environment.SandTint);
 
     // Bloom・Tone Mapping・調色・FXAA を適用し、操作用表示だけを後から重ねる。暫停の画面の後ろでは乱さない。
     m_PostProcess.GetScreenGlitchPass().SetParameters(IsPaused() ? ScreenGlitchParameters{} : PlayerHitFeedback::GetGlitch());

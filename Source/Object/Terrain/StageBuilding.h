@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 #include "Object/Terrain/BuildingDust.h"
@@ -24,6 +25,8 @@ public:
     bool Initialize(std::string& error, bool isCollisionEnabled);
     void SetDustSettings(const BuildingDustSettings& settings) { m_Dust.SetSettings(settings); }
     void OnTransformApplied() override;
+    /// 砂地に完全に埋まった衝突形状だけを無効にする。建物が動くと全て有効に戻るため、建物と地面の配置が決まった後に呼ぶ。
+    void UpdateBuriedColliders(std::span<const HeightfieldCollider> grounds);
     void Draw() override;
     void DrawShadow() override;
 #if defined(_DEBUG)

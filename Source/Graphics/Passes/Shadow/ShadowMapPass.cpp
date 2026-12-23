@@ -135,11 +135,12 @@ void ShadowMapPass::Render(
     Renderer& renderer,
     const Camera& camera,
     const DirectionalLightSettings& light,
+    float daylight,
     const std::function<void()>& drawShadowCasters)
 {
     m_IsReady = false;
     ID3D11DeviceContext* context = renderer.GetContext();
-    if (!GetEffectiveSettings().IsEnabled || !context || !m_View || !m_DepthShader) return;
+    if (daylight <= 0.0f || !GetEffectiveSettings().IsEnabled || !context || !m_View || !m_DepthShader) return;
 
     const float aspect = static_cast<float>(renderer.GetWidth()) / static_cast<float>(std::max(renderer.GetHeight(), 1u));
     m_Cascades = BuildCascades(camera, {light.Direction.x, light.Direction.y, light.Direction.z}, aspect);
@@ -237,7 +238,7 @@ unsigned int ShadowMapPass::GetResolution() const
     return Resolution(GetEffectiveSettings().Quality);
 }
 
-void ShadowMapPass::BindForLighting(Renderer& renderer) const
+void ShadowMapPass::BindForLighting(Renderer& renderer, float daylight) const
 {
     ID3D11DeviceContext* context = renderer.GetContext();
     if (!context || !m_ShadowBuffer || !m_NormalBiasBuffer) return;
@@ -251,7 +252,7 @@ void ShadowMapPass::BindForLighting(Renderer& renderer) const
     data.SplitDepths = m_Cascades.SplitDepths;
     data.CameraDepthPlane = m_Cascades.CameraDepthPlane;
     data.Parameters = {1.0f / GetResolution(), 1.0f / GetResolution(), m_Settings.DepthBias,
-                       (m_IsReady && GetEffectiveSettings().IsEnabled) ? m_Settings.Strength : 0.0f};
+                       (m_IsReady && GetEffectiveSettings().IsEnabled) ? m_Settings.Strength * daylight : 0.0f};
     data.CascadeParameters = {m_Cascades.NearDepth, static_cast<float>(m_Settings.PcfRadius), m_Settings.ForcedShadowNdotLThreshold, 0.0f};
     const NormalBiasBufferData normal{{m_Cascades.WorldTexelSizes[0], m_Cascades.WorldTexelSizes[1], m_Cascades.WorldTexelSizes[2]}, m_Settings.NormalOffsetScale};
     context->UpdateSubresource(m_ShadowBuffer.Get(), 0, nullptr, &data, 0, 0);

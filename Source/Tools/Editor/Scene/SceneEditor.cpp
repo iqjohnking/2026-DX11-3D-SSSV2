@@ -364,13 +364,13 @@ void SceneEditor::SwitchStageDraft(const SceneDefinition& sceneDefinition, const
     }
 }
 
-void SceneEditor::Select(EditorSelection::Kind type, const std::string& id)
+void SceneEditor::Select(EditorSelection::Kind type, const std::string& id, std::optional<StageWeather> areaWeather)
 {
     if (type == EditorSelection::Kind::Stage)
     {
         m_PlacementTool.Reset();
     }
-    m_Selection = {type, id};
+    m_Selection = {type, id, areaWeather};
 }
 
 void SceneEditor::OnSceneLoadFailed(const std::string& error)
@@ -380,22 +380,41 @@ void SceneEditor::OnSceneLoadFailed(const std::string& error)
 }
 
 // 地面とプレイヤーを配置した新しい編集稿を作り、場面の再構築を予約する。
-void SceneEditor::NewStage()
+bool SceneEditor::NewStage(std::string& error)
 {
     SceneDefinition next;
     next.Name = "New Stage";
     next.PlayerId = "player";
     next.CameraProfiles = m_Definition.CameraProfiles;
     next.LightingProfiles = m_Definition.LightingProfiles;
+    next.DayNight = m_Definition.DayNight;
+    next.EnvironmentProfiles = m_Definition.EnvironmentProfiles;
+    next.DefaultEnvironmentProfileId = m_Definition.DefaultEnvironmentProfileId;
+    next.EnvironmentBlendSeconds = m_Definition.EnvironmentBlendSeconds;
+    next.SkyboxTexture = m_Definition.SkyboxTexture;
     next.DefaultCameraProfileId = m_Definition.DefaultCameraProfileId;
     next.DefaultLightingProfileId = m_Definition.DefaultLightingProfileId;
     if (next.CameraProfiles.empty())
     {
         next.CameraProfiles.emplace(next.DefaultCameraProfileId, AreaCameraSettings{});
     }
-    if (next.LightingProfiles.empty())
+    // 編集元がない場合はメインステージの保存値から昼夜の設定を引き継ぐ。
+    if (next.LightingProfiles.empty() || next.EnvironmentProfiles.empty())
     {
-        next.LightingProfiles.emplace(next.DefaultLightingProfileId, AreaLightingSettings{});
+        SceneDefinition defaults;
+        std::string path;
+        if (!SceneDefinitionLoader::LoadMainStage(path, defaults, error)) return false;
+
+        if (next.LightingProfiles.empty())
+        {
+            next.LightingProfiles.emplace(next.DefaultLightingProfileId, defaults.LightingProfiles.at(defaults.DefaultLightingProfileId));
+            next.DayNight = defaults.DayNight;
+        }
+        if (next.EnvironmentProfiles.empty())
+        {
+            next.EnvironmentProfiles.emplace(next.DefaultEnvironmentProfileId, defaults.EnvironmentProfiles.at(defaults.DefaultEnvironmentProfileId));
+            next.SkyboxTexture = defaults.SkyboxTexture;
+        }
     }
     SceneObjectDefinition ground;
     ground.Id = "ground";
@@ -413,6 +432,59 @@ void SceneEditor::NewStage()
     m_SourcePath.clear();
     m_IsSaveRequested = false;
     Select(EditorSelection::Kind::Stage);
+    return true;
+}
+
+// 他の未保存の編集は残し、選択中の環境だけをファイルから戻す。
+bool SceneEditor::ResetEnvironment(EnvironmentSection section, std::string& error)
+{
+    error.clear();
+    if (m_SourcePath.empty())
+    {
+        error = "Save the stage before resetting environment settings.";
+        return false;
+    }
+    const std::string& id = m_Selection.Id;
+    if (m_Selection.Type != EditorSelection::Kind::EnvironmentProfile || !m_Definition.EnvironmentProfiles.contains(id))
+    {
+        error = "Select an existing environment profile.";
+        return false;
+    }
+    SceneDefinition saved;
+    if (!SceneDefinitionLoader::Load(m_SourcePath, saved, error)) return false;
+    const auto found = saved.EnvironmentProfiles.find(id);
+    if (found == saved.EnvironmentProfiles.end())
+    {
+        error = "No saved environment profile with ID '" + id + "'.";
+        return false;
+    }
+
+    const AreaEnvironmentSettings& source = found->second;
+    SceneDefinition next = m_Definition;
+    AreaEnvironmentSettings& profile = next.EnvironmentProfiles.at(id);
+    switch (section)
+    {
+    case EnvironmentSection::Profile:
+        profile = source;
+        break;
+    case EnvironmentSection::DistanceFog:
+        profile.IsDistanceFogEnabled = source.IsDistanceFogEnabled;
+        profile.Fog.Distance = source.Fog.Distance;
+        profile.NightFog = source.NightFog;
+        break;
+    case EnvironmentSection::HeightFog:
+        profile.IsHeightFogEnabled = source.IsHeightFogEnabled;
+        profile.Fog.HeightFog = source.Fog.HeightFog;
+        profile.NightHeightFog = source.NightHeightFog;
+        break;
+    case EnvironmentSection::DustNoise:
+        profile.IsDustNoiseEnabled = source.IsDustNoiseEnabled;
+        profile.Fog.DustNoise = source.Fog.DustNoise;
+        profile.NightDust = source.NightDust;
+        break;
+    }
+    if (profile == m_Definition.EnvironmentProfiles.at(id)) return true;
+    return SetDefinition(next, true, error);
 }
 
 void SceneEditor::RestoreUntitledDraft()

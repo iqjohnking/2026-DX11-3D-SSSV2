@@ -102,8 +102,6 @@ struct EnemyRobotData
     int MaxHealth = 1;
     CharacterMovementComponent::Settings Movement{};
     EnemyRobotBodySettings Body{};
-    // 被弾動作を出すのに要る衝撃の強さ。これより弱い攻撃は閃光だけ。
-    HitStrength StaggerStrength = HitStrength::Light;
     // モデルの見た目の倍率。判定の大きさは Body で別に決める。
     float ModelScale = 1.0f;
     EnemyRobotActionSettingsSet Actions{};

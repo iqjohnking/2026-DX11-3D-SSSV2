@@ -19,9 +19,9 @@ public:
     /// Editor が検証した配置を受け取り、ファイルを変更せずに再構築する。
     GameScene(SceneDefinition definition, std::string sourcePath);
     SceneName GetName() const override { return SceneName::GAME; }
-    std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return StageEnvironment::GetBackgroundColor(GetDefinition()); }
-    const Texture* GetSkyboxTexture() const override { return m_Environment.GetSkyboxTexture(GetDefinition()); }
-    FogData GetFog() const override { return m_Environment.GetFog(GetDefinition(), GetLighting()); }
+    DayNightSettings GetDayNight() const override { return GetDefinition().DayNight; }
+    EnvironmentData GetEnvironment(float night) const override { return m_Environment.GetRenderData(night); }
+    StageWeather GetWeather() const { return m_Environment.GetWeather(); }
     bool HasFootprintTerrain() const override { return StageEnvironment::HasFootprintTerrain(GetDefinition()); }
     bool IsFootprintDrawingEnabled() const override { return StageEnvironment::IsFootprintDrawingEnabled(GetDefinition()); }
     bool Initialize(Game& game, std::string& error) override;

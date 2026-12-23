@@ -4,10 +4,11 @@
 #include <span>
 
 #include "Collision/StageCollisionData.h"
+#include "Object/Character/CharacterWeight.h"
 
 class CharacterBase;
 
-/// キャラクター同士の Body の押し戻し。重なりを水平に解き、重さの比で分ける。
+/// キャラクター同士の Body の押し戻し。重なりを水平に解き、軽い方だけを退かせる。同じ重さなら半分ずつ退く。
 /// 候補の収集と呼ぶ時機は CollisionSystem が決め、地形による制限と反映は各キャラクターの移動が行う。
 namespace CharacterBodyPush
 {
@@ -21,7 +22,7 @@ namespace CharacterBodyPush
         float Radius;
         float Bottom;
         float Top;
-        float Weight;
+        CharacterWeight Weight;
         Vector3 Offset{};
         Vector3 Correction{};
         float MaxCorrection = 0.0f;

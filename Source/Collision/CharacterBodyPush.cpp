@@ -63,7 +63,7 @@ std::optional<Body> CharacterBodyPush::MakeBody(CharacterBase& character, Collid
         return std::nullopt;
     }
     body.Start = body.Center + startPositionDelta;
-    body.Weight = character.GetMovement().GetSettings().BodyPushWeight;
+    body.Weight = character.GetMovement().GetSettings().Weight;
     return body;
 }
 
@@ -144,30 +144,13 @@ void CharacterBodyPush::Resolve(std::span<Body> bodies, const StageCollisionData
                 {
                     continue;
                 }
-                if (a.Weight == 0.0f && b.Weight == 0.0f)
+                float shareA = 0.5f;
+                if (a.Weight != b.Weight)
                 {
-                    // 押すのではなく、自分が接触後に進んだ分を取り消す。
-                    Vector3 moveA = a.Center + a.Offset - a.Start;
-                    Vector3 moveB = b.Center + b.Offset - b.Start;
-                    moveA.y = moveB.y = 0.0f;
-                    if (isSwept)
-                    {
-                        AccumulateCorrection(a, moveA * (hitT - 1.0f));
-                        AccumulateCorrection(b, moveB * (hitT - 1.0f));
-                    }
-                    else
-                    {
-                        AccumulateCorrection(a, -normal * std::min(penetration, std::max(0.0f, moveA.Dot(normal))));
-                        AccumulateCorrection(b, normal * std::min(penetration, std::max(0.0f, -moveB.Dot(normal))));
-                    }
-                    continue;
+                    shareA = (a.Weight < b.Weight) ? 1.0f : 0.0f;
                 }
-                // 最大値で割ってから比率化し、大きな設定値でも加算を溢れさせない。
-                const float scale = std::max(a.Weight, b.Weight);
-                const float weightA = a.Weight / scale;
-                const float weightB = b.Weight / scale;
-                AccumulateCorrection(a, -normal * (penetration * weightA / (weightA + weightB)));
-                AccumulateCorrection(b, normal * (penetration * weightB / (weightA + weightB)));
+                AccumulateCorrection(a, -normal * (penetration * shareA));
+                AccumulateCorrection(b, normal * (penetration * (1.0f - shareA)));
             }
         }
         bool isMoved = false;

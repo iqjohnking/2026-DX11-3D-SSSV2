@@ -106,7 +106,8 @@ bool StageController::Initialize(Game& game, std::string& error)
     m_Mechanisms.Initialize(definition, *m_DefinitionApplier);
     const std::optional<StageAreaSelection> selection = ApplyPlayerAreaSettings(game);
     m_AreaRequest = AreaRequest{
-        selection ? selection->LightingSettings : definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f,
+        selection ? selection->LightingSettings : definition.LightingProfiles.at(definition.DefaultLightingProfileId), 0.0f,
+        selection ? selection->Environment : definition.EnvironmentProfiles.at(definition.DefaultEnvironmentProfileId), 0.0f,
         selection ? selection->Weather : definition.DefaultWeather };
 
     // 訓練場では敵を動かさず、登場演出も省いてすぐに操作を始める。
@@ -264,12 +265,14 @@ void StageController::UpdatePlayerArea(Game& game, bool isLightingSnapRequested)
     // 編集で設定が変わった時は、漸変せずにすぐ反映する。
     if (const std::optional<StageAreaSelection> selection = ApplyPlayerAreaSettings(game))
     {
-        m_AreaRequest = AreaRequest{ selection->LightingSettings, isLightingSnapRequested ? 0.0f : selection->LightingBlendSeconds, selection->Weather };
+        m_AreaRequest = AreaRequest{ selection->LightingSettings, isLightingSnapRequested ? 0.0f : selection->LightingBlendSeconds,
+            selection->Environment, isLightingSnapRequested ? 0.0f : selection->EnvironmentBlendSeconds, selection->Weather };
     }
     else if (isLightingSnapRequested)
     {
         const SceneDefinition& definition = GetDefinition();
-        m_AreaRequest = AreaRequest{ definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f, definition.DefaultWeather };
+        m_AreaRequest = AreaRequest{ definition.LightingProfiles.at(definition.DefaultLightingProfileId), 0.0f,
+            definition.EnvironmentProfiles.at(definition.DefaultEnvironmentProfileId), 0.0f, definition.DefaultWeather };
     }
 }
 
@@ -359,8 +362,8 @@ bool StageController::ApplyEditorChanges()
     if (m_AppliedSettingsRevision == m_DefinitionApplier->GetSettingsRevision()) return false;
 
     m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
-    m_AreaController.Reset();
     const SceneDefinition& definition = GetDefinition();
+    m_AreaController.Refresh(definition);
     m_Mechanisms.Rebuild(definition);
     if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
     {
@@ -444,7 +447,8 @@ std::optional<StageAreaSelection> StageController::ApplyPlayerAreaSettings(Game&
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!player || !player->IsActive() || !cameras ||
         game.GetObjectManager().FindObject(player->GetId()) != player.get()) return std::nullopt;
-    if (std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetWorldPosition(), GetDefinition()))
+    const bool isGrounded = player->GetMovement().IsGrounded();
+    if (std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetWorldPosition(), GetDefinition(), isGrounded))
     {
         if (selection->CameraSettings)
         {

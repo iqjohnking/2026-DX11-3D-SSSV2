@@ -20,6 +20,7 @@
 
 #include "Graphics/Particles/ParticleEffectLoader.h"
 
+#include "Object/Character/CharacterMovementSettingsLoader.h"
 #include "Object/Character/Lucian/Action/LucianActionSettingsLoader.h"
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
 #include "Object/Character/Lucian/Effects/LucianSwordTrail.h"
@@ -109,18 +110,6 @@ namespace
         JsonData::Read(object, "footIKEnabled", animationDefinition.IsFootIKEnabled, context);
         JsonData::Read(object, "footIKMinContactRange", animationDefinition.FootIKMinContactRange, context);
         JsonData::Read(object, "modelYawOffsetDegrees", animationDefinition.ModelYawOffsetDegrees, context);
-    }
-
-    void ReadMovement(const Json& document, LucianCharacterData& data, const std::string& context)
-    {
-        const Json& movement = JsonData::Object(document, "movement", context);
-        JsonData::CheckKeys(movement, {"gravity", "bodyPushWeight"}, true, context + ".movement");
-        JsonData::Read(movement, "gravity", data.Movement.Gravity, context + ".movement");
-        JsonData::Read(movement, "bodyPushWeight", data.Movement.BodyPushWeight, context + ".movement");
-        if (data.Movement.BodyPushWeight < 0.0f)
-        {
-            JsonData::Fail(context + ".movement.bodyPushWeight", "must not be negative.");
-        }
     }
 
     void ReadFootIK(const Json& document, LucianCharacterData& data, const std::string& context)
@@ -713,7 +702,7 @@ namespace
             JsonData::Fail(context + ".hitInvincibleSeconds", "must be 5 or less.");
         }
 
-        ReadMovement(document, data, context);
+        CharacterMovementSettingsLoader::Read(JsonData::Object(document, "movement", context), data.Movement, context + ".movement");
         ReadFootIK(document, data, context);
         ReadSkirt(document, data, context);
         ReadSword(document, data, context);

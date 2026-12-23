@@ -181,7 +181,8 @@ float3 ApplyToon(
     float3 baseLit,
     float halfLambert,
     float shadowVisibility,
-    ToonAreaParams toon)
+    ToonAreaParams toon,
+    float3 diffuse)
 {
 
     float litInput = max(halfLambert * shadowVisibility, toon.MinLight);
@@ -191,7 +192,7 @@ float3 ApplyToon(
         toon.ShadowThreshold + toon.ShadowSmoothness,
         litInput);
 
-    float3 litColor = baseLit * Light.Diffuse.rgb;
+    float3 litColor = baseLit * diffuse;
     float3 shadowColor = baseLit * toon.ShadowColor.rgb;
 
     float3 toonColor = lerp(shadowColor, litColor, shadowFactor);
@@ -234,7 +235,7 @@ float ComputeFaceCastShadowVisibility(float3 lightDirection)
 }
 
 // 境目と最低光量は身体の値を使い、顔と身体が同じ角度で暗くなるようにする。影の色と縁の硬さは顔の値。
-float3 ApplyFaceSDF(float3 baseLit, float sdfLighting)
+float3 ApplyFaceSDF(float3 baseLit, float sdfLighting, float3 diffuse, float3 shadow)
 {
     sdfLighting = max(sdfLighting, BodyToon.MinLight);
     float styleSmoothness = clamp(FaceToon.ShadowSmoothness, 0.0f, 0.001f);
@@ -244,9 +245,76 @@ float3 ApplyFaceSDF(float3 baseLit, float sdfLighting)
         BodyToon.ShadowThreshold - smoothness,
         BodyToon.ShadowThreshold + smoothness,
         sdfLighting);
-    float3 litColor = baseLit * Light.Diffuse.rgb;
-    float3 shadowColor = baseLit * FaceToon.ShadowColor.rgb;
+    float3 litColor = baseLit * diffuse;
+    float3 shadowColor = baseLit * shadow;
     return lerp(shadowColor, litColor, shadowFactor) + baseLit * Light.Ambient.rgb;
+}
+
+// 太陽と月で同じ分色を使う。投影は太陽だけに適用する。
+float3 ShadeLight(PixelInput input, float3 baseLit, float3 normal, float3 lightDirection, bool isMoon)
+{
+    float halfLambert = dot(normal, lightDirection) * 0.5f + 0.5f;
+    float shadowVisibility = 1.0f;
+    float faceVisibility = 1.0f;
+    float3 diffuse = Light.Diffuse.rgb;
+    ToonAreaParams body = BodyToon;
+    ToonAreaParams face = FaceToon;
+    if (isMoon)
+    {
+        diffuse = Light.MoonColor.rgb;
+#if defined(TERRAIN_BLEND) || defined(BUILDING_ALPHA_CUTOUT)
+        // 砂や壁の暖色を抑え、月明かりの色を出す。
+        float luminance = dot(baseLit, float3(0.2126f, 0.7152f, 0.0722f));
+        baseLit = lerp(luminance.xxx, baseLit, Light.MoonColor.w);
+#endif
+        body.ShadowColor.rgb = Light.NightShadow.rgb;
+        face.ShadowColor.rgb = Light.NightShadow.rgb;
+    }
+    else
+    {
+        shadowVisibility = ComputeShadowVisibility(input.WorldPosition, normal);
+        if (FaceSDFEnabled > 0.5f)
+        {
+            faceVisibility = ComputeFaceCastShadowVisibility(lightDirection);
+        }
+    }
+    // 顔の肌は MAT_FaceSDF 材質で判定する。条件は描画単位で一定なので分岐で fwidth を使える。
+    float3 toonColor;
+    if (Material.FaceSDFEnable)
+    {
+        if (FaceSDFEnabled > 0.5f)
+        {
+            // 身体の Half-Lambert × 投影と同じく、閾値判定の前に投影の可視度を掛ける。
+            float sdfLighting = ComputeFaceSDFLighting(input.FaceUv, lightDirection)
+                * faceVisibility;
+            toonColor = ApplyFaceSDF(baseLit, sdfLighting, diffuse, face.ShadowColor.rgb);
+        }
+        else
+        {
+            toonColor = ApplyToon(baseLit, halfLambert, shadowVisibility, face, diffuse);
+        }
+    }
+    else
+    {
+        toonColor = ApplyToon(baseLit, halfLambert, shadowVisibility, body, diffuse);
+        // 目など MAT_Body のうち遮罩で顔とされた所も、顔と同じ SDF と頭部一点の投影で陰影を付ける。
+        // 遮罩は画素ごとに変わるため分岐せず両方を求めて混ぜ、ApplyFaceSDF の fwidth を有効に保つ。
+        if (FaceSDFEnabled > 0.5f)
+        {
+            float faceMask = g_FaceMaskTexture.Sample(g_SamplerState, input.Uv).r;
+            float sdfLighting = ComputeFaceSDFLighting(input.FaceUv, lightDirection)
+                * faceVisibility;
+            toonColor = lerp(toonColor, ApplyFaceSDF(baseLit, sdfLighting, diffuse, face.ShadowColor.rgb), faceMask);
+        }
+    }
+
+    float3 color = toonColor + Material.Emissive.rgb;
+#if defined(TERRAIN_BLEND)
+    float slopeLight = smoothstep(TerrainSlopeShadeLow, TerrainSlopeShadeHigh, halfLambert);
+    float3 tint = isMoon ? float3(1.0f, 1.0f, 1.0f) : TerrainSlopeShadeTint;
+    color *= lerp((1.0f - TerrainSlopeShadeStrength) * tint, float3(1.0f, 1.0f, 1.0f), slopeLight);
+#endif
+    return color;
 }
 
 float4 main(in PixelInput input) : SV_Target
@@ -385,53 +453,21 @@ float4 main(in PixelInput input) : SV_Target
 #if defined(TERRAIN_BLEND)
     normal = normalize(normal - float3(footprintSlope.x, 0.0f, footprintSlope.y));
 #endif
-    float3 lightDirection = normalize(-Light.Direction.xyz);
-    float ndotl = dot(normal, lightDirection);
-    float halfLambert = ndotl * 0.5f + 0.5f;
-
     float3 baseLit = baseColor.rgb * Material.Diffuse.rgb;
-    float shadowVisibility = ComputeShadowVisibility(input.WorldPosition, normal);
-    // 顔の肌は MAT_FaceSDF 材質で判定する。条件は描画単位で一定なので分岐で fwidth を使える。
-    float3 toonColor;
-    if (Material.FaceSDFEnable)
+    float night = Light.MoonDirection.w;
+    float4 color = 0.0f;
+    if (night < 1.0f)
     {
-        if (FaceSDFEnabled > 0.5f)
-        {
-            // 身体の Half-Lambert × 投影と同じく、閾値判定の前に投影の可視度を掛ける。
-            float sdfLighting = ComputeFaceSDFLighting(input.FaceUv, lightDirection)
-                * ComputeFaceCastShadowVisibility(lightDirection);
-            toonColor = ApplyFaceSDF(baseLit, sdfLighting);
-        }
-        else
-        {
-            toonColor = ApplyToon(baseLit, halfLambert, shadowVisibility, FaceToon);
-        }
+        color.rgb = ShadeLight(input, baseLit, normal, normalize(-Light.Direction.xyz), false) * (1.0f - night);
     }
-    else
+    if (night > 0.0f)
     {
-        toonColor = ApplyToon(baseLit, halfLambert, shadowVisibility, BodyToon);
-        // 目など MAT_Body のうち遮罩で顔とされた所も、顔と同じ SDF と頭部一点の投影で陰影を付ける。
-        // 遮罩は画素ごとに変わるため分岐せず両方を求めて混ぜ、ApplyFaceSDF の fwidth を有効に保つ。
-        if (FaceSDFEnabled > 0.5f)
-        {
-            float faceMask = g_FaceMaskTexture.Sample(g_SamplerState, input.Uv).r;
-            float sdfLighting = ComputeFaceSDFLighting(input.FaceUv, lightDirection)
-                * ComputeFaceCastShadowVisibility(lightDirection);
-            toonColor = lerp(toonColor, ApplyFaceSDF(baseLit, sdfLighting), faceMask);
-        }
+        color.rgb += ShadeLight(input, baseLit, normal, -Light.MoonDirection.xyz, true) * night;
     }
-
-    float4 color;
-    color.rgb = toonColor + Material.Emissive.rgb;
-#if defined(TERRAIN_BLEND)
-    // 投影は Toon の計算に任せ、斜面の向きで明るさを緩やかに変える。
-    float slopeLight = smoothstep(TerrainSlopeShadeLow, TerrainSlopeShadeHigh, halfLambert);
-    // 暗くなる分に色を掛け、背光坡を灰色ではなく指定の色味で沈める（1,1,1 なら従来どおり）。
-    color.rgb *= lerp((1.0f - TerrainSlopeShadeStrength) * TerrainSlopeShadeTint, float3(1.0f, 1.0f, 1.0f), slopeLight);
-#endif
     if (BodyToon.IsTwoToneEnabled > 0.5f)
     {
         // タイトルでは材質色を使わず、法線による二色だけで形を示す。
+        float halfLambert = dot(normal, normalize(-Light.Direction.xyz)) * 0.5f + 0.5f;
         color.rgb = lerp(BodyToon.ShadowColor.rgb, Light.Diffuse.rgb,
             step(BodyToon.ShadowThreshold, halfLambert));
     }

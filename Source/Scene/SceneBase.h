@@ -27,9 +27,13 @@ public:
     SceneBase& operator=(const SceneBase&) = delete;
 
     virtual SceneName GetName() const = 0;
-    virtual std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const { return std::nullopt; }
-    virtual const Texture* GetSkyboxTexture() const { return nullptr; }
-    virtual FogData GetFog() const { return {}; }
+    virtual DayNightSettings GetDayNight() const { return {}; }
+    virtual EnvironmentData GetEnvironment(float /*night*/) const { return {}; }
+    float GetDaylight() const { return LightingBlender::GetDaylight(GetDayNight(), GetDirectionalLight().Direction); }
+    DirectionalLightSettings GetRenderLight(float night, float surfaceSaturation) const
+    {
+        return m_Lighting.GetRenderLight(night, surfaceSaturation);
+    }
     /// 足跡を描ける地形があるかを返す。false の場合は Game が足跡マップの更新と描画への適用を省く。
     virtual bool HasFootprintTerrain() const { return false; }
     virtual bool IsFootprintDrawingEnabled() const { return false; }
@@ -70,7 +74,7 @@ public:
     const DirectionalLightSettings& GetDirectionalLight() const { return m_Lighting.GetCurrent().Directional; }
     ToonSettings& GetToonSettings() { return m_Lighting.GetCurrent().Toon; }
     const ToonSettings& GetToonSettings() const { return m_Lighting.GetCurrent().Toon; }
-    /// 光源・Toon・霧を含む、現在の描画用設定。
+    /// 光源・Toonを含む、現在の描画用設定。
     const AreaLightingSettings& GetLighting() const { return m_Lighting.GetCurrent(); }
 
 protected:

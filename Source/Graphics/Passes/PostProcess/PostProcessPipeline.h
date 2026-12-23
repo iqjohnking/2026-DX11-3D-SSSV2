@@ -22,9 +22,7 @@ class PostProcessPipeline final
 public:
     HRESULT Initialize(Renderer& renderer);
     void Shutdown();
-    HRESULT BeginScene(Renderer& renderer,
-        const std::optional<DirectX::SimpleMath::Color>& backgroundColor = std::nullopt,
-        const Camera* camera = nullptr, const Texture* skybox = nullptr);
+    HRESULT BeginScene(Renderer& renderer, const SkyData& sky = {}, const Camera* camera = nullptr);
     /// 不透明物の描画後、半透明・粒子の前に距離霧と砂塵を合成する。
     HRESULT ApplyFog(Renderer& renderer, const Camera& camera, const FogData& fog);
     /// 現在の HDR 色を後処理用の一時画像にコピーし、半透明描画中だけ参照させる。

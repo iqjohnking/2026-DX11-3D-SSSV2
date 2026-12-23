@@ -12,8 +12,7 @@
     },
     "movement": {
         "gravity": -24.0,
-        "bodyPushWeight": 1.0,
-        "isHeavy": false
+        "weight": "Light"
     },
     "body": {
         "radius": 0.6,

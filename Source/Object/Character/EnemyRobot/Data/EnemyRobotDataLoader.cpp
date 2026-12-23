@@ -13,6 +13,7 @@
 #include "File/JsonFile.h"
 #endif
 
+#include "Object/Character/CharacterMovementSettingsLoader.h"
 #include "Object/Character/CounterWarningSettingsLoader.h"
 
 // ===== 読み込み =====
@@ -131,15 +132,7 @@ namespace
             JsonData::Fail(context + ".maxHealth", "must be positive.");
         }
 
-        const Json& movement = JsonData::Object(document, "movement", context);
-        JsonData::CheckKeys(movement, {"gravity", "bodyPushWeight", "isHeavy"}, true, context + ".movement");
-        JsonData::Read(movement, "gravity", data.Movement.Gravity, context + ".movement");
-        JsonData::Read(movement, "bodyPushWeight", data.Movement.BodyPushWeight, context + ".movement");
-        JsonData::Read(movement, "isHeavy", data.Movement.IsHeavy, context + ".movement");
-        if (data.Movement.BodyPushWeight < 0.0f)
-        {
-            JsonData::Fail(context + ".movement.bodyPushWeight", "must not be negative.");
-        }
+        CharacterMovementSettingsLoader::Read(JsonData::Object(document, "movement", context), data.Movement, context + ".movement");
 
         const std::string bodyContext = context + ".body";
         const Json& body = JsonData::Object(document, "body", context);
@@ -346,11 +339,9 @@ namespace
         EnemyRobotBossSettings& outBoss)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "staggerStrength", "modelScale", "tint",
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "modelScale", "tint",
             "actionDefaults", "actions", "shooting", "electricAttack", "restSeconds"}, true, context);
         EnemyRobotData data = ReadCharacter(document, context);
-        JsonData::ReadEnum(document, "staggerStrength", data.StaggerStrength,
-            {{"Light", HitStrength::Light}, {"Medium", HitStrength::Medium}, {"Heavy", HitStrength::Heavy}}, context);
         JsonData::ReadPositive(document, "modelScale", data.ModelScale, context);
         JsonData::Read(document, "tint", outBoss.Tint, context);
         if (outBoss.Tint.x < 0.0f || outBoss.Tint.y < 0.0f || outBoss.Tint.z < 0.0f)
@@ -487,9 +478,7 @@ namespace
     void WriteCharacter(OrderedJson& document, const EnemyRobotData& data)
     {
         document["maxHealth"] = data.MaxHealth;
-        document["movement"]["gravity"] = JsonData::Number(data.Movement.Gravity);
-        document["movement"]["bodyPushWeight"] = JsonData::Number(data.Movement.BodyPushWeight);
-        document["movement"]["isHeavy"] = data.Movement.IsHeavy;
+        CharacterMovementSettingsLoader::Write(document["movement"], data.Movement);
         OrderedJson& body = document["body"];
         body["radius"] = JsonData::Number(data.Body.Radius);
         body["height"] = JsonData::Number(data.Body.Height);
@@ -618,8 +607,6 @@ bool EnemyRobotDataLoader::SaveBossCharacter(const EnemyRobotData& data, const E
         WriteCharacter(document, data);
         WriteShooting(document["shooting"], shooting);
         WriteElectricAttack(document["electricAttack"], data.ElectricAttack);
-        constexpr const char* kStrengths[] = {"None", "Light", "Medium", "Heavy"};
-        document["staggerStrength"] = kStrengths[static_cast<int>(data.StaggerStrength)];
         document["modelScale"] = JsonData::Number(data.ModelScale);
         document["tint"] = JsonData::Numbers(boss.Tint);
         document["restSeconds"] = JsonData::Number(boss.RestSeconds);

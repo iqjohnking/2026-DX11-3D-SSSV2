@@ -240,6 +240,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\ObjectBase.h" />
     <ClInclude Include="Source\Object\Character\CharacterBase.h" />
     <ClInclude Include="Source\Object\Character\CharacterFaction.h" />
+    <ClInclude Include="Source\Object\Character\CharacterWeight.h" />
     <ClInclude Include="Source\Object\Character\PlayableCharacterBase.h" />
     <ClInclude Include="Source\Object\Character\VictoryAnimationSettings.h" />
     <ClInclude Include="Source\Object\Character\CounterWarningSettings.h" />
@@ -718,7 +719,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\AreaMovementSettings.h" />
     <ClInclude Include="Source\Object\Character\CharacterMovementComponent.h" />
+    <ClInclude Include="Source\Object\Character\CharacterMovementSettingsLoader.h" />
     <ClCompile Include="Source\Object\Character\CharacterMovementComponent.cpp" />
+    <ClCompile Include="Source\Object\Character\CharacterMovementSettingsLoader.cpp" />
     <ClInclude Include="Source\Collision\CharacterBodyPush.h" />
     <ClCompile Include="Source\Collision\CharacterBodyPush.cpp" />
     <ClInclude Include="Source\Collision\EnvironmentSurfaceQuery.h" />

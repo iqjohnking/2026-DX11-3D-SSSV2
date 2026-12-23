@@ -63,6 +63,8 @@ private:
         SceneObjectAppearanceSettings DefaultAppearance;
 #endif
     };
+    /// 配置の確定後に、砂地へ完全に埋まった建物の衝突形状を無効にする。毎フレームは呼ばない。
+    void UpdateBuriedBuildingColliders();
     bool ApplyTransformHierarchy(ObjectManager& objects, const SceneDefinition& definition, std::string& error);
     bool CreateObject(Game& game, const SceneDefinition& scene, const SceneObjectDefinition& definition, std::string& error);
     SceneDefinition m_Definition;

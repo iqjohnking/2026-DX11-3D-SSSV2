@@ -82,7 +82,6 @@ bool EnemyRobotBase::Initialize(std::string& error)
     }
     m_AnimationDefinitions = std::move(animations);
     m_Body = data.Body;
-    m_StaggerStrength = data.StaggerStrength;
     m_ModelScale = data.ModelScale;
     m_DefaultHoverHeight = data.HoverHeightAboveGround;
     m_HoverHeight = m_DefaultHoverHeight;
@@ -249,9 +248,9 @@ void EnemyRobotBase::OnTransformApplied()
 
 // ===== 開始 =====
 
-void EnemyRobotBase::StartLift(float height, float riseSeconds, float holdSeconds)
+void EnemyRobotBase::StartLift(HitStrength strength, float height, float riseSeconds, float holdSeconds)
 {
-    EnemyBase::StartLift(height, riseSeconds, holdSeconds);
+    EnemyBase::StartLift(strength, height, riseSeconds, holdSeconds);
     // 重くて浮かなかったときは、行動も中断しない。
     if (!GetMovement().IsLiftActive()) return;
 
@@ -380,27 +379,31 @@ void EnemyRobotBase::DrawShadow()
 
 // ===== 細部 =====
 
-// 閃光はどの攻撃でも出す。硬直の門檻より弱い攻撃（子機の通常弾など）は閃光だけで、揺れ・吹き飛び・被弾動作を出さない。
+CharacterWeight EnemyRobotBase::GetHitWeight() const
+{
+    const CharacterWeight weight = EnemyBase::GetHitWeight();
+    return (GetActionState() == ActionState::ElectricAttack) ? std::max(weight, CharacterWeight::Medium) : weight;
+}
+
+// 閃光はどの攻撃でも出す。重さに負けた攻撃（子機の通常弾など）は閃光だけで、揺れ・吹き飛び・被弾動作を出さない。
 // 致命傷では被弾動作を出さない。
 void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 {
     m_HitFlashRemaining = m_Body.HitFlashSeconds;
     const Vector3& flashColor = m_Body.HitFlashColor;
     m_Appearance.Parameters.Flash = {flashColor.x, flashColor.y, flashColor.z, 1.0f};
-    if (hit.Attack.Strength < m_StaggerStrength) return;
+    if (GetHitReaction(hit.Attack.Strength, GetHitWeight()) == HitReaction::None) return;
 
     // 軌道の上では、吹き飛びの向きを経路の前後どちらかにそろえる。
-    HitInfo reaction = hit;
+    HitInfo adjustedHit = hit;
     const Vector3 rail = GetMovement().GetRailPathDirection(GetWorldPosition(), 1.0f);
     if (rail != Vector3::Zero)
     {
-        reaction.Direction = (rail.Dot(hit.Direction) >= 0.0f) ? rail : -rail;
+        adjustedHit.Direction = (rail.Dot(hit.Direction) >= 0.0f) ? rail : -rail;
     }
-    CharacterBase::ApplyHitReaction(reaction, isSurvived);
+    CharacterBase::ApplyHitReaction(adjustedHit, isSurvived);
 
     if (!isSurvived) return;
-    // 電撃の溜め中は、中以上の衝撃でないと中断しない。
-    if (GetActionState() == ActionState::ElectricAttack && hit.Attack.Strength < HitStrength::Medium) return;
 
     m_MoveSound.Stop();
     GetActionController().OnDamaged();

@@ -20,9 +20,10 @@ class PostProcessPipeline;
 struct EditorSelection
 {
     // 配置、区画、カメラや光源の設定、仕掛けと演出はステージの項目。共通設定の頁は ImGui_GameSettings が覚える。
-    enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Mechanism };
+    enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, EnvironmentProfile, Mechanism };
     Kind Type = Kind::Stage;
     std::string Id;
+    std::optional<StageWeather> AreaWeather;
 };
 
 /// Debug 用。編集稿、選択、保存状態と世界への反映予約を管理する。
@@ -48,7 +49,7 @@ public:
     /// 配置ファイルの未保存状態。共通設定の変更は含めない。
     bool IsModified() const { return m_IsModified; }
     const EditorSelection& GetSelection() const { return m_Selection; }
-    void Select(EditorSelection::Kind type, const std::string& id = {});
+    void Select(EditorSelection::Kind type, const std::string& id = {}, std::optional<StageWeather> areaWeather = std::nullopt);
     const std::string& GetMessage() const { return m_Message; }
     void SetMessage(std::string message) { m_Message = std::move(message); }
     const std::string& GetStageFileMessage() const { return m_StageFileMessage; }
@@ -60,7 +61,9 @@ public:
     void RequestStageRestart() { m_IsReloadPending = m_HasDefinition; }
     /// Game のオブジェクト更新前に、予約された読み込み・反映・保存を処理する。
     void Update(Game& game);
-    void NewStage();
+    bool NewStage(std::string& error);
+    enum class EnvironmentSection { Profile, DistanceFog, HeightFog, DustNoise };
+    bool ResetEnvironment(EnvironmentSection section, std::string& error);
     bool HasUntitledDraft() const { return !m_UntitledStageDrafts.empty(); }
     void RestoreUntitledDraft();
     bool Load(const std::string& path, std::string& error);

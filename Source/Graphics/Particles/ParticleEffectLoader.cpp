@@ -195,7 +195,7 @@ namespace
         JsonData::CheckKeys(object, {"textures", "burstCount", "facing", "crossRollDegrees", "triPlaneRotationDegrees", "velocityDistribution", "velocityMin", "velocityMax",
             "speed", "lifeTime", "startScale", "endScale", "startColor", "endColor", "gravity", "rotation", "rotationSpeed",
             "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount", "randomAtlasFrame", "randomAtlasRow", "frameOffset",
-            "textureSequence", "animationLoopSeconds", "additive", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
+            "textureSequence", "animationLoopSeconds", "additive", "sandTint", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
             "spawnHeight", "spawnDelay", "fadeInEnd", "fadeOutStart", "drag", "scaleCurve", "alphaCurve", "startScaleAxes", "endScaleAxes",
             "velocityStretch", "uvScroll", "softDistance", "erosion", "erosionStart", "erosionEnd", "erosionCurve",
             "followGround", "followSeconds", "inheritVelocity", "mesh"}, isAllRequired, context);
@@ -281,6 +281,7 @@ namespace
         JsonData::Read(object, "textureSequence", settings.IsTextureSequenceEnabled, context);
         JsonData::ReadNonNegative(object, "animationLoopSeconds", settings.AnimationLoopSeconds, context);
         JsonData::Read(object, "additive", settings.IsAdditive, context);
+        JsonData::Read(object, "sandTint", settings.IsSandTintEnabled, context);
         JsonData::Read(object, "useFrameAspectRatio", settings.IsFrameAspectRatioUsed, context);
         JsonData::Read(object, "spawnInterval", settings.SpawnInterval, context);
         ReadRange(object, "spawnCount", settings.SpawnCountMin, settings.SpawnCountMax, context);
@@ -424,6 +425,7 @@ namespace
         WriteDiff(entry, defaults, "triPlaneRotationDegrees", Numbers(s.TriPlaneRotationDegrees));
         WriteDiff(entry, defaults, "mesh", emitter.MeshPath);
         WriteDiff(entry, defaults, "additive", s.IsAdditive);
+        WriteDiff(entry, defaults, "sandTint", s.IsSandTintEnabled);
         WriteDiff(entry, defaults, "atlasColumns", s.AtlasColumns);
         WriteDiff(entry, defaults, "atlasRows", s.AtlasRows);
         WriteDiff(entry, defaults, "atlasFrameStart", s.AtlasFrameStart);

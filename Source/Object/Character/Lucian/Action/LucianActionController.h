@@ -97,7 +97,7 @@ public:
     void ClearBufferedAction();
     void StopSlowMotion() { m_SlowMotionRemainingSeconds = 0.0f; }
     void ResetCombatIdleTime() { m_CombatIdleSeconds = 0.0f; }
-    /// ノックバックが発生したとき、実行中の動作と先行表示を中断して通常状態へ戻す。
+    /// 行動を中断する被弾を受けたとき、実行中の動作と先行表示を中断して通常状態へ戻す。
     void OnKnockback();
     void OnDeath();
 

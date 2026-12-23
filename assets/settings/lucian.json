@@ -143,7 +143,7 @@
     "hitInvincibleSeconds": 1.0,
     "movement": {
         "gravity": -24.0,
-        "bodyPushWeight": 1.0
+        "weight": "Light"
     },
     "footIK": {
         "searchUp": 0.5,
@@ -335,7 +335,7 @@
             "damage": 1,
             "type": "Melee",
             "strength": "Medium",
-            "knockbackSpeed": 4.0,
+            "knockbackSpeed": 0.0,
             "launchSpeed": 0.0,
             "airPopUpHeight": 0.0,
             "airPopUpSeconds": 0.0,
@@ -733,6 +733,7 @@
                 }
             ],
             "lift": {
+                "strength": "Heavy",
                 "radius": 3.0,
                 "verticalRange": 2.0,
                 "riseHeight": 5.0,
@@ -848,6 +849,7 @@
                 }
             ],
             "pull": {
+                "strength": "Heavy",
                 "radius": 3.0,
                 "distance": 0.5,
                 "stopDistance": 1.4,

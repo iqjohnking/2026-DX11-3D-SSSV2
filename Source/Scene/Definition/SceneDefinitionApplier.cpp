@@ -200,6 +200,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
         game.GetObjectManager().ApplyPendingObjects();
     }
     if (!ApplyTransformHierarchy(game.GetObjectManager(), definition, error)) return false;
+    UpdateBuriedBuildingColliders();
     if (definition.Boundary)
     {
         game.GetObjectManager().Add(std::make_shared<StageBoundaryWall>(definition.Boundary->Min, definition.Boundary->Max));
@@ -291,6 +292,7 @@ void SceneDefinitionApplier::SetOutlineSettings(const ObjectOutlineSettings& set
 bool SceneDefinitionApplier::RejectChanges(SceneDefinition& accepted, const std::string& id, std::string& error)
 {
     m_Definition = std::move(accepted);
+    UpdateBuriedBuildingColliders();
     ++m_ObjectRevision;
     if (!id.empty()) error = id + ": " + error;
     return false;
@@ -306,10 +308,10 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         return false;
     }
     // 風向きと風速は即時反映できるが、砂の素材を替えるには発射元の再作成が必要。
-    if (definition.BackgroundColor != m_Definition.BackgroundColor || definition.SkyboxTexture != m_Definition.SkyboxTexture ||
+    if (definition.SkyboxTexture != m_Definition.SkyboxTexture ||
         definition.Wind.Effect != m_Definition.Wind.Effect || definition.Boundary != m_Definition.Boundary)
     {
-        error = "Reload the stage to change backgroundColor, skyboxTexture, wind.effect or boundary.";
+        error = "Reload the stage to change skyboxTexture, wind.effect or boundary.";
         return false;
     }
     if (!definition.ValidateTransformHierarchy(error)) return false;
@@ -467,6 +469,8 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
     }
     // ----- 確定 -----
     m_Definition = definition;
+    // 地面の寸法や有無の変更でも結果が変わるため、動かした建物だけでなく全ての建物を判定し直す。
+    UpdateBuriedBuildingColliders();
     ++m_ObjectRevision;
     if (isSettingsChanged)
     {
@@ -602,6 +606,32 @@ bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneDefinition
 std::shared_ptr<PlayableCharacterBase> SceneDefinitionApplier::GetPlayer() const
 {
     return std::dynamic_pointer_cast<PlayableCharacterBase>(FindObject(m_Definition.PlayerId));
+}
+
+void SceneDefinitionApplier::UpdateBuriedBuildingColliders()
+{
+    std::vector<HeightfieldCollider> grounds;
+    for (const SceneObjectDefinition& definition : m_Definition.Objects)
+    {
+        if (definition.Type != SceneObjectType::StageGround) continue;
+        const std::shared_ptr<ObjectBase> ground = FindObject(definition.Id);
+        if (!ground || !ground->IsActive()) continue;
+        for (const Collider& collider : ground->GetColliders())
+        {
+            if (collider.IsEnabled && collider.shape == ColliderShape::Heightfield)
+            {
+                grounds.push_back(collider.heightfield);
+            }
+        }
+    }
+    for (const SceneObjectDefinition& definition : m_Definition.Objects)
+    {
+        if (definition.Type != SceneObjectType::StageBuilding) continue;
+        if (const std::shared_ptr<ObjectBase> building = FindObject(definition.Id))
+        {
+            static_cast<StageBuilding&>(*building).UpdateBuriedColliders(grounds);
+        }
+    }
 }
 
 bool SceneDefinitionApplier::ApplyTransformHierarchy(ObjectManager& objects, const SceneDefinition& definition, std::string& error)

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 
 namespace
@@ -132,6 +133,52 @@ bool FindHeightfieldSurface(const HeightfieldCollider& field, const Vector3& wor
     outNormal = Vector3::TransformNormal(normal, field.InverseWorld.Transpose());
     outNormal.Normalize();
     return true;
+}
+
+bool IsBelowHeightfields(std::span<const Vector3> points, std::span<const HeightfieldCollider> fields)
+{
+    if (points.empty()) return false;
+
+    Vector3 min = points.front();
+    Vector3 max = min;
+    for (const Vector3& point : points)
+    {
+        min = Vector3::Min(min, point);
+        max = Vector3::Max(max, point);
+    }
+    const Vector3 corners[] = {{min.x, max.y, min.z}, {max.x, max.y, min.z}, {min.x, max.y, max.z}, {max.x, max.y, max.z}};
+    // 四隅がどれかの面の上にあれば足元は全て覆われているとみなす。高度場どうしは隙間なく並べる前提。
+    bool isCovered[std::size(corners)] = {};
+    for (const HeightfieldCollider& field : fields)
+    {
+        if (!field.Grid || field.Grid->CountX < 2 || field.Grid->CountZ < 2) continue;
+
+        const HeightfieldGrid& grid = *field.Grid;
+        Vector3 localMin;
+        Vector3 localMax;
+        for (std::size_t i = 0; i < std::size(corners); ++i)
+        {
+            const Vector3 local = Vector3::Transform(corners[i], field.InverseWorld);
+            localMin = (i == 0) ? local : Vector3::Min(localMin, local);
+            localMax = (i == 0) ? local : Vector3::Max(localMax, local);
+            float height = 0.0f;
+            Vector3 normal;
+            isCovered[i] = isCovered[i] || grid.Sample(local.x, local.z, height, normal);
+        }
+        // 触れるマスの端まで広げる。面は格子の頂点の間に収まるため、頂点が全て高ければ途中の面も高い。
+        const int startX = static_cast<int>(std::max(0.0f, std::floor((localMin.x + grid.Width * 0.5f) / grid.GetCellX())));
+        const int startZ = static_cast<int>(std::max(0.0f, std::floor((localMin.z + grid.Depth * 0.5f) / grid.GetCellZ())));
+        const int endX = static_cast<int>(std::min(static_cast<float>(grid.CountX - 1), std::ceil((localMax.x + grid.Width * 0.5f) / grid.GetCellX())));
+        const int endZ = static_cast<int>(std::min(static_cast<float>(grid.CountZ - 1), std::ceil((localMax.z + grid.Depth * 0.5f) / grid.GetCellZ())));
+        for (int z = startZ; z <= endZ; ++z)
+        {
+            for (int x = startX; x <= endX; ++x)
+            {
+                if (!(grid.Heights[static_cast<std::size_t>(z) * grid.CountX + x] > localMax.y)) return false;
+            }
+        }
+    }
+    return std::ranges::all_of(isCovered, [](bool isInside) { return isInside; });
 }
 
 bool CollisionSegmentHeightfield(const Segment& segment, const HeightfieldCollider& field, float* hitT)

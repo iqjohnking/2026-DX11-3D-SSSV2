@@ -65,37 +65,43 @@ void CharacterBase::TakeHit(const HitInfo& hit)
     }
 }
 
+void CharacterBase::StartLift(HitStrength strength, float height, float riseSeconds, float holdSeconds)
+{
+    if (GetHitReaction(strength, GetHitWeight()) != HitReaction::Launch) return;
+
+    m_Movement.StartLift(height, riseSeconds, holdSeconds);
+}
+
 void CharacterBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 {
+    const AttackSettings& attack = hit.Attack;
+    const HitReaction reaction = GetHitReaction(attack.Strength, GetHitWeight());
+    if (reaction == HitReaction::None) return;
+
     Vector3 direction(hit.Direction.x, 0.0f, hit.Direction.z);
     if (!std::isfinite(direction.x) || !std::isfinite(direction.z) ||
         direction.LengthSquared() <= 1.0e-6f) return;
     direction.Normalize();
-    const AttackSettings& attack = hit.Attack;
-    switch (attack.Strength)
+    // 動く距離は攻撃が決める。足が地面から離れるのは Launch の時だけ。
+    Vector3 velocity = direction * attack.KnockbackSpeed;
+    if (reaction == HitReaction::Launch)
     {
-    case HitStrength::None:
-        break;
-    case HitStrength::Light:
+        velocity.y = attack.LaunchSpeed;
+    }
+    if (velocity == Vector3::Zero)
+    {
+        // その場に留まる攻撃は、モデルの揺れで当たりを見せる。
         m_ShakeDirection = direction;
         m_ShakeDistance = attack.ShakeDistance;
         m_ShakeSeconds = attack.ShakeSeconds;
         m_ShakeRemaining = attack.ShakeSeconds;
-        break;
-    case HitStrength::Medium:
-    case HitStrength::Heavy:
+    }
+    else
     {
         m_ShakeRemaining = 0.0f;
-        Vector3 velocity = direction * attack.KnockbackSpeed;
-        if (attack.Strength == HitStrength::Heavy)
-        {
-            velocity.y = attack.LaunchSpeed;
-        }
         m_Movement.StartKnockback(velocity, attack.KnockbackSeconds);
-        break;
     }
-    }
-    // 空中で受けたら、攻撃が持つ分だけ自分を跳ね上げる。どの攻撃に反応するかは、受け手ごとの上書きが先に決める。
+    // 空中で受けたら、攻撃が持つ分だけ自分を跳ね上げる。
     if (isSurvived && attack.AirPopUpHeight > 0.0f && !m_Movement.IsGrounded())
     {
         m_Movement.StartPopUp(attack.AirPopUpHeight, attack.AirPopUpSeconds);

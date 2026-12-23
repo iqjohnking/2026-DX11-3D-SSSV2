@@ -2,7 +2,7 @@
 
 #include "Scene/Stage/Area/AreaSettings.h"
 
-/// 場面が描画に使う光源、Toon、距離霧と高さ霧を、指定された目標へ時間をかけて切り替える。
+/// 場面が描画に使う太陽光、月光と Toonを、指定された目標へ時間をかけて切り替える。
 class LightingBlender final
 {
 public:
@@ -14,7 +14,8 @@ public:
     const AreaLightingSettings& GetCurrent() const { return m_Current; }
     /// 直接書き換えた値は、漸変中なら次の Update で上書きされる。
     AreaLightingSettings& GetCurrent() { return m_Current; }
-    /// 光源と空気の効果を補間する。距離霧や高さ霧が片方だけにある場合は、もう片方を濃さ 0 として混ぜる。
+    static float GetDaylight(const DayNightSettings& cycle, const DirectX::SimpleMath::Vector4& direction);
+    DirectionalLightSettings GetRenderLight(float night, float surfaceSaturation) const;
     static AreaLightingSettings Lerp(const AreaLightingSettings& from, const AreaLightingSettings& to, float t);
 
 private:

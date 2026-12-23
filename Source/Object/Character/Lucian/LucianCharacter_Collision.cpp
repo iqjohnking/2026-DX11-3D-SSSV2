@@ -266,7 +266,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
         if (IsBlockedByStage(targetCenter)) return;
 
         const LucianJustEvadeAttackSettings& lift = m_ActionSettings.JustEvadeAttackLift;
-        character->StartLift(lift.RiseHeight, lift.RiseSeconds, lift.EnemyFallSeconds - lift.RiseSeconds);
+        character->StartLift(lift.Strength, lift.RiseHeight, lift.RiseSeconds, lift.EnemyFallSeconds - lift.RiseSeconds);
         lifted.Add(other.GetId());
         return;
     }
@@ -278,6 +278,8 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
 
         pulled.Add(other.GetId());
         const LucianAirCounterPullSettings& pull = m_ActionSettings.AirCounterPull;
+        if (GetHitReaction(pull.Strength, character->GetHitWeight()) != HitReaction::Launch) return;
+
         const BoundingCapsule& playerBody = GetMovement().GetCapsule();
         const Vector3 center = (playerBody.StartPoint + playerBody.EndPoint) * 0.5f;
         CharacterMovementComponent& movement = character->GetMovement();
@@ -344,7 +346,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     if (m_ActionController.IsLaunchAttackActive() && character->IsAlive())
     {
         const LucianLaunchSettings& launch = m_ActionSettings.Launch;
-        character->StartLift(launch.RiseHeight, launch.RiseSeconds, launch.EnemyHoldSeconds);
+        character->StartLift(hit.Attack.Strength, launch.RiseHeight, launch.RiseSeconds, launch.EnemyHoldSeconds);
     }
     const Vector3 knockbackVelocity = character->GetMovement().GetKnockbackVelocity();
     // 本体の剣を振る形は、剣の振りの向きで命中効果を出す。
@@ -433,27 +435,19 @@ void LucianCharacter::OnBodyPushed()
     UpdateAttackColliders();
 }
 
-// ノックバックは被弾Actionとして扱い、Actionと先行入力を強制的に中断する。
-// 揺れだけの軽攻撃では、Actionも先行入力も維持する。
+// 重さに勝った攻撃は、Actionと先行入力を強制的に中断し、一定時間の無敵を与える。画面の乱れと HUD の揺れは StageController が要求する。
 void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 {
     PlayableCharacterBase::ApplyHitReaction(hit, isSurvived);
-    // 軽は小さな受撃音だけ。中・重は受撃音と一定時間の無敵。画面の乱れと HUD の揺れは StageController が要求する。
-    if (hit.Attack.Strength != HitStrength::None)
+    if (GetHitReaction(hit.Attack.Strength, GetHitWeight()) == HitReaction::None) return;
+
+    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
-        const bool isStrong = hit.Attack.Strength >= HitStrength::Medium;
-        if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
-        {
-            sounds->PlayOneShot(isStrong ? "PlayerHit" : "PlayerHitLight");
-        }
-        if (isStrong && isSurvived)
-        {
-            m_HitInvincibilityRemainingSeconds = m_HitInvincibleSeconds;
-        }
+        sounds->PlayOneShot((hit.Attack.Strength == HitStrength::Light) ? "PlayerHitLight" : "PlayerHit");
     }
-    const bool isKnockback = hit.Attack.Strength == HitStrength::Medium || hit.Attack.Strength == HitStrength::Heavy;
-    if (isKnockback && GetMovement().IsKnockbackActive())
+    if (isSurvived)
     {
-        m_ActionController.OnKnockback();
+        m_HitInvincibilityRemainingSeconds = m_HitInvincibleSeconds;
     }
+    m_ActionController.OnKnockback();
 }

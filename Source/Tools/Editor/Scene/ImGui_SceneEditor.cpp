@@ -14,6 +14,8 @@
 #include <imgui_internal.h>
 
 #include "Core/Game.h"
+#include "Scene/LightingBlender.h"
+#include "Scene/Stage/StageEnvironment.h"
 #include "Object/Character/EnemyManager.h"
 
 #include "Graphics/Device/Renderer.h"
@@ -173,7 +175,11 @@ namespace
         s_Files.Pending = FileAction::None;
         if (action == FileAction::New)
         {
-            editor.NewStage();
+            if (!editor.NewStage(message))
+            {
+                editor.SetStageFileMessage(message);
+                return;
+            }
             editor.SetStageFileMessage("Created a new stage draft; rebuilding the world.");
             s_Files.Path = "assets/stage/new_stage.json";
         }
@@ -504,7 +510,18 @@ namespace
             for (const auto& [id, settings] : definition.LightingProfiles)
             {
                 (void)settings;
-                Item(editor, Kind::LightingProfile, id, id, "light ambient diffuse direction toon shadow color");
+                Item(editor, Kind::LightingProfile, id, id, "light ambient diffuse direction toon shadow color pitch sunset moonlight night daylight");
+            }
+            ImGui::TreePop();
+        }
+        constexpr const char* kEnvironmentProfilesLabel = "Environment profiles###EnvironmentProfiles";
+        RevealDuringSearch(kEnvironmentProfilesLabel);
+        if (ImGui::TreeNodeEx(kEnvironmentProfilesLabel, ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            for (const auto& [id, settings] : definition.EnvironmentProfiles)
+            {
+                (void)settings;
+                Item(editor, Kind::EnvironmentProfile, id, id, "environment skybox background fog dust noise night sand");
             }
             ImGui::TreePop();
         }
@@ -554,7 +571,7 @@ namespace
                 ImGui::Separator();
                 ImGui::Spacing();
                 Item(editor, Kind::Stage, {}, "Stage settings",
-                    "name default camera lighting clip near far movement rail weather wind rain snow sand distance height fog dust noise particle sky ground environment");
+                    "name default camera lighting clip near far movement rail weather wind rain snow sand particle skybox ground environment day night sunset blend");
                 const SceneDefinition& definition = editor.GetDefinition();
                 DrawSceneLayout(editor, definition);
                 DrawStageProfiles(editor, definition);
@@ -563,7 +580,7 @@ namespace
     }
 
     // ----- Inspector：Stage 頁 -----
-    // 距離霧の数値。関卡と光源 profile の上書きで共用する。
+    // 環境ごとの距離霧の設定。
     bool DrawDistanceFogFields(DistanceFogSettings& fog)
     {
         bool isChanged = ImGui::DragFloat("Fog start", &fog.Start, 0.5f, 0.0f, fog.End - 0.1f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
@@ -616,24 +633,40 @@ namespace
         return isChanged;
     }
 
-    // 距離霧の色はステージの背景色を使う。
-    bool DrawDistanceFog(SceneDefinition& definition)
+    // 初めて有効にしたときだけ設定を作り、無効にしても調整値は残す。
+    template<typename T>
+    bool DrawEffectEnabled(const char* label, bool& isEnabled, std::optional<T>& settings)
+    {
+        bool isActive = settings.has_value() && isEnabled;
+        if (!ImGui::Checkbox(label, &isActive)) return false;
+
+        isEnabled = isActive;
+        if (isEnabled && !settings)
+        {
+            settings.emplace();
+        }
+        return true;
+    }
+
+    bool DrawDistanceFog(AreaEnvironmentSettings& profile)
     {
         ImGui::SeparatorText("Distance Fog");
         ImGui_Tooltip::Show("遠くの地形や建物を背景色になじませます。高さや風の影響は受けません。");
-        if (!definition.Fog.Distance)
+        // 距離霧はこの環境の背景色を使う。
+        if (!profile.BackgroundColor)
         {
-            ImGui::TextDisabled("No fog.distance in this stage file (it also needs backgroundColor).");
+            ImGui::TextDisabled("Add a background color to use distance fog.");
             return false;
         }
-        DistanceFogSettings& fog = *definition.Fog.Distance;
-        bool isChanged = ImGui::Checkbox("Enable distance fog", &definition.VisualEffects.IsDistanceFogEnabled);
+        bool isChanged = DrawEffectEnabled("Enable distance fog", profile.IsDistanceFogEnabled, profile.Fog.Distance);
         ImGui_Tooltip::Show("距離霧だけを切り替えます。オフにしても Height Fog と砂粒は残ります。");
-        isChanged |= DrawDistanceFogFields(fog);
+        if (!profile.Fog.Distance) return isChanged;
+        isChanged |= DrawDistanceFogFields(*profile.Fog.Distance);
+        isChanged |= ImGui::ColorEdit3("Night distance fog", &profile.NightFog.x, ImGuiColorEditFlags_Float);
         return isChanged;
     }
 
-    // ステージと Area の両方で同じ項目を編集する。
+    // 高度フォグの設定。
     bool DrawHeightFogFields(HeightFogSettings& heightFog)
     {
         bool isChanged = ImGui::ColorEdit3("Height fog color", &heightFog.Color.x, ImGuiColorEditFlags_Float);
@@ -669,51 +702,27 @@ namespace
         return isChanged;
     }
 
-    bool DrawDustNoise(SceneDefinition& definition)
+    bool DrawDustNoise(AreaEnvironmentSettings& profile)
     {
         ImGui::SeparatorText("Dust Noise");
         ImGui_Tooltip::Show("砂嵐のときに地形や建物の前を流れる砂の模様です。流れる速さは Stage Wind の Dust noise influence で調整します。");
-        if (!definition.Fog.DustNoise)
-        {
-            const bool isAdded = ImGui::Button("Add dust noise");
-            ImGui_Tooltip::Show("砂の模様を追加します。色を選び、Noise strength を上げてください。");
-            if (!isAdded) return false;
-            definition.Fog.DustNoise = DustNoiseSettings{};
-            return true;
-        }
-        bool isChanged = ImGui::Checkbox("Enable dust noise", &definition.VisualEffects.IsDustNoiseEnabled);
+        bool isChanged = DrawEffectEnabled("Enable dust noise", profile.IsDustNoiseEnabled, profile.Fog.DustNoise);
         ImGui_Tooltip::Show("流れる砂の模様だけを切り替えます。距離霧、高度フォグ、砂粒には影響しません。");
-        isChanged |= DrawDustNoiseFields(*definition.Fog.DustNoise);
-        if (ImGui::Button("Remove dust noise"))
-        {
-            definition.Fog.DustNoise.reset();
-            isChanged = true;
-        }
-        ImGui_Tooltip::Show("ステージの模様の設定を削除します。一時的に隠すには Enable dust noise をオフにします。");
+        if (!profile.Fog.DustNoise) return isChanged;
+        isChanged |= DrawDustNoiseFields(*profile.Fog.DustNoise);
+        isChanged |= ImGui::ColorEdit3("Night dust color", &profile.NightDust.x, ImGuiColorEditFlags_Float);
         return isChanged;
     }
 
-    bool DrawHeightFog(SceneDefinition& definition)
+    bool DrawHeightFog(AreaEnvironmentSettings& profile)
     {
         ImGui::SeparatorText("Height Fog");
         ImGui_Tooltip::Show("天気に関係なく地表付近や空にかかる霧です。高さによって濃さが変わります。");
-        if (!definition.Fog.HeightFog)
-        {
-            const bool isAdded = ImGui::Button("Add height fog");
-            ImGui_Tooltip::Show("高度フォグの設定を追加します。色を選び、Density と Max opacity を 0 より大きくすると表示されます。");
-            if (!isAdded) return false;
-            definition.Fog.HeightFog = HeightFogSettings{};
-            return true;
-        }
-        bool isChanged = ImGui::Checkbox("Enable height fog", &definition.VisualEffects.IsHeightFogEnabled);
+        bool isChanged = DrawEffectEnabled("Enable height fog", profile.IsHeightFogEnabled, profile.Fog.HeightFog);
         ImGui_Tooltip::Show("高度フォグだけを切り替えます。設定を残したまま見た目を比較できます。");
-        isChanged |= DrawHeightFogFields(*definition.Fog.HeightFog);
-        if (ImGui::Button("Remove height fog"))
-        {
-            definition.Fog.HeightFog.reset();
-            isChanged = true;
-        }
-        ImGui_Tooltip::Show("ステージの高度フォグの設定を削除します。一時的に隠すだけなら Enable height fog をオフにします。");
+        if (!profile.Fog.HeightFog) return isChanged;
+        isChanged |= DrawHeightFogFields(*profile.Fog.HeightFog);
+        isChanged |= ImGui::ColorEdit3("Night height fog", &profile.NightHeightFog.x, ImGuiColorEditFlags_Float);
         return isChanged;
     }
 
@@ -721,12 +730,6 @@ namespace
     {
         bool isChanged = false;
         StageVisualEffectsSettings& effects = definition.VisualEffects;
-        if (!definition.SkyboxTexture.empty())
-        {
-            ImGui::SeparatorText("Skybox");
-            isChanged |= ImGui::Checkbox("Enable skybox", &effects.IsSkyboxEnabled);
-            ImGui::SetItemTooltip("背景に空のテクスチャを表示します。オフにするとステージの背景色が表示されます。");
-        }
         const bool hasTerrainBlend = std::any_of(definition.Objects.begin(), definition.Objects.end(),
             [](const SceneObjectDefinition& object) { return object.TerrainBlend.has_value(); });
         if (hasTerrainBlend)
@@ -743,9 +746,9 @@ namespace
             isChanged |= ImGui::Checkbox("Show footprints", &effects.IsFootprintsEnabled);
             ImGui::SetItemTooltip("キャラクターが歩いたり着地したりした跡を、砂の上に表示します。強さは Rendering & effects > Sand footprints（全ステージ共通）で変えます。");
         }
-        const bool hasDustSurface = std::any_of(definition.Objects.begin(), definition.Objects.end(),
+        const bool hasHeightFogSurface = std::any_of(definition.Objects.begin(), definition.Objects.end(),
             [](const SceneObjectDefinition& object) { return object.PlatformAtlas || object.Type == SceneObjectType::StageBuilding; });
-        if (hasDustSurface)
+        if (hasHeightFogSurface)
         {
             BuildingDustSettings& dust = effects.BuildingDust;
             ImGui::SeparatorText("Building dust");
@@ -798,9 +801,58 @@ namespace
         ImGui::SetItemTooltip("Area の外、またはカメラ profile を指定していない Area で使うカメラ設定。");
         isChanged |= SelectProfile("Default lighting", definition.LightingProfiles, definition.DefaultLightingProfileId, false);
         ImGui::SetItemTooltip("Area の外、または光源 profile を指定していない Area で使う光源と Toon の設定。");
+        isChanged |= SelectProfile("Default environment", definition.EnvironmentProfiles, definition.DefaultEnvironmentProfileId, false);
         isChanged |= ImGui::DragFloat("Lighting blend seconds", &definition.LightingBlendSeconds, 0.05f, 0.0f, 30.0f, "%.2f",
             ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Area が切り替わる時、光源と霧をこの秒数かけて移す。Area ごとに変えられる。0 で即時。");
+        ImGui::SetItemTooltip("Area が切り替わる時、光源をこの秒数かけて移す。Area ごとに変えられる。0 で即時。");
+        isChanged |= ImGui::DragFloat("Environment blend seconds", &definition.EnvironmentBlendSeconds, 0.05f, 0.0f, 30.0f,
+            "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SeparatorText("Day / Night");
+        DayNightSettings& cycle = definition.DayNight;
+        isChanged |= ImGui::SliderFloat("Fade start (deg)", &cycle.StartDegrees, cycle.NightDegrees + 0.1f,
+            90.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::SliderFloat("Full night (deg)", &cycle.NightDegrees, 0.0f,
+            std::max(0.0f, cycle.StartDegrees - 0.1f), "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::TextDisabled("Skybox texture: %s", definition.SkyboxTexture.empty() ? "None" : definition.SkyboxTexture.c_str());
+        if (ImGui::Button("Change skybox texture"))
+        {
+            ImGui::OpenPopup("Stage skybox");
+        }
+        if (ImGui::BeginPopupModal("Stage skybox", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            static std::string s_TexturePath;
+            static std::string s_Error;
+            if (ImGui::IsWindowAppearing())
+            {
+                s_TexturePath = definition.SkyboxTexture;
+                s_Error.clear();
+            }
+            EditText("Cubemap path", s_TexturePath);
+            ImGui::TextDisabled("Leave blank to clear. Changing the texture restarts this stage.");
+            if (ImGui::Button("Apply and restart stage"))
+            {
+                s_Error.clear();
+                if (s_TexturePath.empty() || StageEnvironment::LoadSkybox(s_TexturePath, s_Error))
+                {
+                    definition.SkyboxTexture = s_TexturePath;
+                    if (editor.SetDefinition(definition, true, s_Error))
+                    {
+                        editor.RequestStageRestart();
+                        ImGui::CloseCurrentPopup();
+                    }
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel"))
+            {
+                ImGui::CloseCurrentPopup();
+            }
+            if (!s_Error.empty())
+            {
+                ImGui::TextWrapped("%s", s_Error.c_str());
+            }
+            ImGui::EndPopup();
+        }
         ImGui::SeparatorText("Default movement");
         ImGui::SetItemTooltip("Area の外で使う移動方式。Area 側で上書きできる。");
         isChanged |= DrawMovement(definition.DefaultMovementSettings);
@@ -823,11 +875,8 @@ namespace
         }
         ImGui_Tooltip::Show("None は天気の粒子と砂の模様を消します。Blowing sand は砂、Rain は雨、Snow は雪です。霧は別に設定します。");
         isChanged |= DrawStageWind(definition.Wind, definition.DefaultWeather);
-        isChanged |= DrawDistanceFog(definition);
-        isChanged |= DrawHeightFog(definition);
         if (definition.DefaultWeather == StageWeather::Sand)
         {
-            isChanged |= DrawDustNoise(definition);
             isChanged |= DrawSandParticles(definition);
         }
         isChanged |= DrawStageVisualEffects(definition);
@@ -1397,19 +1446,34 @@ namespace
         ImGui::SetItemTooltip("Opens Settings > Camera > Area cameras (this stage) with this area's camera selected.");
         isChanged |= SelectProfile("Lighting profile", definition.LightingProfiles, area.LightingProfileId, true);
         const bool isLightingJump = ImGui::Button("Edit lighting profile");
+        isChanged |= SelectProfile("Environment profile", definition.EnvironmentProfiles, area.EnvironmentProfileId, true);
+        const bool isEnvironmentJump = ImGui::Button("Edit environment profile");
         bool hasOwnBlend = area.LightingBlendSeconds.has_value();
         if (ImGui::Checkbox("Own lighting blend time", &hasOwnBlend))
         {
             area.LightingBlendSeconds = hasOwnBlend ? std::optional<float>(definition.LightingBlendSeconds) : std::nullopt;
             isChanged = true;
         }
-        ImGui::SetItemTooltip("この Area に入る時だけ、光源と霧の漸変秒数を変えます。外すとステージの秒数を使います。");
+        ImGui::SetItemTooltip("この Area に入る時だけ、光源の漸変秒数を変えます。外すとステージの秒数を使います。");
         if (area.LightingBlendSeconds)
         {
             isChanged |= ImGui::DragFloat("Lighting blend seconds", &*area.LightingBlendSeconds, 0.05f, 0.0f, 30.0f, "%.2f",
                 ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("この Area に入った時、光源と霧をこの秒数かけて移す。0 で即時。");
+            ImGui::SetItemTooltip("この Area に入った時、光源をこの秒数かけて移す。0 で即時。");
         }
+        bool hasEnvironmentTime = area.EnvironmentBlendSeconds.has_value();
+        if (ImGui::Checkbox("Own environment blend time", &hasEnvironmentTime))
+        {
+            area.EnvironmentBlendSeconds = hasEnvironmentTime ? std::optional<float>(definition.EnvironmentBlendSeconds) : std::nullopt;
+            isChanged = true;
+        }
+        if (area.EnvironmentBlendSeconds)
+        {
+            isChanged |= ImGui::DragFloat("Environment blend seconds", &*area.EnvironmentBlendSeconds, 0.05f, 0.0f, 30.0f,
+                "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        }
+        isChanged |= ImGui::Checkbox("Require grounded entry", &area.IsGroundedEntryRequired);
+        ImGui::SetItemTooltip("接地して進入します。経路付きレールは端点を含む入口から入り、同じ経路ではジャンプ中も移動できます。");
         bool hasFlyingHeight = area.FlyingEnemyHeight.has_value();
         if (ImGui::Checkbox("Own flying enemy height", &hasFlyingHeight))
         {
@@ -1452,6 +1516,11 @@ namespace
             editor.Select(Kind::LightingProfile,
                 (area.LightingProfileId.empty()) ? definition.DefaultLightingProfileId : area.LightingProfileId);
         }
+        if (isEnvironmentJump)
+        {
+            const std::string& environmentId = area.EnvironmentProfileId.empty() ? definition.DefaultEnvironmentProfileId : area.EnvironmentProfileId;
+            editor.Select(Kind::EnvironmentProfile, environmentId, area.Weather.value_or(definition.DefaultWeather));
+        }
         // 数値を調整中に誤って押さないよう、頁の最後に置く。
         ImGui::SeparatorText("Manage");
         if (ImGui::Button("Duplicate"))
@@ -1467,73 +1536,28 @@ namespace
         }
     }
 
-    // ----- Inspector：Camera／Lighting profile 頁 -----
-    // 光源 profile の霧の上書き。外すと関卡の霧を使う。
-    bool DrawFogOverrides(const SceneDefinition& definition, AreaLightingSettings& profile)
+    // ----- カメラ、光源、環境のプロファイル -----
+    bool DrawMoonlight(MoonlightSettings& moon)
     {
-        bool isChanged = false;
-        ImGui::SeparatorText("Distance Fog override");
-        ImGui_Tooltip::Show("この光源設定を使うエリアの距離霧を調整します。");
-        if (!definition.Fog.Distance)
-        {
-            ImGui::TextDisabled("Needs a level fog.distance to start from.");
-        }
-        else
-        {
-            bool isOverridden = profile.Fog.Distance.has_value();
-            if (ImGui::Checkbox("Override distance fog", &isOverridden))
-            {
-                profile.Fog.Distance = isOverridden ? definition.Fog.Distance : std::nullopt;
-                isChanged = true;
-            }
-            ImGui::SetItemTooltip("この profile を使う Area だけ距離霧を変えます。外すとステージの距離霧を使います。");
-            if (profile.Fog.Distance)
-            {
-                isChanged |= DrawDistanceFogFields(*profile.Fog.Distance);
-            }
-        }
-        ImGui::SeparatorText("Height Fog override");
-        ImGui_Tooltip::Show("この光源設定を使うエリアの高度フォグを調整します。");
-        bool isHeightOverridden = profile.Fog.HeightFog.has_value();
-        if (ImGui::Checkbox("Override height fog", &isHeightOverridden))
-        {
-            if (isHeightOverridden)
-            {
-                profile.Fog.HeightFog = definition.Fog.HeightFog.value_or(HeightFogSettings{});
-            }
-            else
-            {
-                profile.Fog.HeightFog.reset();
-            }
-            isChanged = true;
-        }
-        ImGui_Tooltip::Show("高度フォグだけを上書きします。オフにするとステージの設定に戻ります。");
-        if (profile.Fog.HeightFog)
-        {
-            isChanged |= DrawHeightFogFields(*profile.Fog.HeightFog);
-        }
-
-        ImGui::SeparatorText("Dust Noise override");
-        ImGui_Tooltip::Show("この光源設定を使うエリアの砂の模様を調整します。");
-        bool isNoiseOverridden = profile.Fog.DustNoise.has_value();
-        if (ImGui::Checkbox("Override dust noise", &isNoiseOverridden))
-        {
-            if (isNoiseOverridden)
-            {
-                profile.Fog.DustNoise = definition.Fog.DustNoise.value_or(DustNoiseSettings{});
-            }
-            else
-            {
-                profile.Fog.DustNoise.reset();
-            }
-            isChanged = true;
-        }
-        ImGui_Tooltip::Show("砂の模様だけを上書きします。このエリアだけで消すには Noise strength を 0 にします。");
-        if (profile.Fog.DustNoise)
-        {
-            isChanged |= DrawDustNoiseFields(*profile.Fog.DustNoise);
-        }
+        ImGui::SeparatorText("Moonlight");
+        constexpr auto kClamp = ImGuiSliderFlags_AlwaysClamp;
+        constexpr auto kColor = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR;
+        bool isChanged = ImGui::SliderFloat("Moon yaw (deg)", &moon.MoonYawDegrees, -180.0f, 180.0f, "%.1f", kClamp);
+        isChanged |= ImGui::SliderFloat("Moon pitch (deg)", &moon.MoonPitchDegrees, 0.0f, 90.0f, "%.1f", kClamp);
+        isChanged |= ImGui::SliderFloat("Moon intensity", &moon.MoonIntensity, 0.0f, 2.0f, "%.3f", kClamp);
+        isChanged |= ImGui::ColorEdit3("Moon color", &moon.MoonColor.x, kColor);
+        isChanged |= ImGui::ColorEdit3("Night ambient", &moon.NightAmbient.x, kColor);
+        isChanged |= ImGui::ColorEdit3("Night shadow color", &moon.NightShadow.x, kColor);
         return isChanged;
+    }
+
+    void DrawMissingProfile(SceneEditor& editor, const std::string& id)
+    {
+        ImGui::TextWrapped("Profile '%s' was not found. Select another profile in Scene Contents.", id.c_str());
+        if (ImGui::Button("Back to stage settings"))
+        {
+            editor.Select(EditorSelection::Kind::Stage);
+        }
     }
 
     void DrawProfile(SceneEditor& editor, bool isCamera)
@@ -1546,7 +1570,11 @@ namespace
         if (isCamera)
         {
             const std::map<std::string, AreaCameraSettings>::iterator found = definition.CameraProfiles.find(id);
-            if (found == definition.CameraProfiles.end()) return;
+            if (found == definition.CameraProfiles.end())
+            {
+                DrawMissingProfile(editor, id);
+                return;
+            }
 
             isChanged = ImGui_AreaSettings::DrawCamera(found->second);
             if (ImGui::Button("Reset camera settings"))
@@ -1558,13 +1586,22 @@ namespace
         else
         {
             const std::map<std::string, AreaLightingSettings>::iterator found = definition.LightingProfiles.find(id);
-            if (found == definition.LightingProfiles.end()) return;
+            if (found == definition.LightingProfiles.end())
+            {
+                DrawMissingProfile(editor, id);
+                return;
+            }
 
             isChanged = ImGui_AreaSettings::DrawLighting(found->second);
-            isChanged |= DrawFogOverrides(definition, found->second);
-            if (ImGui::Button("Reset lighting settings"))
+            const DayNightSettings& cycle = definition.DayNight;
+            const float daylight = LightingBlender::GetDaylight(cycle, found->second.Directional.Direction);
+            ImGui::Text("Profile daylight: %.1f%% (fade %.1f deg / night %.1f deg)",
+                daylight * 100.0f, cycle.StartDegrees, cycle.NightDegrees);
+            isChanged |= DrawMoonlight(found->second.Moonlight);
+            if (ImGui::Button("Reset sunlight and Toon"))
             {
-                found->second = AreaLightingSettings{};
+                found->second.Directional = {};
+                found->second.Toon = {};
                 isChanged = true;
             }
         }
@@ -1574,6 +1611,156 @@ namespace
             editor.SetDefinition(definition, true, error);
             editor.SetMessage(error);
         }
+    }
+
+    void DrawEnvironmentProfile(SceneEditor& editor)
+    {
+        const EditorSelection& selection = editor.GetSelection();
+        const std::string id = selection.Id;
+        SceneDefinition definition = editor.GetDefinition();
+        auto& profiles = definition.EnvironmentProfiles;
+        const auto found = profiles.find(id);
+        if (found == profiles.end())
+        {
+            DrawMissingProfile(editor, id);
+            return;
+        }
+
+        AreaEnvironmentSettings& profile = found->second;
+        ImGui::Text("Environment profile: %s", id.c_str());
+        ImGui::TextWrapped("Changes affect every area using this profile.");
+        using Section = SceneEditor::EnvironmentSection;
+        auto drawReset = [&editor](const char* label, Section section)
+        {
+            const bool isClicked = ImGui::Button(label);
+            ImGui::SetItemTooltip("保存済みのステージからこの項目を復元します。他のプロファイルは変更しません。");
+            if (!isClicked) return false;
+
+            std::string error;
+            editor.ResetEnvironment(section, error);
+            editor.SetMessage(error);
+            return true;
+        };
+        if (drawReset("Reset environment to saved", Section::Profile)) return;
+
+        ImGui::SeparatorText("Sky");
+        bool isChanged = false;
+        if (!definition.SkyboxTexture.empty())
+        {
+            isChanged |= ImGui::Checkbox("Enable skybox", &profile.IsSkyboxEnabled);
+        }
+        if (profile.BackgroundColor)
+        {
+            isChanged |= ImGui::ColorEdit3("Background / distance fog", &profile.BackgroundColor->x, ImGuiColorEditFlags_Float);
+        }
+        else if (ImGui::Button("Add background color"))
+        {
+            const float* rgb = Renderer::kBackgroundColor;
+            profile.BackgroundColor = ColorSpace::SrgbToLinear({rgb[0], rgb[1], rgb[2], 1.0f});
+            isChanged = true;
+        }
+        isChanged |= ImGui::ColorEdit3("Night sky", &profile.NightSky.x, ImGuiColorEditFlags_Float);
+        isChanged |= ImGui::SliderFloat("Night sky brightness", &profile.NightSkyBrightness, 0.0f, 2.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= DrawDistanceFog(profile);
+        if (drawReset("Reset distance fog", Section::DistanceFog)) return;
+        isChanged |= DrawHeightFog(profile);
+        if (drawReset("Reset height fog", Section::HeightFog)) return;
+        ImGui::SeparatorText("Night appearance");
+        isChanged |= ImGui::SliderFloat("Sand / building saturation", &profile.NightSurfaceSaturation,
+            0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        // 一覧から開いた場合だけ、表示する天気の項目を選べる。ステージの天気は変えない。
+        static std::optional<StageWeather> s_PreviewWeather;
+        if (!selection.AreaWeather)
+        {
+            SelectWeather("Weather preview", s_PreviewWeather, true);
+            ImGui::SetItemTooltip("表示する設定項目だけを切り替えます。実際の天気は変わりません。");
+        }
+        const StageWeather weather = selection.AreaWeather.value_or(s_PreviewWeather.value_or(definition.DefaultWeather));
+        if (weather == StageWeather::Sand)
+        {
+            isChanged |= ImGui::ColorEdit3("Night sand particle tint", &profile.NightSandTint.x, ImGuiColorEditFlags_Float);
+            isChanged |= DrawDustNoise(profile);
+            if (drawReset("Reset dust noise", Section::DustNoise)) return;
+        }
+
+        ImGui::SeparatorText("Manage");
+        static std::string s_NewEnvironmentId;
+        EditText("New profile ID", s_NewEnvironmentId);
+        const bool isValidId = s_NewEnvironmentId.find_first_not_of(" \t") != std::string::npos &&
+            s_NewEnvironmentId.find("##") == std::string::npos && !profiles.contains(s_NewEnvironmentId);
+        if (!s_NewEnvironmentId.empty() && !isValidId)
+        {
+            ImGui::TextDisabled("Use a unique ID without ## or blank spaces only.");
+        }
+        ImGui::BeginDisabled(!isValidId);
+        const bool isNew = ImGui::Button("Add from stage default");
+        ImGui::SameLine();
+        const bool isCopy = ImGui::Button("Duplicate");
+        ImGui::SameLine();
+        const bool isRename = ImGui::Button("Rename");
+        ImGui::EndDisabled();
+        const bool isUsed = definition.DefaultEnvironmentProfileId == id ||
+            std::any_of(definition.StageAreas.begin(), definition.StageAreas.end(),
+                [&id](const StageAreaDefinition& area) { return area.EnvironmentProfileId == id; });
+        ImGui::BeginDisabled(isUsed);
+        if (ImGui::Button("Delete profile"))
+        {
+            ImGui::OpenPopup("Delete environment?");
+        }
+        ImGui::EndDisabled();
+        if (isUsed)
+        {
+            ImGui::TextDisabled("Referenced by the stage or an area.");
+        }
+        bool isDelete = false;
+        if (ImGui::BeginPopupModal("Delete environment?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::Text("Delete %s?", id.c_str());
+            isDelete = ImGui::Button("Delete");
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel") || isDelete)
+            {
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+        std::string nextId;
+        if (isNew || isCopy || isRename)
+        {
+            nextId = s_NewEnvironmentId;
+            profiles.emplace(nextId, isNew ? profiles.at(definition.DefaultEnvironmentProfileId) : profile);
+            if (isRename)
+            {
+                if (definition.DefaultEnvironmentProfileId == id)
+                {
+                    definition.DefaultEnvironmentProfileId = nextId;
+                }
+                for (StageAreaDefinition& area : definition.StageAreas)
+                {
+                    if (area.EnvironmentProfileId == id)
+                    {
+                        area.EnvironmentProfileId = nextId;
+                    }
+                }
+                profiles.erase(found);
+            }
+            isChanged = true;
+        }
+        else if (isDelete && !isUsed)
+        {
+            profiles.erase(found);
+            nextId = definition.DefaultEnvironmentProfileId;
+            isChanged = true;
+        }
+        if (!isChanged) return;
+
+        std::string error;
+        if (editor.SetDefinition(definition, true, error) && !nextId.empty())
+        {
+            s_NewEnvironmentId.clear();
+            editor.Select(Kind::EnvironmentProfile, nextId);
+        }
+        editor.SetMessage(error);
     }
 
     // 関卡の頁は、関卡を開いているときだけ描く。
@@ -1594,6 +1781,7 @@ namespace
         case Kind::Area: DrawArea(editor); break;
         case Kind::CameraProfile: DrawProfile(editor, true); break;
         case Kind::LightingProfile: DrawProfile(editor, false); break;
+        case Kind::EnvironmentProfile: DrawEnvironmentProfile(editor); break;
         case Kind::Mechanism: ImGui_StageMechanisms::DrawRule(editor); break;
         default: break;
         }

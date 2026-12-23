@@ -180,7 +180,14 @@ namespace
             {"toon", {{"body", WriteToonArea(settings.Toon.BodyToon)},
                 {"face", WriteToonArea(settings.Toon.FaceToon)}}}};
         // 上書きしない霧は書かず、関卡の霧を使わせる。
-        WriteFog(result, settings.Fog);
+        const MoonlightSettings& moon = settings.Moonlight;
+        result["moonlight"] = {
+            {"moonYawDegrees", Number(moon.MoonYawDegrees)},
+            {"moonPitchDegrees", Number(moon.MoonPitchDegrees)},
+            {"moonIntensity", Number(moon.MoonIntensity)},
+            {"moonColor", Vector(moon.MoonColor)},
+            {"nightShadow", Vector(moon.NightShadow)},
+            {"nightAmbient", Vector(moon.NightAmbient)}};
         return result;
     }
 }
@@ -291,6 +298,28 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
     {
         lighting[id] = WriteLighting(settings);
     }
+    Json environments = Json::object();
+    for (const auto& [id, profile] : definition.EnvironmentProfiles)
+    {
+        Json entry = {
+            {"skybox", profile.IsSkyboxEnabled},
+            {"distanceFog", profile.IsDistanceFogEnabled},
+            {"heightFog", profile.IsHeightFogEnabled},
+            {"dustNoise", profile.IsDustNoiseEnabled},
+            {"nightSurfaceSaturation", Number(profile.NightSurfaceSaturation)},
+            {"nightSky", Vector(profile.NightSky)},
+            {"nightSkyBrightness", Number(profile.NightSkyBrightness)},
+            {"nightFog", Vector(profile.NightFog)},
+            {"nightHeightFog", Vector(profile.NightHeightFog)},
+            {"nightDust", Vector(profile.NightDust)},
+            {"nightSandTint", Vector(profile.NightSandTint)}};
+        if (profile.BackgroundColor)
+        {
+            entry["backgroundColor"] = WriteColor(*profile.BackgroundColor);
+        }
+        WriteFog(entry, profile.Fog);
+        environments[id] = std::move(entry);
+    }
     const auto weatherKey = [](StageWeather weather) -> const char*
     {
         for (const StageWeatherType& type : kStageWeatherTypes)
@@ -306,9 +335,21 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"bounds", {{"min", Vector(area.Bounds.Min)}, {"max", Vector(area.Bounds.Max)}}},
             {"cameraProfileId", area.CameraProfileId}, {"lightingProfileId", area.LightingProfileId},
             {"movementSettings", WriteMovement(area.MovementSettings)}});
+        if (!area.EnvironmentProfileId.empty())
+        {
+            areas.back()["environmentProfileId"] = area.EnvironmentProfileId;
+        }
+        if (area.EnvironmentBlendSeconds)
+        {
+            areas.back()["environmentBlendSeconds"] = Number(*area.EnvironmentBlendSeconds);
+        }
         if (area.Weather)
         {
             areas.back()["weather"] = weatherKey(*area.Weather);
+        }
+        if (area.IsGroundedEntryRequired)
+        {
+            areas.back()["requireGroundedEntry"] = true;
         }
         if (!area.RailPathId.empty())
         {
@@ -330,6 +371,9 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"defaultProfileId", definition.DefaultCameraProfileId}, {"profiles", std::move(cameras)}}},
         {"lighting", {{"defaultProfileId", definition.DefaultLightingProfileId},
             {"blendSeconds", Number(definition.LightingBlendSeconds)}, {"profiles", std::move(lighting)}}},
+        {"dayNight", {{"startDegrees", Number(definition.DayNight.StartDegrees)}, {"nightDegrees", Number(definition.DayNight.NightDegrees)}}},
+        {"environment", {{"defaultProfileId", definition.DefaultEnvironmentProfileId},
+            {"blendSeconds", Number(definition.EnvironmentBlendSeconds)}, {"profiles", std::move(environments)}}},
         {"stageAreas", std::move(areas)}};
     if (!definition.Mechanisms.empty())
     {
@@ -371,10 +415,6 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         }
         document["railPaths"] = std::move(paths);
     }
-    if (definition.BackgroundColor)
-    {
-        document["backgroundColor"] = WriteColor(*definition.BackgroundColor);
-    }
     if (!definition.SkyboxTexture.empty())
     {
         document["skyboxTexture"] = definition.SkyboxTexture;
@@ -383,10 +423,6 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
     if (effects != StageVisualEffectsSettings{})
     {
         document["visualEffects"] = {
-            {"skybox", effects.IsSkyboxEnabled},
-            {"distanceFog", effects.IsDistanceFogEnabled},
-            {"heightFog", effects.IsHeightFogEnabled},
-            {"dustNoise", effects.IsDustNoiseEnabled},
             {"windParticles", effects.IsWindParticlesEnabled},
             {"footprints", effects.IsFootprintsEnabled},
             {"terrainTextureBlend", effects.IsTerrainTextureBlendEnabled},
@@ -397,7 +433,6 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
                 {"topStrength", Number(effects.BuildingDust.TopStrength)}, {"width", Number(effects.BuildingDust.Width)},
                 {"height", Number(effects.BuildingDust.Height)}}}};
     }
-    WriteFog(document, definition.Fog);
     document["defaultWeather"] = weatherKey(definition.DefaultWeather);
     const StageWindSettings& wind = definition.Wind;
     if (wind != StageWindSettings{})

@@ -152,10 +152,8 @@ namespace
         return noise;
     }
 
-    FogSettings ReadFog(const Json& object, const std::string& context, const SceneDefinition& level)
+    FogSettings ReadFog(const Json& object, const std::string& context, const AreaEnvironmentSettings& profile)
     {
-        Require(!object.contains("distanceFog") && !object.contains("heightFog"),
-            context + ": use fog.distance and fog.heightFog inside fog.");
         FogSettings fog;
         if (!object.contains("fog")) return fog;
 
@@ -164,7 +162,7 @@ namespace
         JsonData::CheckKeys(value, {"distance", "heightFog", "dustNoise"}, false, path);
         if (value.contains("distance"))
         {
-            Require(level.BackgroundColor.has_value(), path + ".distance requires Level.backgroundColor.");
+            Require(profile.BackgroundColor.has_value(), path + ".distance requires backgroundColor.");
             fog.Distance = ReadDistanceFog(JsonData::Object(value, "distance", path), path + ".distance");
         }
         if (value.contains("heightFog"))
@@ -176,6 +174,79 @@ namespace
             fog.DustNoise = ReadDustNoise(JsonData::Object(value, "dustNoise", path), path + ".dustNoise");
         }
         return fog;
+    }
+
+    Vector3 ReadNightColor(const Json& value, const char* key, const std::string& path)
+    {
+        Vector3 color;
+        JsonData::Read(value, key, color, path);
+        Require(!JsonData::HasNegativeComponent(color), path + "." + key + " must be non-negative.");
+        return color;
+    }
+
+    MoonlightSettings ReadMoonlight(const Json& profile, const std::string& context)
+    {
+        const std::string path = context + ".moonlight";
+        const Json& value = JsonData::Object(profile, "moonlight", context);
+        JsonData::CheckKeys(value, {"moonYawDegrees", "moonPitchDegrees", "moonIntensity", "moonColor", "nightShadow", "nightAmbient"}, true, path);
+        MoonlightSettings moon;
+        JsonData::Read(value, "moonYawDegrees", moon.MoonYawDegrees, path);
+        JsonData::ReadNonNegative(value, "moonPitchDegrees", moon.MoonPitchDegrees, path);
+        JsonData::ReadNonNegative(value, "moonIntensity", moon.MoonIntensity, path);
+        Require(moon.MoonPitchDegrees <= 90.0f, path + ".moonPitchDegrees must be within 0..90.");
+        Require(std::abs(moon.MoonYawDegrees) <= 180.0f, path + ".moonYawDegrees must be within -180..180.");
+        moon.MoonColor = ReadNightColor(value, "moonColor", path);
+        moon.NightShadow = ReadNightColor(value, "nightShadow", path);
+        moon.NightAmbient = ReadNightColor(value, "nightAmbient", path);
+        return moon;
+    }
+
+    void ReadEnvironment(const Json& document, SceneDefinition& result)
+    {
+        const Json& cycle = JsonData::Object(document, "dayNight", "Level");
+        JsonData::CheckKeys(cycle, {"startDegrees", "nightDegrees"}, true, "dayNight");
+        JsonData::ReadNonNegative(cycle, "startDegrees", result.DayNight.StartDegrees, "dayNight");
+        JsonData::ReadNonNegative(cycle, "nightDegrees", result.DayNight.NightDegrees, "dayNight");
+        // 旧ステージで日夜変化が無効な場合だけ両方 0 を許す。
+        const bool isDisabled = result.DayNight.StartDegrees == 0.0f && result.DayNight.NightDegrees == 0.0f;
+        Require(isDisabled || (result.DayNight.StartDegrees <= 90.0f && result.DayNight.NightDegrees < result.DayNight.StartDegrees),
+            "dayNight requires nightDegrees < startDegrees <= 90.");
+        const Json& source = JsonData::Object(document, "environment", "Level");
+        JsonData::CheckKeys(source, {"defaultProfileId", "blendSeconds", "profiles"}, true, "environment");
+        JsonData::Read(source, "defaultProfileId", result.DefaultEnvironmentProfileId, "environment");
+        JsonData::ReadNonNegative(source, "blendSeconds", result.EnvironmentBlendSeconds, "environment");
+        const Json& profiles = JsonData::Object(source, "profiles", "environment");
+        for (const auto& [id, value] : profiles.items())
+        {
+            Require(!id.empty(), "Environment profile ID must not be empty.");
+            const std::string path = "environment.profiles." + id;
+            JsonData::CheckKeys(value, {"backgroundColor", "fog", "skybox", "distanceFog", "heightFog", "dustNoise",
+                "nightSurfaceSaturation", "nightSky", "nightSkyBrightness", "nightFog", "nightHeightFog", "nightDust", "nightSandTint"}, false, path);
+            for (const char* key : {"nightSurfaceSaturation", "nightSky", "nightSkyBrightness", "nightFog", "nightHeightFog", "nightDust", "nightSandTint"})
+            {
+                Require(value.contains(key), path + "." + key + " is missing.");
+            }
+            AreaEnvironmentSettings profile;
+            if (value.contains("backgroundColor"))
+            {
+                profile.BackgroundColor = ReadColor(value, "backgroundColor", Color{});
+            }
+            profile.Fog = ReadFog(value, path, profile);
+            JsonData::Read(value, "skybox", profile.IsSkyboxEnabled, path);
+            JsonData::Read(value, "distanceFog", profile.IsDistanceFogEnabled, path);
+            JsonData::Read(value, "heightFog", profile.IsHeightFogEnabled, path);
+            JsonData::Read(value, "dustNoise", profile.IsDustNoiseEnabled, path);
+            JsonData::ReadNonNegative(value, "nightSurfaceSaturation", profile.NightSurfaceSaturation, path);
+            Require(profile.NightSurfaceSaturation <= 1.0f, path + ".nightSurfaceSaturation must be within 0..1.");
+            JsonData::ReadNonNegative(value, "nightSkyBrightness", profile.NightSkyBrightness, path);
+            profile.NightSky = ReadNightColor(value, "nightSky", path);
+            profile.NightFog = ReadNightColor(value, "nightFog", path);
+            profile.NightHeightFog = ReadNightColor(value, "nightHeightFog", path);
+            profile.NightDust = ReadNightColor(value, "nightDust", path);
+            profile.NightSandTint = ReadNightColor(value, "nightSandTint", path);
+            result.EnvironmentProfiles.emplace(id, std::move(profile));
+        }
+        Require(result.EnvironmentProfiles.contains(result.DefaultEnvironmentProfileId), "Unknown environment.defaultProfileId.");
     }
 
     // ----- 配置オブジェクト -----
@@ -905,9 +976,17 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
         SceneDefinition result;
         result.Name = document.at("name").get<std::string>();
         result.PlayerId = document.at("playerId").get<std::string>();
-        if (document.contains("backgroundColor"))
+        const bool hasEnvironment = document.contains("environment") || document.contains("dayNight");
+        AreaEnvironmentSettings legacyEnvironment;
+        if (hasEnvironment)
         {
-            result.BackgroundColor = ReadColor(document, "backgroundColor", Color{});
+            Require(!document.contains("fog") && !document.contains("backgroundColor"),
+                "Move Level.fog and Level.backgroundColor into environment.profiles.");
+            ReadEnvironment(document, result);
+        }
+        else if (document.contains("backgroundColor"))
+        {
+            legacyEnvironment.BackgroundColor = ReadColor(document, "backgroundColor", Color{});
         }
         if (document.contains("skyboxTexture"))
         {
@@ -920,10 +999,17 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
             const Json& value = JsonData::Object(document, "visualEffects", "Level");
             JsonData::CheckKeys(value, {"skybox", "distanceFog", "heightFog", "dustNoise", "windParticles", "footprints",
                 "terrainTextureBlend", "terrainDistanceDetail", "terrainSlopeShade", "terrainColorVariation", "buildingDust"}, false, context);
-            JsonData::Read(value, "skybox", result.VisualEffects.IsSkyboxEnabled, context);
-            JsonData::Read(value, "distanceFog", result.VisualEffects.IsDistanceFogEnabled, context);
-            JsonData::Read(value, "heightFog", result.VisualEffects.IsHeightFogEnabled, context);
-            JsonData::Read(value, "dustNoise", result.VisualEffects.IsDustNoiseEnabled, context);
+            if (hasEnvironment)
+            {
+                for (const char* key : {"skybox", "distanceFog", "heightFog", "dustNoise"})
+                {
+                    Require(!value.contains(key), context + "." + key + " belongs in environment.profiles.");
+                }
+            }
+            JsonData::Read(value, "skybox", legacyEnvironment.IsSkyboxEnabled, context);
+            JsonData::Read(value, "distanceFog", legacyEnvironment.IsDistanceFogEnabled, context);
+            JsonData::Read(value, "heightFog", legacyEnvironment.IsHeightFogEnabled, context);
+            JsonData::Read(value, "dustNoise", legacyEnvironment.IsDustNoiseEnabled, context);
             JsonData::Read(value, "windParticles", result.VisualEffects.IsWindParticlesEnabled, context);
             JsonData::Read(value, "footprints", result.VisualEffects.IsFootprintsEnabled, context);
             JsonData::Read(value, "terrainTextureBlend", result.VisualEffects.IsTerrainTextureBlendEnabled, context);
@@ -967,7 +1053,10 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
         {
             result.DefaultWeather = ReadWeather(document, "defaultWeather", "Level");
         }
-        result.Fog = ReadFog(document, "Level", result);
+        if (!hasEnvironment)
+        {
+            legacyEnvironment.Fog = ReadFog(document, "Level", legacyEnvironment);
+        }
         if (document.contains("boundary"))
         {
             const std::string context = "Level.boundary";
@@ -1043,8 +1132,47 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
             Require(!id.empty(), "Lighting profile ID must not be empty.");
             AreaLightingSettings profile = ReadLighting(value);
             const std::string context = "lighting.profiles." + id;
-            profile.Fog = ReadFog(value, context, result);
+            if (hasEnvironment)
+            {
+                Require(!value.contains("fog"), context + ".fog belongs in environment.profiles.");
+                profile.Moonlight = ReadMoonlight(value, context);
+            }
+            else
+            {
+                // 旧形式では光源ごとに霧の上書きがあった。
+                AreaEnvironmentSettings environment = legacyEnvironment;
+                const FogSettings fog = ReadFog(value, context, environment);
+                if (fog.Distance)
+                {
+                    environment.Fog.Distance = fog.Distance;
+                }
+                if (fog.HeightFog)
+                {
+                    environment.Fog.HeightFog = fog.HeightFog;
+                }
+                if (fog.DustNoise)
+                {
+                    environment.Fog.DustNoise = fog.DustNoise;
+                }
+                // 旧形式は昼夜の切り替えを無効のままにし、夜色の初期値には既存の色を使う。
+                profile.Moonlight.NightAmbient = profile.Directional.Ambient.ToVector3();
+                profile.Moonlight.NightShadow = profile.Toon.BodyToon.ShadowColor.ToVector3();
+                profile.Moonlight.MoonColor = profile.Directional.Diffuse.ToVector3();
+                environment.NightSky = environment.BackgroundColor.value_or(profile.Directional.Ambient).ToVector3();
+                environment.NightSkyBrightness = 1.0f;
+                environment.NightSurfaceSaturation = 1.0f;
+                environment.NightSandTint = Vector3::One;
+                environment.NightFog = environment.NightSky;
+                environment.NightHeightFog = environment.Fog.HeightFog ? environment.Fog.HeightFog->Color : environment.NightSky;
+                environment.NightDust = environment.Fog.DustNoise ? environment.Fog.DustNoise->Color : environment.NightSky;
+                result.EnvironmentProfiles.emplace(id, environment);
+            }
             result.LightingProfiles.emplace(id, std::move(profile));
+        }
+        if (!hasEnvironment)
+        {
+            result.DefaultEnvironmentProfileId = result.DefaultLightingProfileId;
+            result.EnvironmentBlendSeconds = result.LightingBlendSeconds;
         }
         Require(result.CameraProfiles.contains(result.DefaultCameraProfileId), "Default camera profile was not found.");
         Require(result.LightingProfiles.contains(result.DefaultLightingProfileId), "Default lighting profile was not found.");
@@ -1102,11 +1230,24 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
                 "Unknown camera profile in area: " + area.Id);
             Require(area.LightingProfileId.empty() || result.LightingProfiles.contains(area.LightingProfileId),
                 "Unknown lighting profile in area: " + area.Id);
+            area.EnvironmentProfileId = hasEnvironment ? value.value("environmentProfileId", "") : area.LightingProfileId;
+            Require(area.EnvironmentProfileId.empty() || result.EnvironmentProfiles.contains(area.EnvironmentProfileId),
+                "Unknown environmentProfileId in area: " + area.Id);
+            if (value.contains("environmentBlendSeconds"))
+            {
+                float seconds = 0.0f;
+                JsonData::ReadNonNegative(value, "environmentBlendSeconds", seconds, "stageAreas." + area.Id);
+                area.EnvironmentBlendSeconds = seconds;
+            }
             if (value.contains("lightingBlendSeconds"))
             {
                 float seconds = 0.0f;
                 JsonData::ReadNonNegative(value, "lightingBlendSeconds", seconds, "stageAreas." + area.Id);
                 area.LightingBlendSeconds = seconds;
+                if (!hasEnvironment)
+                {
+                    area.EnvironmentBlendSeconds = seconds;
+                }
             }
             if (value.contains("flyingEnemyHeight"))
             {
@@ -1115,6 +1256,10 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
                 area.FlyingEnemyHeight = height;
             }
             area.MovementSettings = ReadMovement(value.value("movementSettings", Json::object()));
+            if (value.contains("requireGroundedEntry"))
+            {
+                JsonData::Read(value, "requireGroundedEntry", area.IsGroundedEntryRequired, "stageAreas." + area.Id);
+            }
             area.RailPathId = value.value("railPathId", "");
             Require(area.RailPathId.empty() || result.RailPaths.contains(area.RailPathId),
                 "Unknown railPathId in area: " + area.Id);

@@ -78,7 +78,9 @@ public:
     void OnTransformApplied() override;
     void Update(float deltaTime) override;
     /// 生存中は被弾動作に切り替える。打ち上げ中は行動と AI の毎フレーム処理を止め、移動とアニメーションは更新する。
-    void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f) override;
+    void StartLift(HitStrength strength, float height, float riseSeconds, float holdSeconds = 0.0f) override;
+    /// 放電している間は踏ん張り、少なくとも Medium として受ける。
+    CharacterWeight GetHitWeight() const override;
     void Draw() override;
     void DrawShadow() override;
 #if defined(_DEBUG)
@@ -141,7 +143,6 @@ private:
     bool m_IsAreaAssigned = false;
     std::vector<BoundingBoxAABB> m_EngageBounds;
     EnemyRobotBodySettings m_Body{};
-    HitStrength m_StaggerStrength = HitStrength::Light;
     float m_ModelScale = 1.0f;
     ParticleEffect m_DeathParticles;
     AudioSource m_MoveSound;
