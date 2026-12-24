@@ -9,6 +9,7 @@
 #include "UI/HUD/CutsceneSkipUI.h"
 #include "UI/HUD/DroneCooldownUI.h"
 #include "UI/HUD/LockOnUI.h"
+#include "UI/HUD/MinimapUI.h"
 #include "UI/HUD/HealthUI.h"
 #include "UI/HUD/CounterWarningUI.h"
 #include "UI/HUD/VictoryUI.h"
@@ -41,6 +42,8 @@ struct GameUIState
     std::optional<DirectX::SimpleMath::Vector3> DroneCooldownPosition;
     float DroneCooldownRemainingSeconds = 0.0f;
     float DroneCooldownRemainingRatio = 0.0f;
+    // 小地図。出さない間は値を持たない。
+    std::optional<MinimapUIState> Minimap;
     // 演出を飛ばす提示。暗転が 0 より大きい間は HUD と文字を隠して黒だけ描く。
     std::optional<float> SkipPromptElapsed;
     bool IsSkipAllowed = false;
@@ -64,6 +67,8 @@ public:
 #if defined(_DEBUG)
     bool ApplyEditorSettings(const GameUISettings& settings, const UiTextData& texts, std::string& error);
 #endif
+    /// 小地図の中央から枠までに映る実際の距離（メートル）。
+    float GetMinimapWorldRadius() const { return m_MinimapUI.GetWorldRadius(); }
     void Update(float deltaTime, std::uint64_t lockOnTargetId);
     void Draw(Renderer& renderer, const Camera& camera, GamepadIcons& icons, const UiTextData& texts, const GameUIState& state);
 
@@ -77,6 +82,7 @@ private:
     GameOverUI m_GameOverUI;
     CutsceneSkipUI m_CutsceneSkipUI;
     DroneCooldownUI m_DroneCooldownUI;
+    MinimapUI m_MinimapUI;
     BannerUI m_BannerUI;
     JustEvadeUISettings m_JustEvadeSettings;
     DirectX::SimpleMath::Vector2 m_ReferenceSize{0.0f, 0.0f};

@@ -120,6 +120,22 @@
             1.0
         ]
     },
+    "minimap": {
+        "right": 36.0,
+        "bottom": 36.0,
+        "size": 280.0,
+        "worldRadius": 28.0,
+        "viewLength": 17.5,
+        "playerSize": 11.0,
+        "floorColor": [0.965, 0.941, 0.886, 0.95],
+        "sandColor": [0.89, 0.827, 0.706, 0.55],
+        "blockedColor": [0.29, 0.259, 0.22, 0.72],
+        "wallColor": [0.18, 0.157, 0.137, 0.8],
+        "lineColor": [0.169, 0.141, 0.125, 0.6],
+        "viewColor": [0.933, 0.604, 0.227, 0.85],
+        "frameColor": [0.925, 0.886, 0.784, 0.92],
+        "playerColor": [0.769, 0.227, 0.149, 1.0]
+    },
     "banners": {
         "ready": {
             "letters": [

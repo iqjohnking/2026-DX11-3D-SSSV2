@@ -57,6 +57,12 @@ namespace
 
     // ----- 区域設定の書き出し -----
 
+    Json WriteMinimap(const StageMinimapSettings& settings)
+    {
+        return {{"minFloorHeight", Number(settings.MinFloorHeight)}, {"maxFloorHeight", Number(settings.MaxFloorHeight)},
+            {"sandWalkable", settings.IsSandWalkable}};
+    }
+
     // 受け取った移動設定を JSON データに変換する。
     Json WriteMovement(const AreaMovementSettings& settings)
     {
@@ -363,6 +369,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         {
             areas.back()["flyingEnemyHeight"] = Number(*area.FlyingEnemyHeight);
         }
+        if (area.Minimap)
+        {
+            areas.back()["minimap"] = WriteMinimap(*area.Minimap);
+        }
     }
     Json document = {{"formatVersion", 2}, {"name", definition.Name}, {"playerId", definition.PlayerId},
         {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
@@ -450,6 +460,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         const StageBoundarySettings& boundary = *definition.Boundary;
         document["boundary"] = {{"min", Json::array({Number(boundary.Min.x), Number(boundary.Min.y)})},
             {"max", Json::array({Number(boundary.Max.x), Number(boundary.Max.y)})}};
+    }
+    if (definition.DefaultMinimap)
+    {
+        document["defaultMinimap"] = WriteMinimap(*definition.DefaultMinimap);
     }
     if (definition.Training)
     {

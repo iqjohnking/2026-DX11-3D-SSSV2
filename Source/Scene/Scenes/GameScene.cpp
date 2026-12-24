@@ -3,6 +3,10 @@
 #include <algorithm>
 #include <utility>
 
+#include <Windows.h>
+
+#include "Camera/Camera.h"
+
 #include "Core/Game.h"
 
 #include "Input/InputActions.h"
@@ -10,8 +14,12 @@
 #include "Object/Character/EnemyManager.h"
 #include "Object/Character/PlayableCharacterBase.h"
 
+#include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/SceneFlow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
+
+using DirectX::SimpleMath::Vector2;
+using DirectX::SimpleMath::Vector3;
 
 // ===== 準備 =====
 
@@ -25,6 +33,12 @@ bool GameScene::Initialize(Game& game, std::string& error)
     if (!SceneBase::Initialize(game, error) || !m_UIManager.Initialize(game.GetUiTexts(), error)) return false;
 
     if (!m_Stage.Initialize(game, error) || !m_Environment.Initialize(GetDefinition(), error)) return false;
+
+    if (!m_StageMap.Build(GetDefinition(), m_UIManager.GetMinimapWorldRadius(), error)) return false;
+#if defined(_DEBUG)
+    m_MapObjectRevision = game.GetSceneDefinitionApplier().GetObjectRevision();
+    m_MapSettingsRevision = game.GetSceneDefinitionApplier().GetSettingsRevision();
+#endif
 
     // タイトル専用の曲から、ゲーム本体の共通 BGM へ切り替える。
     const std::string& backgroundMusic = game.GetSceneFlowData().BackgroundMusic;
@@ -72,6 +86,10 @@ void GameScene::Update(Game& game, float deltaTime)
         UpdateWeatherParticles();
     }
     m_Environment.Update(deltaTime);
+#if defined(_DEBUG)
+    RebuildEditedMap(game);
+#endif
+    m_StageMap.Update();
     // 演出中も漸変は進める。
     UpdateLightingBlend(deltaTime);
 }
@@ -163,6 +181,10 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
             state.SkipPromptElapsed = m_SkipPromptElapsed;
         }
     }
+    if (IsGameplayActive())
+    {
+        state.Minimap = MakeMinimapState(*player, camera);
+    }
     if (player->IsAlive())
     {
         state.IsJustEvadeMessageVisible = player->IsJustEvadeMessageVisible();
@@ -218,6 +240,57 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
 }
 
 // ===== 細部 =====
+
+std::optional<MinimapUIState> GameScene::MakeMinimapState(const PlayableCharacterBase& player, const Camera& camera) const
+{
+    const StageAreaDefinition* area = m_Stage.GetCurrentArea();
+    const StageMap::Image* map = m_StageMap.FindImage(area);
+    if (!map) return std::nullopt;
+
+    const Vector3 position = player.GetWorldPosition();
+    const Vector3 forward = Vector3::TransformNormal(Vector3::Forward, player.GetWorldMatrix());
+    MinimapUIState state;
+    state.Map = map->View.Get();
+    state.MapMin = map->Min;
+    state.MapSize = map->Size;
+    state.PlayerPosition = {position.x, position.z};
+    state.PlayerForward = {forward.x, forward.z};
+    state.PlayerForward.Normalize();
+    state.ViewForward = state.PlayerForward;
+
+    // 自由に見回せる区域では画面の向きを使う。向きの決まったカメラでは主役の正面のままにする。
+    const SceneDefinition& definition = GetDefinition();
+    const std::string& cameraId = (area && !area->CameraProfileId.empty()) ? area->CameraProfileId : definition.DefaultCameraProfileId;
+    if (definition.CameraProfiles.at(cameraId).Mode == AreaCameraMode::Orbit)
+    {
+        const Vector3 sight = camera.GetTarget() - camera.GetPosition();
+        const Vector2 direction(sight.x, sight.z);
+        // 真上から見下ろしている間は水平の向きが決まらない。
+        if (direction.LengthSquared() > 1.0e-6f)
+        {
+            direction.Normalize(state.ViewForward);
+        }
+    }
+    return state;
+}
+
+#if defined(_DEBUG)
+void GameScene::RebuildEditedMap(Game& game)
+{
+    // 編集で止めている間は配置が何度も変わるので、遊びへ戻ってから一度だけ描き直す。
+    const SceneDefinitionApplier& applier = game.GetSceneDefinitionApplier();
+    const bool isEdited = applier.GetObjectRevision() != m_MapObjectRevision || applier.GetSettingsRevision() != m_MapSettingsRevision;
+    if (!isEdited || game.IsPaused()) return;
+
+    m_MapObjectRevision = applier.GetObjectRevision();
+    m_MapSettingsRevision = applier.GetSettingsRevision();
+    std::string error;
+    if (!m_StageMap.Build(GetDefinition(), m_UIManager.GetMinimapWorldRadius(), error))
+    {
+        OutputDebugStringA((error + "\n").c_str());
+    }
+}
+#endif
 
 void GameScene::UpdateWeatherParticles()
 {

@@ -22,7 +22,8 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
     GameUISettings settings;
     if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error) ||
         !m_CounterWarningUI.Initialize(settings.CounterWarning, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error) ||
-        !m_DroneCooldownUI.Initialize(settings.DroneCooldown, error) || !m_BannerUI.Initialize(settings.Banners, error)) return false;
+        !m_DroneCooldownUI.Initialize(settings.DroneCooldown, error) || !m_MinimapUI.Initialize(settings.Minimap, error) ||
+        !m_BannerUI.Initialize(settings.Banners, error)) return false;
 
     ApplySettings(settings, texts);
     return true;
@@ -32,7 +33,8 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
 bool GameUIManager::ApplyEditorSettings(const GameUISettings& settings, const UiTextData& texts, std::string& error)
 {
     if (!m_LockOnUI.ApplyEditorSettings(settings.LockOn, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error) ||
-        !m_DroneCooldownUI.Initialize(settings.DroneCooldown, error) || !m_BannerUI.Initialize(settings.Banners, error)) return false;
+        !m_DroneCooldownUI.Initialize(settings.DroneCooldown, error) || !m_MinimapUI.Initialize(settings.Minimap, error) ||
+        !m_BannerUI.Initialize(settings.Banners, error)) return false;
     ApplySettings(settings, texts);
     return true;
 }
@@ -94,6 +96,10 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
     {
         m_DroneCooldownUI.Draw(renderer, camera, *state.DroneCooldownPosition, state.DroneCooldownRemainingSeconds,
             state.DroneCooldownRemainingRatio, scale);
+    }
+    if (state.Minimap)
+    {
+        m_MinimapUI.Draw(renderer, camera, *state.Minimap, scale);
     }
     if (!m_HealthUI.Draw(renderer, state.Health, state.MaxHealth, scale) && !m_IsHealthFailureReported)
     {

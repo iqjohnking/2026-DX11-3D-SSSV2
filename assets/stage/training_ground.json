@@ -421,5 +421,10 @@
             38.0,
             38.0
         ]
+    },
+    "defaultMinimap": {
+        "minFloorHeight": -0.5,
+        "maxFloorHeight": 0.5,
+        "sandWalkable": true
     }
 }

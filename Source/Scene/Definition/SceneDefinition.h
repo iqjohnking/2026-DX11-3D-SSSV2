@@ -69,6 +69,16 @@ struct SceneObjectDefinition
     std::optional<SceneObjectAppearanceSettings> Appearance;
 };
 
+/// 小地図で歩ける場所として白く塗る、足場の上面の高さの範囲と砂地の扱い。建物は常に暗く塗る。
+struct StageMinimapSettings
+{
+    float MinFloorHeight = 0.0f;
+    float MaxFloorHeight = 0.0f;
+    /// 砂地は高さで分けず、まとめて歩けるかどうかを決める。
+    bool IsSandWalkable = false;
+    bool operator==(const StageMinimapSettings&) const = default;
+};
+
 /// Area の範囲と優先順位、使用するカメラ・光源・移動設定を保持する。
 struct StageAreaDefinition
 {
@@ -88,6 +98,8 @@ struct StageAreaDefinition
     std::optional<float> EnvironmentBlendSeconds;
     /// この区画の浮遊型の敵が保つ、真下の地形からの高さ。未指定なら敵の設定（hoverHeightAboveGround）。
     std::optional<float> FlyingEnemyHeight;
+    /// 未指定ならステージの DefaultMinimap を使う。
+    std::optional<StageMinimapSettings> Minimap;
     AreaMovementSettings MovementSettings;
 };
 
@@ -166,6 +178,8 @@ struct SceneDefinition
     StageWeather DefaultWeather = StageWeather::None;
     StageWindSettings Wind;
     std::optional<StageBoundarySettings> Boundary;
+    /// Area の外と、Minimap のない Area で使う小地図の設定。未指定の関卡では小地図を出さない。
+    std::optional<StageMinimapSettings> DefaultMinimap;
     /// 指定した関卡は訓練場になる。未指定なら通常の関卡。
     std::optional<StageTrainingSettings> Training;
     std::vector<SceneObjectDefinition> Objects;

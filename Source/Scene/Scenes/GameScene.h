@@ -3,12 +3,14 @@
 #include "Scene/SceneBase.h"
 #include "Scene/Stage/StageController.h"
 #include "Scene/Stage/StageEnvironment.h"
+#include "Scene/Stage/StageMap.h"
 #include "UI/HUD/GameUIManager.h"
 #include <vector>
 #if defined(_DEBUG)
 #include "Tools/Editor/ImGui_CombatHUD.h"
 #endif
 
+class PlayableCharacterBase;
 struct CutsceneSkipSettings;
 
 /// ステージと UI を持ち、ステージの終了要求を Scene の切り替えへつなぐ。
@@ -59,13 +61,23 @@ private:
     void ResetCutsceneSkipInput();
     void ApplyAreaSettings();
     void UpdateWeatherParticles();
+    /// 今いる区域の画像と、主役の位置と向き。小地図のない関卡では値を持たない。
+    std::optional<MinimapUIState> MakeMinimapState(const PlayableCharacterBase& player, const Camera& camera) const;
+#if defined(_DEBUG)
+    /// F3 で配置や区域を変えたら、小地図を描き直す。
+    void RebuildEditedMap(Game& game);
+#endif
 
     enum class SkipFade { None, Out, Black, In };
     StageController m_Stage;
     StageEnvironment m_Environment;
+    StageMap m_StageMap;
     GameUIManager m_UIManager;
 #if defined(_DEBUG)
     ImGui_CombatHUD m_HUDEditor;
+    // 小地図へ反映済みの、F3 の編集の番号。
+    std::uint64_t m_MapObjectRevision = 0;
+    std::uint64_t m_MapSettingsRevision = 0;
 #endif
     // 当フレームの表示値。配列の領域だけを再利用し、UI へ渡す前に作り直す。
     std::vector<ActionHint> m_ActionHints;

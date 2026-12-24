@@ -2215,6 +2215,9 @@
     <ClInclude Include="Source\UI\HUD\DroneCooldownUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
+    <ClInclude Include="Source\UI\HUD\MinimapUI.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
     <ClInclude Include="Source\UI\HUD\CounterWarningUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
@@ -2255,6 +2258,9 @@
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\DroneCooldownUI.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\MinimapUI.cpp">
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\CounterWarningUI.cpp">
@@ -2461,6 +2467,12 @@
     <FxCompile Include="shader\RingGaugePS.hlsl">
       <Filter>shader\Sprite</Filter>
     </FxCompile>
+    <FxCompile Include="shader\MinimapPS.hlsl">
+      <Filter>shader\Sprite</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\StageMapPS.hlsl">
+      <Filter>shader\Sprite</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Trigger\GoalObject.h">
@@ -2497,7 +2509,13 @@
     <ClInclude Include="Source\Scene\Stage\StageEnvironment.h">
       <Filter>Source\Scene\Stage</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Scene\Stage\StageMap.h">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClInclude>
     <ClCompile Include="Source\Scene\Stage\StageEnvironment.cpp">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scene\Stage\StageMap.cpp">
       <Filter>Source\Scene\Stage</Filter>
     </ClCompile>
     <ClInclude Include="Source\Scene\Stage\StageWeather.h">

@@ -116,6 +116,19 @@ namespace
         throw std::runtime_error(context + "." + key + ": unknown weather: " + name);
     }
 
+    StageMinimapSettings ReadMinimap(const Json& parent, const char* key, const std::string& parentContext)
+    {
+        const std::string context = parentContext + "." + key;
+        const Json& value = JsonData::Object(parent, key, parentContext);
+        JsonData::CheckKeys(value, {"minFloorHeight", "maxFloorHeight", "sandWalkable"}, true, context);
+        StageMinimapSettings minimap;
+        JsonData::Read(value, "minFloorHeight", minimap.MinFloorHeight, context);
+        JsonData::Read(value, "maxFloorHeight", minimap.MaxFloorHeight, context);
+        JsonData::Read(value, "sandWalkable", minimap.IsSandWalkable, context);
+        Require(minimap.MinFloorHeight < minimap.MaxFloorHeight, context + ".minFloorHeight must be smaller than maxFloorHeight.");
+        return minimap;
+    }
+
     Vector3 ReadFogColor(const Json& value, const std::string& context)
     {
         Vector3 color;
@@ -1072,6 +1085,12 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
                 context + ".min must be smaller than max on both axes.");
             result.Boundary = boundary;
         }
+        if (document.contains("defaultMinimap"))
+        {
+            // 小地図の画像は境界の内側だけを描く。
+            Require(result.Boundary.has_value(), "Level.defaultMinimap requires Level.boundary.");
+            result.DefaultMinimap = ReadMinimap(document, "defaultMinimap", "Level");
+        }
         if (document.contains("training"))
         {
             const std::string context = "Level.training";
@@ -1254,6 +1273,11 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
                 float height = 0.0f;
                 JsonData::ReadNonNegative(value, "flyingEnemyHeight", height, "stageAreas." + area.Id);
                 area.FlyingEnemyHeight = height;
+            }
+            if (value.contains("minimap"))
+            {
+                Require(result.DefaultMinimap.has_value(), "stageAreas." + area.Id + ".minimap requires Level.defaultMinimap.");
+                area.Minimap = ReadMinimap(value, "minimap", "stageAreas." + area.Id);
             }
             area.MovementSettings = ReadMovement(value.value("movementSettings", Json::object()));
             if (value.contains("requireGroundedEntry"))

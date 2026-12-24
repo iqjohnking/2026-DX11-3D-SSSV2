@@ -1069,6 +1069,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\UI\HUD\HealthUI.h" />
     <ClInclude Include="Source\UI\HUD\CutsceneSkipUI.h" />
     <ClInclude Include="Source\UI\HUD\DroneCooldownUI.h" />
+    <ClInclude Include="Source\UI\HUD\MinimapUI.h" />
     <ClInclude Include="Source\UI\HUD\CounterWarningUI.h" />
     <ClInclude Include="Source\UI\HUD\VictoryUI.h" />
     <ClInclude Include="Source\UI\HUD\BannerUI.h" />
@@ -1083,6 +1084,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\UI\HUD\HealthUI.cpp" />
     <ClCompile Include="Source\UI\HUD\CutsceneSkipUI.cpp" />
     <ClCompile Include="Source\UI\HUD\DroneCooldownUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\MinimapUI.cpp" />
     <ClCompile Include="Source\UI\HUD\CounterWarningUI.cpp" />
     <ClCompile Include="Source\UI\HUD\VictoryUI.cpp" />
     <ClCompile Include="Source\UI\HUD\BannerUI.cpp" />
@@ -1221,6 +1223,18 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <EntryPointName>main</EntryPointName>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
+    <FxCompile Include="shader\MinimapPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\StageMapPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Trigger\GoalObject.h" />
@@ -1247,6 +1261,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Stage\StageWeatherSystem.h" />
     <ClInclude Include="Source\Scene\Stage\StageEnvironment.h" />
     <ClCompile Include="Source\Scene\Stage\StageEnvironment.cpp" />
+    <ClInclude Include="Source\Scene\Stage\StageMap.h" />
+    <ClCompile Include="Source\Scene\Stage\StageMap.cpp" />
     <ClInclude Include="Source\Scene\Stage\StageWeather.h" />
     <ClCompile Include="Source\Scene\Stage\StageController.cpp" />
     <ClCompile Include="Source\Scene\Stage\StageWeatherSystem.cpp" />

@@ -39,4 +39,6 @@ inline constexpr unsigned int FaceMaskTexture = 7;     // PS: t7
     inline constexpr unsigned int kTrailRefraction = 0;  // PS: b0
     inline constexpr unsigned int kFootprintMap = 6;     // PS: t6
     inline constexpr unsigned int kFootprint = 12;       // PS: b12
+    inline constexpr unsigned int kMinimap = 10;         // PS: b10（後処理や地面の重ね貼りとは同じ描画で使わない）
+    inline constexpr unsigned int kMinimapTexture = 1;   // PS: t1
 }

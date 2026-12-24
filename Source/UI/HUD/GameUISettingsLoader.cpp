@@ -25,7 +25,7 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
 GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
 {
     const std::string path = kPath;
-    JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade", "counterWarning", "cutsceneSkip", "droneCooldown", "banners"}, true, path);
+    JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade", "counterWarning", "cutsceneSkip", "droneCooldown", "minimap", "banners"}, true, path);
     JsonData::RequireFormatVersion(document, 1, path);
     GameUISettings settings;
     JsonData::ReadPositive(document, "referenceWidth", settings.ReferenceWidth, path);
@@ -180,6 +180,31 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     if (cooldownSettings.RingThickness > cooldownSettings.Radius)
     {
         JsonData::Fail(cooldownPath + ".ringThickness", "must not exceed radius.");
+    }
+
+    const std::string minimapPath = path + ".minimap";
+    const nlohmann::json& minimap = JsonData::Object(document, "minimap", path);
+    JsonData::CheckKeys(minimap, {"right", "bottom", "size", "worldRadius", "viewLength", "playerSize", "floorColor", "sandColor",
+        "blockedColor", "wallColor", "lineColor", "viewColor", "frameColor", "playerColor"}, true, minimapPath);
+    MinimapUISettings& minimapSettings = settings.Minimap;
+    JsonData::ReadNonNegative(minimap, "right", minimapSettings.Right, minimapPath);
+    JsonData::ReadNonNegative(minimap, "bottom", minimapSettings.Bottom, minimapPath);
+    JsonData::ReadPositive(minimap, "size", minimapSettings.Size, minimapPath);
+    JsonData::ReadPositive(minimap, "worldRadius", minimapSettings.WorldRadius, minimapPath);
+    JsonData::ReadPositive(minimap, "viewLength", minimapSettings.ViewLength, minimapPath);
+    JsonData::ReadPositive(minimap, "playerSize", minimapSettings.PlayerSize, minimapPath);
+    JsonData::ReadColor01(minimap, "floorColor", minimapSettings.FloorColor, minimapPath);
+    JsonData::ReadColor01(minimap, "sandColor", minimapSettings.SandColor, minimapPath);
+    JsonData::ReadColor01(minimap, "blockedColor", minimapSettings.BlockedColor, minimapPath);
+    JsonData::ReadColor01(minimap, "wallColor", minimapSettings.WallColor, minimapPath);
+    JsonData::ReadColor01(minimap, "lineColor", minimapSettings.LineColor, minimapPath);
+    JsonData::ReadColor01(minimap, "viewColor", minimapSettings.ViewColor, minimapPath);
+    JsonData::ReadColor01(minimap, "frameColor", minimapSettings.FrameColor, minimapPath);
+    JsonData::ReadColor01(minimap, "playerColor", minimapSettings.PlayerColor, minimapPath);
+    if (minimapSettings.Right + minimapSettings.Size > settings.ReferenceWidth ||
+        minimapSettings.Bottom + minimapSettings.Size > settings.ReferenceHeight)
+    {
+        JsonData::Fail(minimapPath, "right, bottom and size must fit the reference resolution.");
     }
 
     const nlohmann::json& banners = JsonData::Object(document, "banners", path);

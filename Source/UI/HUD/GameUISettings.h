@@ -110,6 +110,32 @@ struct DroneCooldownUISettings
     DirectX::SimpleMath::Color TextColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
+/// 右下の小地図の大きさ、映す範囲、色。色は表示用の sRGB 値。
+struct MinimapUISettings
+{
+    // 画面の右端・下端から枠までの距離と、一辺の長さ。基準解像度のピクセル。
+    float Right = 0.0f;
+    float Bottom = 0.0f;
+    float Size = 0.0f;
+    // 中央から枠までに映す実際の距離と、視野の扇が消えるまでの実際の距離。メートル。
+    float WorldRadius = 0.0f;
+    float ViewLength = 0.0f;
+    // 主役の印の中心から先端まで。基準解像度のピクセル。
+    float PlayerSize = 0.0f;
+    // 床と、歩ける砂地。床の不透明度は歩ける場所全体に、砂地の不透明度は床の色へ混ぜる割合に使う。
+    DirectX::SimpleMath::Color FloorColor{0.0f, 0.0f, 0.0f, 0.0f};
+    DirectX::SimpleMath::Color SandColor{0.0f, 0.0f, 0.0f, 0.0f};
+    // 入れない場所と、その中の壁や建物。壁の不透明度は入れない場所の色へ重ねる濃さに使う。
+    DirectX::SimpleMath::Color BlockedColor{0.0f, 0.0f, 0.0f, 0.0f};
+    DirectX::SimpleMath::Color WallColor{0.0f, 0.0f, 0.0f, 0.0f};
+    // 塗り分けの境目の線。枠の下地にも使う。
+    DirectX::SimpleMath::Color LineColor{0.0f, 0.0f, 0.0f, 0.0f};
+    DirectX::SimpleMath::Color ViewColor{0.0f, 0.0f, 0.0f, 0.0f};
+    // 枠、計器の点と斜線、主役の印の縁。
+    DirectX::SimpleMath::Color FrameColor{0.0f, 0.0f, 0.0f, 0.0f};
+    DirectX::SimpleMath::Color PlayerColor{0.0f, 0.0f, 0.0f, 0.0f};
+};
+
 /// 演出が出す字卡。長さは基準解像度のピクセル、時間は字卡を出してからの秒数。
 /// Slide は画面中央の帯に、字母の画像を右から一つずつ飛び込ませ、止めてから左へ流す。
 /// Burst は中央に出した語から、放大しながら淡くなる残影を間隔を空けて出し、最後に本体も放大して淡く消す。
@@ -175,6 +201,7 @@ struct GameUISettings
     JustEvadeUISettings JustEvade;
     CutsceneSkipUISettings CutsceneSkip;
     DroneCooldownUISettings DroneCooldown;
+    MinimapUISettings Minimap;
     // 鍵は演出の showBanner が指す名前。
     std::map<std::string, BannerUISettings> Banners;
 };
