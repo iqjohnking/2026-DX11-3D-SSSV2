@@ -51,6 +51,8 @@ public:
     void ClearCharge() { m_IsCharging = false; }
     /// 引き絞りの光・光線・余韻をすべて消す。
     void Stop() { m_IsCharging = m_IsShotVisible = false; }
+    /// 光線が出ているか。余韻は含まない。
+    bool IsFiring() const { return m_IsShotVisible && m_ShotSeconds < m_Settings.Seconds; }
     /// 光線の攻撃判定の形。光線が出ていなければ空。
     std::optional<BoundingCapsule> GetAttackCapsule(float radius) const;
     /// 敵に当たった位置へ命中効果を出す。direction は光線の進む向き。
@@ -63,8 +65,6 @@ public:
     { return m_IsCharging ? m_MuzzlePosition : (m_StartPoint + m_EndPoint) * 0.5f; }
 
 private:
-    // 光線が出ているか。余韻は含まない。
-    bool IsFiring() const { return m_IsShotVisible && m_ShotSeconds < m_Settings.Seconds; }
     // 光線の両端を今の砲口から決める。壁で止まったら true。
     bool UpdateLine(const LucianDrone& drone);
 

@@ -132,7 +132,9 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         aimPosition = Vector3::Lerp(forwardHit, hitPosition, m_DroneAimBlend);
     }
     // 光線を放った後は、相手が動いても撃った方向のまま構え続ける。
-    const bool isBeamAiming = m_DroneBeam && m_ActionController.IsDroneBeamAiming();
+    // 勝利演出は動作を打ち切るが、放った光線が消えるまでは子機を構えた位置に残す。
+    const bool isBeamAiming = m_DroneBeam && (m_ActionController.IsDroneBeamAiming() ||
+        (m_AnimationController.IsVictoryPlaying() && m_DroneBeam->IsFiring()));
     if (m_DroneBeam && !isBeamAiming)
     {
         m_DroneBeam->ReleaseAim();
