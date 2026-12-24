@@ -386,7 +386,7 @@ bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
 
     m_CameraManager->SetCameraPreferences({preferences.IsCameraViewMovementEnabled, preferences.IsLookXInverted,
         preferences.IsLookYInverted, preferences.IsMouseXInverted, preferences.IsMouseYInverted,
-        preferences.MouseSensitivity, preferences.LookSensitivity});
+        preferences.MouseSensitivity, preferences.LookSensitivity, preferences.AutoTurnSpeed});
     m_SoundManager->SetMasterVolume(preferences.MasterVolume);
     m_SoundManager->SetBgmVolume(preferences.BgmVolume);
     m_SoundManager->SetSeVolume(preferences.SeVolume);

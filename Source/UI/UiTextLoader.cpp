@@ -75,6 +75,7 @@ namespace
         {UiTextId::PauseYes, "pause.confirm.yes"},
         {UiTextId::PauseNo, "pause.confirm.no"},
         {UiTextId::PauseCameraViewMovement, "pause.setting.cameraViewMovement"},
+        {UiTextId::PauseAutoTurnSpeed, "pause.setting.autoTurnSpeed"},
         {UiTextId::PauseInvertLookY, "pause.setting.invertLookY"},
         {UiTextId::PauseInvertLookX, "pause.setting.invertLookX"},
         {UiTextId::PauseInvertMouseY, "pause.setting.invertMouseY"},

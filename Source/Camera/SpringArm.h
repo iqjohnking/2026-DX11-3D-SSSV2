@@ -30,7 +30,7 @@ public:
     const SpringArmSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(const SpringArmSettings& settings);
     void ResetState();
-    /// 自動旋回も同じ支点を参照するため、状態を変えずに次の位置を求める。
+    /// 状態を変えずに次の支点の位置を求める。
     DirectX::SimpleMath::Vector3 CalculatePivotPosition(const DirectX::SimpleMath::Vector3& targetPosition, float deltaTime, bool isSnap = false) const;
     /// ワールド座標上の支点からラジアン指定の角度でアームを伸ばし、補間と避障を適用する。
     void Update(

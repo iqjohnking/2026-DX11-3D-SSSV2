@@ -112,6 +112,8 @@ struct GameplayCameraController::FrameInputs
     // ロック中の敵の位置。
     std::optional<Vector3> LockPosition;
     bool IsLocked = false;
+    // 前フレームから主役が実際に動いた量。
+    Vector3 PlayerMove;
 };
 
 struct GameplayCameraController::ResetFlags
@@ -196,7 +198,10 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
     m_IsLockLookTransition = false;
     m_LockLookOffset = Vector2::Zero;
     m_LockArmLengthOffset = 0.0f;
-    m_ShotYawRadians = 0.0f;
+    m_AutoTurnWaitSeconds = 0.0f;
+    m_ManualMouseTurn = Vector2::Zero;
+    m_ManualMouseRestSeconds = 0.0f;
+    m_PreviousPlayerPosition.reset();
     ResetMouseTurn();
     m_Arm.ResetState();
 }
@@ -277,6 +282,12 @@ GameplayCameraController::FrameInputs GameplayCameraController::BeginFrame(const
         frame.LockPosition = player.GetLockOnTargetPosition();
     }
     frame.IsLocked = frame.LockPosition.has_value();
+    const Vector3 playerPosition = player.GetWorldPosition();
+    if (m_PreviousPlayerPosition)
+    {
+        frame.PlayerMove = playerPosition - *m_PreviousPlayerPosition;
+    }
+    m_PreviousPlayerPosition = playerPosition;
     return frame;
 }
 
@@ -377,27 +388,7 @@ bool GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
         // 4.1 オービットカメラは、入力で支点を回る角度を変える。
         // 4.2 CameraLook には InputActions が右スティックと IJKL の入力をまとめて渡す。
         const auto [look, mouse] = ReadLookInput(input, m_Preferences);
-        // 4.6 カメラ基準の移動中は、手動の視点入力がないときだけ主役へ向けて自動旋回する。
-        const Vector3 velocity = player.GetMovement().GetVelocity();
-        if (m_Preferences.IsCameraViewMovementEnabled && frame.CanLockCamera && player.IsAlive() && player.IsInputEnabled() &&
-            look.LengthSquared() == 0.0f && mouse.LengthSquared() == 0.0f && m_PendingMouseTurn == Vector2::Zero &&
-            input.GetValue(InputAction::Move).LengthSquared() > 1.0e-6f &&
-            velocity.x * velocity.x + velocity.z * velocity.z > 1.0e-6f)
-        {
-            // 避障で縮んだ実位置ではなく、通常の Arm 位置を使って補正量を保つ。
-            Vector3 followPosition = player.GetWorldPosition();
-            if (m_Arm.GetSettings().DeadZoneRadius > 0.0f)
-            {
-                followPosition = m_Arm.CalculatePivotPosition(followPosition, deltaTime) - m_Arm.GetSettings().TargetOffset;
-            }
-            const Vector3 toPlayer = followPosition + m_Settings.LookAtOffset - m_Arm.GetDesiredPosition();
-            if (toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z > 1.0e-6f)
-            {
-                // 前フレームの Arm は運鏡の角度を含むので、その分を引いて m_Yaw が運鏡へ流されないようにする。
-                const float desiredYaw = std::atan2(toPlayer.x, toPlayer.z) - m_ShotYawRadians;
-                m_Yaw += std::remainder(desiredYaw - m_Yaw, DirectX::XM_2PI) * Blend(m_AreaSettings.AngleSmoothSpeed, deltaTime);
-            }
-        }
+        UpdateAutoTurn(player, input, frame, UpdateLookOperated(input, mouse, deltaTime), deltaTime);
         // 4.2 スティックとキーの旋回はその場で反映する。
         const float yawSign = m_Settings.IsXInverted ? -1.0f : 1.0f;
         const float pitchSign = m_Settings.IsYInverted ? 1.0f : -1.0f;
@@ -423,6 +414,57 @@ bool GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
         return m_Settings.MouseTurnEaseInSeconds > 0.0f && appliedMouseTurn != Vector2::Zero;
     }
     return false;
+}
+
+// 触れただけのマウスの動きや、スティックの中央からの小さなずれは、視点の操作に数えない。
+bool GameplayCameraController::UpdateLookOperated(const InputActions& input, const Vector3& mouse, float deltaTime)
+{
+    // 感度の設定で判定が変わらないよう、感度を掛ける前の傾きを見る。
+    const bool isStickOperated = input.GetValue(InputAction::CameraLook).Length() >= m_AutoTurn.ManualStickAmount;
+    const Vector2 mouseTurn = Vector2(mouse.x, mouse.y) * m_Settings.MouseRadiansPerPixel;
+    if (mouseTurn == Vector2::Zero)
+    {
+        // ゆっくり動かすと入力のないフレームが挟まるので、少し止まるまでは続きとして数える。
+        constexpr float kMouseRestSeconds = 0.2f;
+        m_ManualMouseRestSeconds += deltaTime;
+        if (m_ManualMouseRestSeconds >= kMouseRestSeconds)
+        {
+            m_ManualMouseTurn = Vector2::Zero;
+        }
+        return isStickOperated;
+    }
+    m_ManualMouseRestSeconds = 0.0f;
+    m_ManualMouseTurn += mouseTurn;
+    return isStickOperated || m_ManualMouseTurn.Length() >= DirectX::XMConvertToRadians(m_AutoTurn.ManualMouseDegrees);
+}
+
+// 移動中に、水平角を進行方向の後ろへ回す。視点の操作を優先し、操作した直後はその向きを保つ。
+void GameplayCameraController::UpdateAutoTurn(const PlayableCharacterBase& player, const InputActions& input,
+    const FrameInputs& frame, bool isLookOperated, float deltaTime)
+{
+    if (isLookOperated)
+    {
+        m_AutoTurnWaitSeconds = m_AutoTurn.ResumeDelaySeconds;
+        return;
+    }
+    m_AutoTurnWaitSeconds = std::max(m_AutoTurnWaitSeconds - deltaTime, 0.0f);
+    if (m_AutoTurnWaitSeconds > 0.0f || !frame.CanLockCamera || !player.IsAlive() || !player.IsInputEnabled() ||
+        input.GetValue(InputAction::Move).LengthSquared() <= 1.0e-6f)
+    {
+        return;
+    }
+
+    // 入力の向きではなく実際の移動量を使う。壁に押し当てている間やヒットストップ中は回さない。
+    const Vector3& move = frame.PlayerMove;
+    constexpr float kMinMoveSpeed = 0.1f; // m/秒。これ以下は止まっているとみなす。
+    const float minDistance = kMinMoveSpeed * deltaTime;
+    if (move.x * move.x + move.z * move.z <= minDistance * minDistance) return;
+
+    // 真横への移動で最も速く、進行方向の後ろへ近づくほど遅くなる。カメラへ向かう移動では 0 になり、急に反転しない。
+    // 1 フレームに回す量は時間だけに比例させ、フレームレートで速さが変わらないようにする。
+    const float moveAngle = std::atan2(move.x, move.z) - m_Yaw;
+    const float yawSpeed = DirectX::XMConvertToRadians(m_AutoTurn.YawSpeedDegrees) * m_Preferences.AutoTurnSpeed;
+    m_Yaw = std::remainder(m_Yaw + std::sin(moveAngle) * yawSpeed * deltaTime, DirectX::XM_2PI);
 }
 
 Vector2 GameplayCameraController::UpdateMouseTurn(const Vector2& turn, bool hasMouseInput, float deltaTime)
@@ -569,7 +611,7 @@ GameplayCameraController::ArmResult GameplayCameraController::UpdateArm(const Pl
     const AreaMovementMode movementMode = player.GetMovement().GetAreaMovementSettings().Mode;
     const bool is2D = movementMode == AreaMovementMode::SideAxis || movementMode == AreaMovementMode::TopDown2D;
     // 運鏡の角度は Arm へ渡す値だけに足し、m_Yaw／m_Pitch（プレイヤーの視角）は変えない。
-    m_ShotYawRadians = DirectX::XMConvertToRadians(frame.Shot.YawDegrees);
+    const float shotYaw = DirectX::XMConvertToRadians(frame.Shot.YawDegrees);
     // 角度固定の区域は区域の設定が決めるので、それ以外は設定の最高・最低の俯角を超えさせない。
     const bool isPitchLimited = m_AreaSettings.Mode != AreaCameraMode::FixedAngle;
     const float minPitch = isPitchLimited ? DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees) : DirectX::XMConvertToRadians(-88.0f);
@@ -584,7 +626,7 @@ GameplayCameraController::ArmResult GameplayCameraController::UpdateArm(const Pl
     // 縮めるときは即座に適用し、障害物から離れるときは指数平滑化で長さを戻す。
     // マウス旋回は角度で補間済み。先端を直線で補間すると軌道の内側に入り、主役に近づく。
     const bool isRotationDirect = reset.IsResetRotating || isMouseTurnApplied;
-    m_Arm.Update(framingResult.TargetPosition, m_Yaw + m_ShotYawRadians, armPitch, m_Objects, &player, deltaTime,
+    m_Arm.Update(framingResult.TargetPosition, m_Yaw + shotYaw, armPitch, m_Objects, &player, deltaTime,
         reset.IsReset || reset.IsSnap, armLength, !is2D, isRotationDirect);
     Vector3 position = m_Arm.GetEndPosition();
     // 運鏡の位置・注視点のずらしは水平基準座標：x は右、z は視線の水平な前方、y は世界の上。

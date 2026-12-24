@@ -6,11 +6,13 @@
 #include "Input/ControlBindings.h"
 #include "UI/UiTextData.h"
 
-/// この環境で保存するプレイヤー設定。感度と音量の既定値は 1、入力の反転は無効、影の品質はステージ側の既定設定に従う。
+/// この環境で保存するプレイヤー設定。感度、自動旋回の速さ、音量の既定値は 1、入力の反転は無効、影の品質はステージ側の既定設定に従う。
 struct PlayerPreferencesData
 {
-    // 視線基準では移動時に自動旋回する。false は Arm の水平角を使う。
+    // true はカメラの視線を移動の基準にする。false は Arm の水平角を使う。
     bool IsCameraViewMovementEnabled = false;
+    // 移動中の自動旋回の速さの倍率。0 で自動旋回しない。
+    float AutoTurnSpeed = 1.0f;
     bool IsLookXInverted = false;
     bool IsLookYInverted = false;
     bool IsMouseXInverted = false;

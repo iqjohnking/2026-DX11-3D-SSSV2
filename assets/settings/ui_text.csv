@@ -37,7 +37,8 @@ pause.confirm.returnToTitle,Return to the title screen?,タイトル画面に戻
 pause.confirm.resetItem,Reset this item to its default?,この項目を初期値に戻しますか？,要將此項目恢復預設值嗎？
 pause.confirm.yes,Yes,はい,是
 pause.confirm.no,No,いいえ,否
-pause.setting.cameraViewMovement,View-Based Move & Auto Turn,視点基準移動・自動旋回,依視角移動與自動轉向
+pause.setting.cameraViewMovement,View-Based Movement,視点基準移動,依視角移動
+pause.setting.autoTurnSpeed,Auto Turn Speed,自動旋回の速さ,自動轉向速度
 pause.setting.invertLookY,Invert Stick Y,スティック上下反転,反轉搖桿上下
 pause.setting.invertLookX,Invert Stick X,スティック左右反転,反轉搖桿左右
 pause.setting.invertMouseY,Invert Mouse Y,マウス上下反転,反轉滑鼠上下

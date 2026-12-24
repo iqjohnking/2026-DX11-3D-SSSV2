@@ -45,6 +45,7 @@ enum class UiTextId
     PauseYes,
     PauseNo,
     PauseCameraViewMovement,
+    PauseAutoTurnSpeed,
     PauseInvertLookY,
     PauseInvertLookX,
     PauseInvertMouseY,

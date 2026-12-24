@@ -1,6 +1,7 @@
 ﻿#include "Tools/Editor/ImGui_GameSettings.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -321,9 +322,9 @@ namespace
         }
     }
 
-    // 受撃の揺れ（isShake）か遮蔽の淡化の頁。どちらも gameplay_camera.json に入るので、Save は両方をまとめて書く。
+    // 受撃の揺れ、遮蔽の淡化、自動旋回の頁。どれも gameplay_camera.json に入るので、Save はまとめて書く。
     // 値は即時に反映する。
-    void DrawGameplayCamera(SceneEditor& editor, Game& game, bool isShake)
+    void DrawGameplayCamera(SceneEditor& editor, Game& game, Page page)
     {
         const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
         if (!cameras)
@@ -353,11 +354,11 @@ namespace
             editor.SetMessage(message);
         }
         ImGui::TextDisabled("%s", game.GetGameplayCameraSettingsMessage().c_str());
-        ImGui::TextDisabled("Saves hit camera shake and occlusion fade together (same file).");
+        ImGui::TextDisabled("Saves hit camera shake, occlusion fade and auto turn together (same file).");
         bool isChanged = false;
         bool isMediumTest = false;
         bool isHeavyTest = false;
-        if (isShake)
+        if (page == Page::HitCameraShake)
         {
             ImGui::TextWrapped("Shakes the camera when an attack lands, by hit strength.");
             const auto drawShake = [&isChanged](const char* label, CameraShakeSettings::Profile& profile)
@@ -374,6 +375,21 @@ namespace
             };
             isMediumTest = drawShake("Medium hit", settings.HitShake.Medium);
             isHeavyTest = drawShake("Heavy hit", settings.HitShake.Heavy);
+        }
+        else if (page == Page::CameraAutoTurn)
+        {
+            ImGui::TextWrapped("Turns the camera behind the direction the player is actually moving. "
+                "Off while locked on, in fixed-angle areas and in cutscenes.");
+            isChanged |= ImGui::DragFloat("Turn speed (deg/sec)", &settings.AutoTurn.YawSpeedDegrees, 0.5f, 0.0f, 360.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("Speed when moving straight sideways. It slows down as the camera gets behind the player.");
+            isChanged |= ImGui::DragFloat("Resume delay (sec)", &settings.AutoTurn.ResumeDelaySeconds, 0.05f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("How long to keep the view after the player turns the camera by hand.");
+            isChanged |= ImGui::DragFloat("Manual look: mouse (deg)", &settings.AutoTurn.ManualMouseDegrees, 0.1f, 0.0f, 45.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("Mouse turns smaller than this do not interrupt auto turn. Raise it if auto turn stops by accident.");
+            isChanged |= ImGui::SliderFloat("Manual look: stick", &settings.AutoTurn.ManualStickAmount, 0.05f, 0.95f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("Right stick tilt smaller than this does not interrupt auto turn. 1 is fully tilted.");
+            const int playerPercent = static_cast<int>(std::lround(game.GetPreferences().GetCurrent().AutoTurnSpeed * 100.0f));
+            ImGui::TextDisabled("Pause menu setting: %d%% (multiplies the turn speed; 0%% turns it off)", playerPercent);
         }
         else
         {
@@ -855,6 +871,8 @@ namespace
                 "camera area profile fov yaw pitch arm length orbit input look ahead spring stage", editor.IsModified());
             PageItem(Page::LockOnCamera, "Lock-on camera", "lock on target framing arm acquire release distance assist look up drone",
                 ImGui_LucianSettings::IsCombatModified());
+            PageItem(Page::CameraAutoTurn, "Auto turn", "camera auto turn rotate follow behind move direction speed delay yaw",
+                s_IsGameplayCameraModified);
             PageItem(Page::CameraOcclusion, "Occlusion fade",
                 "camera occlusion fade opacity transparent wall block see through", s_IsGameplayCameraModified);
             ImGui::TreePop();
@@ -945,7 +963,7 @@ namespace
             [](std::string& m) { return SwordKillFeedbackSettingsLoader::Save(SwordKillFeedback::Settings, m); }));
         if (s_IsJustEvadeModified) items.push_back(FlagItem("Just evade", s_IsJustEvadeModified,
             [](std::string& m) { return JustEvadeFeedbackSettingsLoader::Save(JustEvadeFeedback::Settings, m); }));
-        if (s_IsGameplayCameraModified) items.push_back(FlagItem("Hit camera shake & occlusion fade", s_IsGameplayCameraModified,
+        if (s_IsGameplayCameraModified) items.push_back(FlagItem("Hit camera shake, occlusion fade & auto turn", s_IsGameplayCameraModified,
             [](std::string& m)
             {
                 const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
@@ -1028,14 +1046,15 @@ namespace
         case Page::EnemyAnimations: ImGui_CombatSettings::DrawEnemyAnimations(editor); break;
         case Page::Bullets: ImGui_CombatSettings::DrawBullets(editor); break;
         case Page::HitStop: DrawHitStop(editor); break;
-        case Page::HitCameraShake: DrawGameplayCamera(editor, game, true); break;
+        case Page::HitCameraShake: DrawGameplayCamera(editor, game, Page::HitCameraShake); break;
         case Page::HitVibration: DrawHitVibration(editor); break;
         case Page::PlayerHit: DrawPlayerHitFeedback(editor, game); break;
         case Page::SwordKill: DrawSwordKillFeedback(editor); break;
         case Page::JustEvade: DrawJustEvadeFeedback(editor, game); break;
         case Page::AreaCameras: DrawAreaCameras(editor); break;
         case Page::LockOnCamera: ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::LockOn); break;
-        case Page::CameraOcclusion: DrawGameplayCamera(editor, game, false); break;
+        case Page::CameraAutoTurn: DrawGameplayCamera(editor, game, Page::CameraAutoTurn); break;
+        case Page::CameraOcclusion: DrawGameplayCamera(editor, game, Page::CameraOcclusion); break;
         case Page::Rendering: DrawRendering(editor, game, false); break;
         case Page::Outlines: DrawRendering(editor, game, true); break;
         case Page::Footprints: DrawFootprints(editor, game); break;

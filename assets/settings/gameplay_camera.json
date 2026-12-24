@@ -28,5 +28,11 @@
             "durationSeconds": 0.21,
             "cycles": 2.0
         }
+    },
+    "autoTurn": {
+        "yawSpeedDegrees": 60.0,
+        "resumeDelaySeconds": 1.0,
+        "manualMouseDegrees": 2.0,
+        "manualStickAmount": 0.25
     }
 }

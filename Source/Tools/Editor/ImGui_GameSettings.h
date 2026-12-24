@@ -13,7 +13,7 @@ namespace ImGui_GameSettings
 {
     enum class Page { None, LucianFootsteps, LucianAppearance, SwordTrail, SecondaryMotion,
         EnemyMelee, EnemyRanged, EnemyFlying, EnemyBoss, EnemyAnimations, Bullets,
-        HitStop, HitCameraShake, HitVibration, PlayerHit, SwordKill, JustEvade, AreaCameras, LockOnCamera, CameraOcclusion,
+        HitStop, HitCameraShake, HitVibration, PlayerHit, SwordKill, JustEvade, AreaCameras, LockOnCamera, CameraAutoTurn, CameraOcclusion,
         Rendering, Outlines, Footprints, SceneTransition, LocalDisplay, EditorCamera };
 
     /// 「全部保存」の対象一件。Save は失敗時に false と理由を返す。成功したら未保存の印を消すのも Save の役目。

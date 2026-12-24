@@ -22,6 +22,7 @@ namespace
     const PreferenceBinding kBindings[] =
     {
         {"cameraViewMovement", UiTextId::PauseCameraViewMovement, PreferencePage::Camera, &PlayerPreferencesData::IsCameraViewMovementEnabled},
+        {"autoTurnSpeed", UiTextId::PauseAutoTurnSpeed, PreferencePage::Camera, nullptr, &PlayerPreferencesData::AutoTurnSpeed},
         {"invertLookY", UiTextId::PauseInvertLookY, PreferencePage::Camera, &PlayerPreferencesData::IsLookYInverted},
         {"invertLookX", UiTextId::PauseInvertLookX, PreferencePage::Camera, &PlayerPreferencesData::IsLookXInverted},
         {"invertMouseY", UiTextId::PauseInvertMouseY, PreferencePage::Camera, &PlayerPreferencesData::IsMouseYInverted},

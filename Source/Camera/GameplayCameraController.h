@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <memory>
+#include <optional>
 #include "Camera/CameraControllerBase.h"
 #include "Camera/AreaCameraSettings.h"
 #include "Camera/SpringArm.h"
@@ -28,6 +29,7 @@ public:
     bool IsFieldOfViewTransitionActive() const { return m_IsFovTransition || m_ShotFieldOfViewRadians != 0.0f; }
 
     void SetCameraPreferences(const CameraPreferences& preferences) { m_Preferences = preferences; }
+    void SetAutoTurnSettings(const CameraAutoTurnSettings& settings) { m_AutoTurn = settings; }
     /// CameraManager が毎フレーム Update の前に渡す、重みを掛け終えた運鏡の量。
     void SetShotOffset(const CameraShotOffset& offset) { m_ShotOffset = offset; }
     const GameplayCameraControllerSettings& GetSettings() const { return m_Settings; }
@@ -52,6 +54,10 @@ private:
     ResetFlags PrepareReset(const PlayableCharacterBase& player, const InputActions& input, const FrameInputs& frame);
     bool UpdateAngles(const PlayableCharacterBase& player, const InputActions& input,
         const FrameInputs& frame, const ResetFlags& reset, float deltaTime);
+    // プレイヤーが視点を動かしたとみなすか。
+    bool UpdateLookOperated(const InputActions& input, const DirectX::SimpleMath::Vector3& mouse, float deltaTime);
+    void UpdateAutoTurn(const PlayableCharacterBase& player, const InputActions& input,
+        const FrameInputs& frame, bool isLookOperated, float deltaTime);
     DirectX::SimpleMath::Vector2 UpdateMouseTurn(const DirectX::SimpleMath::Vector2& turn, bool hasMouseInput, float deltaTime);
     void ResetMouseTurn();
     void UpdateLookAhead(const InputActions& input, float deltaTime);
@@ -66,6 +72,14 @@ private:
     std::weak_ptr<PlayableCharacterBase> m_Target;
     GameplayCameraControllerSettings m_Settings{};
     CameraPreferences m_Preferences{};
+    CameraAutoTurnSettings m_AutoTurn{};
+    // 自動旋回を再開するまでの残り秒数。
+    float m_AutoTurnWaitSeconds = 0.0f;
+    // マウスで続けて回した角度（ラジアン）と、マウスが止まってからの秒数。
+    DirectX::SimpleMath::Vector2 m_ManualMouseTurn{};
+    float m_ManualMouseRestSeconds = 0.0f;
+    // 前フレームの主役の位置。実際の移動量を求める。
+    std::optional<DirectX::SimpleMath::Vector3> m_PreviousPlayerPosition;
     CameraShotOffset m_ShotOffset{};
     SpringArm m_Arm{};
     float m_Yaw = 0.0f;
@@ -94,7 +108,6 @@ private:
     AreaCameraSettings m_AreaSettings{};
     DirectX::SimpleMath::Vector3 m_LookAheadOffset{};
     bool m_IsFovTransition = false;
-    // 前フレームに足した運鏡の量。自動追従の目標角と FOV の基準から差し引く。
-    float m_ShotYawRadians = 0.0f;
+    // 前フレームに足した運鏡の量。FOV の基準から差し引く。
     float m_ShotFieldOfViewRadians = 0.0f;
 };

@@ -89,11 +89,25 @@ struct CameraOcclusionSettings
     const Profile& Get(CameraOcclusionGroup group) const { return Groups[static_cast<std::size_t>(group)]; }
 };
 
+/// 移動中に、水平角を進行方向の後ろへ回す自動旋回。
+struct CameraAutoTurnSettings
+{
+    // 視線の真横へ移動している時の旋回の速さ（度/秒）。プレイヤー設定の倍率を掛ける。
+    float YawSpeedDegrees = 0.0f;
+    // プレイヤーが視点を動かした後、自動旋回を再開するまでの秒数。
+    float ResumeDelaySeconds = 0.0f;
+    // 視点を動かしたとみなす量。これより小さい動きでは自動旋回を止めない。
+    // マウスは続けて回した角度（度）、スティックは感度を掛ける前の傾き（0～1）。
+    float ManualMouseDegrees = 0.0f;
+    float ManualStickAmount = 0.0f;
+};
+
 /// 全ステージで共用するゲームプレイカメラの設定。
 struct GameplayCameraSettings
 {
     CameraShakeSettings HitShake{};
     CameraOcclusionSettings Occlusion{};
+    CameraAutoTurnSettings AutoTurn{};
 };
 
 /// ゲームプレイ中の追従、旋回、支点と注視点の位置を設定する。

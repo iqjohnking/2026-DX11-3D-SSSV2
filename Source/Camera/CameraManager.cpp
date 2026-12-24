@@ -98,6 +98,16 @@ void CameraManager::SetGameplayCameraSettings(const GameplayCameraSettings& sett
 {
     m_GameplayCameraSettings = settings;
     ClearHitShake();
+    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
+    {
+        gameplay->SetAutoTurnSettings(settings.AutoTurn);
+    }
+#if defined(_DEBUG)
+    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_SavedEditorController.get()))
+    {
+        gameplay->SetAutoTurnSettings(settings.AutoTurn);
+    }
+#endif
 }
 
 void CameraManager::SetCameraPreferences(const CameraPreferences& preferences)
@@ -444,6 +454,7 @@ bool CameraManager::SelectCameraController()
     if (!controller->ApplyAreaCameraSettings(m_AreaCameraSettings)) return false;
 
     controller->SetCameraPreferences(m_Preferences);
+    controller->SetAutoTurnSettings(m_GameplayCameraSettings.AutoTurn);
     controller->ResetFromCamera(m_Camera);
     m_CameraController = std::move(controller);
     return true;

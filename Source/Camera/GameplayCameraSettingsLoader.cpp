@@ -80,6 +80,28 @@ namespace
         settings.IsEnabled = true;
         return settings;
     }
+
+    CameraAutoTurnSettings DecodeAutoTurn(const Json& document, const std::string& path)
+    {
+        const Json& value = JsonData::Object(document, "autoTurn", path);
+        const std::string context = path + ".autoTurn";
+        JsonData::CheckKeys(value, {"yawSpeedDegrees", "resumeDelaySeconds", "manualMouseDegrees", "manualStickAmount"}, true, context);
+        CameraAutoTurnSettings settings;
+        JsonData::ReadNonNegative(value, "yawSpeedDegrees", settings.YawSpeedDegrees, context);
+        constexpr float kMaxYawSpeedDegrees = 360.0f;
+        if (settings.YawSpeedDegrees > kMaxYawSpeedDegrees)
+        {
+            JsonData::Fail(context + ".yawSpeedDegrees", "must be 360 degrees per second or less.");
+        }
+        JsonData::ReadNonNegative(value, "resumeDelaySeconds", settings.ResumeDelaySeconds, context);
+        JsonData::ReadNonNegative(value, "manualMouseDegrees", settings.ManualMouseDegrees, context);
+        JsonData::ReadPositive(value, "manualStickAmount", settings.ManualStickAmount, context);
+        if (settings.ManualStickAmount > 1.0f)
+        {
+            JsonData::Fail(context + ".manualStickAmount", "must be 1 or less.");
+        }
+        return settings;
+    }
 }
 
 bool GameplayCameraSettingsLoader::Load(GameplayCameraSettings& outSettings, std::string& message)
@@ -88,8 +110,9 @@ bool GameplayCameraSettingsLoader::Load(GameplayCameraSettings& outSettings, std
     {
         const Json document = JsonData::LoadAsset(kPath);
         JsonData::RequireFormatVersion(document, kFormatVersion, kPath);
-        JsonData::CheckKeys(document, {"formatVersion", "hitShake", "occlusion"}, true, kPath);
-        const GameplayCameraSettings settings{DecodeHitShake(document, kPath), DecodeOcclusion(document, kPath)};
+        JsonData::CheckKeys(document, {"formatVersion", "hitShake", "occlusion", "autoTurn"}, true, kPath);
+        const GameplayCameraSettings settings{DecodeHitShake(document, kPath), DecodeOcclusion(document, kPath),
+            DecodeAutoTurn(document, kPath)};
         outSettings = settings;
         message = std::string("Loaded ") + kPath;
         return true;
@@ -127,9 +150,14 @@ bool GameplayCameraSettingsLoader::Save(const GameplayCameraSettings& settings, 
         };
         writeProfile(document["hitShake"]["medium"], settings.HitShake.Medium);
         writeProfile(document["hitShake"]["heavy"], settings.HitShake.Heavy);
+        document["autoTurn"]["yawSpeedDegrees"] = JsonData::Number(settings.AutoTurn.YawSpeedDegrees);
+        document["autoTurn"]["resumeDelaySeconds"] = JsonData::Number(settings.AutoTurn.ResumeDelaySeconds);
+        document["autoTurn"]["manualMouseDegrees"] = JsonData::Number(settings.AutoTurn.ManualMouseDegrees);
+        document["autoTurn"]["manualStickAmount"] = JsonData::Number(settings.AutoTurn.ManualStickAmount);
         const Json checked = document;
         DecodeHitShake(checked, kPath);
         DecodeOcclusion(checked, kPath);
+        DecodeAutoTurn(checked, kPath);
         JsonFile::Save(path, document);
         message = std::string("Saved ") + kPath;
         return true;
