@@ -4,7 +4,6 @@
 #include <cmath>
 #include <utility>
 
-#include "Graphics/Material/ColorSpace.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/Texture.h"
 
@@ -17,6 +16,7 @@ using namespace DirectX::SimpleMath;
 namespace
 {
     constexpr const char* kVertexShaderPath = "shader/SpriteVS.cso";
+    // 軌跡は屈折だけで描くが、共用の TrailRenderer は通常の描画用 Shader も必要とする。
     constexpr const char* kPixelShaderPath = "shader/ParticlePS.cso";
     constexpr const char* kRefractionShaderPath = "shader/SwordTrailRefractionPS.cso";
 }
@@ -91,6 +91,7 @@ void LucianSwordTrail::SetRefractionSettings(const LucianSwordTrailStyleSet& sty
 
         style.DistortionPixels = source->DistortionPixels;
         style.BrightnessGain = source->BrightnessGain;
+        style.AddedLight = source->AddedLight;
     }
 }
 #endif
@@ -128,9 +129,13 @@ void LucianSwordTrail::Draw()
         const std::size_t start = m_ScratchVertices.size();
         const std::size_t count = BuildVertices(segment, m_ScratchVertices);
         const LucianSwordTrailSettings& style = m_Styles.Styles[segment.StyleIndex];
-        ranges.push_back({start, count, m_Textures[segment.StyleIndex].get(),
-            style.Blend == LucianSwordTrailBlend::Additive, style.Blend == LucianSwordTrailBlend::Refraction,
-            {style.DistortionPixels, style.BrightnessGain}});
+        TrailDrawRange range;
+        range.Start = start;
+        range.Count = count;
+        range.Image = m_Textures[segment.StyleIndex].get();
+        range.IsRefractive = true;
+        range.Refraction = {style.DistortionPixels, style.BrightnessGain, style.AddedLight};
+        ranges.push_back(range);
     }
     m_Renderer.Draw(m_ScratchVertices, ranges, GetWorldMatrix());
 }
@@ -152,10 +157,7 @@ void LucianSwordTrail::EndSegment(std::uint64_t streamId)
 
 bool LucianSwordTrail::HasRefractiveSegments() const
 {
-    return std::any_of(m_Segments.begin(), m_Segments.end(), [this](const Segment& segment)
-    {
-        return segment.Samples.size() >= 2 && m_Styles.Styles[segment.StyleIndex].Blend == LucianSwordTrailBlend::Refraction;
-    });
+    return std::any_of(m_Segments.begin(), m_Segments.end(), [](const Segment& segment) { return segment.Samples.size() >= 2; });
 }
 
 float LucianSwordTrail::GetBladeStartRatio(std::string_view styleName) const
@@ -262,16 +264,12 @@ std::size_t LucianSwordTrail::BuildVertices(const Segment& segment, std::vector<
     const auto addPair = [&](const Vector3& root, const Vector3& tip, float ageSeconds, float ribbonProgress)
     {
         const float progress = std::clamp(ageSeconds / style.LifetimeSeconds, 0.0f, 1.0f);
-        Color color = ColorSpace::SrgbToLinear(Color::Lerp(style.StartColor, style.EndColor, progress));
-        color.x *= style.Intensity;
-        color.y *= style.Intensity;
-        color.z *= style.Intensity;
         Vertex3D vertex;
-        vertex.Color = color;
+        // 屈折の Shader は A だけを使う。
+        vertex.Color = Color(1.0f, 1.0f, 1.0f, style.Opacity * (1.0f - progress));
         // ponytail: 帯の長さ方向の座標は既存の第2 UV で渡す。
         vertex.Uv1.x = ribbonProgress;
-        // 切っ先の弧は保ち、古い側の刀根だけを切っ先へ寄せて尾を細くする。
-        vertex.Position = Vector3::Lerp(root, tip, style.TailNarrowing * progress);
+        vertex.Position = root;
         vertex.Uv = {progress, 0.0f};
         outVertices.push_back(vertex);
         vertex.Position = tip;

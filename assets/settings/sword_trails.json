@@ -1,66 +1,32 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 2,
     "defaults": {
         "texture": "assets/texture/effect/sword_trail.png",
-        "blend": "Refraction",
-        "startColor": [
-            0.6,
-            0.85,
-            1.0,
-            0.9
-        ],
-        "endColor": [
-            0.6,
-            0.85,
-            1.0,
-            0.0
-        ],
-        "intensity": 2.0,
-        "distortionPixels": 12.0,
-        "brightnessGain": 0.32,
+        "opacity": 0.9,
+        "distortionPixels": 60.0,
+        "brightnessGain": 1.0,
+        "addedLight": 0.35,
         "startDelaySeconds": 0.0,
         "lifetimeSeconds": 0.22,
         "bladeStartRatio": 0.4,
-        "tailNarrowing": 0.0,
         "subdivisions": 4,
         "maxPoints": 48,
         "breakDistance": 2.0
     },
     "styles": {
         "Light": {
-            "lifetimeSeconds": 0.18,
-            "brightnessGain": 5.0,
-            "distortionPixels": 60.0
+            "lifetimeSeconds": 0.18
         },
-        "Medium": {
-            "brightnessGain": 5.0,
-            "distortionPixels": 60.0
-        },
+        "Medium": {},
         "Heavy": {
-            "startColor": [
-                1.0,
-                0.7,
-                0.35,
-                0.9
-            ],
-            "endColor": [
-                1.0,
-                0.7,
-                0.35,
-                0.0
-            ],
-            "intensity": 3.0,
-            "distortionPixels": 60.0,
-            "brightnessGain": 5.0,
+            "lifetimeSeconds": 0.15
+        },
+        "AirHeavy": {
             "lifetimeSeconds": 0.3
         },
         "Launch": {
-            "distortionPixels": 60.0,
-            "brightnessGain": 5.0,
             "startDelaySeconds": 0.03,
-            "lifetimeSeconds": 0.11,
-            "bladeStartRatio": 0.35,
-            "tailNarrowing": 0.92
+            "lifetimeSeconds": 0.11
         }
     }
 }

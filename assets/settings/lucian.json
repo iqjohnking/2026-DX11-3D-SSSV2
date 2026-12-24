@@ -1504,6 +1504,7 @@
                 "knockbackSeconds": 0.45,
                 "strength": "Heavy"
             },
+            "swordTrail": "AirHeavy",
             "events": [
                 {
                     "name": "Camera:AirHeavyAttackRise",

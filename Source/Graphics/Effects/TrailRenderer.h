@@ -16,10 +16,12 @@ struct TrailRefractionConstants
 {
     float DistortionPixels = 0.0f;
     float BrightnessGain = 0.0f;
-    float Padding[2]{};
+    float AddedLight = 0.0f;
+    float Padding = 0.0f;
 };
 static_assert(sizeof(TrailRefractionConstants) == 16);
 static_assert(offsetof(TrailRefractionConstants, BrightnessGain) == 4);
+static_assert(offsetof(TrailRefractionConstants, AddedLight) == 8);
 
 /// 頂点配列内の独立した一本。画像は Draw の間だけ借用する。
 struct TrailDrawRange

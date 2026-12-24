@@ -1,5 +1,5 @@
 /// @file
-/// @brief 剣の軌跡の内側だけ、背景の HDR 色をずらして明るくする。
+/// @brief 剣の軌跡の内側だけ、背景の HDR 色をずらして明るくし、一定の光を足す。
 /// @par エントリーポイント
 /// `main`（ピクセルシェーダー）
 
@@ -13,7 +13,8 @@ cbuffer TrailRefraction : register(b0)
 {
     float DistortionPixels;
     float BrightnessGain;
-    float2 Padding;
+    float AddedLight;
+    float Padding;
 };
 
 struct PixelInput
@@ -48,6 +49,7 @@ float4 main(PixelInput input) : SV_TARGET
     float3 rightColor = SceneColor.Load(int3(rightSource, 0)).rgb;
     float3 background = lerp(leftColor, rightColor, frac(sampleX));
     float opacity = TrailMask.Sample(ClampSampler, input.Uv).a * input.Color.a;
-    return float4(background * (1.0f + BrightnessGain), opacity);
+    // 倍率だけでは暗い背景で見えず、明るい背景で白く飛ぶ。一定の光で背景による差を小さくする。
+    return float4(background * (1.0f + BrightnessGain) + AddedLight, opacity);
 }
 /// @endcond

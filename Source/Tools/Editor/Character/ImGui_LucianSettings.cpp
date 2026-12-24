@@ -1800,25 +1800,21 @@ void ImGui_LucianSettings::DrawSwordTrail(LucianCharacter& character)
     {
         ImGui::PushID(style.Name.c_str());
         ImGui::SeparatorText(style.Name.c_str());
-        if (style.Blend == LucianSwordTrailBlend::Refraction)
+        isChanged |= ImGui::DragFloat("Distortion (pixels)", &style.DistortionPixels,
+            0.25f, 0.0f, FLT_MAX, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Maximum rightward sampling offset in screen pixels. Fades to zero at the trail edges.");
+        isChanged |= ImGui::DragFloat("Brightness gain", &style.BrightnessGain,
+            0.01f, 0.0f, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("0.25 increases the sampled HDR color by 25%% before blending.");
+        isChanged |= ImGui::DragFloat("Added light", &style.AddedLight,
+            0.01f, 0.0f, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("White light added regardless of the background. Raise it if the trail is hard to see in dark places.");
+        if (!std::isfinite(style.DistortionPixels) || !std::isfinite(style.BrightnessGain) || !std::isfinite(style.AddedLight))
         {
-            isChanged |= ImGui::DragFloat("Distortion (pixels)", &style.DistortionPixels,
-                0.25f, 0.0f, FLT_MAX, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("Maximum rightward sampling offset in screen pixels. Fades to zero at the trail edges.");
-            isChanged |= ImGui::DragFloat("Brightness gain", &style.BrightnessGain,
-                0.01f, 0.0f, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("0.25 increases the sampled HDR color by 25%% before blending.");
-            if (!std::isfinite(style.DistortionPixels) || !std::isfinite(style.BrightnessGain))
-            {
-                ImGui::PopID();
-                ImGui::EndChild();
-                s_Message = "Refraction values must be finite.";
-                return;
-            }
-        }
-        else
-        {
-            ImGui::TextDisabled("This style uses a different blend mode.");
+            ImGui::PopID();
+            ImGui::EndChild();
+            s_Message = "Refraction values must be finite.";
+            return;
         }
         ImGui::PopID();
     }
