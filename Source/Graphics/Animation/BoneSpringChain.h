@@ -53,7 +53,7 @@ private:
         DirectX::SimpleMath::Vector3 PreviousTarget{};
         DirectX::SimpleMath::Vector3 TargetVelocity{};
     };
-    void Advance(Joint& joint, const DirectX::SimpleMath::Vector3& target, float step, float damping) const;
+    void Advance(Joint& joint, const DirectX::SimpleMath::Vector3& target, float deltaTime) const;
     void PushOutOfColliders(
         Joint& joint,
         const DirectX::SimpleMath::Vector3& target,

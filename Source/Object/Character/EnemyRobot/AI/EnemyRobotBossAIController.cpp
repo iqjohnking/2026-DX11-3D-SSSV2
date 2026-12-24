@@ -4,7 +4,6 @@
 #include <cmath>
 #include <utility>
 
-#include "Object/Bullet/Definition/BulletPatternSettings.h"
 #include "Object/Character/EnemyRobot/EnemyRobotBoss.h"
 
 using namespace DirectX::SimpleMath;
@@ -14,15 +13,13 @@ using namespace DirectX::SimpleMath;
 EnemyRobotBossAIController::EnemyRobotBossAIController(const EnemyRobotBoss& character,
     EnemyRobotActionControllerBase& action, const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
     std::weak_ptr<CharacterBase> target)
-    : m_Character(character), m_Action(action), m_Shooting(shooting), m_Pattern(pattern), m_Target(std::move(target))
+    : m_Character(character), m_Action(action), m_Target(std::move(target)), m_Shots(character, action, shooting, pattern)
 {
 }
 
 void EnemyRobotBossAIController::Reset()
 {
-    m_WavesRemaining = 0;
-    m_IsDirectionLocked = false;
-    m_IsShotDue = false;
+    m_Shots.Reset();
     m_IsDischarging = false;
     m_RestRemaining = 0.0f;
     m_Memory.Forget();
@@ -32,7 +29,6 @@ void EnemyRobotBossAIController::Reset()
 
 void EnemyRobotBossAIController::Update(float deltaTime)
 {
-    m_CooldownRemaining = std::max(0.0f, m_CooldownRemaining - deltaTime);
     m_RestRemaining = std::max(0.0f, m_RestRemaining - deltaTime);
     m_Action.SetMoveDirection(std::nullopt);
     m_Action.SetStrafeSpeed(std::nullopt);
@@ -41,68 +37,20 @@ void EnemyRobotBossAIController::Update(float deltaTime)
     if (m_IsDischarging && state != State::ElectricAttack)
     {
         m_IsDischarging = false;
-        m_RestRemaining = m_Character.GetBossSettings().RestSeconds;
+        StartRest();
     }
-    const EnemyTargetSight sight = UpdatePerception();
-    if (UpdateOngoingShot(sight, deltaTime)) return;
+    const EnemyTargetSight sight = m_Memory.Look(m_Character, FindTargetPosition());
+    const bool wasShooting = m_Shots.IsShooting();
+    if (m_Shots.Update(sight, deltaTime)) return;
+    // 撃っている途中で中断された時も休む。
+    if (wasShooting)
+    {
+        StartRest();
+    }
     // 放電・被弾・死亡の間は行動層に任せる。
     if (state == State::ElectricAttack || state == State::Damaged || state == State::Dead) return;
     if (TryAttack(sight)) return;
     UpdateMovement(sight, deltaTime);
-}
-
-// ===== 感知 =====
-
-// 標的を見つける距離は Walk の detectionRange を使う。
-EnemyTargetSight EnemyRobotBossAIController::UpdatePerception()
-{
-    EnemyTargetSight sight;
-    sight.Position = FindTargetPosition();
-    if (!sight.Position)
-    {
-        m_Memory.Forget();
-        return sight;
-    }
-    Vector3 toward = *sight.Position - m_Character.GetWorldPosition();
-    toward.y = 0.0f;
-    sight.Distance = toward.Length();
-    const EnemyRobotActionSettings* walk = m_Character.GetActionSettings().Find(State::Walk);
-    sight.IsSeen = walk && sight.Distance > 1.0e-6f && sight.Distance <= walk->DetectionRange &&
-        m_Character.CanEngage(*sight.Position);
-    if (sight.IsSeen)
-    {
-        sight.Direction = toward / sight.Distance;
-        m_Memory.Remember(*sight.Position);
-    }
-    return sight;
-}
-
-// ===== 射撃中 =====
-
-bool EnemyRobotBossAIController::UpdateOngoingShot(const EnemyTargetSight& sight, float deltaTime)
-{
-    if (m_WavesRemaining <= 0) return false;
-
-    // 被弾・死亡で射撃動作が中断されたか標的を失ったら、残りの波は撃たない。
-    const State state = m_Action.GetState();
-    if (!sight.IsSeen || state == State::Damaged || state == State::Dead)
-    {
-        EndPattern();
-        return false;
-    }
-    // 射撃中の要求は行動層が拒否する。ShootEnd で待機へ戻った同じフレームに次の波の動作を始める。
-    m_Action.SetMoveTarget(m_IsDirectionLocked ? std::nullopt : sight.Position);
-    m_Action.TryStart(State::Shoot);
-    if (m_Pattern.IntervalMaxSeconds > 0.0f)
-    {
-        m_SecondsUntilNextShot -= deltaTime;
-        if (m_SecondsUntilNextShot <= 0.0f)
-        {
-            m_IsShotDue = true;
-            m_SecondsUntilNextShot = PickInterval();
-        }
-    }
-    return true;
 }
 
 // ===== 出手 =====
@@ -120,13 +68,7 @@ bool EnemyRobotBossAIController::TryAttack(const EnemyTargetSight& sight)
         m_IsDischarging = true;
         return true;
     }
-    if (m_CooldownRemaining > 0.0f || sight.Distance > m_Shooting.AttackRange || !IsAimed(sight.Direction)) return false;
-    if (!m_Action.TryStart(State::Shoot)) return false;
-
-    m_WavesRemaining = m_Pattern.Waves;
-    m_IsDirectionLocked = false;
-    m_SecondsUntilNextShot = PickInterval();
-    return true;
+    return m_Shots.CanStart(sight) && m_Shots.TryStart(sight);
 }
 
 // ===== 走位 =====
@@ -155,30 +97,15 @@ void EnemyRobotBossAIController::UpdateMovement(const EnemyTargetSight& sight, f
 
 void EnemyRobotBossAIController::OnWaveFired()
 {
-    if (m_WavesRemaining <= 0) return;
-
-    if (m_Pattern.Aim == BulletPatternAim::LockAtStart)
+    if (m_Shots.OnWaveFired())
     {
-        m_IsDirectionLocked = true;
-    }
-    if (--m_WavesRemaining == 0)
-    {
-        EndPattern();
+        StartRest();
     }
 }
 
-void EnemyRobotBossAIController::EndPattern()
+void EnemyRobotBossAIController::StartRest()
 {
-    m_WavesRemaining = 0;
-    m_IsDirectionLocked = false;
-    m_IsShotDue = false;
-    m_CooldownRemaining = m_Shooting.CooldownSeconds;
     m_RestRemaining = m_Character.GetBossSettings().RestSeconds;
-}
-
-float EnemyRobotBossAIController::PickInterval()
-{
-    return std::uniform_real_distribution<float>(m_Pattern.IntervalMinSeconds, m_Pattern.IntervalMaxSeconds)(m_Random);
 }
 
 std::optional<Vector3> EnemyRobotBossAIController::FindTargetPosition() const
@@ -187,11 +114,4 @@ std::optional<Vector3> EnemyRobotBossAIController::FindTargetPosition() const
     if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
 
     return target->GetWorldPosition();
-}
-
-bool EnemyRobotBossAIController::IsAimed(const Vector3& direction) const
-{
-    const float wantedYaw = std::atan2(-direction.x, -direction.z);
-    const float angle = std::remainder(wantedYaw - m_Character.GetWorldRotation().y, DirectX::XM_2PI);
-    return std::abs(angle) <= m_Shooting.AimTolerance;
 }

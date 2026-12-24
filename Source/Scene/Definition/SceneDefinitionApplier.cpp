@@ -239,8 +239,9 @@ bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition,
     {
         if (cancelled.load()) return false;
 
-        if (object.Type == SceneObjectType::StageDoor && !StageDoor::PreloadResources(object, cancelled, error))
+        if (object.Type == SceneObjectType::StageDoor && !StageDoor::PreloadResources(*object.Door, cancelled, error))
         {
+            error = "Object " + object.Id + ".properties.door." + error;
             return false;
         }
 
@@ -718,9 +719,11 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
     {
         const std::shared_ptr<StageDoor> door = std::make_shared<StageDoor>(definition.Size.x, definition.Size.y,
             definition.Size.z, definition.PlatformAtlas);
-        SceneObjectDefinition initial = definition;
-        initial.InitialTransform = initialWorld;
-        if (!door->InitializeDoor(initial, error)) return false;
+        if (!door->InitializeDoor(*definition.Door, initialWorld, error))
+        {
+            error = "Object " + definition.Id + ".properties.door." + error;
+            return false;
+        }
         terrain = door;
         break;
     }

@@ -7,8 +7,10 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    // 長いフレームでばねが発散しないよう、一回の積分時間を抑える。
-    constexpr float kMaxStepSeconds = 1.0f / 30.0f;
+    // フレームレートで揺れ方が変わらないよう、1 フレームをこの長さ以下の刻みに分けて積分する。
+    constexpr float kMaxStepSeconds = 1.0f / 120.0f;
+    // 一度に積分する時間の上限。読み込み直後などの長いフレームで刻みを増やし過ぎない。
+    constexpr float kMaxFrameSeconds = 0.1f;
     constexpr float kEpsilon = 1.0e-6f;
 
     Vector3 ToLocalDirection(const Vector3& worldPoint, const Matrix& worldInverse)
@@ -65,7 +67,7 @@ bool BoneSpringChain::Initialize(
     return true;
 }
 
-void BoneSpringChain::Advance(Joint& joint, const Vector3& target, float step, float damping) const
+void BoneSpringChain::Advance(Joint& joint, const Vector3& target, float deltaTime) const
 {
     if (!m_IsMotionValid)
     {
@@ -75,16 +77,25 @@ void BoneSpringChain::Advance(Joint& joint, const Vector3& target, float step, f
         joint.TargetVelocity = Vector3::Zero;
         return;
     }
-    if (step <= 0.0f) return;
+    if (deltaTime <= 0.0f) return;
 
-    const Vector3 targetVelocity = (target - joint.PreviousTarget) / step;
+    // 速度は実際に経過した時間で求める。短く切った時間で割ると、低いフレームレートで速く見積もってしまう。
+    const Vector3 targetVelocity = (target - joint.PreviousTarget) / deltaTime;
     // 目標の速度そのものではなく速度の変化だけを受けるので、等速移動では揺れが残らない。
     joint.OffsetVelocity -= (targetVelocity - joint.TargetVelocity) * m_Settings.Inertia;
-    joint.OffsetVelocity -= joint.Offset * (m_Settings.Stiffness * step);
-    joint.OffsetVelocity *= damping;
-    joint.Offset += joint.OffsetVelocity * step;
     joint.PreviousTarget = target;
     joint.TargetVelocity = targetVelocity;
+
+    const float frameSeconds = std::min(deltaTime, kMaxFrameSeconds);
+    const int steps = std::max(1, static_cast<int>(std::ceil(frameSeconds / kMaxStepSeconds)));
+    const float stepSeconds = frameSeconds / static_cast<float>(steps);
+    const float damping = std::exp(-m_Settings.DampingRatePerSecond * stepSeconds);
+    for (int index = 0; index < steps; ++index)
+    {
+        joint.OffsetVelocity -= joint.Offset * (m_Settings.Stiffness * stepSeconds);
+        joint.OffsetVelocity *= damping;
+        joint.Offset += joint.OffsetVelocity * stepSeconds;
+    }
 }
 
 void BoneSpringChain::PushOutOfColliders(
@@ -129,8 +140,6 @@ void BoneSpringChain::Apply(
     }
     parentWorld *= skeleton.RootInverse * actorWorld;
 
-    const float step = std::min(deltaTime, kMaxStepSeconds);
-    const float damping = std::exp(-m_Settings.DampingRatePerSecond * step);
     const float maxRadians = DirectX::XMConvertToRadians(m_Settings.MaxDegrees);
     const float maxSine = std::sin(maxRadians);
     const float maxCosine = std::cos(maxRadians);
@@ -141,7 +150,7 @@ void BoneSpringChain::Apply(
         const Matrix worldInverse = world.Invert();
         const Vector3 restTip = Vector3::UnitY * joint.Length;
         const Vector3 target = Vector3::Transform(restTip, world);
-        Advance(joint, target, step, damping);
+        Advance(joint, target, deltaTime);
 
         const Vector3 swungDirection = ToLocalDirection(target + joint.Offset, worldInverse);
         if (swungDirection.y < maxCosine)

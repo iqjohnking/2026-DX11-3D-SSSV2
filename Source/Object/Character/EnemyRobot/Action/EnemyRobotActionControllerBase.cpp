@@ -74,7 +74,15 @@ void EnemyRobotActionControllerBase::OnAnimationEvent(const AnimationPlaybackEve
     // 中断前の通知や表示だけの終了通知で、現在の行動を変更しない。
     if (event.Kind != AnimationPlaybackEventKind::Marker || event.PlaybackId != m_ActionPlaybackId ||
         event.PlaybackId != m_Character.GetAnimationController().GetPlaybackId()) return;
-    if (m_State == State::Damaged && event.Name == "DamageEnd")
+    if (m_State == State::Shoot && event.Name == "Shoot")
+    {
+        m_Character.OnShootEvent();
+    }
+    else if (m_State == State::Shoot && event.Name == "ShootEnd")
+    {
+        ChangeState(State::Idle);
+    }
+    else if (m_State == State::Damaged && event.Name == "DamageEnd")
     {
         m_IsDamageAnimationFinished = true;
     }
@@ -102,7 +110,7 @@ void EnemyRobotActionControllerBase::EnterState(State state)
     case State::Walk: animation.TransitionTo(Animation::Walk); break;
     case State::WalkBack: animation.TransitionTo(Animation::WalkBack); break;
     case State::Run: animation.TransitionTo(Animation::Run); break;
-    case State::Shoot:
+    case State::Shoot: animation.TransitionTo(Animation::Shoot); break;
     case State::ElectricAttack: break;
     case State::Damaged: animation.TransitionTo(Animation::Damage, true); break;
     case State::Dead:
@@ -169,9 +177,9 @@ void EnemyRobotActionControllerBase::ExitState(State state)
 
 bool EnemyRobotActionControllerBase::CanFinishDamage() const
 {
-    // 外力が切れて、着地するまで待つ。
+    // 吹き飛び・打ち上げ・引き寄せが終わって、着地するまで待つ。
     const CharacterMovementComponent& movement = m_Character.GetMovement();
-    return m_IsDamageAnimationFinished && !movement.IsKnockbackActive() && movement.IsGrounded();
+    return m_IsDamageAnimationFinished && !movement.IsForcedMoveActive() && movement.IsGrounded();
 }
 
 Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime)

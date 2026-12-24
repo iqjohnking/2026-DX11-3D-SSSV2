@@ -23,11 +23,11 @@ protected:
     // 個別設定とパターンを読み、弾の外見が存在することを確認する。
     bool InitializeVariant(EnemyRobotData& outData, std::string& error) override;
     void UpdateAI(float deltaTime) override;
+    void OnShootEvent() override;
     std::optional<float> GetAimPitch() const override;
 
 private:
     friend class EnemyRobotFlyingActionController;
-    void OnShootEvent();
     void FireWave();
     EnemyRobotFlyingActionController m_ActionController;
     EnemyRobotShooting m_Shooting;

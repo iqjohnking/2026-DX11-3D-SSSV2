@@ -1,4 +1,4 @@
-﻿#include "Object/Sprite/Animation2D.h"
+﻿#include "Graphics/Sprites/Animation2D.h"
 
 #include <algorithm>
 #include <cmath>

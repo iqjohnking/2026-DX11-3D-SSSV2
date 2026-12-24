@@ -164,6 +164,6 @@ void BannerUI::DrawRect(const std::shared_ptr<const Texture>& texture, float x, 
 {
     m_Sprite.SetTexture(texture);
     if (!m_Sprite.SetSize({width, height}) || !m_Sprite.SetColor(color)) return;
-    m_Sprite.SetWorldPosition({x, y, 0.0f});
+    m_Sprite.SetPosition({x, y});
     m_Sprite.Draw();
 }

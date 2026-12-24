@@ -77,8 +77,6 @@ public:
     void SetActive(bool isActive) override;
     void OnTransformApplied() override;
     void Update(float deltaTime) override;
-    /// 生存中は被弾動作に切り替える。打ち上げ中は行動と AI の毎フレーム処理を止め、移動とアニメーションは更新する。
-    void StartLift(HitStrength strength, float height, float riseSeconds, float holdSeconds = 0.0f) override;
     /// 放電している間は踏ん張り、少なくとも Medium として受ける。
     CharacterWeight GetHitWeight() const override;
     void Draw() override;
@@ -98,7 +96,10 @@ protected:
     virtual bool InitializeModelEffects(const Skeleton&, std::string&) { return true; }
     // 行動層の Update より先に毎フレーム呼ぶ。次の行動を選んで行動層へ要求する。
     virtual void UpdateAI(float deltaTime) = 0;
+    /// 射撃動作の "Shoot" 通知。射撃する型が一波を撃つ。
+    virtual void OnShootEvent() {}
     void ApplyHitReaction(const HitInfo& hit, bool isSurvived) override;
+    void OnMovedByAttack() override;
     void OnDeath() override;
     virtual EnemyRobotActionControllerBase& GetActionController() = 0;
     virtual const EnemyRobotActionControllerBase& GetActionController() const = 0;

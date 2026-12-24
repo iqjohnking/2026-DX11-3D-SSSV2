@@ -22,7 +22,7 @@ bool DoubleJumpCircles::Initialize(const std::shared_ptr<const Texture>& texture
     {
         return false;
     }
-    SetVisible(false);
+    GetSprite().SetVisible(false);
     m_IsPreviousFrameDoubleJump = false;
     m_Circles.clear();
     return true;
@@ -35,7 +35,7 @@ void DoubleJumpCircles::Update(float deltaTime)
     const std::shared_ptr<CharacterBase> character = m_Character.lock();
     if (!character || !character->IsAlive())
     {
-        SetVisible(false);
+        GetSprite().SetVisible(false);
         m_IsPreviousFrameDoubleJump = false;
         m_Circles.clear();
         return;
@@ -60,7 +60,7 @@ void DoubleJumpCircles::Update(float deltaTime)
         m_Circles.push_back({local});
     }
     m_IsPreviousFrameDoubleJump = isDoubleJump;
-    SetVisible(!m_Circles.empty());
+    GetSprite().SetVisible(!m_Circles.empty());
 }
 
 Vector3 DoubleJumpCircles::GetRenderSortPosition() const
@@ -87,8 +87,8 @@ void DoubleJumpCircles::Draw()
         const float diameter = m_Settings.JumpStartDiameter + (m_Settings.JumpEndDiameter - m_Settings.JumpStartDiameter) * expansion;
         const float opacity = (circle.AgeSeconds < m_Settings.JumpAppearSeconds) ? circle.AgeSeconds / m_Settings.JumpAppearSeconds :
             (m_Settings.JumpLifetimeSeconds - circle.AgeSeconds) / (m_Settings.JumpLifetimeSeconds - m_Settings.JumpAppearSeconds);
-        SetSize({diameter, diameter});
-        SetColor(ColorSpace::SrgbToLinear({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * opacity}));
+        GetSprite().SetSize({diameter, diameter});
+        GetSprite().SetColor(ColorSpace::SrgbToLinear({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * opacity}));
         DrawQuad(Transform::ComposeMatrix(circle.LocalTransform.GetMatrix(), world));
     }
 }

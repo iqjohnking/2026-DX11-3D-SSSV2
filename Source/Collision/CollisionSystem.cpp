@@ -11,10 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include "Collision/CharacterBodyPush.h"
 #include "Collision/EnvironmentSurfaceQuery.h"
 #include "Collision/HeightfieldCollider.h"
-#include "Object/Character/CharacterBase.h"
 #include "Object/ObjectManager.h"
 
 namespace
@@ -81,11 +79,10 @@ namespace
         return {bounds.Min - margin, bounds.Max + margin};
     }
 
+    // 体（Body）同士の重なりは接触として扱わない。押し戻しは体の持ち主の側で解く。
     bool IsContactNeeded(const Collider& a, const Collider& b)
     {
         if (a.IsTrigger() || b.IsTrigger()) return true;
-
-        if (a.type == ColliderType::Body && b.type == ColliderType::Body) return true;
 
         return (a.type == ColliderType::Hitbox && b.type == ColliderType::Hurtbox) ||
                (b.type == ColliderType::Hitbox && a.type == ColliderType::Hurtbox);
@@ -158,14 +155,6 @@ void CollisionSystem::BeginFrame()
     {
         if (collider.shape == ColliderShape::Heightfield) m_Heightfields.push_back(collider.heightfield);
     }
-    m_BodyStartPositions.clear();
-    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
-    {
-        if (const CharacterBase* character = dynamic_cast<const CharacterBase*>(object.get()); character && character->IsAlive())
-        {
-            m_BodyStartPositions.emplace(character->GetId(), character->GetWorldPosition());
-        }
-    }
 }
 
 void CollisionSystem::Update()
@@ -174,13 +163,11 @@ void CollisionSystem::Update()
     if (m_IsUpdating) return;
 
     m_IsUpdating = true;
-    // 終了時にフレームの地形キャッシュも閉じる。以降のフレーム外の問い合わせは集め直す。
     struct UpdateGuard
     {
         bool& IsUpdating;
-        bool& IsStageCached;
-        ~UpdateGuard() { IsUpdating = false; IsStageCached = false; }
-    } guard{m_IsUpdating, m_IsStageCached};
+        ~UpdateGuard() { IsUpdating = false; }
+    } guard{m_IsUpdating};
     const std::vector<SweptAttack> sweeps = std::move(m_SweptAttacks);
     m_SweptAttacks.clear();
     std::vector<CollisionPair> previousPairs = std::move(m_Pairs);
@@ -190,9 +177,7 @@ void CollisionSystem::Update()
 
     // 順序に意味がある。pending は previousPairs と m_Pairs の要素を、通知先は objects が保つオブジェクトを指す。
     // pendingBySweep は並べ替え前の添字なので、KeepNearestSweptHits は NotifyPending より先に呼ぶ。
-    std::unordered_set<ColliderId> physicalBodies;
-    std::vector<CharacterBodyPush::Body> bodies = CollectBodies(entries, physicalBodies);
-    AddOverlapPairs(entries, sweeps, physicalBodies);
+    AddOverlapPairs(entries, sweeps);
     AddSweptPairs(entries, sweeps);
     // この処理中だけ寿命を保持する。接触履歴には所有権を残さない。
     const std::span<const std::shared_ptr<ObjectBase>> currentObjects = m_Objects.GetObjects();
@@ -205,10 +190,6 @@ void CollisionSystem::Update()
     KeepNearestSweptHits(pending, pendingBySweep);
     NotifyPending(pending, sweeps);
     CompleteSweeps(sweeps);
-    if (bodies.size() > 1)
-    {
-        CharacterBodyPush::Resolve(bodies, CollectStageCollision());
-    }
 }
 
 // ===== 細部 =====
@@ -217,7 +198,6 @@ void CollisionSystem::Clear()
 {
     m_Pairs.clear();
     m_SweptAttacks.clear();
-    m_BodyStartPositions.clear();
     m_Heightfields.clear();
     m_IsStageCached = false;
 }
@@ -422,39 +402,7 @@ std::optional<float> CollisionSystem::FindTerrainHeight(float x, float z, Vector
 
 // ----- Update の手順（呼び出し順） -----
 
-std::vector<CharacterBodyPush::Body> CollisionSystem::CollectBodies(const std::vector<Entry>& entries, std::unordered_set<ColliderId>& outPhysicalBodies)
-{
-    std::vector<CharacterBodyPush::Body> bodies;
-    for (const Entry& entry : entries)
-    {
-        if (entry.Shape.type != ColliderType::Body || entry.Shape.IsTrigger())
-        {
-            continue;
-        }
-        CharacterBase* character = dynamic_cast<CharacterBase*>(entry.Owner);
-        if (!character || !character->IsAlive())
-        {
-            continue;
-        }
-        Vector3 startPositionDelta = Vector3::Zero;
-        if (const std::unordered_map<std::uint64_t, Vector3>::iterator start = m_BodyStartPositions.find(entry.Object); start != m_BodyStartPositions.end())
-        {
-            startPositionDelta = start->second - character->GetWorldPosition();
-        }
-        const std::optional<CharacterBodyPush::Body> body = CharacterBodyPush::MakeBody(*character, entry.Id, entry.Shape, startPositionDelta);
-        if (!body)
-        {
-            continue;
-        }
-        bodies.push_back(*body);
-        outPhysicalBodies.insert(entry.Id);
-    }
-    m_BodyStartPositions.clear();
-    return bodies;
-}
-
-void CollisionSystem::AddOverlapPairs(const std::vector<Entry>& entries, const std::vector<SweptAttack>& sweeps,
-    const std::unordered_set<ColliderId>& physicalBodies)
+void CollisionSystem::AddOverlapPairs(const std::vector<Entry>& entries, const std::vector<SweptAttack>& sweeps)
 {
     // 弾の Collider は移動区間で別に判定するため、通常の組み合わせから除く。
     std::unordered_set<ColliderId> sweepIds;
@@ -472,11 +420,7 @@ void CollisionSystem::AddOverlapPairs(const std::vector<Entry>& entries, const s
             {
                 continue;
             }
-            if (physicalBodies.contains(a.Id) && physicalBodies.contains(b.Id))
-            {
-                continue;
-            }
-            // 役割で絞った後にだけ幾何判定を行う。Body の押し戻しは専用の水平解算で扱う。
+            // 役割で絞った後にだけ幾何判定を行う。
             if (!IsColliding(a.Shape, b.Shape))
             {
                 continue;

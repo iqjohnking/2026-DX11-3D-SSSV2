@@ -13,7 +13,7 @@
 bool StartMenuTitleScene::Initialize(Game& game, std::string& error)
 {
     const SceneFlowData& flow = game.GetSceneFlowData();
-    if (!SceneBase::Initialize(game, error) || !InitializeBackground(flow.TitleTexture, true, error)) return false;
+    if (!SceneBase::Initialize(game, error) || !m_Background.Initialize(flow.TitleTexture, error)) return false;
 
     const std::string& backgroundMusic = game.GetSceneFlowData().BackgroundMusic;
     if (!game.PlayBackgroundMusic(backgroundMusic, error))
@@ -51,5 +51,6 @@ void StartMenuTitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& c
 {
     (void)camera;
     (void)input;
+    m_Background.Draw(renderer);
     game.GetGamepadIcons().DrawInputScreenPrompt(renderer, game.GetUiTexts(), UiTextId::PromptStart);
 }

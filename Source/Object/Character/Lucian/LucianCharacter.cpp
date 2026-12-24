@@ -275,6 +275,7 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
         }
     }
     if (!data.Sword.HitEffect.empty() && !ParticleEffectLoader::Preload(data.Sword.HitEffect, cancelled, error)) return false;
+    if (!data.Sword.KillHitEffect.empty() && !ParticleEffectLoader::Preload(data.Sword.KillHitEffect, cancelled, error)) return false;
     if (!ParticleEffectLoader::Preload(data.ActionSettings.DroneBeamShot.HitEffect, cancelled, error)) return false;
     const std::string& droneHitEffect = data.Drone.Shooting.HitEffect;
     if (!droneHitEffect.empty() && !ParticleEffectLoader::Preload(droneHitEffect, cancelled, error)) return false;

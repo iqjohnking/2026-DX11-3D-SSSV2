@@ -513,10 +513,13 @@ void GameplayCameraController::UpdateLookAhead(const InputActions& input, float 
     if (m_AreaSettings.InputMode == AreaCameraInputMode::LookAhead && !m_IsResetTransition)
     {
         const auto [look, mouse] = ReadLookInput(input, m_Preferences);
-        // 4.6 LookAhead は注視点の目標オフセットを指定する。角速度と違い、入力には経過時間を掛けない。
-        const float horizontal = std::clamp(look.x + mouse.x * m_Settings.MouseRadiansPerPixel, -1.0f, 1.0f) *
+        // 4.6 LookAhead は注視点の目標オフセットを指定する。角速度と違い、スティックの傾きには経過時間を掛けない。
+        // マウスの値は 1 フレームに動いた量なので、基準の長さのフレームで動く量へ直し、同じ速さなら同じオフセットにする。
+        constexpr float kMouseReferenceSeconds = 1.0f / 60.0f;
+        const float mouseScale = (deltaTime > 0.0f) ? m_Settings.MouseRadiansPerPixel * kMouseReferenceSeconds / deltaTime : 0.0f;
+        const float horizontal = std::clamp(look.x + mouse.x * mouseScale, -1.0f, 1.0f) *
             ((m_Settings.IsXInverted) ? -1.0f : 1.0f);
-        const float vertical = std::clamp(look.y + mouse.y * m_Settings.MouseRadiansPerPixel, -1.0f, 1.0f) *
+        const float vertical = std::clamp(look.y + mouse.y * mouseScale, -1.0f, 1.0f) *
             ((m_Settings.IsYInverted) ? -1.0f : 1.0f);
         // 4.6 WorldXZ はワールド座標の XZ 平面、CameraLocal はカメラの右・上方向へずらす。
         if (m_AreaSettings.LookAheadSpace == AreaLookAheadSpace::WorldXZ)

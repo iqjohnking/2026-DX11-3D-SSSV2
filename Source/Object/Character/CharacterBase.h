@@ -41,9 +41,11 @@ public:
     const CharacterMovementComponent& GetMovement() const { return m_Movement; }
     /// 被弾の状態を決める時の重さ。既定は設定のまま。行動によって踏ん張る種類は上書きする。
     virtual CharacterWeight GetHitWeight() const { return m_Movement.GetSettings().Weight; }
-    /// 相手の攻撃による打ち上げ。strength で Launch になる時だけ浮く。既定は移動だけを持ち上げ、打ち上げ中の行動を決める種類は上書きする。
-    virtual void StartLift(HitStrength strength, float height, float riseSeconds, float holdSeconds = 0.0f);
+    /// 相手の攻撃による打ち上げ。strength で Launch になる時だけ浮き、OnMovedByAttack を呼ぶ。
+    void StartLift(HitStrength strength, float height, float riseSeconds, float holdSeconds = 0.0f);
     virtual void StopLift() { m_Movement.StopLift(); }
+    /// 相手の攻撃による引き寄せ。strength で Launch になる時だけ、displacement（ワールド座標の変位）だけ動き、OnMovedByAttack を呼ぶ。
+    void StartPull(HitStrength strength, const Vector3& displacement, float seconds);
     /// 衝突通知後の押し戻しを反映する。実際の移動量でカプセル・円柱・球をずらし、派生側へ補正後の通知を送る。
     void ApplyBodyPush(const Vector3& displacement, const StageCollisionData& collision);
     void Draw() override = 0;
@@ -56,6 +58,8 @@ protected:
     // 体力が 0 になった時だけ通知する。演出やオブジェクトの削除要求は派生側が決める。
     virtual void OnDeath() = 0;
     virtual void OnBodyPushed() {}
+    // 相手の攻撃で動かされ始めた時（打ち上げ・引き寄せ）に必ず呼ぶ。行動を中断するかは派生側が決める。既定では移動だけが変わる。
+    virtual void OnMovedByAttack() {}
     // 有効な被弾ごとに、体力を減らす前に一度だけ呼ぶ。被弾の反応はこの一つで受ける。
     // survived は被弾後も生存する場合に true。死亡する被弾では OnDeath が続けて呼ばれる。
     // 既定は揺れと移動の開始だけで、特定の攻撃者を参照しない。派生側は基底を呼んでから固有の反応を足す。

@@ -13,6 +13,7 @@
 #include "Graphics/Passes/PostProcess/FogSettings.h"
 #include "Graphics/Model/PlatformAtlasSettings.h"
 #include "Object/Terrain/BuildingDustSettings.h"
+#include "Object/Terrain/StageDoorDefinition.h"
 #include "Object/Transform.h"
 #include "Object/Terrain/TerrainBlendSettings.h"
 #include "Scene/Definition/SceneObjectType.h"
@@ -23,18 +24,6 @@ struct SceneObjectAppearanceSettings
 {
     DirectX::SimpleMath::Color Tint{1.0f, 1.0f, 1.0f, 1.0f};
     bool operator==(const SceneObjectAppearanceSettings& other) const { return Tint == other.Tint; }
-};
-
-/// 閉じた姿勢を基準にした扉の落下、揺れと煙の設定。
-struct StageDoorDefinition
-{
-    float OpenSeconds = 0.0f;
-    float DropDistance = 0.0f;
-    float ShakeDistance = 0.0f;
-    float ShakeFrequency = 0.0f;
-    std::string SmokeEffect;
-    std::vector<DirectX::SimpleMath::Vector3> SmokePositions;
-    bool operator==(const StageDoorDefinition&) const = default;
 };
 
 /// ステージに作るオブジェクトの種類、初期配置、寸法、外観を保持する。

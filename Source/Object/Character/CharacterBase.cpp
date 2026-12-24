@@ -70,6 +70,15 @@ void CharacterBase::StartLift(HitStrength strength, float height, float riseSeco
     if (GetHitReaction(strength, GetHitWeight()) != HitReaction::Launch) return;
 
     m_Movement.StartLift(height, riseSeconds, holdSeconds);
+    OnMovedByAttack();
+}
+
+void CharacterBase::StartPull(HitStrength strength, const Vector3& displacement, float seconds)
+{
+    if (GetHitReaction(strength, GetHitWeight()) != HitReaction::Launch) return;
+
+    m_Movement.StartPull(displacement, seconds);
+    OnMovedByAttack();
 }
 
 void CharacterBase::ApplyHitReaction(const HitInfo& hit, bool)

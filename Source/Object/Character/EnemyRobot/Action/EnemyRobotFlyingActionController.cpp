@@ -22,11 +22,6 @@ bool EnemyRobotFlyingActionController::CanStartAttack(State state) const
 
 void EnemyRobotFlyingActionController::EnterState(State state)
 {
-    if (state == State::Shoot)
-    {
-        m_Robot.GetAnimationController().TransitionTo(Animation::Shoot);
-        return;
-    }
     // 浮遊中の前後移動では足を運ぶ動作を再生しない。
     if (state == State::Walk || state == State::WalkBack || state == State::Run)
     {
@@ -34,22 +29,6 @@ void EnemyRobotFlyingActionController::EnterState(State state)
         return;
     }
     EnemyRobotActionControllerBase::EnterState(state);
-}
-
-void EnemyRobotFlyingActionController::OnAnimationEvent(const AnimationPlaybackEvent& event)
-{
-    if (event.Kind == AnimationPlaybackEventKind::Marker && event.PlaybackId == m_ActionPlaybackId && event.PlaybackId == m_Robot.GetAnimationController().GetPlaybackId() && m_State == State::Shoot)
-    {
-        if (event.Name == "Shoot")
-        {
-            m_Robot.OnShootEvent();
-        }
-        else if (event.Name == "ShootEnd")
-        {
-            ChangeState(State::Idle);
-        }
-    }
-    EnemyRobotActionControllerBase::OnAnimationEvent(event);
 }
 
 // 真下の地形から決めた高さへ上下だけで移る（空から現れた時も同じ）。真下に地形が無ければ高さを保つ。
@@ -72,8 +51,8 @@ std::optional<float> EnemyRobotFlyingActionController::GetVerticalVelocity(float
 
 bool EnemyRobotFlyingActionController::CanFinishDamage() const
 {
-    // 外力が切れるまで待つ。浮いているので着地は待たない。
-    return m_IsDamageAnimationFinished && !m_Robot.GetMovement().IsKnockbackActive();
+    // 動かされ終えるまで待つ。浮いているので着地は待たない。
+    return m_IsDamageAnimationFinished && !m_Robot.GetMovement().IsForcedMoveActive();
 }
 
 float EnemyRobotFlyingActionController::LimitMoveSpeed(float speed, const EnemyRobotActionSettings& settings) const

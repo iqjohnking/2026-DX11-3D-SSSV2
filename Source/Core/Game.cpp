@@ -48,7 +48,7 @@
 #include "Cutscene/CutsceneSystem.h"
 #include "Core/SwordKillFeedbackSettingsLoader.h"
 #include "Graphics/Text/TextRenderer.h"
-#include "UI/Preferences/PlayerPreferences.h"
+#include "Core/Preferences/PlayerPreferences.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ShaderSlots.h"
@@ -66,7 +66,6 @@
 #include "Input/InputManager.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
-#include "Object/Character/Lucian/Effects/LucianSwordTrail.h"
 #include "Object/ObjectBase.h"
 #include "Object/ObjectManager.h"
 #include "Object/Bullet/BulletManager.h"
@@ -558,7 +557,7 @@ HRESULT Game::Draw()
         if (m_TransitionFade.SetSize({width, height}) && m_TransitionFade.SetColor({0.0f, 0.0f, 0.0f, fadeAlpha}))
         {
             m_Renderer->BeginUI();
-            m_TransitionFade.SetWorldPosition({width * 0.5f, height * 0.5f, 0.0f});
+            m_TransitionFade.SetPosition({width * 0.5f, height * 0.5f});
             m_TransitionFade.Draw();
         }
     }
@@ -662,6 +661,7 @@ void Game::ClearWorld()
     }
     m_CameraManager->Reset();
     m_CollisionSystem->Clear();
+    m_CharacterBodyPush.Clear();
     m_ObjectManager->Clear();
     m_ParticleManager->Clear();
     m_FootprintTracker.Clear();
@@ -932,14 +932,17 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
             if (isWorldRunning)
             {
                 const float gameDeltaTime = worldRealDeltaTime * gameTimeScale;
-                // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
+                // 全オブジェクトを更新してから衝突を通知し、キャラクターの重なりを解いて、最後に削除待ちのオブジェクトを解放する。
                 m_CollisionSystem->BeginFrame();
+                m_CharacterBodyPush.BeginFrame(*m_ObjectManager);
                 // 運鏡はゲーム時間で進める。オブジェクトの更新より先に進め、このフレームのイベントが始めた運鏡は次のフレームから重みを持つ。
                 m_CameraManager->UpdateShots(gameDeltaTime);
                 m_ObjectManager->Update(gameDeltaTime, worldRealDeltaTime);
                 // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
                 m_Bullets->Update(gameDeltaTime);
                 m_CollisionSystem->Update();
+                m_CharacterBodyPush.Resolve(*m_ObjectManager, *m_CollisionSystem);
+                m_CollisionSystem->EndFrame();
                 m_ObjectManager->EndFrame();
                 m_Enemies->EndFrame();
                 m_Bullets->EndFrame();
@@ -1075,14 +1078,13 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
     if (FAILED(fogResult)) return fogResult;
 
     const auto worldObjects = objects.GetObjects();
-    const bool hasRefraction = std::any_of(worldObjects.begin(), worldObjects.end(), [](const std::shared_ptr<ObjectBase>& object)
+    const bool isSceneColorNeeded = std::any_of(worldObjects.begin(), worldObjects.end(), [](const std::shared_ptr<ObjectBase>& object)
     {
-        const LucianSwordTrail* trail = dynamic_cast<const LucianSwordTrail*>(object.get());
-        return trail && trail->IsActive() && trail->HasRefractiveSegments();
+        return object->IsActive() && object->IsSceneColorNeeded();
     });
     ID3D11DeviceContext* context = m_Renderer->GetContext();
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> worldTarget;
-    if (hasRefraction)
+    if (isSceneColorNeeded)
     {
         ID3D11ShaderResourceView* sceneColor = m_PostProcess.CaptureSceneColor(*m_Renderer);
         ID3D11ShaderResourceView* sceneDepth = m_Renderer->GetDepthShaderResource();
@@ -1102,7 +1104,7 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
     // 半透明は HDR 内で混色し、先に描いた 3D の深度には書き込まない。
     m_Renderer->BeginTransparent(camera);
     objects.Draw(RenderLayer::WorldTransparent, camera);
-    if (hasRefraction)
+    if (isSceneColorNeeded)
     {
         // 後処理と粒子が使う前に、色と深度の読み取りを解除する。
         ID3D11ShaderResourceView* emptyView = nullptr;
@@ -1130,11 +1132,9 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
 
 void Game::DrawWorldOverlayAndUI(SceneBase& scene, const Camera& camera)
 {
-    ObjectManager& objects = *m_ObjectManager;
-
     // 着地点などの表示は露出の影響を受けず、3D の深度による遮蔽だけを使う。
     m_Renderer->BeginWorldOverlay(camera);
-    objects.Draw(RenderLayer::WorldOverlay, camera);
+    m_ObjectManager->Draw(RenderLayer::WorldOverlay, camera);
 
     // ゲーム UI は画面座標で描き、3D の深度を使わない。被弾の揺れは HUD の画像と文字を同じだけずらす。
     DirectX::SimpleMath::Vector2 hudOffset;
@@ -1148,15 +1148,10 @@ void Game::DrawWorldOverlayAndUI(SceneBase& scene, const Camera& camera)
     {
         text->SetOffset(hudOffset);
     }
-    const bool isHudVisible = IsHudVisible();
-    if (isHudVisible)
-    {
-        objects.Draw(RenderLayer::UI, camera);
-    }
-    bool isSceneUiNeeded = isHudVisible;
+    bool isSceneUiNeeded = IsHudVisible();
 #if defined(_DEBUG)
     // フォトモードで HUD を隠していても、F3 の HUD 編集は使える。
-    isSceneUiNeeded = isHudVisible || IsToolUIVisible();
+    isSceneUiNeeded = isSceneUiNeeded || IsToolUIVisible();
 #endif
     if (isSceneUiNeeded && m_InputActions)
     {

@@ -50,6 +50,7 @@ public:
     // ===== 毎フレーム =====
     /// 動作側がこの更新で求める移動。毎回作って Update に渡し、次の更新へは持ち越さない。指定しない項目は既定値のまま渡す。
     /// @note 浮かされている間（IsLiftActive）は全項目を上書きし、水平 0、ジャンプなし、上下は上昇曲線の速度にする。
+    /// @note 引き寄せの間（IsPullActive）も全項目を上書きし、指定した変位の速度だけで動く。
     /// @note 外力の間（IsKnockbackActive）は、水平の要求と軌道の補正の代わりに外力の速度で動く。
     ///   IsJumpRequested・AirJumpVelocity・VerticalVelocity は無視し、CanFallOffLedge は true として扱う。
     struct MoveRequest
@@ -111,6 +112,8 @@ public:
     // ===== 細部 =====
     bool IsLiftActive() const { return m_LiftElapsedSeconds < m_LiftSeconds; }
     bool IsKnockbackActive() const { return m_KnockbackRemaining > 0.0f; }
+    /// 吹き飛び・持ち上げ・引き寄せのどれかで、動作の要求と関係なく動かされている間は true。動かし方を増やしたらここにも足す。
+    bool IsForcedMoveActive() const { return IsKnockbackActive() || IsLiftActive() || IsPullActive(); }
     /// 今のノックバックの速度。残り時間に比例して弱まる移動側の計算と同じ。終了後はゼロ。
     Vector3 GetKnockbackVelocity() const
     {

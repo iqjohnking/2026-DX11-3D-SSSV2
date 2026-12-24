@@ -89,7 +89,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Core\JustEvadeFeedback.cpp" />
     <ClCompile Include="Source\Core\JustEvadeFeedbackSettingsLoader.cpp" />
     <ClCompile Include="Source\Core\SwordKillFeedbackSettingsLoader.cpp" />
-    <ClCompile Include="Source\UI\Preferences\PlayerPreferences.cpp" />
+    <ClCompile Include="Source\Core\Preferences\PlayerPreferences.cpp" />
     <ClCompile Include="Source\Core\Preferences\PlayerPreferencesController.cpp" />
     <ClCompile Include="Source\UI\Pause\PauseMenu.cpp" />
     <ClCompile Include="Source\Graphics\UI\PauseMenuRenderer.cpp" />
@@ -140,7 +140,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Core\JustEvadeFeedback.h" />
     <ClInclude Include="Source\Core\JustEvadeFeedbackSettingsLoader.h" />
     <ClInclude Include="Source\Core\SwordKillFeedbackSettingsLoader.h" />
-    <ClInclude Include="Source\UI\Preferences\PlayerPreferences.h" />
+    <ClInclude Include="Source\Core\Preferences\PlayerPreferences.h" />
     <ClInclude Include="Source\Core\Preferences\PlayerPreferencesController.h" />
     <ClInclude Include="Source\UI\Pause\PauseMenu.h" />
     <ClInclude Include="Source\Graphics\UI\PauseMenuRenderer.h" />
@@ -193,9 +193,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotShooting.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\Data\EnemyRobotDataLoader.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionControllerBase.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotElectricActionController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyShotSequence.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.cpp" />
     <ClCompile Include="Source\Object\Bullet\BulletLibrary.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyManager.cpp" />
     <ClInclude Include="Source\Cutscene\CutsceneDefinition.h" />
@@ -265,11 +268,13 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotStates.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationDefinition.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionControllerBase.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotElectricActionController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionSettings.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyShotSequence.h" />
     <ClInclude Include="Source\Object\Bullet\BulletLibrary.h" />
     <ClInclude Include="Source\Object\Bullet\BulletManager.h" />
     <ClInclude Include="Source\Object\Character\EnemyManager.h" />
@@ -438,13 +443,13 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\model\cylinder\gravel.jpg" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Object\Sprite\Animation2D.cpp" />
-    <ClInclude Include="Source\Object\Sprite\Animation2D.h" />
     <ClCompile Include="Source\Object\Sprite\SpriteBase.cpp" />
     <ClInclude Include="Source\Object\Sprite\SpriteBase.h" />
     <ClCompile Include="Source\UI\Elements\SpriteUI.cpp" />
+    <ClCompile Include="Source\UI\Elements\BackgroundUI.cpp" />
     <ClCompile Include="Source\UI\Elements\RingGaugeUI.cpp" />
     <ClInclude Include="Source\UI\Elements\SpriteUI.h" />
+    <ClInclude Include="Source\UI\Elements\BackgroundUI.h" />
     <ClInclude Include="Source\UI\Elements\RingGaugeUI.h" />
     <ClInclude Include="Source\UI\Elements\GamepadIcons.h" />
     <ClCompile Include="Source\UI\Elements\GamepadIcons.cpp" />
@@ -726,8 +731,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\CharacterMovementSettingsLoader.h" />
     <ClCompile Include="Source\Object\Character\CharacterMovementComponent.cpp" />
     <ClCompile Include="Source\Object\Character\CharacterMovementSettingsLoader.cpp" />
-    <ClInclude Include="Source\Collision\CharacterBodyPush.h" />
-    <ClCompile Include="Source\Collision\CharacterBodyPush.cpp" />
+    <ClInclude Include="Source\Object\Character\CharacterBodyPush.h" />
+    <ClCompile Include="Source\Object\Character\CharacterBodyPush.cpp" />
     <ClInclude Include="Source\Collision\EnvironmentSurfaceQuery.h" />
     <ClCompile Include="Source\Collision\EnvironmentSurfaceQuery.cpp" />
     <ClInclude Include="Source\Collision\StageCollisionData.h" />
@@ -1252,6 +1257,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Terrain\StageDoor.h" />
+    <ClInclude Include="Source\Object\Terrain\StageDoorDefinition.h" />
     <ClInclude Include="Source\Object\Terrain\BuildingDust.h" />
     <ClInclude Include="Source\Object\Terrain\BuildingDustSettings.h" />
     <ClCompile Include="Source\Object\Terrain\BuildingDust.cpp" />
@@ -1315,7 +1321,11 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Graphics\Sprites\SpriteRenderer.h" />
+    <ClInclude Include="Source\Graphics\Sprites\Sprite.h" />
+    <ClInclude Include="Source\Graphics\Sprites\Animation2D.h" />
     <ClCompile Include="Source\Graphics\Sprites\SpriteRenderer.cpp" />
+    <ClCompile Include="Source\Graphics\Sprites\Sprite.cpp" />
+    <ClCompile Include="Source\Graphics\Sprites\Animation2D.cpp" />
     <ClInclude Include="Source\Graphics\Effects\TrailRenderer.h" />
     <ClCompile Include="Source\Graphics\Effects\TrailRenderer.cpp" />
   </ItemGroup>

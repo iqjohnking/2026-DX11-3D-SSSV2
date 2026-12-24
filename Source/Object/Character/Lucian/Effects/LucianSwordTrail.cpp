@@ -155,7 +155,7 @@ void LucianSwordTrail::EndSegment(std::uint64_t streamId)
 
 // ===== 細部 =====
 
-bool LucianSwordTrail::HasRefractiveSegments() const
+bool LucianSwordTrail::IsSceneColorNeeded() const
 {
     return std::any_of(m_Segments.begin(), m_Segments.end(), [](const Segment& segment) { return segment.Samples.size() >= 2; });
 }

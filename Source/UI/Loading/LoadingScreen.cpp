@@ -76,7 +76,7 @@ void LoadingScreen::Draw(Renderer& renderer, GamepadIcons& icons, const UiTextDa
     const float height = static_cast<float>(renderer.GetHeight());
     if (m_Sprite)
     {
-        m_Sprite->SetWorldPosition({width * 0.5f, height * 0.5f, 0.0f});
+        m_Sprite->SetPosition({width * 0.5f, height * 0.5f});
         m_Sprite->Draw();
     }
     if (!loadError.empty())

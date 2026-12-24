@@ -89,7 +89,7 @@ void ObjectManager::Draw(RenderLayer layer, const Camera& camera)
         }
         return;
     }
-    // 通常の 3D と UI は追加順を維持する。UI は後のオブジェクトが上に重なる。
+    // 通常の 3D は追加順を維持する。
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
     {
         if (object->IsActive() && object->GetRenderLayer() == layer)

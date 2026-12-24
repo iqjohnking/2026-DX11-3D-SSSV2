@@ -108,8 +108,9 @@ bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
         // 背景処理が参照する Scene を破棄する前に、必ず処理を回収する。
         resources->CancelPreload();
         m_PreparingScene.reset();
-        game.ClearWorld();
+        // 前の場面は破棄時に演出を止め、敵とカメラを元へ戻す。作り直した世界へ触れないよう、世界より先に破棄する。
         m_CurrentScene.reset();
+        game.ClearWorld();
         ++m_SceneRevision;
         m_LoadError.clear();
         m_IsLoadingFramePresented = false;
@@ -181,8 +182,9 @@ bool SceneManager::InitializePreparedScene(Game& game, std::string& error)
 
 bool SceneManager::FailTransition(Game& game, std::string& error)
 {
-    game.ClearWorld();
+    // 切り替えと同じ順。初期化の途中で始めた演出が、作り直した世界へ触れないようにする。
     m_PreparingScene.reset();
+    game.ClearWorld();
     m_IsPreloadStarted = false;
     if (error.empty())
     {

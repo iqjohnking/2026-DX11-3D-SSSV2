@@ -38,10 +38,11 @@ protected:
 
 private:
     friend class EnemyRobotMeleeActionController;
-    EnemyRobotMeleeActionController m_ActionController;
     void UpdateElectricArcs();
     void SetElectricChargeArcsEnabled(bool isEnabled);
     EnemyRobotElectricAttack m_ElectricAttack;
+    // m_ElectricAttack を借用するため、その後に宣言する。
+    EnemyRobotMeleeActionController m_ActionController;
     EnemyRobotMeleeAISettings m_AISettings;
     // 構築時に m_ActionController を借用するため、その後に宣言する。
     EnemyRobotMeleeAIController m_AIController;

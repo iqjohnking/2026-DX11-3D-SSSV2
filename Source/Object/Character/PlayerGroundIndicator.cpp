@@ -50,9 +50,9 @@ bool PlayerGroundIndicator::Initialize(const std::shared_ptr<const Texture>& tex
     {
         return false;
     }
-    SetSize({m_Settings.Diameter, m_Settings.Diameter});
-    SetColor(ColorSpace::SrgbToLinear(m_Settings.Color));
-    SetVisible(false);
+    GetSprite().SetSize({m_Settings.Diameter, m_Settings.Diameter});
+    GetSprite().SetColor(ColorSpace::SrgbToLinear(m_Settings.Color));
+    GetSprite().SetVisible(false);
     m_IsShown = false;
     m_Opacity = 0.0f;
     return true;
@@ -68,7 +68,7 @@ void PlayerGroundIndicator::Update(float deltaTime)
     const std::shared_ptr<CharacterBase> character = m_Character.lock();
     if (!character || !character->IsAlive())
     {
-        SetVisible(false);
+        GetSprite().SetVisible(false);
         m_IsShown = false;
         m_Opacity = 0.0f;
         return;
@@ -105,7 +105,7 @@ void PlayerGroundIndicator::Update(float deltaTime)
         m_Opacity = std::max(0.0f, m_Opacity - safeDeltaTime / m_Settings.FadeOutSeconds);
     }
     // 見つけた面の上に少し浮かせて置き、一定速度で回す。
-    SetVisible(m_IsSurfacePresent && m_Opacity > 0.0f);
+    GetSprite().SetVisible(m_IsSurfacePresent && m_Opacity > 0.0f);
     if (m_IsSurfacePresent)
     {
         m_SurfaceNormal = hit.Normal;
@@ -151,7 +151,7 @@ void PlayerGroundIndicator::Draw()
             position.y,
             position.z,
             1.0f);
-        SetColor(ColorSpace::SrgbToLinear({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * m_Opacity}));
+        GetSprite().SetColor(ColorSpace::SrgbToLinear({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * m_Opacity}));
         DrawQuad(Matrix::CreateRotationZ(m_Angle) * surface);
     }
 }

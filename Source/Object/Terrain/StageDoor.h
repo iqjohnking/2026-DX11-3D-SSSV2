@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 #include "Graphics/Particles/ParticleEffect.h"
+#include "Object/Terrain/StageDoorDefinition.h"
 #include "Object/Terrain/StagePlatform.h"
-#include "Scene/Definition/SceneDefinition.h"
 
 /// 箱形の扉。開くと閉じた位置から下がり、描画と有効な当たり判定が一緒に動く。
 class StageDoor final : public StagePlatform
@@ -14,8 +14,10 @@ class StageDoor final : public StagePlatform
 public:
     using StagePlatform::StagePlatform;
 
-    static bool PreloadResources(const SceneObjectDefinition& definition, const std::atomic_bool& cancelled, std::string& error);
-    bool InitializeDoor(const SceneObjectDefinition& definition, std::string& error);
+    /// 失敗時の error は扉の設定の項目名から始まる。どの扉かは呼び出し側が前に付ける。
+    static bool PreloadResources(const StageDoorDefinition& definition, const std::atomic_bool& cancelled, std::string& error);
+    /// closedTransform は閉じた姿勢。失敗時の error は PreloadResources と同じ形にする。
+    bool InitializeDoor(const StageDoorDefinition& definition, const Transform& closedTransform, std::string& error);
     /// 閉じた状態の扉を開き始める。
     void Open();
     void UpdateOpening(float deltaTime);

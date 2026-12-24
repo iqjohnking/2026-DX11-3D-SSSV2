@@ -24,7 +24,7 @@ namespace
 // ===== 初期化 =====
 
 EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
-    : EnemyRobotBase(Variant::Melee), m_ActionController(*this), m_ElectricAttack(*this),
+    : EnemyRobotBase(Variant::Melee), m_ElectricAttack(*this), m_ActionController(*this, m_ElectricAttack),
     m_AIController(*this, GetActionController(), std::move(target))
 {
 }

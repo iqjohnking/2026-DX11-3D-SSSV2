@@ -48,7 +48,7 @@ void CutsceneSkipUI::DrawPrompt(Renderer& renderer, GamepadIcons& icons, const U
         Color color = ColorSpace::SrgbToLinear(settings.CrossColor);
         color.w *= decay;
         if (!m_Cross.SetSize({size, size}) || !m_Cross.SetColor(color)) return;
-        m_Cross.SetWorldPosition({center.x, center.y, 0.0f});
+        m_Cross.SetPosition({center.x, center.y});
         m_Cross.Draw();
         return;
     }
@@ -83,6 +83,6 @@ void CutsceneSkipUI::DrawFade(Renderer& renderer, float alpha)
     const float width = static_cast<float>(renderer.GetWidth());
     const float height = static_cast<float>(renderer.GetHeight());
     if (!m_Fade.SetSize({width, height}) || !m_Fade.SetColor({0.0f, 0.0f, 0.0f, std::clamp(alpha, 0.0f, 1.0f)})) return;
-    m_Fade.SetWorldPosition({width * 0.5f, height * 0.5f, 0.0f});
+    m_Fade.SetPosition({width * 0.5f, height * 0.5f});
     m_Fade.Draw();
 }

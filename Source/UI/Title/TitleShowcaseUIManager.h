@@ -6,10 +6,10 @@
 #include <string>
 
 #include "Graphics/UI/PauseMenuRenderer.h"
+#include "UI/Elements/SpriteUI.h"
 
 class GamepadIcons;
 class Renderer;
-class SpriteUI;
 class Texture;
 
 struct TitleLogoSettings
@@ -53,11 +53,11 @@ public:
     void Draw(Renderer& renderer, GamepadIcons& icons, const UiTextData& texts);
 
 private:
-    bool Layout(SpriteUI& overlay, float width, float height) const;
+    bool LayoutOverlay(float width, float height);
     void AdvanceLogo();
 
     TitleLogoSettings m_Logo;
-    std::shared_ptr<SpriteUI> m_Intro;
+    SpriteUI m_Intro;
     std::size_t m_IntroIndex = 0;
     float m_IntroElapsedMs = 0.0f;
     bool m_HasPlayedIntroSound = false;
@@ -66,7 +66,7 @@ private:
     int m_LastGroup = -1;
     int m_Remaining = 0;
     float m_WaitMs = 0.0f;
-    std::weak_ptr<SpriteUI> m_TitleOverlay;
+    SpriteUI m_TitleOverlay;
     PauseMenuRenderer m_OpeningOverlay;
     float m_OverlayAspectRatio = 1.0f;
     float m_OpeningElapsedSeconds = 0.0f;

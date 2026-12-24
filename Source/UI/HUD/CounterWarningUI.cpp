@@ -1,6 +1,7 @@
 ﻿#include "UI/HUD/CounterWarningUI.h"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 
 #include "Camera/Camera.h"
@@ -37,8 +38,8 @@ void CounterWarningUI::Draw(Renderer& renderer, const Camera& camera, const Dire
 
     const auto drawArm = [&](float offsetX, float offsetY, float angle)
     {
-        m_Line.SetWorldPosition({screen->x + offsetX, screen->y + offsetY, 0.0f});
-        m_Line.SetWorldRotation({0.0f, 0.0f, angle});
+        m_Line.SetPosition({screen->x + offsetX, screen->y + offsetY});
+        m_Line.SetRotation(angle);
         m_Line.Draw();
     };
     drawArm(centerOffset, 0.0f, 0.0f);

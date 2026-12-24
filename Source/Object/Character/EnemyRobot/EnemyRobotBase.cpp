@@ -171,6 +171,7 @@ void EnemyRobotBase::SetActive(bool isActive)
     EnemyBase::SetActive(isActive);
     if (!isActive)
     {
+        GetMovement().StopLift();
         GetMovement().StopPull();
         m_MoveSound.Stop();
     }
@@ -246,20 +247,6 @@ void EnemyRobotBase::OnTransformApplied()
     UpdateBodyAndHurtColliders();
 }
 
-// ===== 開始 =====
-
-void EnemyRobotBase::StartLift(HitStrength strength, float height, float riseSeconds, float holdSeconds)
-{
-    EnemyBase::StartLift(strength, height, riseSeconds, holdSeconds);
-    // 重くて浮かなかったときは、行動も中断しない。
-    if (!GetMovement().IsLiftActive()) return;
-
-    if (IsAlive() && GetActionState() != ActionState::Damaged)
-    {
-        GetActionController().OnDamaged();
-    }
-}
-
 // ===== 毎フレーム =====
 
 void EnemyRobotBase::Update(float deltaTime)
@@ -267,7 +254,6 @@ void EnemyRobotBase::Update(float deltaTime)
     GetMovement().BeginFrame();
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
 
-    const bool isMovedByCounter = IsAlive() && (GetMovement().IsLiftActive() || GetMovement().IsPullActive());
     if (!IsAlive())
     {
         GetMovement().StopLift();
@@ -293,19 +279,12 @@ void EnemyRobotBase::Update(float deltaTime)
     }
     if (IsDestroyRequested()) return;
 
-    // AI 層が次の行動を選んでから、行動層が実行する。
-    if (isMovedByCounter)
+    // AI 層が次の行動を選んでから、行動層が実行する。攻撃で動かされている間は、行動層が被弾のまま次の行動を断る。
+    if (m_IsCombatEnabled)
     {
-        GetMovement().Update(*this, CollisionSystem::GetInstance()->CollectStageCollision(), {}, deltaTime);
+        UpdateAI(deltaTime);
     }
-    else
-    {
-        if (m_IsCombatEnabled)
-        {
-            UpdateAI(deltaTime);
-        }
-        GetActionController().Update(CollisionSystem::GetInstance()->CollectStageCollision(), deltaTime);
-    }
+    GetActionController().Update(CollisionSystem::GetInstance()->CollectStageCollision(), deltaTime);
     UpdateTilt(deltaTime);
     UpdateBodyAndHurtColliders();
 
@@ -407,6 +386,15 @@ void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 
     m_MoveSound.Stop();
     GetActionController().OnDamaged();
+}
+
+// 撃ちかけの攻撃もここで終わる。既に被弾中なら、動作をやり直さない。
+void EnemyRobotBase::OnMovedByAttack()
+{
+    if (IsAlive() && GetActionState() != ActionState::Damaged)
+    {
+        GetActionController().OnDamaged();
+    }
 }
 
 void EnemyRobotBase::OnDeath()

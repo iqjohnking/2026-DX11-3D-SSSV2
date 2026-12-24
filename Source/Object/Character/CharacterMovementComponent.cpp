@@ -23,6 +23,8 @@ using namespace DirectX::SimpleMath;
 namespace MovementDebug
 {
     const CharacterMovementComponent* s_Target = nullptr;
+    // 窓を開いている間だけ記録する。
+    bool s_IsWindowOpen = false;
     bool s_IsRecording = false;
     // 0: なし、1: 膠囊の接触、2: 急斜面の射線
     int s_LastWallSource = 0;
@@ -72,8 +74,8 @@ namespace MovementDebug
     };
     Latched s_Latched;
     bool s_WasRising = false;
-    // 空中と状態の変わり目を毎フレーム書き出す。起動ごとに作り直す。
-    std::ofstream s_Log("movement_debug.log", std::ios::trunc);
+    // 空中と状態の変わり目を毎フレーム書き出す。起動してから最初に書く時に作り直す。
+    std::ofstream s_Log;
     int s_Frame = 0;
 }
 #define MOVEMENT_DEBUG(statement) do { if (MovementDebug::s_IsRecording) { statement; } } while (false)
@@ -366,7 +368,7 @@ void CharacterMovementComponent::Update(ObjectBase& object, const StageCollision
     }
 
 #if defined(_DEBUG)
-    MovementDebug::s_IsRecording = this == MovementDebug::s_Target && deltaTime > 0.0f;
+    MovementDebug::s_IsRecording = MovementDebug::s_IsWindowOpen && this == MovementDebug::s_Target && deltaTime > 0.0f;
     const Vector3 debugStartPosition = object.GetWorldPosition();
     MOVEMENT_DEBUG(MovementDebug::s_Current = {});
     MOVEMENT_DEBUG(MovementDebug::s_Current.StartGrounded = m_IsGrounded);
@@ -481,6 +483,10 @@ void CharacterMovementComponent::Update(ObjectBase& object, const StageCollision
         const bool isStateChanged = previous.EndGrounded != record.EndGrounded || previous.EndSteep != record.EndSteep;
         if (!record.EndGrounded || isStateChanged || m_HasJumpedThisFrame)
         {
+            if (!MovementDebug::s_Log.is_open())
+            {
+                MovementDebug::s_Log.open("movement_debug.log", std::ios::trunc);
+            }
             MovementDebug::s_Log << MovementDebug::s_Frame << " " << state(record.StartGrounded, record.StartSteep) << "->"
                 << state(record.EndGrounded, record.EndSteep)
                 << " pos " << step.m_Position.x << " " << step.m_Position.y << " " << step.m_Position.z
@@ -509,6 +515,7 @@ void CharacterMovementComponent::MarkAsDebugTarget() const
 
 void CharacterMovementComponent::DrawDebugWindow(bool& isOpen)
 {
+    MovementDebug::s_IsWindowOpen = isOpen;
     if (!isOpen) return;
 
     const MovementDebug::Record& r = MovementDebug::s_Shown;

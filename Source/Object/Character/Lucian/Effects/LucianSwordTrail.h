@@ -38,8 +38,8 @@ public:
     void EndSegment(std::uint64_t streamId = 0);
     void Update(float deltaTime) override;
     void Draw() override;
-    /// 屈折を使う描画可能な帯があれば true。半透明描画の前に背景をコピーするかの判断に使う。
-    bool HasRefractiveSegments() const;
+    /// 描ける帯があれば true。帯は背景を屈折させて描く。
+    bool IsSceneColorNeeded() const override;
 #if defined(_DEBUG)
     /// 編集や保存に使う現在の軌跡設定を返す。
     const LucianSwordTrailStyleSet& GetStyles() const { return m_Styles; }

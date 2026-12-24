@@ -4,7 +4,7 @@
 #include <cmath>
 
 #include "Core/EnumTable.h"
-#include "UI/Preferences/PlayerPreferences.h"
+#include "Core/Preferences/PlayerPreferences.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"

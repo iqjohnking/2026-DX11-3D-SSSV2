@@ -6,7 +6,6 @@ class EnemyRobotFlyingActionController final : public EnemyRobotActionController
 {
 public:
     explicit EnemyRobotFlyingActionController(EnemyRobotFlying& character);
-    void OnAnimationEvent(const AnimationPlaybackEvent& event) override;
 protected:
     bool CanStartAttack(State state) const override;
     void EnterState(State state) override;

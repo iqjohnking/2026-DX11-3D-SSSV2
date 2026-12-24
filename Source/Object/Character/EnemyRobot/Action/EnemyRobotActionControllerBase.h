@@ -28,7 +28,7 @@ public:
     /// 指定すると、移動先を向いたまま移動方向へこの速さで進む（横歩き）。待機中は移動先を向く。
     void SetStrafeSpeed(const std::optional<float>& speed) { m_StrafeSpeed = speed; }
     virtual void Update(const StageCollisionData& collision, float deltaTime);
-    /// 被弾動作を開始する。DamageEnd を受け、ノックバックが終わって接地すると次の行動へ移れる。
+    /// 被弾動作を開始する。DamageEnd を受け、吹き飛び・打ち上げ・引き寄せが終わって接地すると次の行動へ移れる。
     void OnDamaged();
     /// 死亡動作を開始する。DeathRemove の通知で削除を予約する。
     void OnDeath();
@@ -45,7 +45,7 @@ protected:
     virtual void ExitState(State state);
     /// 上下の速度。空なら重力に任せる。浮く型が高さを保つのに使う。
     virtual std::optional<float> GetVerticalVelocity(float deltaTime) const { (void)deltaTime; return std::nullopt; }
-    /// 被弾の硬直が解けたか。既定では外力が切れて着地するまで待つ。
+    /// 被弾の硬直が解けたか。既定では、動かされ終えて着地するまで待つ。
     virtual bool CanFinishDamage() const;
     /// 移動の最高速を、型ごとの加減速で制限する。既定ではそのまま。
     virtual float LimitMoveSpeed(float speed, const EnemyRobotActionSettings& settings) const { (void)settings; return speed; }

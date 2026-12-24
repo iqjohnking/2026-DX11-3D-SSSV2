@@ -296,18 +296,7 @@ void LucianActionController::OnKnockback()
 // 死亡後は Dead に固定し、以後の要求をすべて拒否する。
 void LucianActionController::OnDeath()
 {
-    if (m_ActionState == ActionState::JustEvadeAttack)
-    {
-        EndJustEvadeAttack(LiftedEnemies::Release);
-    }
-    else if (m_ActionState == ActionState::AirJustEvadeAttack)
-    {
-        m_Character.m_PhantomSwords.End(m_Character.m_Sword);
-    }
-    else if (m_ActionState == ActionState::JustEvadeWarp)
-    {
-        EndJustEvadeWarp();
-    }
+    EndCurrentAction(LiftedEnemies::Release);
     m_IsJustEvadeRequested = false;
     m_CanCounterFromJustEvade = false;
     StopSlowMotion();
@@ -712,21 +701,10 @@ AnimationTransitionSettings LucianActionController::MakeAnimationTransition(Anim
 void LucianActionController::InitializeActionState(ActionState actionState)
 {
     // 反撃から空中攻撃へつなぐ。自分の浮遊は止めるが、敵は浮かせたままにして連携できるようにする。
-    if (m_ActionState == ActionState::JustEvadeAttack && actionState != ActionState::JustEvadeAttack)
+    // 同じ反撃をやり直すときは、浮遊と分身を止めない。
+    if (m_ActionState != ActionState::JustEvadeAttack || actionState != ActionState::JustEvadeAttack)
     {
-        EndJustEvadeAttack(LiftedEnemies::Keep);
-    }
-    else if (m_ActionState == ActionState::AirJustEvadeAttack)
-    {
-        m_Character.m_PhantomSwords.End(m_Character.m_Sword);
-    }
-    else if (m_ActionState == ActionState::JustEvadeWarp)
-    {
-        EndJustEvadeWarp();
-    }
-    else if (m_ActionState == ActionState::LaunchRiseAttack)
-    {
-        m_Character.GetMovement().StopLift();
+        EndCurrentAction(LiftedEnemies::Keep);
     }
     m_Character.m_AttackColliders.Close();
     StartDashCooldown();
@@ -1100,25 +1078,24 @@ std::optional<std::size_t> LucianActionController::FindReleasedChargeLevel(const
     return result;
 }
 
+// 現在のActionが始めた浮遊・分身・引き寄せを止める。状態の切り替えは呼び出し側が行う。
+// 次のActionへの切り替え、自然終了と中断、死亡のどれでも通る。Actionごとの後始末はここへ加える。
+void LucianActionController::EndCurrentAction(LiftedEnemies liftedEnemies)
+{
+    switch (m_ActionState)
+    {
+    case ActionState::JustEvadeAttack: EndJustEvadeAttack(liftedEnemies); break;
+    case ActionState::AirJustEvadeAttack: m_Character.m_PhantomSwords.End(m_Character.m_Sword); break;
+    case ActionState::JustEvadeWarp: EndJustEvadeWarp(); break;
+    case ActionState::LaunchRiseAttack: m_Character.GetMovement().StopLift(); break;
+    default: break;
+    }
+}
+
 // Actionを終えて通常状態へ戻す。先行入力も捨てる（冷却を待つ地上回避だけは残す）。
 void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEnemies liftedEnemies)
 {
-    if (m_ActionState == ActionState::JustEvadeAttack)
-    {
-        EndJustEvadeAttack(liftedEnemies);
-    }
-    else if (m_ActionState == ActionState::AirJustEvadeAttack)
-    {
-        m_Character.m_PhantomSwords.End(m_Character.m_Sword);
-    }
-    else if (m_ActionState == ActionState::JustEvadeWarp)
-    {
-        EndJustEvadeWarp();
-    }
-    else if (m_ActionState == ActionState::LaunchRiseAttack)
-    {
-        m_Character.GetMovement().StopLift();
-    }
+    EndCurrentAction(liftedEnemies);
     EndActionEvents(isKeepingRunCameraShot);
     m_Character.m_AttackColliders.Close();
     StartDashCooldown();

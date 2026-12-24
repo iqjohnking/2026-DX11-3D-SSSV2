@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "Camera/FreeCameraController.h"
-#include "UI/Preferences/PlayerPreferences.h"
+#include "Core/Preferences/PlayerPreferences.h"
 #include <SimpleMath.h>
 
 /// 画面サイズに対する比率、文字サイズ、配色。調整値は設定ファイルだけに置く。

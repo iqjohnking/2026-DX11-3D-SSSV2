@@ -7,7 +7,6 @@
 #include "Collision/CollisionSystem.h"
 #include "Collision/EnvironmentSurfaceQuery.h"
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
-#include "Object/Bullet/Definition/BulletPatternSettings.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -16,7 +15,8 @@ using namespace DirectX::SimpleMath;
 EnemyRobotRangedAIController::EnemyRobotRangedAIController(const EnemyRobotBase& character,
     EnemyRobotActionControllerBase& action, const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
     std::weak_ptr<CharacterBase> target)
-    : m_Character(character), m_Action(action), m_Shooting(shooting), m_Pattern(pattern), m_Target(std::move(target))
+    : m_Character(character), m_Action(action), m_Shooting(shooting), m_Target(std::move(target)),
+    m_Shots(character, action, shooting, pattern)
 {
 }
 
@@ -24,85 +24,21 @@ EnemyRobotRangedAIController::EnemyRobotRangedAIController(const EnemyRobotBase&
 
 void EnemyRobotRangedAIController::Update(float deltaTime)
 {
-    m_CooldownRemaining = std::max(0.0f, m_CooldownRemaining - deltaTime);
     m_Action.SetMoveDirection(std::nullopt);
     m_Action.SetStrafeSpeed(std::nullopt);
-    const EnemyTargetSight sight = UpdatePerception();
-    if (UpdateOngoingAttack(sight, deltaTime)) return;
+    const EnemyTargetSight sight = m_Memory.Look(m_Character, FindTargetPosition());
+    if (m_Shots.Update(sight, deltaTime)) return;
     if (TryAttack(sight)) return;
     UpdateMovement(sight, deltaTime);
-}
-
-// ===== 感知 =====
-
-// 標的を見つける距離は Walk の detectionRange を使う。
-EnemyTargetSight EnemyRobotRangedAIController::UpdatePerception()
-{
-    EnemyTargetSight sight;
-    sight.Position = FindTargetPosition();
-    if (!sight.Position)
-    {
-        m_Memory.Forget();
-        return sight;
-    }
-    Vector3 toward = *sight.Position - m_Character.GetWorldPosition();
-    toward.y = 0.0f;
-    sight.Distance = toward.Length();
-    const EnemyRobotActionSettings* walk = m_Character.GetActionSettings().Find(State::Walk);
-    sight.IsSeen = walk && sight.Distance > 1.0e-6f && sight.Distance <= walk->DetectionRange &&
-        m_Character.CanEngage(*sight.Position);
-    if (sight.IsSeen)
-    {
-        sight.Direction = toward / sight.Distance;
-        m_Memory.Remember(*sight.Position);
-    }
-    return sight;
-}
-
-// ===== 出手中 =====
-
-bool EnemyRobotRangedAIController::UpdateOngoingAttack(const EnemyTargetSight& sight, float deltaTime)
-{
-    if (m_WavesRemaining <= 0) return false;
-
-    // 被弾・死亡で射撃動作が中断されたか標的を失ったら、残りの波は撃たない。
-    const State state = m_Action.GetState();
-    if (!sight.IsSeen || state == State::Damaged || state == State::Dead)
-    {
-        EndPattern();
-        return false;
-    }
-    // 射撃中の要求は行動層が拒否する。ShootEnd で待機へ戻った同じフレームに次の波の動作を始める。
-    m_Action.SetMoveTarget(m_IsDirectionLocked ? std::nullopt : sight.Position);
-    m_Action.TryStart(State::Shoot);
-    if (m_Pattern.IntervalMaxSeconds > 0.0f)
-    {
-        m_SecondsUntilNextShot -= deltaTime;
-        if (m_SecondsUntilNextShot <= 0.0f)
-        {
-            m_IsShotDue = true;
-            m_SecondsUntilNextShot = PickInterval();
-        }
-    }
-    return true;
 }
 
 // ===== 出手 =====
 
 bool EnemyRobotRangedAIController::TryAttack(const EnemyTargetSight& sight)
 {
-    if (!sight.IsSeen || m_CooldownRemaining > 0.0f || sight.Distance < m_Shooting.RetreatDistance ||
-        sight.Distance > m_Shooting.AttackRange || !IsAimed(sight.Direction) ||
-        !m_Character.CanTakeTurn()) return false;
+    if (sight.Distance < m_Shooting.RetreatDistance || !m_Shots.CanStart(sight) || !m_Character.CanTakeTurn()) return false;
 
-    // 射撃中も向きは標的を追う。被弾中などの要求は行動層が拒否する。
-    m_Action.SetMoveTarget(sight.Position);
-    if (!m_Action.TryStart(State::Shoot)) return false;
-
-    m_WavesRemaining = m_Pattern.Waves;
-    m_IsDirectionLocked = false;
-    m_SecondsUntilNextShot = PickInterval();
-    return true;
+    return m_Shots.TryStart(sight);
 }
 
 // ===== 走位 =====
@@ -193,44 +129,10 @@ bool EnemyRobotRangedAIController::CanStep(const Vector3& direction) const
 
 // ===== 細部 =====
 
-void EnemyRobotRangedAIController::OnWaveFired()
-{
-    if (m_WavesRemaining <= 0) return;
-
-    if (m_Pattern.Aim == BulletPatternAim::LockAtStart)
-    {
-        m_IsDirectionLocked = true;
-    }
-    if (--m_WavesRemaining == 0)
-    {
-        EndPattern();
-    }
-}
-
-void EnemyRobotRangedAIController::EndPattern()
-{
-    m_WavesRemaining = 0;
-    m_IsDirectionLocked = false;
-    m_IsShotDue = false;
-    m_CooldownRemaining = m_Shooting.CooldownSeconds;
-}
-
-float EnemyRobotRangedAIController::PickInterval()
-{
-    return std::uniform_real_distribution<float>(m_Pattern.IntervalMinSeconds, m_Pattern.IntervalMaxSeconds)(m_Random);
-}
-
 std::optional<Vector3> EnemyRobotRangedAIController::FindTargetPosition() const
 {
     const std::shared_ptr<CharacterBase> target = m_Target.lock();
     if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
 
     return target->GetWorldPosition();
-}
-
-bool EnemyRobotRangedAIController::IsAimed(const Vector3& direction) const
-{
-    const float wantedYaw = std::atan2(-direction.x, -direction.z);
-    const float angle = std::remainder(wantedYaw - m_Character.GetWorldRotation().y, DirectX::XM_2PI);
-    return std::abs(angle) <= m_Shooting.AimTolerance;
 }

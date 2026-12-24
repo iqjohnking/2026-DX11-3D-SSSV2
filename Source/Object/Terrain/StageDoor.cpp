@@ -8,40 +8,32 @@
 
 using DirectX::SimpleMath::Vector3;
 
-namespace
+bool StageDoor::PreloadResources(const StageDoorDefinition& definition, const std::atomic_bool& cancelled, std::string& error)
 {
-    std::string SmokeContext(const SceneObjectDefinition& definition)
+    if (definition.SmokeEffect.empty()) return true;
+    if (!ParticleEffectLoader::Preload(definition.SmokeEffect, cancelled, error))
     {
-        return "Object " + definition.Id + ".properties.door.smokeEffect";
-    }
-}
-
-bool StageDoor::PreloadResources(const SceneObjectDefinition& definition, const std::atomic_bool& cancelled, std::string& error)
-{
-    if (definition.Door->SmokeEffect.empty()) return true;
-    if (!ParticleEffectLoader::Preload(definition.Door->SmokeEffect, cancelled, error))
-    {
-        error = SmokeContext(definition) + ": " + error;
+        error = "smokeEffect: " + error;
         return false;
     }
     return true;
 }
 
-bool StageDoor::InitializeDoor(const SceneObjectDefinition& definition, std::string& error)
+bool StageDoor::InitializeDoor(const StageDoorDefinition& definition, const Transform& closedTransform, std::string& error)
 {
-    m_Definition = *definition.Door;
-    m_ClosedTransform = definition.InitialTransform;
+    m_Definition = definition;
+    m_ClosedTransform = closedTransform;
     if (m_Definition.SmokeEffect.empty()) return true;
 
     ParticleEffectData data;
     if (!ParticleEffectLoader::Load(m_Definition.SmokeEffect, data, error))
     {
-        error = SmokeContext(definition) + ": " + error;
+        error = "smokeEffect: " + error;
         return false;
     }
     if (!data.IsLooping)
     {
-        error = SmokeContext(definition) + " must name a looping effect.";
+        error = "smokeEffect must name a looping effect.";
         return false;
     }
     std::vector<std::unique_ptr<ParticleEffect>> effects;
@@ -50,7 +42,7 @@ bool StageDoor::InitializeDoor(const SceneObjectDefinition& definition, std::str
         std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>();
         if (!effect->Initialize(data, error))
         {
-            error = SmokeContext(definition) + ": " + error;
+            error = "smokeEffect: " + error;
             return false;
         }
         effect->SetPosition(position);

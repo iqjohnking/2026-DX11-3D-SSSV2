@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-#include "UI/Preferences/PlayerPreferences.h"
+#include "Core/Preferences/PlayerPreferences.h"
 #include "UI/UiTextData.h"
 
 /// プレイヤー設定の正本と、ウィンドウの切替を待つ画面設定を持つ。

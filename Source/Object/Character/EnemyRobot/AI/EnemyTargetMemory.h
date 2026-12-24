@@ -3,7 +3,9 @@
 #include <optional>
 #include <SimpleMath.h>
 
-/// このフレームの標的の見え方。三種類の AI の感知が同じ形で返す。
+class EnemyRobotBase;
+
+/// このフレームの標的の見え方。どの AI の感知も同じ形で返す。
 struct EnemyTargetSight
 {
     /// 生きている敵対の標的の位置。いなければ空。
@@ -19,6 +21,9 @@ struct EnemyTargetSight
 class EnemyTargetMemory final
 {
 public:
+    /// 射撃する AI の感知。character から標的を見て、見えていれば位置を覚え、標的がいなければ忘れる。
+    /// 見つける距離は Walk の detectionRange を使う。targetPosition は生きている敵対の標的の位置。いなければ空。
+    EnemyTargetSight Look(const EnemyRobotBase& character, const std::optional<DirectX::SimpleMath::Vector3>& targetPosition);
     void Remember(const DirectX::SimpleMath::Vector3& position)
     {
         m_Position = position;

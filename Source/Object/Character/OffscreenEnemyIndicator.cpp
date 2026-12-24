@@ -65,7 +65,7 @@ bool OffscreenEnemyIndicator::Initialize(std::string& error)
     const std::shared_ptr<const Texture> texture = resources->LoadTexture(texturePath, error, TextureSamplingMode::ColorSRGB);
     if (!texture || !SpriteBase::Initialize(texture, error)) return false;
 
-    SetSize({arrowSize, arrowSize});
+    GetSprite().SetSize({arrowSize, arrowSize});
     return true;
 }
 
@@ -131,7 +131,7 @@ void OffscreenEnemyIndicator::Draw()
             -forward.x, -forward.y, -forward.z, 0.0f,
             0.0f, 1.0f, 0.0f, 0.0f,
             position.x, position.y, position.z, 1.0f);
-        SetColor(ColorSpace::SrgbToLinear({m_Color.x, m_Color.y, m_Color.z, m_Color.w * arrow.Opacity}));
+        GetSprite().SetColor(ColorSpace::SrgbToLinear({m_Color.x, m_Color.y, m_Color.z, m_Color.w * arrow.Opacity}));
         DrawQuad(world);
     }
 }

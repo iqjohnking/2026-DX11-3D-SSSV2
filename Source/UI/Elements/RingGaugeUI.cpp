@@ -37,6 +37,6 @@ void RingGaugeUI::Draw(const Vector2& center, float radius, float thickness, flo
     if (!m_Ring.SetSize({size, size}) || !m_Ring.SetColor(color)) return;
 
     m_Ring.SetShaderParameters({std::clamp(fillRatio, 0.0f, 1.0f), std::clamp(1.0f - thickness / radius, 0.0f, 1.0f)});
-    m_Ring.SetWorldPosition({center.x, center.y, 0.0f});
+    m_Ring.SetPosition({center.x, center.y});
     m_Ring.Draw();
 }

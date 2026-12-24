@@ -7,17 +7,11 @@
 #include <optional>
 #include <vector>
 #include <unordered_map>
-#include <unordered_set>
 #include "Collision/CollisionEvent.h"
 #include "Collision/StageCollisionData.h"
 
 class ObjectManager;
 class ObjectBase;
-
-namespace CharacterBodyPush
-{
-    struct Body;
-}
 
 /// 最新の判定結果。接触したオブジェクトは ID で記録し、その形状の写しを持つ。
 /// ShapeA/B は形状の写し。元 Collider の識別には ColliderA/B を使う。
@@ -67,16 +61,18 @@ public:
     /// 弾の移動区間を登録し、次に実行される Update で判定する。
     /// Update 中の衝突コールバックから登録した分は、次のフレームへ持ち越す。
     void SubmitSweptAttack(SweptAttack attack);
-    /// 全オブジェクトの移動前に呼ぶ。完全重合時の方向と、押せない者同士の移動制限に使う。
+    /// 全オブジェクトの移動前に呼び、有効な地形を集める。EndFrame までは同じ地形を使い回す。
     void BeginFrame();
     /// オブジェクト移動後の形状を集め、接触を判定して通知する。
     /// @note 手順：有効な物体の有効な Collider を写す（Trigger でない Stage は除く） → 重なりと弾の移動区間から接触を作る → 前回の接触と比べて Exit・Enter・Stay を決める
     ///   → 物体ごとに ObjectBase::ResolveCollisions で採否と優先度を集める → 弾は最も手前の命中だけ残す
-    ///   → Exit を先に、採用された接触を優先度の高い順に OnCollision*・OnTrigger* へ通知 → 弾の OnHit・OnComplete → キャラクターの押し合い。
+    ///   → Exit を先に、採用された接触を優先度の高い順に OnCollision*・OnTrigger* へ通知 → 弾の OnHit・OnComplete。
     /// @note 判定は写した形状で行うので、通知中の変更は今回の判定を変えない。通知中に呼ばれた Update は何もせずに戻る。
     /// @note 通知先と相手は判定前に決める。Exit の相手が既に取り除かれていれば Other は nullptr。
     /// @see ObjectBase::ResolveCollisions
     void Update();
+    /// 地形の使い回しを終える。Update と、その結果を受けて地形を読む処理の後に呼ぶ。以降の問い合わせは毎回集め直す。
+    void EndFrame() { m_IsStageCached = false; }
     /// 移動や AI が、現在の有効な地形だけを問い合わせる。
     /// 返す参照は共有キャッシュ。地形の姿勢変更後の問い合わせやフレーム外の問い合わせで内容が更新される。
     const StageCollisionData& CollectStageCollision() const;
@@ -110,9 +106,7 @@ private:
     // 通知前に確定する一組の接触。定義は .cpp に置く。
     struct PendingPair;
     // Update の手順（呼び出し順）
-    std::vector<CharacterBodyPush::Body> CollectBodies(const std::vector<Entry>& entries, std::unordered_set<ColliderId>& outPhysicalBodies);
-    void AddOverlapPairs(const std::vector<Entry>& entries, const std::vector<SweptAttack>& sweeps,
-        const std::unordered_set<ColliderId>& physicalBodies);
+    void AddOverlapPairs(const std::vector<Entry>& entries, const std::vector<SweptAttack>& sweeps);
     void AddSweptPairs(const std::vector<Entry>& entries, const std::vector<SweptAttack>& sweeps);
     std::vector<PendingPair> BuildPendingPairs(std::vector<CollisionPair>& previousPairs,
         std::unordered_map<ColliderId, std::vector<std::size_t>>& outPendingBySweep);
@@ -143,5 +137,4 @@ private:
     bool m_IsStageCached = false;
     std::vector<HeightfieldCollider> m_Heightfields;
     std::vector<SweptAttack> m_SweptAttacks;
-    std::unordered_map<std::uint64_t, Vector3> m_BodyStartPositions;
 };

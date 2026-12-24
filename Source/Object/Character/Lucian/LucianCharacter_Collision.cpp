@@ -278,12 +278,9 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
 
         pulled.Add(other.GetId());
         const LucianAirCounterPullSettings& pull = m_ActionSettings.AirCounterPull;
-        if (GetHitReaction(pull.Strength, character->GetHitWeight()) != HitReaction::Launch) return;
-
         const BoundingCapsule& playerBody = GetMovement().GetCapsule();
         const Vector3 center = (playerBody.StartPoint + playerBody.EndPoint) * 0.5f;
-        CharacterMovementComponent& movement = character->GetMovement();
-        const BoundingCapsule& body = movement.GetCapsule();
+        const BoundingCapsule& body = character->GetMovement().GetCapsule();
         const Vector3 bodyCenter = (body.StartPoint + body.EndPoint) * 0.5f;
         const Vector3 towardCenter = center - bodyCenter;
         const float distance = towardCenter.Length();
@@ -293,7 +290,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
         if (CollisionSystem::GetInstance()->RaycastStage({bodyCenter, center}, hitT) && hitT < 1.0f) return;
 
         const float travel = std::min(pull.Distance, distance - pull.StopDistance);
-        movement.StartPull(towardCenter * (travel / distance), pull.Seconds);
+        character->StartPull(pull.Strength, towardCenter * (travel / distance), pull.Seconds);
         return;
     }
 

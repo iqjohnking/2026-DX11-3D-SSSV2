@@ -12,7 +12,7 @@ using namespace DirectX::SimpleMath;
 // ===== 準備 =====
 
 EnemyRobotBoss::EnemyRobotBoss(std::weak_ptr<CharacterBase> target, BulletManager& bullets)
-    : EnemyRobotBase(Variant::Boss), m_ActionController(*this), m_Shooting(bullets), m_ElectricAttack(*this),
+    : EnemyRobotBase(Variant::Boss), m_Shooting(bullets), m_ElectricAttack(*this), m_ActionController(*this, m_ElectricAttack),
     m_AIController(*this, m_ActionController, m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
 {
 }

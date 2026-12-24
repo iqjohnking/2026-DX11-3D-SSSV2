@@ -251,6 +251,7 @@ private:
     bool IsPhaseFinished() const;
     bool EnterPhase(std::size_t phaseIndex);
     std::optional<std::size_t> FindReleasedChargeLevel(const LucianActionSettings& settings) const;
+    void EndCurrentAction(LiftedEnemies liftedEnemies);
     void FinishAction(bool isKeepingRunCameraShot = false, LiftedEnemies liftedEnemies = LiftedEnemies::Release);
 
     // ----- 状態と時間の問い合わせ -----

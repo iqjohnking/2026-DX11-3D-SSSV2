@@ -139,7 +139,7 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
         if (TextRenderer* text = renderer.GetTextRenderer())
         {
             TextStyle style;
-            style.Size = m_JustEvadeSettings.FontSize;
+            style.Size = m_JustEvadeSettings.FontSize * scale;
             style.Alignment = DWRITE_TEXT_ALIGNMENT_CENTER;
             if (SUCCEEDED(text->SetFont(style)))
             {

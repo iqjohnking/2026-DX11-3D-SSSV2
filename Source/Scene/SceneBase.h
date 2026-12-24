@@ -13,8 +13,6 @@ class Game;
 class Renderer;
 class Camera;
 class InputActions;
-class SpriteUI;
-class Texture;
 struct SceneDefinition;
 struct CutsceneDefinition;
 
@@ -79,7 +77,6 @@ public:
 
 protected:
     SceneBase() = default;
-    bool InitializeBackground(const std::string& texturePath, bool isOpaque, std::string& error);
     // 現在の値から target へ seconds 秒で移る。0 以下は即時。
     void BlendLighting(const AreaLightingSettings& target, float seconds) { m_Lighting.BlendTo(target, seconds); }
     void UpdateLightingBlend(float deltaTime) { m_Lighting.Update(deltaTime); }
@@ -87,9 +84,6 @@ protected:
 private:
     // 場面の設定は場面が持ち、Renderer は描画時の GPU データだけを持つ。
     LightingBlender m_Lighting;
-    std::weak_ptr<SpriteUI> m_Background;
-    std::weak_ptr<SpriteUI> m_BackgroundFill;
-    float m_BackgroundAspectRatio = 1.0f;
 };
 
 inline SceneBase::~SceneBase() = default;

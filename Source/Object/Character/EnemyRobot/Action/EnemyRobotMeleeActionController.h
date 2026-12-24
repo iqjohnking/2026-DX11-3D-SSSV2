@@ -1,22 +1,13 @@
 ﻿#pragma once
-#include "Object/Character/EnemyRobot/Action/EnemyRobotActionControllerBase.h"
+#include "Object/Character/EnemyRobot/Action/EnemyRobotElectricActionController.h"
 class EnemyRobotMelee;
-/// 専用の攻撃処理だけを持ち、移動・被弾・死亡は共通層に任せる。
-class EnemyRobotMeleeActionController final : public EnemyRobotActionControllerBase
+/// 攻撃として放電だけを受け付け、蓄電の間は両腕の電極に火花を散らす。
+class EnemyRobotMeleeActionController final : public EnemyRobotElectricActionController
 {
 public:
-    explicit EnemyRobotMeleeActionController(EnemyRobotMelee& character);
-    std::optional<float> GetElectricChargeProgress() const;
-    /// 放電の命中（Discharge イベント）までの残り秒数。放電後・攻撃外は値なし。
-    std::optional<float> GetSecondsUntilDischarge() const;
-    void CancelElectricAttack();
-    void Update(const StageCollisionData& collision, float deltaTime) override;
-    void OnAnimationEvent(const AnimationPlaybackEvent& event) override;
+    EnemyRobotMeleeActionController(EnemyRobotMelee& character, EnemyRobotElectricAttack& electricAttack);
 protected:
-    bool CanStartAttack(State state) const override;
-    void EnterState(State state) override;
-    void ExitState(State state) override;
+    void OnChargingChanged(bool isCharging) override;
 private:
     EnemyRobotMelee& m_Robot;
-    void UpdateElectricAttack(float deltaTime);
 };

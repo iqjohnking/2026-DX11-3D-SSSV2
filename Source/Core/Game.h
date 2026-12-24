@@ -13,6 +13,7 @@
 #include "Graphics/Passes/FootprintMap.h"
 #include "Graphics/Passes/FullscreenPass.h"
 #include "Object/Bullet/BulletLibrary.h"
+#include "Object/Character/CharacterBodyPush.h"
 #include "Object/Character/FootprintTracker.h"
 #if defined(_DEBUG)
 #include "Tools/Editor/Scene/SceneEditor.h"
@@ -191,6 +192,8 @@ private:
     std::shared_ptr<ObjectManager> m_ObjectManager;
     std::shared_ptr<CollisionSystem> m_CollisionSystem;
     std::shared_ptr<ParticleManager> m_ParticleManager;
+    // 重なったキャラクター同士の押し戻し。衝突の通知が終わってから解く。
+    CharacterBodyPush m_CharacterBodyPush;
     // 弾の種類は全ての場面で共有する。弾の管理より後に解放されるよう先に置く。
     BulletLibrary m_BulletLibrary;
     // 弾と敵の管理は場面の切り替えで作り直す。敵は弾を参照するため、弾の後に置く。

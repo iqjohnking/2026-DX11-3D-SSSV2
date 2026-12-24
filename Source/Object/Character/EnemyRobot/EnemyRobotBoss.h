@@ -34,18 +34,18 @@ protected:
     // 個別設定とパターンを読み、弾の外見と放電の粒子が揃っていることを確認する。
     bool InitializeVariant(EnemyRobotData& outData, std::string& error) override;
     void UpdateAI(float deltaTime) override;
+    void OnShootEvent() override;
 
 private:
-    friend class EnemyRobotBossActionController;
-    void OnShootEvent();
     void FireWave();
     // 弾を集める距離と仰角を標的へ合わせる。撃っている間の仰角は、機体の旋回と同じ速さでゆっくり追う。
     void UpdateAim(float deltaTime);
     // side は 1 と -1 が左右の腕、0 が両腕の中央。
     DirectX::SimpleMath::Vector3 GetMuzzlePosition(float side) const;
-    EnemyRobotBossActionController m_ActionController;
     EnemyRobotShooting m_Shooting;
     EnemyRobotElectricAttack m_ElectricAttack;
+    // m_ElectricAttack を借用するため、その後に宣言する。
+    EnemyRobotBossActionController m_ActionController;
     EnemyRobotBossSettings m_BossSettings;
     // 両腕の中央から見た、弾を集める点までの水平距離と仰角。
     float m_AimDistance = 0.0f;

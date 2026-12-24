@@ -8,10 +8,8 @@
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Texture.h"
-#include "Object/ObjectManager.h"
 #include "Resource/ResourceManager.h"
 #include "UI/Elements/GamepadIcons.h"
-#include "UI/Elements/SpriteUI.h"
 #include "UI/UiTextData.h"
 
 using DirectX::SimpleMath::Color;
@@ -141,9 +139,8 @@ bool TitleShowcaseUIManager::InitializeLogo(std::string& error)
         error = "assets/settings/title_logo.json.intro.sound: unknown sound " + m_Logo.IntroSound;
         return false;
     }
-    m_Intro = std::make_shared<SpriteUI>();
-    if (!m_Intro->Initialize(m_Logo.IntroTexture, error)) return false;
-    m_Intro->SetPivot({0.0f, 0.0f});
+    if (!m_Intro.Initialize(m_Logo.IntroTexture, error)) return false;
+    m_Intro.SetPivot({0.0f, 0.0f});
     m_IntroIndex = 0;
     m_IntroElapsedMs = 0.0f;
     m_HasPlayedIntroSound = false;
@@ -155,30 +152,25 @@ bool TitleShowcaseUIManager::Initialize(const std::string& overlayTexture, std::
 {
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
-    if (!resources || !renderer || !objects)
+    if (!resources || !renderer)
     {
-        error = "Title UI resources, renderer or object manager are unavailable.";
+        error = "Title UI resources or renderer are unavailable.";
         return false;
     }
 
     const auto texture = m_Frames.empty() ? resources->LoadTexture(overlayTexture, error) : m_Frames.front();
     if (!texture) return false;
 
-    const std::shared_ptr<SpriteUI> overlay = std::make_shared<SpriteUI>();
-    if (!overlay->Initialize(texture, error) || !overlay->SetPivot({0.0f, 0.0f})) return false;
+    if (!m_TitleOverlay.Initialize(texture, error) || !m_TitleOverlay.SetPivot({0.0f, 0.0f})) return false;
 
     m_OverlayAspectRatio = static_cast<float>(texture->GetWidth()) / static_cast<float>(texture->GetHeight());
-    if (!Layout(*overlay, static_cast<float>(renderer->GetWidth()), static_cast<float>(renderer->GetHeight())))
+    if (!LayoutOverlay(static_cast<float>(renderer->GetWidth()), static_cast<float>(renderer->GetHeight())))
     {
         error = "Title overlay size is invalid.";
         return false;
     }
     if (!m_OpeningOverlay.Initialize(error)) return false;
 
-    // タイトル画像は UI レイヤーで、暗幕と案内より先に描く。
-    objects->Add(overlay);
-    m_TitleOverlay = overlay;
     m_OpeningElapsedSeconds = 0.0f;
     return true;
 }
@@ -211,39 +203,38 @@ void TitleShowcaseUIManager::Update(float realDeltaTime)
         }
     }
     m_OpeningElapsedSeconds = std::min(m_OpeningElapsedSeconds + realDeltaTime, m_Logo.OpeningFadeInSeconds);
-    const std::shared_ptr<SpriteUI> overlay = m_TitleOverlay.lock();
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (overlay && renderer)
-    {
-        Layout(*overlay, static_cast<float>(renderer->GetWidth()), static_cast<float>(renderer->GetHeight()));
-        if (m_Frames.empty()) return;
+    if (m_Frames.empty()) return;
 
-        // 遅いフレームでも三段階の画像を飛ばさない。
-        m_WaitMs -= std::min(realDeltaTime * 1000.0f, m_Logo.MaxStepMs);
-        if (m_WaitMs <= 0.0f)
-        {
-            AdvanceLogo();
-            overlay->SetTexture(m_Frames[m_Frame]);
-        }
+    // 遅いフレームでも三段階の画像を飛ばさない。
+    m_WaitMs -= std::min(realDeltaTime * 1000.0f, m_Logo.MaxStepMs);
+    if (m_WaitMs <= 0.0f)
+    {
+        AdvanceLogo();
+        m_TitleOverlay.SetTexture(m_Frames[m_Frame]);
     }
 }
 
 void TitleShowcaseUIManager::Draw(Renderer& renderer, GamepadIcons& icons, const UiTextData& texts)
 {
-    if (IsIntroPlaying() && m_Intro)
+    const float width = static_cast<float>(renderer.GetWidth());
+    const float height = static_cast<float>(renderer.GetHeight());
+    if (IsIntroPlaying())
     {
-        const float width = static_cast<float>(renderer.GetWidth());
-        const float height = static_cast<float>(renderer.GetHeight());
         m_OpeningOverlay.Begin();
         m_OpeningOverlay.AddRect(0.0f, 0.0f, width, height, Color(0.0f, 0.0f, 0.0f, 1.0f));
         m_OpeningOverlay.Draw(renderer);
         constexpr float kCell = 1.0f / kIntroGrid;
         const float u = static_cast<float>(m_IntroIndex % kIntroGrid) * kCell;
         const float v = static_cast<float>(m_IntroIndex / kIntroGrid) * kCell;
-        m_Intro->SetUV({u, v}, {kCell, kCell});
-        m_Intro->FitToViewport(width, height, 16.0f / 9.0f);
-        m_Intro->Draw();
+        m_Intro.SetUV({u, v}, {kCell, kCell});
+        m_Intro.FitToViewport(width, height, 16.0f / 9.0f);
+        m_Intro.Draw();
         return;
+    }
+    // タイトル画像は、暗幕と案内より先に描く。
+    if (LayoutOverlay(width, height))
+    {
+        m_TitleOverlay.Draw();
     }
     float visibility = 1.0f;
     if (m_OpeningElapsedSeconds < m_Logo.OpeningFadeInSeconds)
@@ -251,8 +242,6 @@ void TitleShowcaseUIManager::Draw(Renderer& renderer, GamepadIcons& icons, const
         // 操作案内と暗幕は同じ進み具合で切り替える。
         const float progress = m_OpeningElapsedSeconds / m_Logo.OpeningFadeInSeconds;
         visibility = progress * progress * (3.0f - 2.0f * progress);
-        const float width = static_cast<float>(renderer.GetWidth());
-        const float height = static_cast<float>(renderer.GetHeight());
         m_OpeningOverlay.Begin();
         m_OpeningOverlay.AddRect(0.0f, 0.0f, width, height, Color(0.0f, 0.0f, 0.0f, 1.0f - visibility));
         m_OpeningOverlay.Draw(renderer);
@@ -262,16 +251,16 @@ void TitleShowcaseUIManager::Draw(Renderer& renderer, GamepadIcons& icons, const
 
 // ===== 細部 =====
 
-bool TitleShowcaseUIManager::Layout(SpriteUI& overlay, float width, float height) const
+bool TitleShowcaseUIManager::LayoutOverlay(float width, float height)
 {
-    if (m_Frames.empty()) return overlay.FitToViewport(width, height, m_OverlayAspectRatio);
+    if (m_Frames.empty()) return m_TitleOverlay.FitToViewport(width, height, m_OverlayAspectRatio);
 
     const float centerY = height * m_Logo.CenterYRatio;
     const float maxHeight = 2.0f * std::min(centerY, height - centerY);
     const float logoWidth = std::min(width * m_Logo.WidthRatio, maxHeight * m_OverlayAspectRatio);
     const float logoHeight = logoWidth / m_OverlayAspectRatio;
-    if (!overlay.SetSize({logoWidth, logoHeight})) return false;
-    overlay.SetWorldPosition({(width - logoWidth) * 0.5f, centerY - logoHeight * 0.5f, 0.0f});
+    if (!m_TitleOverlay.SetSize({logoWidth, logoHeight})) return false;
+    m_TitleOverlay.SetPosition({(width - logoWidth) * 0.5f, centerY - logoHeight * 0.5f});
     return true;
 }
 

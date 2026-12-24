@@ -1,0 +1,137 @@
+﻿#include "Graphics/Sprites/Sprite.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "Graphics/Material/Shader.h"
+#include "Graphics/Material/Texture.h"
+
+#include "Resource/ResourceManager.h"
+
+using namespace DirectX::SimpleMath;
+
+bool Sprite::Initialize(const std::string& texturePath, std::string& error)
+{
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources)
+    {
+        error = "ResourceManager is unavailable.";
+        return false;
+    }
+    std::shared_ptr<const Texture> texture = resources->LoadTexture(texturePath, error);
+    return texture && Initialize(texture, error);
+}
+
+bool Sprite::Initialize(const std::shared_ptr<const Texture>& texture, std::string& error, const std::string& pixelShaderPath)
+{
+    error.clear();
+    if (!texture || !texture->IsLoaded())
+    {
+        error = "Sprite texture must be ready.";
+        return false;
+    }
+    const std::string shaderPath = pixelShaderPath.empty() ? "shader/SpritePS.cso" : pixelShaderPath;
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources)
+    {
+        error = "ResourceManager is unavailable.";
+        return false;
+    }
+    std::shared_ptr<const Shader> shader = resources->LoadShader(
+        "shader/SpriteVS.cso",
+        shaderPath,
+        error);
+    if (!shader)
+    {
+        return false;
+    }
+    if (!m_Renderer.Initialize(shader, error)) return false;
+
+    m_Texture = texture;
+    return true;
+}
+
+bool Sprite::SetSize(const Vector2& size)
+{
+    if (!std::isfinite(size.x) || !std::isfinite(size.y) || size.x <= 0.0f || size.y <= 0.0f)
+    {
+        return false;
+    }
+    m_Size = size;
+    return true;
+}
+
+bool Sprite::SetUV(const Vector2& position, const Vector2& size)
+{
+    if (!std::isfinite(position.x) || !std::isfinite(position.y) ||
+        !std::isfinite(size.x) || !std::isfinite(size.y) ||
+        position.x < 0.0f || position.y < 0.0f || size.x <= 0.0f || size.y <= 0.0f ||
+        position.x + size.x > 1.0f || position.y + size.y > 1.0f)
+    {
+        return false;
+    }
+    m_UvPosition = position;
+    m_UvSize = size;
+    return true;
+}
+
+bool Sprite::SetFramePaddingPixels(int pixels)
+{
+    if (pixels < 0) return false;
+
+    m_FramePaddingPixels = pixels;
+    return true;
+}
+
+bool Sprite::SetPivot(const Vector2& pivot)
+{
+    if (!std::isfinite(pivot.x) || !std::isfinite(pivot.y) ||
+        pivot.x < 0.0f || pivot.x > 1.0f || pivot.y < 0.0f || pivot.y > 1.0f)
+    {
+        return false;
+    }
+    m_Pivot = pivot;
+    return true;
+}
+
+bool Sprite::SetColor(const Color& color)
+{
+    if (!std::isfinite(color.x) || !std::isfinite(color.y) ||
+        !std::isfinite(color.z) || !std::isfinite(color.w) ||
+        color.x < 0.0f || color.x > 1.0f || color.y < 0.0f || color.y > 1.0f ||
+        color.z < 0.0f || color.z > 1.0f || color.w < 0.0f || color.w > 1.0f)
+    {
+        return false;
+    }
+    m_Color = color;
+    return true;
+}
+
+void Sprite::DrawQuad(const Matrix& world)
+{
+    if (!m_IsVisible || !m_Texture || !m_Texture->IsLoaded())
+    {
+        return;
+    }
+    const Vector2 framePosition = m_Animation2D.GetUvPosition();
+    const Vector2 frameSize = m_Animation2D.GetUvSize();
+    const Vector2 frameUvSize = m_UvSize * frameSize;
+    // 留め白が大きくても、コマの UV をゼロや負の幅にしない。
+    const Vector2 padding{std::min(static_cast<float>(m_FramePaddingPixels) / m_Texture->GetWidth(), frameUvSize.x * 0.499f),
+        std::min(static_cast<float>(m_FramePaddingPixels) / m_Texture->GetHeight(), frameUvSize.y * 0.499f)};
+    const Vector2 uvPosition = m_UvPosition + m_UvSize * framePosition + padding;
+    const Vector2 uvSize = frameUvSize - padding * 2.0f;
+    if (uvSize.x <= 0.0f || uvSize.y <= 0.0f) return;
+
+    constexpr Vector2 corners[] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}};
+    for (size_t i = 0; i < m_Vertices.size(); ++i)
+    {
+        Vertex3D& vertex = m_Vertices[i];
+        vertex.Position = {(corners[i].x - m_Pivot.x) * m_Size.x,
+                           (corners[i].y - m_Pivot.y) * m_Size.y, 0.0f};
+        vertex.Color = m_Color;
+        vertex.Uv = {uvPosition.x + corners[i].x * uvSize.x, uvPosition.y + corners[i].y * uvSize.y};
+        vertex.Uv1 = m_ShaderParameters;
+    }
+    m_Renderer.Draw(*m_Texture, m_Vertices, world);
+}

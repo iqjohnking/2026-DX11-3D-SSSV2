@@ -12,7 +12,7 @@
 bool ResultScene::Initialize(Game& game, std::string& error)
 {
     const SceneFlowData& flow = game.GetSceneFlowData();
-    return SceneBase::Initialize(game, error) && InitializeBackground(flow.ResultTexture, true, error);
+    return SceneBase::Initialize(game, error) && m_Background.Initialize(flow.ResultTexture, error);
 }
 
 // ===== 毎フレーム =====
@@ -33,5 +33,6 @@ void ResultScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, c
 {
     (void)camera;
     (void)input;
+    m_Background.Draw(renderer);
     game.GetGamepadIcons().DrawInputScreenPrompt(renderer, game.GetUiTexts(), UiTextId::PromptReturnToTitle);
 }

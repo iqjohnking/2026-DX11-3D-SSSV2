@@ -96,7 +96,7 @@ void MinimapUI::Draw(Renderer& renderer, const Camera& camera, const MinimapUISt
     context->PSSetShaderResources(ShaderSlots::kMinimapTexture, 1, &state.Map);
 
     const float halfSize = size * 0.5f;
-    m_Quad.SetWorldPosition({width - m_Settings.Right * scale - halfSize, height - m_Settings.Bottom * scale - halfSize, 0.0f});
+    m_Quad.SetPosition({width - m_Settings.Right * scale - halfSize, height - m_Settings.Bottom * scale - halfSize});
     m_Quad.Draw();
 
     // 扉が開いた時に同じ画像へ描き直せるよう、入力から外す。

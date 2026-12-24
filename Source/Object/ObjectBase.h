@@ -16,8 +16,8 @@ class CameraInteractionState;
 class ObjectManager;
 
 /// Game が投影と GPU 状態を切り替える描画順序。
-/// WorldOverlay は Tone Mapping 後も 3D の深度を使う操作用表示。
-enum class RenderLayer { World3D, WorldTransparent, WorldOverlay, UI };
+/// WorldOverlay は Tone Mapping 後も 3D の深度を使う操作用表示。画面の UI は世界の物体ではなく、場面が DrawUI で描く。
+enum class RenderLayer { World3D, WorldTransparent, WorldOverlay };
 
 /// 各オブジェクトが振る舞いとワールド座標の Collider を所有する。
 /// shared_ptr が管理するようになってから、weak_from_this() で付属オブジェクトに自分の弱参照を渡せる。
@@ -37,6 +37,8 @@ public:
     /// 影を落とす形状をシャドウマップの描画に渡す。既定では何も描かない。
     virtual void DrawShadow() {}
     virtual RenderLayer GetRenderLayer() const { return RenderLayer::World3D; }
+    /// 自分を描く時に、先に描いた不透明物の色と深度を読むなら true。どれか一つでも要るフレームだけ、Game が半透明の描画前に写しを用意する。
+    virtual bool IsSceneColorNeeded() const { return false; }
     /// このフレームで自分に届く Enter・Stay の候補を受け取り、採否と優先度を決める。
     /// @param[in] events 自分から見た候補。通常の衝突と Trigger の両方を含み、Exit は含まない。
     ///   Type は採用されたときに届く種類で、この側へ通知済みの接触なら Stay。弾の移動区間では Other が nullptr のことがある。
@@ -61,7 +63,7 @@ public:
     { (void)other; (void)ownColliderId; (void)ownCollider; (void)otherCollider; }
     /// 両者が採用した通常衝突を、この側で初めて通知するときに呼ぶ。既定では Other があれば OnCollision へ転送する。
     /// @param[in] event 自分から見た接触。参照と Other は通知中だけ有効。
-    /// @note 通常の衝突になるのは、Body 同士（押し合いで解く生存キャラクター同士を除く）、Hitbox と Hurtbox、弾の移動区間と Hurtbox の組み合わせ。
+    /// @note 通常の衝突になるのは、Hitbox と Hurtbox、弾の移動区間と Hurtbox の組み合わせ。Body 同士の重なりは通知しない。
     ///   弾の移動区間は接触の履歴を持たず、当たるたびに Enter で届く。
     /// @note 効果の実行や状態の変更（Remove、SetActive、Collider の変更、ObjectManager::Add など）はここで行ってよい。
     ///   このフレームで採用済みの他の通知は、それによって取り消されない。ここで提出した弾は次のフレームで判定する。

@@ -39,7 +39,7 @@ void DroneCooldownUI::Draw(Renderer& renderer, const Camera& camera, const Direc
     const float dialSize = radius * 2.0f / kDialRadiusRatio;
     if (m_Dial.SetSize({dialSize, dialSize}))
     {
-        m_Dial.SetWorldPosition({center.x, center.y, 0.0f});
+        m_Dial.SetPosition({center.x, center.y});
         m_Dial.Draw();
     }
     m_Ring.Draw(center, radius, m_Settings.RingThickness * scale, remainingRatio, ColorSpace::SrgbToLinear(m_Settings.RingColor));
