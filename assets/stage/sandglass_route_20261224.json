@@ -880,7 +880,7 @@
                 "position": [
                     -24.0,
                     2.0,
-                    -26.0
+                    -26.25
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -897,7 +897,7 @@
                 "size": [
                     10.0,
                     6.0,
-                    33.0
+                    32.5
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -934,7 +934,7 @@
                 "position": [
                     -30.0,
                     5.5,
-                    -25.5
+                    -23.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -951,7 +951,7 @@
                 "size": [
                     2.0,
                     13,
-                    35.0
+                    30.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -988,7 +988,7 @@
                 "position": [
                     -18.0,
                     5.5,
-                    -30.5
+                    -28.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1005,7 +1005,7 @@
                 "size": [
                     2.0,
                     13,
-                    25.0
+                    20.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1040,7 +1040,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    -21.5,
+                    -20.5,
                     4.5,
                     -9.0
                 ],
@@ -1057,7 +1057,7 @@
             },
             "properties": {
                 "size": [
-                    19.0,
+                    17.0,
                     11.0,
                     2.0
                 ],
@@ -1244,7 +1244,7 @@
                 "position": [
                     68.9,
                     7.0,
-                    -14.2
+                    -14.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1261,7 +1261,7 @@
                 "size": [
                     0.4,
                     6.0,
-                    1.8
+                    1.4
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2258,7 +2258,7 @@
                 "position": [
                     10.25,
                     5.35,
-                    57.0
+                    56.5
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2275,7 +2275,7 @@
                 "size": [
                     31.5,
                     12.7,
-                    36.0
+                    35.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2636,7 +2636,7 @@
                 "position": [
                     68,
                     2.0,
-                    -11.15
+                    -10.625
                 ],
                 "rotationDegrees": [
                     0,
@@ -2653,7 +2653,61 @@
                 "size": [
                     3.5,
                     6,
-                    4.3
+                    3.25
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "north_corner_departure_south",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    68.525,
+                    2.0,
+                    -12.775
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    2.45,
+                    6,
+                    1.05
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -2689,7 +2743,7 @@
             "transform": {
                 "position": [
                     -15.438798,
-                    7.0,
+                    7.5,
                     -17.065407
                 ],
                 "rotationDegrees": [
@@ -2706,7 +2760,7 @@
             "properties": {
                 "size": [
                     0.4,
-                    6.0,
+                    5.0,
                     7.752721
                 ],
                 "radius": 1.0,
@@ -2729,7 +2783,7 @@
             "transform": {
                 "position": [
                     -15.0,
-                    7.0,
+                    7.5,
                     -11.0
                 ],
                 "rotationDegrees": [
@@ -2746,7 +2800,7 @@
             "properties": {
                 "size": [
                     0.4,
-                    6.0,
+                    5.0,
                     7.752721
                 ],
                 "radius": 1.0,
@@ -3786,86 +3840,6 @@
             }
         },
         {
-            "id": "object_24",
-            "type": "StageBuilding",
-            "active": true,
-            "transform": {
-                "position": [
-                    33,
-                    11,
-                    -39
-                ],
-                "rotationDegrees": [
-                    0,
-                    0,
-                    0
-                ],
-                "scale": [
-                    0.23,
-                    0.23,
-                    0.23
-                ]
-            },
-            "properties": {
-                "size": [
-                    1.0,
-                    1.0,
-                    1.0
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
-                "buildingIndex": 6
-            },
-            "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            }
-        },
-        {
-            "id": "object_25",
-            "type": "StageBuilding",
-            "active": true,
-            "transform": {
-                "position": [
-                    5.5,
-                    9.6,
-                    -40
-                ],
-                "rotationDegrees": [
-                    0,
-                    180,
-                    0
-                ],
-                "scale": [
-                    0.3,
-                    0.3,
-                    0.3
-                ]
-            },
-            "properties": {
-                "size": [
-                    1.0,
-                    1.0,
-                    1.0
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
-                "buildingIndex": 7
-            },
-            "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            }
-        },
-        {
             "id": "west_beacon",
             "type": "StageBuilding",
             "active": true,
@@ -3991,14 +3965,14 @@
             "active": true,
             "transform": {
                 "position": [
-                    42,
-                    11,
-                    -38
+                    52.0,
+                    -0.53,
+                    -45.45
                 ],
                 "rotationDegrees": [
+                    -18,
                     0,
-                    0,
-                    57
+                    12
                 ],
                 "scale": [
                     0.29,
@@ -4275,7 +4249,7 @@
                 "position": [
                     29.2,
                     2.0,
-                    -54
+                    -57.36
                 ],
                 "rotationDegrees": [
                     0,
@@ -4292,7 +4266,61 @@
                 "size": [
                     1.3,
                     1.21,
-                    9.2
+                    2.48
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "approach_sunken_span_north",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    29.2,
+                    2.0,
+                    -51.64
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.3,
+                    1.21,
+                    4.48
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -4328,8 +4356,8 @@
             "transform": {
                 "position": [
                     -30.55,
-                    6.1,
-                    -43.35
+                    8.245,
+                    -44.7
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -4345,8 +4373,8 @@
             "properties": {
                 "size": [
                     2.8,
-                    10.78,
-                    3.1
+                    6.49,
+                    0.4
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -4382,8 +4410,8 @@
             "transform": {
                 "position": [
                     -17.45,
-                    6.14,
-                    -43.35
+                    8.105,
+                    -44.7
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -4399,8 +4427,8 @@
             "properties": {
                 "size": [
                     2.8,
-                    10.14,
-                    3.1
+                    6.21,
+                    0.4
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -4452,7 +4480,7 @@
             },
             "properties": {
                 "size": [
-                    15.25,
+                    10,
                     1.24,
                     2.1
                 ],
@@ -4631,7 +4659,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    -31.43,
+                    -31.85,
                     6.21,
                     -28.0
                 ],
@@ -4648,7 +4676,7 @@
             },
             "properties": {
                 "size": [
-                    2.54,
+                    1.7,
                     13.7,
                     3.1
                 ],
@@ -5258,7 +5286,7 @@
             "transform": {
                 "position": [
                     39,
-                    5.9,
+                    6.35,
                     -3
                 ],
                 "rotationDegrees": [
@@ -5275,7 +5303,7 @@
             "properties": {
                 "size": [
                     4,
-                    2.8,
+                    1.9,
                     1.4
                 ],
                 "radius": 1.0,
@@ -5312,7 +5340,7 @@
             "transform": {
                 "position": [
                     51.5,
-                    5.9,
+                    6.35,
                     23
                 ],
                 "rotationDegrees": [
@@ -5329,7 +5357,7 @@
             "properties": {
                 "size": [
                     1.4,
-                    2.8,
+                    1.9,
                     4
                 ],
                 "radius": 1.0,
@@ -5365,7 +5393,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    34.26,
+                    33.5175,
                     6.32,
                     10.52
                 ],
@@ -5382,8 +5410,116 @@
             },
             "properties": {
                 "size": [
-                    2.45,
+                    0.965,
                     11.03,
+                    2.73
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "service_gate_drive_top",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    34.5,
+                    9.7425,
+                    10.52
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1,
+                    4.185,
+                    2.73
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "service_gate_drive_court",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    35.2425,
+                    8.6175,
+                    10.52
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    0.485,
+                    6.435,
                     2.73
                 ],
                 "radius": 1.0,
@@ -5419,8 +5555,8 @@
             "active": true,
             "transform": {
                 "position": [
-                    34.76,
-                    5.41,
+                    34.505,
+                    8.765,
                     19.53
                 ],
                 "rotationDegrees": [
@@ -5436,8 +5572,70 @@
             },
             "properties": {
                 "size": [
-                    1.5,
-                    9.64,
+                    0.99,
+                    2.93,
+                    2.8
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.93,
+                    0.68,
+                    0.41,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "service_gate_counterweight_court",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    35.255,
+                    7.815,
+                    19.53
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    0.51,
+                    4.83,
                     2.8
                 ],
                 "radius": 1.0,
@@ -5562,7 +5760,7 @@
             "transform": {
                 "position": [
                     -7.0,
-                    16.21,
+                    16.4275,
                     14.0
                 ],
                 "rotationDegrees": [
@@ -5579,7 +5777,7 @@
             "properties": {
                 "size": [
                     7.84,
-                    1.29,
+                    0.855,
                     5.81
                 ],
                 "radius": 1.0,
@@ -5616,7 +5814,7 @@
             "transform": {
                 "position": [
                     -8.47,
-                    19.1,
+                    20.02,
                     13.93
                 ],
                 "rotationDegrees": [
@@ -5633,7 +5831,7 @@
             "properties": {
                 "size": [
                     1.73,
-                    8.17,
+                    6.33,
                     2.35
                 ],
                 "radius": 1.0,
@@ -5725,7 +5923,7 @@
                 "position": [
                     10,
                     9.2,
-                    37.48
+                    36.6275
                 ],
                 "rotationDegrees": [
                     0,
@@ -5742,7 +5940,69 @@
                 "size": [
                     1.95,
                     19.1,
-                    2.45
+                    0.745
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.93,
+                    0.68,
+                    0.41,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "bridge_west_pylon_top",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    10,
+                    16.875,
+                    37.8525
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.95,
+                    3.75,
+                    1.705
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -5787,7 +6047,7 @@
                 "position": [
                     18,
                     9.2,
-                    37.48
+                    36.6275
                 ],
                 "rotationDegrees": [
                     0,
@@ -5804,7 +6064,69 @@
                 "size": [
                     1.95,
                     19.1,
-                    2.45
+                    0.745
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.93,
+                    0.68,
+                    0.41,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "bridge_east_pylon_top",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    18,
+                    16.875,
+                    37.8525
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.95,
+                    3.75,
+                    1.705
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -6155,7 +6477,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    -5.0,
+                    -4.2,
                     3.54,
                     -14
                 ],
@@ -6172,7 +6494,69 @@
             },
             "properties": {
                 "size": [
-                    14,
+                    9.65,
+                    0.72,
+                    2.15
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.54,
+                    0.46,
+                    0.4,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "skyway_rib_1_west",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -11.4875,
+                    3.54,
+                    -14
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.025,
                     0.72,
                     2.15
                 ],
@@ -6271,7 +6655,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    9.5,
+                    9.1,
                     3.54,
                     -14
                 ],
@@ -6288,7 +6672,7 @@
             },
             "properties": {
                 "size": [
-                    15,
+                    13.05,
                     0.72,
                     2.15
                 ],
@@ -6387,7 +6771,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    24.0,
+                    23.6,
                     3.54,
                     -14
                 ],
@@ -6404,7 +6788,7 @@
             },
             "properties": {
                 "size": [
-                    14,
+                    12.05,
                     0.72,
                     2.15
                 ],
@@ -6503,7 +6887,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    38.0,
+                    37.6,
                     3.54,
                     -14
                 ],
@@ -6520,7 +6904,7 @@
             },
             "properties": {
                 "size": [
-                    14,
+                    12.05,
                     0.72,
                     2.15
                 ],
@@ -6619,7 +7003,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    46.75,
+                    47.0375,
                     3.54,
                     -14
                 ],
@@ -6636,7 +7020,7 @@
             },
             "properties": {
                 "size": [
-                    3.5,
+                    2.925,
                     0.72,
                     2.15
                 ],
@@ -6735,7 +7119,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    56.125,
+                    56.0,
                     3.54,
                     -14
                 ],
@@ -6752,7 +7136,7 @@
             },
             "properties": {
                 "size": [
-                    7.75,
+                    4.05,
                     0.72,
                     2.15
                 ],
@@ -6797,8 +7181,8 @@
             "active": true,
             "transform": {
                 "position": [
-                    -10,
-                    1.12,
+                    -10.0,
+                    1.275,
                     -14
                 ],
                 "rotationDegrees": [
@@ -6814,8 +7198,8 @@
             },
             "properties": {
                 "size": [
-                    1.65,
-                    4.3,
+                    1.95,
+                    4.61,
                     2.25
                 ],
                 "radius": 1.0,
@@ -6852,7 +7236,7 @@
             "transform": {
                 "position": [
                     1.6,
-                    1.12,
+                    1.275,
                     -14
                 ],
                 "rotationDegrees": [
@@ -6868,8 +7252,8 @@
             },
             "properties": {
                 "size": [
-                    1.65,
-                    4.3,
+                    1.95,
+                    4.61,
                     2.25
                 ],
                 "radius": 1.0,
@@ -6906,7 +7290,7 @@
             "transform": {
                 "position": [
                     16.6,
-                    1.12,
+                    1.275,
                     -14
                 ],
                 "rotationDegrees": [
@@ -6922,8 +7306,8 @@
             },
             "properties": {
                 "size": [
-                    1.65,
-                    4.3,
+                    1.95,
+                    4.61,
                     2.25
                 ],
                 "radius": 1.0,
@@ -6960,7 +7344,7 @@
             "transform": {
                 "position": [
                     30.6,
-                    1.12,
+                    1.275,
                     -14
                 ],
                 "rotationDegrees": [
@@ -6976,8 +7360,8 @@
             },
             "properties": {
                 "size": [
-                    1.65,
-                    4.3,
+                    1.95,
+                    4.61,
                     2.25
                 ],
                 "radius": 1.0,
@@ -7014,7 +7398,7 @@
             "transform": {
                 "position": [
                     44.6,
-                    1.12,
+                    1.275,
                     -14
                 ],
                 "rotationDegrees": [
@@ -7030,8 +7414,8 @@
             },
             "properties": {
                 "size": [
-                    1.65,
-                    4.3,
+                    1.95,
+                    4.61,
                     2.25
                 ],
                 "radius": 1.0,
@@ -7067,8 +7451,8 @@
             "active": true,
             "transform": {
                 "position": [
-                    53,
-                    1.12,
+                    53.0,
+                    1.275,
                     -14
                 ],
                 "rotationDegrees": [
@@ -7084,8 +7468,8 @@
             },
             "properties": {
                 "size": [
-                    1.65,
-                    4.3,
+                    1.95,
+                    4.61,
                     2.25
                 ],
                 "radius": 1.0,
@@ -7121,8 +7505,8 @@
             "active": true,
             "transform": {
                 "position": [
-                    59,
-                    1.12,
+                    59.0,
+                    1.275,
                     -14
                 ],
                 "rotationDegrees": [
@@ -7138,8 +7522,8 @@
             },
             "properties": {
                 "size": [
-                    1.65,
-                    4.3,
+                    1.95,
+                    4.61,
                     2.25
                 ],
                 "radius": 1.0,
@@ -7424,7 +7808,7 @@
             "transform": {
                 "position": [
                     36.4,
-                    6.5,
+                    7.39,
                     -6
                 ],
                 "rotationDegrees": [
@@ -7441,7 +7825,7 @@
             "properties": {
                 "size": [
                     1.6,
-                    5.8,
+                    3.98,
                     1.6
                 ],
                 "radius": 1.0,
@@ -7478,7 +7862,7 @@
             "transform": {
                 "position": [
                     36.4,
-                    6.5,
+                    7.39,
                     25.5
                 ],
                 "rotationDegrees": [
@@ -7495,7 +7879,7 @@
             "properties": {
                 "size": [
                     1.6,
-                    5.8,
+                    3.98,
                     1.6
                 ],
                 "radius": 1.0,
@@ -7532,7 +7916,7 @@
             "transform": {
                 "position": [
                     54.6,
-                    6.5,
+                    7.39,
                     -6
                 ],
                 "rotationDegrees": [
@@ -7549,7 +7933,7 @@
             "properties": {
                 "size": [
                     1.6,
-                    5.8,
+                    3.98,
                     1.6
                 ],
                 "radius": 1.0,
@@ -7586,7 +7970,7 @@
             "transform": {
                 "position": [
                     54.6,
-                    6.5,
+                    7.39,
                     25.5
                 ],
                 "rotationDegrees": [
@@ -7603,7 +7987,7 @@
             "properties": {
                 "size": [
                     1.6,
-                    5.8,
+                    3.98,
                     1.6
                 ],
                 "radius": 1.0,
@@ -8112,7 +8496,7 @@
             "transform": {
                 "position": [
                     14,
-                    4.25,
+                    4.15,
                     24.5
                 ],
                 "rotationDegrees": [
@@ -8129,7 +8513,7 @@
             "properties": {
                 "size": [
                     3.2,
-                    10.5,
+                    10.3,
                     2.4
                 ],
                 "radius": 1.0,
@@ -8166,7 +8550,7 @@
             "transform": {
                 "position": [
                     14,
-                    4.25,
+                    4.15,
                     31
                 ],
                 "rotationDegrees": [
@@ -8183,7 +8567,7 @@
             "properties": {
                 "size": [
                     3.2,
-                    10.5,
+                    10.3,
                     2.4
                 ],
                 "radius": 1.0,
@@ -8220,7 +8604,7 @@
             "transform": {
                 "position": [
                     14,
-                    4.25,
+                    4.15,
                     37.5
                 ],
                 "rotationDegrees": [
@@ -8237,7 +8621,7 @@
             "properties": {
                 "size": [
                     3.2,
-                    10.5,
+                    10.3,
                     2.4
                 ],
                 "radius": 1.0,
@@ -8273,7 +8657,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    10,
+                    10.05,
                     6,
                     24.5
                 ],
@@ -8327,8 +8711,8 @@
             "active": true,
             "transform": {
                 "position": [
-                    11.05,
-                    11.95,
+                    11.1,
+                    11.955,
                     30.5
                 ],
                 "rotationDegrees": [
@@ -8344,8 +8728,8 @@
             },
             "properties": {
                 "size": [
-                    0.3,
-                    0.52,
+                    0.2,
+                    0.51,
                     15
                 ],
                 "radius": 1.0,
@@ -8389,7 +8773,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    18,
+                    17.95,
                     6,
                     24.5
                 ],
@@ -8443,8 +8827,8 @@
             "active": true,
             "transform": {
                 "position": [
-                    16.95,
-                    11.95,
+                    16.9,
+                    11.955,
                     30.5
                 ],
                 "rotationDegrees": [
@@ -8460,8 +8844,8 @@
             },
             "properties": {
                 "size": [
-                    0.3,
-                    0.52,
+                    0.2,
+                    0.51,
                     15
                 ],
                 "radius": 1.0,
@@ -8506,8 +8890,8 @@
             "transform": {
                 "position": [
                     -2,
-                    10,
-                    77
+                    9.875,
+                    77.75
                 ],
                 "rotationDegrees": [
                     0,
@@ -8523,8 +8907,62 @@
             "properties": {
                 "size": [
                     4.4,
-                    25,
-                    5
+                    24.75,
+                    3.5
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "citadel_west_buttress_front",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -2,
+                    19.125,
+                    75.25
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    4.4,
+                    6.25,
+                    1.5
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -8622,8 +9060,8 @@
             "transform": {
                 "position": [
                     22.5,
-                    10,
-                    77
+                    9.875,
+                    77.75
                 ],
                 "rotationDegrees": [
                     0,
@@ -8639,8 +9077,62 @@
             "properties": {
                 "size": [
                     4.4,
-                    25,
-                    5
+                    24.75,
+                    3.5
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "citadel_east_buttress_front",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    22.5,
+                    19.125,
+                    75.25
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    4.4,
+                    6.25,
+                    1.5
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -9591,7 +10083,7 @@
                 "position": [
                     -145.5,
                     23.65,
-                    -42.32
+                    -42.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -9608,7 +10100,7 @@
                 "size": [
                     37,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -9653,7 +10145,7 @@
                 "position": [
                     -162.8,
                     10.5,
-                    -42.4
+                    -42.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -9670,7 +10162,7 @@
                 "size": [
                     1.15,
                     25,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -9715,7 +10207,7 @@
                 "position": [
                     -128.2,
                     10.5,
-                    -42.4
+                    -42.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -9732,7 +10224,7 @@
                 "size": [
                     1.15,
                     25,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -9839,7 +10331,7 @@
                 "position": [
                     -109.0,
                     22.65,
-                    -45.32
+                    -45.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -9856,7 +10348,7 @@
                 "size": [
                     36,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -9901,7 +10393,7 @@
                 "position": [
                     -125.8,
                     10.0,
-                    -45.4
+                    -45.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -9918,7 +10410,7 @@
                 "size": [
                     1.15,
                     24,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -9963,7 +10455,7 @@
                 "position": [
                     -92.2,
                     10.0,
-                    -45.4
+                    -45.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -9980,7 +10472,7 @@
                 "size": [
                     1.15,
                     24,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10087,7 +10579,7 @@
                 "position": [
                     -81.0,
                     23.65,
-                    -42.32
+                    -42.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -10104,7 +10596,7 @@
                 "size": [
                     20,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10149,7 +10641,7 @@
                 "position": [
                     -89.8,
                     10.5,
-                    -42.4
+                    -42.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -10166,7 +10658,7 @@
                 "size": [
                     1.15,
                     25,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10211,7 +10703,7 @@
                 "position": [
                     -72.2,
                     10.5,
-                    -42.4
+                    -42.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -10228,7 +10720,7 @@
                 "size": [
                     1.15,
                     25,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10335,7 +10827,7 @@
                 "position": [
                     -60.0,
                     21.65,
-                    -45.32
+                    -45.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -10352,7 +10844,7 @@
                 "size": [
                     22,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10395,9 +10887,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    -69.8,
+                    -70.075,
                     9.5,
-                    -45.4
+                    -45.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -10414,7 +10906,7 @@
                 "size": [
                     1.15,
                     23,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10459,7 +10951,7 @@
                 "position": [
                     -50.2,
                     9.5,
-                    -45.4
+                    -45.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -10476,7 +10968,7 @@
                 "size": [
                     1.15,
                     23,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10583,7 +11075,7 @@
                 "position": [
                     -40.5,
                     17.65,
-                    -43.32
+                    -43.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -10600,7 +11092,7 @@
                 "size": [
                     17,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10645,7 +11137,7 @@
                 "position": [
                     -47.8,
                     7.5,
-                    -43.4
+                    -43.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -10662,7 +11154,7 @@
                 "size": [
                     1.15,
                     19,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10706,8 +11198,8 @@
             "transform": {
                 "position": [
                     -33.2,
-                    7.5,
-                    -43.4
+                    11.0,
+                    -43.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -10723,8 +11215,8 @@
             "properties": {
                 "size": [
                     1.15,
-                    19,
-                    0.84
+                    12.0,
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10768,7 +11260,7 @@
             "transform": {
                 "position": [
                     -30.5,
-                    5.5,
+                    9.0,
                     -41.25
                 ],
                 "rotationDegrees": [
@@ -10785,8 +11277,70 @@
             "properties": {
                 "size": [
                     3,
-                    15,
+                    8.0,
                     6.5
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.7,
+                    0.62,
+                    0.54,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "station_foundation_06_base",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -30.5,
+                    1.5,
+                    -40.5
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "properties": {
+                "size": [
+                    3,
+                    7.0,
+                    5.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10830,7 +11384,7 @@
             "transform": {
                 "position": [
                     -17.5,
-                    5.5,
+                    9.0,
                     -41.25
                 ],
                 "rotationDegrees": [
@@ -10847,8 +11401,70 @@
             "properties": {
                 "size": [
                     3,
-                    15,
+                    8.0,
                     6.5
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.83,
+                    0.75,
+                    0.64,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "station_foundation_07_base",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -17.5,
+                    1.5,
+                    -40.5
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "properties": {
+                "size": [
+                    3,
+                    7.0,
+                    5.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -10955,7 +11571,7 @@
                 "position": [
                     -10.0,
                     13.65,
-                    -43.32
+                    -43.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -10972,7 +11588,7 @@
                 "size": [
                     12,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11016,8 +11632,8 @@
             "transform": {
                 "position": [
                     -14.8,
-                    5.5,
-                    -43.4
+                    9.0,
+                    -43.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -11033,8 +11649,8 @@
             "properties": {
                 "size": [
                     1.15,
-                    15,
-                    0.84
+                    8.0,
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11079,7 +11695,7 @@
                 "position": [
                     -5.2,
                     5.5,
-                    -43.4
+                    -43.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -11096,7 +11712,7 @@
                 "size": [
                     1.15,
                     15,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11203,7 +11819,7 @@
                 "position": [
                     5.5,
                     12.65,
-                    -45.32
+                    -45.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -11220,7 +11836,7 @@
                 "size": [
                     19,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11265,7 +11881,7 @@
                 "position": [
                     -2.8,
                     5.0,
-                    -45.4
+                    -45.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -11282,7 +11898,7 @@
                 "size": [
                     1.15,
                     14,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11327,7 +11943,7 @@
                 "position": [
                     13.8,
                     5.0,
-                    -45.4
+                    -45.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -11344,7 +11960,7 @@
                 "size": [
                     1.15,
                     14,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11451,7 +12067,7 @@
                 "position": [
                     21.5,
                     14.65,
-                    -41.32
+                    -41.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -11468,7 +12084,7 @@
                 "size": [
                     13,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11513,7 +12129,7 @@
                 "position": [
                     16.2,
                     6.0,
-                    -41.4
+                    -41.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -11530,7 +12146,7 @@
                 "size": [
                     1.15,
                     16,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11575,7 +12191,7 @@
                 "position": [
                     26.8,
                     6.0,
-                    -41.4
+                    -41.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -11592,7 +12208,7 @@
                 "size": [
                     1.15,
                     16,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11699,7 +12315,7 @@
                 "position": [
                     36.5,
                     13.65,
-                    -44.32
+                    -44.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -11716,7 +12332,7 @@
                 "size": [
                     17,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11761,7 +12377,7 @@
                 "position": [
                     29.2,
                     5.5,
-                    -44.4
+                    -44.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -11778,7 +12394,7 @@
                 "size": [
                     1.15,
                     15,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11823,7 +12439,7 @@
                 "position": [
                     43.8,
                     5.5,
-                    -44.4
+                    -44.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -11840,7 +12456,7 @@
                 "size": [
                     1.15,
                     15,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -11947,7 +12563,7 @@
                 "position": [
                     54.0,
                     11.65,
-                    -41.32
+                    -41.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -11964,7 +12580,7 @@
                 "size": [
                     18,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12009,7 +12625,7 @@
                 "position": [
                     46.2,
                     4.5,
-                    -41.4
+                    -41.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -12026,7 +12642,7 @@
                 "size": [
                     1.15,
                     13,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12071,7 +12687,7 @@
                 "position": [
                     61.8,
                     4.5,
-                    -41.4
+                    -41.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -12088,7 +12704,7 @@
                 "size": [
                     1.15,
                     13,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12195,7 +12811,7 @@
                 "position": [
                     69.5,
                     15.65,
-                    -44.32
+                    -44.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -12212,7 +12828,7 @@
                 "size": [
                     13,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12257,7 +12873,7 @@
                 "position": [
                     64.2,
                     6.5,
-                    -44.4
+                    -44.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -12274,7 +12890,7 @@
                 "size": [
                     1.15,
                     17,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12317,9 +12933,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    74.8,
+                    74.675,
                     6.5,
-                    -44.4
+                    -44.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -12336,7 +12952,7 @@
                 "size": [
                     1.15,
                     17,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12443,7 +13059,7 @@
                 "position": [
                     87.5,
                     21.65,
-                    -43.32
+                    -43.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -12460,7 +13076,7 @@
                 "size": [
                     23,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12504,8 +13120,8 @@
             "transform": {
                 "position": [
                     77.2,
-                    9.5,
-                    -43.4
+                    18.05,
+                    -43.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -12521,8 +13137,8 @@
             "properties": {
                 "size": [
                     1.15,
-                    23,
-                    0.84
+                    5.9,
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12567,7 +13183,7 @@
                 "position": [
                     97.8,
                     9.5,
-                    -43.4
+                    -43.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -12584,7 +13200,7 @@
                 "size": [
                     1.15,
                     23,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12627,7 +13243,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    109.0,
+                    105.375,
                     11.0,
                     -41.0
                 ],
@@ -12644,8 +13260,70 @@
             },
             "properties": {
                 "size": [
-                    20,
+                    12.75,
                     26,
+                    10
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.7,
+                    0.62,
+                    0.54,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "station_foundation_15_upper",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    115.375,
+                    21.05,
+                    -41.0
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "properties": {
+                "size": [
+                    7.25,
+                    5.9,
                     10
                 ],
                 "radius": 1.0,
@@ -12691,7 +13369,7 @@
                 "position": [
                     109.0,
                     23.65,
-                    -46.32
+                    -46.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -12708,7 +13386,7 @@
                 "size": [
                     20,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12753,7 +13431,7 @@
                 "position": [
                     100.2,
                     10.5,
-                    -46.4
+                    -46.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -12770,7 +13448,7 @@
                 "size": [
                     1.15,
                     25,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12814,8 +13492,8 @@
             "transform": {
                 "position": [
                     117.8,
-                    10.5,
-                    -46.4
+                    20.55,
+                    -46.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -12831,8 +13509,8 @@
             "properties": {
                 "size": [
                     1.15,
-                    25,
-                    0.84
+                    4.9,
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -12876,7 +13554,7 @@
             "transform": {
                 "position": [
                     132.5,
-                    10.5,
+                    20.55,
                     -39.0
                 ],
                 "rotationDegrees": [
@@ -12893,7 +13571,7 @@
             "properties": {
                 "size": [
                     27,
-                    25,
+                    4.9,
                     8
                 ],
                 "radius": 1.0,
@@ -12939,7 +13617,7 @@
                 "position": [
                     132.5,
                     22.65,
-                    -43.32
+                    -43.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -12956,7 +13634,7 @@
                 "size": [
                     27,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -13000,8 +13678,8 @@
             "transform": {
                 "position": [
                     120.2,
-                    10.0,
-                    -43.4
+                    20.05,
+                    -43.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -13017,8 +13695,8 @@
             "properties": {
                 "size": [
                     1.15,
-                    24,
-                    0.84
+                    3.9,
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -13062,8 +13740,8 @@
             "transform": {
                 "position": [
                     144.8,
-                    10.0,
-                    -43.4
+                    20.05,
+                    -43.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -13079,8 +13757,8 @@
             "properties": {
                 "size": [
                     1.15,
-                    24,
-                    0.84
+                    3.9,
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -13123,7 +13801,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    155.0,
+                    157.125,
                     11.5,
                     -39.5
                 ],
@@ -13140,8 +13818,70 @@
             },
             "properties": {
                 "size": [
-                    18,
+                    13.75,
                     27,
+                    11
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.77,
+                    0.69,
+                    0.61,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "station_foundation_17_upper",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    148.125,
+                    21.55,
+                    -39.5
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "properties": {
+                "size": [
+                    4.25,
+                    6.9,
                     11
                 ],
                 "radius": 1.0,
@@ -13187,7 +13927,7 @@
                 "position": [
                     155.0,
                     24.65,
-                    -45.32
+                    -45.33
                 ],
                 "rotationDegrees": [
                     0,
@@ -13204,7 +13944,7 @@
                 "size": [
                     18,
                     0.7,
-                    0.68
+                    0.66
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -13248,8 +13988,8 @@
             "transform": {
                 "position": [
                     147.2,
-                    11.0,
-                    -45.4
+                    21.05,
+                    -45.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -13265,8 +14005,8 @@
             "properties": {
                 "size": [
                     1.15,
-                    26,
-                    0.84
+                    5.9,
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -13311,7 +14051,7 @@
                 "position": [
                     162.8,
                     11.0,
-                    -45.4
+                    -45.41
                 ],
                 "rotationDegrees": [
                     0,
@@ -13328,7 +14068,7 @@
                 "size": [
                     1.15,
                     26,
-                    0.84
+                    0.82
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -13697,7 +14437,7 @@
                 "position": [
                     68,
                     0,
-                    -44
+                    -44.05
                 ],
                 "rotationDegrees": [
                     0,
@@ -13777,7 +14517,7 @@
                 "position": [
                     -110,
                     7.55,
-                    -48.0
+                    -54.0
                 ],
                 "rotationDegrees": [
                     0,
@@ -13794,7 +14534,69 @@
                 "size": [
                     23,
                     19.1,
-                    30
+                    18.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.83,
+                    0.75,
+                    0.64,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "depot_base_west_terminal_north",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -110,
+                    7.55,
+                    -34.0
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "properties": {
+                "size": [
+                    23,
+                    19.1,
+                    2.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -13901,7 +14703,7 @@
                 "position": [
                     86,
                     6.55,
-                    -42.0
+                    -47.0
                 ],
                 "rotationDegrees": [
                     0,
@@ -13918,7 +14720,69 @@
                 "size": [
                     21.5,
                     17.1,
-                    16
+                    6.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.83,
+                    0.75,
+                    0.64,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "depot_base_east_signal_inner",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    86.375,
+                    6.55,
+                    -43.5
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "properties": {
+                "size": [
+                    20.75,
+                    17.1,
+                    1
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -13963,7 +14827,7 @@
                 "position": [
                     -63,
                     8.05,
-                    -42.0
+                    -47.0
                 ],
                 "rotationDegrees": [
                     0,
@@ -13980,7 +14844,69 @@
                 "size": [
                     13,
                     20.1,
-                    14
+                    4.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.83,
+                    0.75,
+                    0.64,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "depot_base_west_beacon_north",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -63,
+                    8.05,
+                    -35.5
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "properties": {
+                "size": [
+                    13,
+                    20.1,
+                    1.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -14023,9 +14949,71 @@
             "active": true,
             "transform": {
                 "position": [
+                    -42.5,
+                    6.55,
+                    -44.0
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "properties": {
+                "size": [
+                    7.0,
+                    17.1,
+                    2.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.83,
+                    0.75,
+                    0.64,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "depot_base_west_hall_north",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
                     -40,
                     6.55,
-                    -39.0
+                    -33.5
                 ],
                 "rotationDegrees": [
                     0,
@@ -14042,7 +15030,69 @@
                 "size": [
                     12,
                     17.1,
-                    12
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "sides": [
+                        1,
+                        1,
+                        1,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.83,
+                    0.75,
+                    0.64,
+                    1.0
+                ]
+            }
+        },
+        {
+            "id": "depot_base_west_hall_court",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -36.5,
+                    10.05,
+                    -44.0
+                ],
+                "rotationDegrees": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "properties": {
+                "size": [
+                    5.0,
+                    10.1,
+                    2.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
