@@ -15,7 +15,7 @@ class ObjectBase;
 class Transform;
 class LucianSword;
 
-/// Lucian の攻撃判定。剣・範囲（回転攻撃と反撃）・着地爆発・子機の光線の Collider の開閉と形、命中した相手の記録を持つ。
+/// Lucian の攻撃判定。剣・範囲（回転攻撃と反撃）・衝撃波・子機の光線の Collider の開閉と形、命中した相手の記録を持つ。
 /// Collider は持ち主の ObjectBase に登録し、ここは Id で扱う。開閉の時機は Action制御が決め、命中した後の処理は Lucian が行う。
 class LucianAttackColliders final
 {
@@ -26,8 +26,8 @@ public:
 
     explicit LucianAttackColliders(ObjectBase& owner) : m_Owner(owner) {}
 
-    /// 範囲と着地爆発の判定を無効な状態で登録する。剣の判定は有効な刀身を使える最初の更新で登録する。
-    void Initialize(const LucianAirHeavyShockwaveSettings& shockwave);
+    /// 範囲と衝撃波の判定を無効な状態で登録する。剣の判定は有効な刀身を使える最初の更新で登録する。
+    void Initialize(const LucianShockwaveSettings& airHeavyShockwave, const LucianShockwaveSettings& slamShockwave);
 
     /// フレームの開始時、前のフレームから開いている窓をこのフレームの判定に引き継ぐ。
     void BeginFrame() { m_Window.IsPassedThisFrame = m_Window.IsOpen; }
@@ -39,13 +39,14 @@ public:
     void BeginLaunch();
     /// 空中反撃の開始。範囲内の敵を引き寄せるため、このフレームだけ範囲判定を出す。
     void BeginPull();
-    /// 次の判定更新で着地爆発を一度だけ有効にする。命中記録を消し、爆発は同じ相手に一度だけ当てる。
-    void FireShockwave();
+    /// 次の判定更新で衝撃波を一度だけ有効にする。命中記録を消し、衝撃波は同じ相手に一度だけ当てる。
+    /// 叩きつけは自身の設定、それ以外は空中重攻撃の設定を使う。
+    void FireShockwave(LucianActionState actionState);
     /// 中断・着地・Actionの切替。窓と攻撃の Collider をすべて即座に閉じる。
     void Close();
 
     /// 判定窓と姿勢から剣・範囲・光線の判定を更新する。beam は光線が出ている間だけ値を持つ。activeAttack が nullptr なら両方とも閉じる。
-    /// 着地爆発は独立して更新し、要求された場合だけ一フレーム有効にする。
+    /// 衝撃波は独立して更新し、要求された場合だけ一フレーム有効にする。
     void Update(const AttackSettings* activeAttack, const Transform& transform, const BoundingCapsule& body,
         const LucianSword& sword, bool isOriginalSwordHidden, const LucianActionSettingsSet& actionSettings,
         const std::optional<BoundingCapsule>& beam);
@@ -88,11 +89,13 @@ private:
     ColliderId m_SwordColliderId = 0;
     // 回転攻撃と反撃で共用する範囲判定。
     ColliderId m_AreaColliderId = 0;
-    // 空中重攻撃の着地爆発の範囲判定。Shockwave イベントの次の判定更新で、一フレームだけ開く。
+    // 衝撃波の範囲判定。Shockwave イベントの次の判定更新で、一フレームだけ開く。
     ColliderId m_ShockwaveColliderId = 0;
     ColliderId m_BeamColliderId = 0;
-    bool m_IsShockwavePending = false;
-    LucianAirHeavyShockwaveSettings m_ShockwaveSettings{};
+    LucianShockwaveSettings m_AirHeavyShockwave{};
+    LucianShockwaveSettings m_SlamShockwave{};
+    // 次の判定更新で開く衝撃波。上の二つのどちらかを指し、待っていなければ nullptr。
+    const LucianShockwaveSettings* m_PendingShockwave = nullptr;
     Window m_Window;
     HitTargetRecord m_LiftedTargets;
     HitTargetRecord m_PulledTargets;

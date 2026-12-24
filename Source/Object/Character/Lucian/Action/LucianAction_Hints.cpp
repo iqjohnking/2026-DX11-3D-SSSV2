@@ -29,7 +29,8 @@ namespace
         case ActionState::AirJustEvadeAttack: return ActionHintId::JustEvadeCounter;
         case ActionState::JustEvadeWarp: return ActionHintId::JustEvadeWarp;
         case ActionState::HeavyAttack:
-        case ActionState::LaunchAttack: return ActionHintId::HeavyAttack;
+        case ActionState::LaunchAttack:
+        case ActionState::SlamAttack: return ActionHintId::HeavyAttack;
         case ActionState::AirHeavyAttack: return ActionHintId::AirHeavyAttack;
         case ActionState::JumpStart:
             if (isGrounded)

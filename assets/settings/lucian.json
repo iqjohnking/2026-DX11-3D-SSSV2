@@ -128,6 +128,25 @@
             "hitStopSeconds": 0.0
         }
     },
+    "slamShockwave": {
+        "forwardOffset": 1.0,
+        "radius": 2.5,
+        "height": 1.6,
+        "attack": {
+            "damage": 10,
+            "type": "Melee",
+            "strength": "Medium",
+            "knockbackSpeed": 0.0,
+            "launchSpeed": 0.0,
+            "airPopUpHeight": 0.0,
+            "airPopUpSeconds": 0.0,
+            "airSlamSpeed": 0.0,
+            "knockbackSeconds": 0.3,
+            "shakeDistance": 0.035,
+            "shakeSeconds": 0.12,
+            "hitStopSeconds": 0.0
+        }
+    },
     "death": {
         "fadeStartRatio": 0.85,
         "emissionSeconds": 1.5,
@@ -1193,6 +1212,14 @@
                     "bufferSeconds": 0.12
                 },
                 {
+                    "input": "heavyAttackPressed",
+                    "target": "SlamAttack",
+                    "startActionRatio": 0.32,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "bufferSeconds": 0.3
+                },
+                {
                     "input": "attackHeld",
                     "target": "SpinAttack",
                     "phase": "Main",
@@ -2175,6 +2202,119 @@
                     "playback": {
                         "startClipRatio": 0.2
                     }
+                }
+            ]
+        },
+        "SlamAttack": {
+            "attack": {
+                "damage": 15,
+                "knockbackSpeed": 0.0,
+                "strength": "Medium",
+                "hitStopSeconds": 0.03
+            },
+            "swordTrail": "Heavy",
+            "events": [
+                {
+                    "name": "Sound:AttackC",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.4
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.42
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.475
+                },
+                {
+                    "name": "Shockwave",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.495
+                },
+                {
+                    "name": "Shake",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.475
+                },
+                {
+                    "name": "Sound:AirHeavyLand",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.475
+                },
+                {
+                    "name": "Effect:AirHeavyShockwave",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.475,
+                    "offset": [
+                        0.0,
+                        0.05,
+                        -1.0
+                    ]
+                },
+                {
+                    "name": "Effect:LucianLandingSandDust",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.475,
+                    "offset": [
+                        -0.15,
+                        0.0,
+                        -0.7
+                    ]
+                },
+                {
+                    "name": "Effect:LucianLandingSandDust",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.475,
+                    "offset": [
+                        0.15,
+                        0.0,
+                        -1.05
+                    ]
+                },
+                {
+                    "name": "Effect:LucianLandingSandDust",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.475,
+                    "offset": [
+                        -0.05,
+                        0.0,
+                        -1.4
+                    ]
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "jumpPressed",
+                    "target": "JumpStart",
+                    "bufferSeconds": 0.15
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "SlamAttack",
+                    "end": "Animation",
+                    "allowLedgeFall": false,
+                    "forwardDistance": 0.86,
+                    "moveStartClipRatio": 0.1,
+                    "moveEndClipRatio": 0.3477
                 }
             ]
         },

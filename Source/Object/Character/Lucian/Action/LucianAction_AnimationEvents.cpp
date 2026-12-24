@@ -196,7 +196,7 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     {
         if (m_Character.IsActionPresentationActive()) return;
 
-        m_Character.m_AttackColliders.FireShockwave();
+        m_Character.m_AttackColliders.FireShockwave(m_ActionState);
     }
     else if (kind == LucianActionEventKind::Afterimage)
     {

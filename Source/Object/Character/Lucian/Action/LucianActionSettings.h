@@ -22,7 +22,7 @@ enum class LucianActionState
     AttackA, AttackB, AttackC,
     HeavyAttack, AirHeavyAttack, AirAttack, AirAttackB, AirAttackC, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
     DroneHold, SelfDestruct, Dead,
-    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack, JustEvadeWarp, DroneBeam, AirDroneBeam, LaunchAttack, LaunchRiseAttack,
+    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack, JustEvadeWarp, DroneBeam, AirDroneBeam, LaunchAttack, LaunchRiseAttack, SlamAttack,
     Count,
 };
 
@@ -338,6 +338,8 @@ struct LucianActionSettingsSet
     LucianLaunchSettings Launch;
     // 切り上げの構えの終わりまで重攻撃を押し続けたときの続き。敵と一緒に浮き上がる。攻撃は LaunchAttack の値を使う。
     LucianActionSettings LaunchRiseAttack;
+    // 連段 B の途中の重攻撃で出す叩きつけ。小さく跳ぶ動きは素材だけが持ち、Action は地上のまま進む。
+    LucianActionSettings SlamAttack;
 
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;

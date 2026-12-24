@@ -318,11 +318,11 @@ namespace
         usage.IsRootMotionDelayUsed = &actionSettings == &actionSettingsSet.RunToStop;
         usage.IsDirectionDotUsed = IsOneOf(actionSettings, {&actionSettingsSet.RunTurn180, &actionSettingsSet.DashForward});
         usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack,
-            &actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC, &actionSettingsSet.LaunchAttack});
+            &actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC, &actionSettingsSet.LaunchAttack, &actionSettingsSet.SlamAttack});
         usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC, &actionSettingsSet.AirDroneBeam});
         usage.IsJumpGraceUsed = &actionSettings == &actionSettingsSet.JumpStart;
         usage.IsAttack = IsAttackActionSettings(actionSettingsSet, actionSettings);
-        usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.LaunchAttack});
+        usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.LaunchAttack, &actionSettingsSet.SlamAttack});
         usage.IsAirHeavy = &actionSettings == &actionSettingsSet.AirHeavyAttack;
         usage.IsAirAttack = IsOneOf(actionSettings, {&actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC});
         usage.IsAirDroneBeam = &actionSettings == &actionSettingsSet.AirDroneBeam;

@@ -567,6 +567,7 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     case ActionState::SpinAttack:
     case ActionState::LaunchAttack:
     case ActionState::LaunchRiseAttack:
+    case ActionState::SlamAttack:
     case ActionState::DroneHold: return true;
     // 総表で移り先にしていない状態。上の確認でここには来ない。SelfDestruct は未実装。
     case ActionState::Locomotion:
@@ -611,7 +612,8 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     // ロック中、近くの敵への攻撃はスティックではなく敵の方向を使う。転向の仕組みは同じで、方向の出どころだけが変わる。
     // 2D の区域は攻撃の向きを移動軸に保つため、3D の自由移動だけで行う。
     const bool isAssistedAttack = (actionState == ActionState::AttackA || actionState == ActionState::AttackB ||
-        actionState == ActionState::AttackC || actionState == ActionState::LaunchAttack || IsHeavyAttack(actionState) || IsAirLightAttack(actionState)) &&
+        actionState == ActionState::AttackC || actionState == ActionState::LaunchAttack || actionState == ActionState::SlamAttack ||
+        IsHeavyAttack(actionState) || IsAirLightAttack(actionState)) &&
         m_Character.GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D;
     if (isAssistedAttack)
     {
@@ -660,6 +662,7 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::DoubleJump: return BeginDoubleJump();
     case ActionState::LaunchAttack: return BeginLaunchAttack(horizontal);
     case ActionState::LaunchRiseAttack: return BeginLaunchRiseAttack();
+    case ActionState::SlamAttack: return BeginSlamAttack(horizontal);
     case ActionState::DroneHold: return BeginDroneHold();
     case ActionState::DroneBeam:
     case ActionState::AirDroneBeam: return BeginDroneBeam(actionState, horizontal);
@@ -868,6 +871,7 @@ const LucianActionController::ActionHooks& LucianActionController::GetActionHook
         {ActionState::AirDroneBeam,    &C::UpdateDroneBeam,       &C::MoveAirDroneBeam,      &C::CheckGroundAirDroneBeam},
         {ActionState::LaunchAttack,    &C::UpdateLaunchAttack,    &C::MoveSwordAttack,       &C::CheckGroundForGroundAction},
         {ActionState::LaunchRiseAttack, &C::UpdateLaunchRiseAttack, &C::MoveLaunchRiseAttack, &C::CheckGroundJustEvadeAttack, &C::SelectJustEvadeAttackEarlyTransition},
+        {ActionState::SlamAttack,      &C::UpdateSlamAttack,      &C::MoveSwordAttack,       &C::CheckGroundForGroundAction},
     };
     static_assert(std::size(kHooks) == static_cast<std::size_t>(ActionState::Count), "kHooks must have one row for every LucianActionState.");
     static_assert(LucianActionTable::IsOrderedByEnum(kHooks, &ActionHooks::State), "kHooks must follow the LucianActionState order.");

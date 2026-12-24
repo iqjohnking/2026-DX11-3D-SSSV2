@@ -182,7 +182,7 @@ bool LucianCharacter::Initialize(std::string& error)
     justStart.type = ColliderType::Sensor;
     justStart.IsEnabled = false;
     m_JustEvadeStartColliderId = AddCollider(std::move(justStart)).GetId();
-    m_AttackColliders.Initialize(data.AirHeavyShockwave);
+    m_AttackColliders.Initialize(data.AirHeavyShockwave, data.SlamShockwave);
     UpdateHurtAndEvadeColliders();
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetWorldTransform(), stageCollision, 0.0f);
     UpdateSecondaryMotion(0.0f);

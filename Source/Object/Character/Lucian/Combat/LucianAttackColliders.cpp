@@ -24,9 +24,10 @@ namespace
 
 // ===== 準備 =====
 
-void LucianAttackColliders::Initialize(const LucianAirHeavyShockwaveSettings& shockwave)
+void LucianAttackColliders::Initialize(const LucianShockwaveSettings& airHeavyShockwave, const LucianShockwaveSettings& slamShockwave)
 {
-    m_ShockwaveSettings = shockwave;
+    m_AirHeavyShockwave = airHeavyShockwave;
+    m_SlamShockwave = slamShockwave;
     Collider area;
     area.shape = ColliderShape::Capsule;
     area.type = ColliderType::Hitbox;
@@ -91,10 +92,10 @@ void LucianAttackColliders::BeginPull()
     m_Window.IsPassedThisFrame = true;
 }
 
-void LucianAttackColliders::FireShockwave()
+void LucianAttackColliders::FireShockwave(LucianActionState actionState)
 {
     m_HitTargets.Clear();
-    m_IsShockwavePending = true;
+    m_PendingShockwave = (actionState == LucianActionState::SlamAttack) ? &m_SlamShockwave : &m_AirHeavyShockwave;
 }
 
 // ===== 毎フレーム =====
@@ -158,7 +159,7 @@ void LucianAttackColliders::Update(const AttackSettings* activeAttack, const Tra
 void LucianAttackColliders::Close()
 {
     m_Window.IsOpen = m_Window.IsPassedThisFrame = false;
-    m_IsShockwavePending = false;
+    m_PendingShockwave = nullptr;
     for (const ColliderId id : {m_SwordColliderId, m_AreaColliderId, m_ShockwaveColliderId, m_BeamColliderId})
     {
         if (Collider* collider = m_Owner.FindCollider(id))
@@ -249,17 +250,18 @@ void LucianAttackColliders::UpdateShockwave(const Transform& transform)
     if (!shockwave) return;
 
     // 要求された次の更新で一フレームだけ開く。中心は足元から高さの半分上。
-    shockwave->IsEnabled = m_IsShockwavePending;
-    if (!m_IsShockwavePending) return;
+    shockwave->IsEnabled = m_PendingShockwave != nullptr;
+    if (!m_PendingShockwave) return;
 
-    m_IsShockwavePending = false;
+    const LucianShockwaveSettings& settings = *m_PendingShockwave;
+    m_PendingShockwave = nullptr;
     Vector3 forward = Vector3::TransformNormal(Vector3::Forward, transform.GetMatrix());
     forward.y = 0.0f;
     if (forward.LengthSquared() > 1.0e-6f)
     {
         forward.Normalize();
     }
-    shockwave->capsule = MakeVerticalCapsule(transform.GetPosition() + forward * m_ShockwaveSettings.ForwardOffset +
-        Vector3::UnitY * (m_ShockwaveSettings.Height * 0.5f), m_ShockwaveSettings.Radius, m_ShockwaveSettings.Height);
-    shockwave->Attack = m_ShockwaveSettings.Attack;
+    shockwave->capsule = MakeVerticalCapsule(transform.GetPosition() + forward * settings.ForwardOffset +
+        Vector3::UnitY * (settings.Height * 0.5f), settings.Radius, settings.Height);
+    shockwave->Attack = settings.Attack;
 }

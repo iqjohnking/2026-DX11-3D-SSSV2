@@ -37,9 +37,9 @@ struct LucianJustEvadeSettings
     float SlowSeconds = 0.0f;
 };
 
-/// 空中重攻撃の着地爆発。足元から Height の半分だけ上、ForwardOffset だけ前に縦カプセルを置く。
+/// 地面を叩いて起こす衝撃波。足元から Height の半分だけ上、ForwardOffset だけ前に縦カプセルを置く。
 /// Height が直径より小さい場合は、Radius の球になる。
-struct LucianAirHeavyShockwaveSettings
+struct LucianShockwaveSettings
 {
     float ForwardOffset = 0.0f;
     float Radius = 0.0f;
@@ -105,7 +105,10 @@ struct LucianCharacterData
     LucianLockOnSettings LockOn{};
     CameraLockFramingSettings LockFraming{};
     LucianJustEvadeSettings JustEvade{};
-    LucianAirHeavyShockwaveSettings AirHeavyShockwave{};
+    // 空中重攻撃の着地で起こす衝撃波。
+    LucianShockwaveSettings AirHeavyShockwave{};
+    // 叩きつけ（SlamAttack）で剣が地面に当たったときの衝撃波。
+    LucianShockwaveSettings SlamShockwave{};
     LucianPhantomSwordSettings PhantomSwords{};
     LucianAfterimageSettings Afterimage{};
     LucianDeathSettings Death{};

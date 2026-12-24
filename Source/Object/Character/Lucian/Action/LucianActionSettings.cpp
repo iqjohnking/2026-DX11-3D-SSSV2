@@ -392,7 +392,7 @@ bool LucianActionSettingsSet::IsValid() const
     }
 
     // 素材の再生が終わったら終える Action。止まる演出は、停止位置で止めたまま少し待ってから終えてもよい（TimeAndHold）。
-    for (const LucianActionSettings* actionSettings : {&RunTurn180, &AttackA, &AttackB, &AttackC, &JumpStart, &DoubleJump, &Land, &RunToStop})
+    for (const LucianActionSettings* actionSettings : {&RunTurn180, &AttackA, &AttackB, &AttackC, &SlamAttack, &JumpStart, &DoubleJump, &Land, &RunToStop})
     {
         for (const LucianActionPhaseSettings& phase : actionSettings->Phases)
         {

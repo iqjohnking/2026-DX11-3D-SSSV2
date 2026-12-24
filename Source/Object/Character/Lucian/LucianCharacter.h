@@ -240,7 +240,7 @@ private:
     void UpdateSecondaryMotion(float deltaTime);
 
     // ===== 判定 =====
-    // 剣・範囲・着地爆発の Collider を、このフレームの窓と姿勢から作る（LucianAttackColliders へ今の姿勢を渡す）。
+    // 剣・範囲・衝撃波の Collider を、このフレームの窓と姿勢から作る（LucianAttackColliders へ今の姿勢を渡す）。
     void UpdateAttackColliders();
     void UpdateHurtAndEvadeColliders();
     // 自身から相手の判定中心までの間に地形があるか。遮蔽物越しには命中させない。
@@ -289,7 +289,7 @@ private:
     ColliderId m_HurtColliderId = 0;
     ColliderId m_JustEvadeColliderId = 0;
     ColliderId m_JustEvadeStartColliderId = 0;
-    // 剣・範囲・着地爆発の攻撃判定と命中記録。Action制御は時機（HitboxOn／HitboxOff など）だけを決めて開閉する。
+    // 剣・範囲・衝撃波の攻撃判定と命中記録。Action制御は時機（HitboxOn／HitboxOff など）だけを決めて開閉する。
     LucianAttackColliders m_AttackColliders;
 
     // ----- Action -----

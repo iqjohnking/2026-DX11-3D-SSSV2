@@ -55,7 +55,7 @@ void LucianActionController::MoveSwordAttack(MoveStep& step)
 Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float deltaTime)
 {
     if ((m_ActionState == ActionState::AttackA || m_ActionState == ActionState::AttackB || m_ActionState == ActionState::AttackC || IsHeavyAttack(m_ActionState) ||
-        m_ActionState == ActionState::LaunchAttack || IsAirLightAttack(m_ActionState)) && m_AttackTurnProgress < 1.0f)
+        m_ActionState == ActionState::LaunchAttack || m_ActionState == ActionState::SlamAttack || IsAirLightAttack(m_ActionState)) && m_AttackTurnProgress < 1.0f)
     {
         const LucianActionSettings* settings = GetAttackPhaseActionSettings();
         if (!settings) return Vector3::Zero;

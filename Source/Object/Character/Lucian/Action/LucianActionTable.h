@@ -62,6 +62,7 @@ namespace LucianActionTable
         {"AirDroneBeam", &LucianActionSettingsSet::AirDroneBeam, true},
         {"LaunchAttack", &LucianActionSettingsSet::LaunchAttack, true},
         {"LaunchRiseAttack", &LucianActionSettingsSet::LaunchRiseAttack, true},
+        {"SlamAttack", &LucianActionSettingsSet::SlamAttack, true},
     };
 
     // ===== 攻撃判定の形 =====
@@ -125,6 +126,7 @@ namespace LucianActionTable
         {LucianActionState::AirDroneBeam, "AirDroneBeam", &LucianActionSettingsSet::AirDroneBeam, true, true, LucianAttackShape::Beam, true},
         {LucianActionState::LaunchAttack, "LaunchAttack", &LucianActionSettingsSet::LaunchAttack, true, false, LucianAttackShape::Sword, true},
         {LucianActionState::LaunchRiseAttack, "LaunchRiseAttack", &LucianActionSettingsSet::LaunchRiseAttack, true, true, LucianAttackShape::Sword, true},
+        {LucianActionState::SlamAttack, "SlamAttack", &LucianActionSettingsSet::SlamAttack, true, false, LucianAttackShape::Sword, true},
     };
 
     // ===== Animation（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
@@ -169,6 +171,7 @@ namespace LucianActionTable
         {LucianAnimationState::AirDroneBeam, "AirDroneBeam", &LucianAnimationDefinitionSet::AirDroneBeam},
         {LucianAnimationState::LaunchAttack, "LaunchAttack", &LucianAnimationDefinitionSet::LaunchAttack},
         {LucianAnimationState::LaunchRiseAttack, "LaunchRiseAttack", &LucianAnimationDefinitionSet::LaunchRiseAttack},
+        {LucianAnimationState::SlamAttack, "SlamAttack", &LucianAnimationDefinitionSet::SlamAttack},
     };
 
     // ===== 表の整合性（ビルド時に確認する） =====

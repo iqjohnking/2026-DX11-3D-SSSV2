@@ -126,6 +126,10 @@
             "animationFile": "DX11_Lucian_SF_Sword_UpperRise_Anim.fbx",
             "footIKEnabled": false
         },
+        "SlamAttack": {
+            "animationFile": "DX11_Lucian_SF_Sword_Slam_Anim.fbx",
+            "footIKEnabled": false
+        },
         "AirFloat": {
             "animationFile": "DX11_Lucian_SF_Air_Flote_Anim.fbx",
             "loop": true,

@@ -466,16 +466,16 @@ namespace
         }
     }
 
-    void ReadAirHeavyShockwave(const Json& document, LucianCharacterData& data, const std::string& context)
+    void ReadShockwave(const Json& document, const char* key, LucianShockwaveSettings& settings, const std::string& context)
     {
-        const std::string shockwaveContext = context + ".airHeavyShockwave";
-        const Json& shockwave = JsonData::Object(document, "airHeavyShockwave", context);
+        const std::string shockwaveContext = context + "." + key;
+        const Json& shockwave = JsonData::Object(document, key, context);
         JsonData::CheckKeys(shockwave, {"forwardOffset", "radius", "height", "attack"}, true, shockwaveContext);
-        JsonData::ReadNonNegative(shockwave, "forwardOffset", data.AirHeavyShockwave.ForwardOffset, shockwaveContext);
-        JsonData::ReadPositive(shockwave, "radius", data.AirHeavyShockwave.Radius, shockwaveContext);
-        JsonData::ReadPositive(shockwave, "height", data.AirHeavyShockwave.Height, shockwaveContext);
-        AttackSettingsLoader::Read(JsonData::Object(shockwave, "attack", shockwaveContext), data.AirHeavyShockwave.Attack, true, shockwaveContext + ".attack");
-        if (!data.AirHeavyShockwave.Attack.IsValid())
+        JsonData::ReadNonNegative(shockwave, "forwardOffset", settings.ForwardOffset, shockwaveContext);
+        JsonData::ReadPositive(shockwave, "radius", settings.Radius, shockwaveContext);
+        JsonData::ReadPositive(shockwave, "height", settings.Height, shockwaveContext);
+        AttackSettingsLoader::Read(JsonData::Object(shockwave, "attack", shockwaveContext), settings.Attack, true, shockwaveContext + ".attack");
+        if (!settings.Attack.IsValid())
         {
             JsonData::Fail(shockwaveContext + ".attack", "contains values outside the allowed ranges.");
         }
@@ -691,7 +691,7 @@ namespace
             document.erase("footContactEffects");
         }
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "hitInvincibleSeconds", "movement", "footIK", "skirt", "sword", "drone",
-            "droneHoldSway", "runLean", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "afterimage", "phantomSwords", "death"}, true, context);
+            "droneHoldSway", "runLean", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "slamShockwave", "afterimage", "phantomSwords", "death"}, true, context);
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
         {
@@ -717,7 +717,8 @@ namespace
         const std::string earContext = context + ".earSpring";
         data.EarSpring = DecodeBoneSpring(JsonData::Object(document, "earSpring", context), earContext);
         ReadJustEvade(document, data, context);
-        ReadAirHeavyShockwave(document, data, context);
+        ReadShockwave(document, "airHeavyShockwave", data.AirHeavyShockwave, context);
+        ReadShockwave(document, "slamShockwave", data.SlamShockwave, context);
         ReadAfterimage(document, data, context);
         data.PhantomSwords = DecodePhantomSwords(JsonData::Object(document, "phantomSwords", context), context + ".phantomSwords");
         ReadLockOn(document, data, context);

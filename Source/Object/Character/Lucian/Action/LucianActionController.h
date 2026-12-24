@@ -397,6 +397,10 @@ private:
     void UpdateLaunchRiseAttack(const Input& input);
     void MoveLaunchRiseAttack(MoveStep& step);
 
+    // 叩きつけ（LucianAction_SlamAttack.cpp）。移動は MoveSwordAttack を使う。
+    bool BeginSlamAttack(const DirectX::SimpleMath::Vector3& direction);
+    void UpdateSlamAttack(const Input& input);
+
     // 子機を掴む（LucianAction_DroneHold.cpp）。
     bool BeginDroneHold();
     void UpdateDroneHold(const Input& input);
