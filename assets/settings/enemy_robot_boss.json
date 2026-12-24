@@ -32,7 +32,7 @@
             "maxSpeed": 3.0
         },
         "Shoot": {
-            "turnSpeed": 2.0
+            "turnSpeed": 0.5
         },
         "Damaged": {},
         "Dead": {}
@@ -43,9 +43,9 @@
         "cooldownSeconds": 2.5,
         "aimTolerance": 0.15,
         "muzzleOffset": [ 0.7, 2.0, -1.2 ],
-        "pattern": "BossLockedFan",
+        "pattern": "BossConeSpray",
         "attack": {
-            "damage": 2,
+            "damage": 1,
             "type": "Ranged",
             "strength": "None",
             "knockbackSpeed": 0.0,

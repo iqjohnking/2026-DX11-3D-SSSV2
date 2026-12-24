@@ -2,6 +2,7 @@
     "formatVersion": 1,
     "defaults": {
         "count": 1,
+        "shape": "fan",
         "spreadDegrees": 0.0,
         "waves": 1,
         "aim": "eachWave",
@@ -30,6 +31,16 @@
             "waves": 3,
             "aim": "lockAtStart",
             "bulletLifetimeSeconds": 5.0
+        },
+        "BossConeSpray": {
+            "count": 2,
+            "shape": "cone",
+            "spreadDegrees": 30.0,
+            "waves": 30,
+            "intervalMinSeconds": 0.1,
+            "intervalMaxSeconds": 0.1,
+            "bulletSpeed": 6.0,
+            "bulletLifetimeSeconds": 3.0
         },
         "FlyingBurst": {
             "waves": 10,

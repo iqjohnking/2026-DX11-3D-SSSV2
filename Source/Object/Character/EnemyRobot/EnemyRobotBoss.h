@@ -8,7 +8,7 @@
 
 class BulletManager;
 
-/// 王。遠距離ロボットの機体を設定の色と大きさで描き、遠くの標的へは弾のパターンを撃ち、近くでは放電する。
+/// 王。遠距離ロボットの機体を設定の色と大きさで描き、遠くの標的へは両腕から同時に弾のパターンを撃ち、近くでは放電する。
 /// 設定ファイルは assets/settings/enemy_robot_boss.json。弾は BulletManager が所有する。
 class EnemyRobotBoss final : public EnemyRobotBase
 {
@@ -39,10 +39,17 @@ private:
     friend class EnemyRobotBossActionController;
     void OnShootEvent();
     void FireWave();
+    // 弾を集める距離と仰角を標的へ合わせる。撃っている間の仰角は、機体の旋回と同じ速さでゆっくり追う。
+    void UpdateAim(float deltaTime);
+    // side は 1 と -1 が左右の腕、0 が両腕の中央。
+    DirectX::SimpleMath::Vector3 GetMuzzlePosition(float side) const;
     EnemyRobotBossActionController m_ActionController;
     EnemyRobotShooting m_Shooting;
     EnemyRobotElectricAttack m_ElectricAttack;
     EnemyRobotBossSettings m_BossSettings;
+    // 両腕の中央から見た、弾を集める点までの水平距離と仰角。
+    float m_AimDistance = 0.0f;
+    float m_AimPitch = 0.0f;
     // m_ActionController と m_Shooting を借用するため、その後に宣言する。
     EnemyRobotBossAIController m_AIController;
 };

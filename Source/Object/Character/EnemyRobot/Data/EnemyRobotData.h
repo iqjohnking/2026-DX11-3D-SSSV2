@@ -28,7 +28,7 @@ struct EnemyRobotShootingSettings
     float CooldownSeconds = 0.0f;
     // 標的との向きの差がこの角度以内ならパターンを始める。
     float AimTolerance = 0.0f;
-    // 発射位置。ロボットのローカル座標で、前方は -Z。
+    // 発射位置。ロボットのローカル座標で、前方は -Z。反対の腕は x を反転した位置（浮遊型は交互、王は同時に撃つ）。
     DirectX::SimpleMath::Vector3 MuzzleOffset{};
     // 撃つパターン。assets/settings/bullet_patterns.json のパターン名。
     std::string Pattern;

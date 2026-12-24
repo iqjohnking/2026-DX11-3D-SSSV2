@@ -336,7 +336,7 @@ namespace
         isChanged |= Float("Cooldown seconds", shooting.CooldownSeconds, 0.05f, 0.0f, 600.0f, "%.2f", "パターンを撃ち終えるか中断されてから、次のパターンを始められるまでの秒数。攻撃の頻度を決める。");
         isChanged |= Degrees("Aim tolerance (deg)", shooting.AimTolerance, 0.25f, 0.0f, 180.0f, "体の正面と標的の方向の差がこの角度以内になったら撃ち始める。小さいほど正確に向いてから撃つ。");
         const bool isMuzzleChanged = ImGui::DragFloat3("Muzzle offset", &shooting.MuzzleOffset.x, 0.01f);
-        ImGui::SetItemTooltip("弾が出る位置。ロボットの足元を原点にしたローカル座標で、x は右、y は上、前方は -z。");
+        ImGui::SetItemTooltip("弾が出る位置。ロボットの足元を原点にしたローカル座標で、x は右、y は上、前方は -z。\n反対の腕は x を反転した位置になる（浮遊型は交互、王は両腕同時に撃つ）。");
         isChanged |= isMuzzleChanged;
         if (!s_Bullets.IsLoaded)
         {
@@ -723,9 +723,17 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
         SelectIndex("Pattern", s_Pattern, data.Patterns);
         ImGui::SetItemTooltip("編集するパターン。どの敵が使うかは、遠距離ロボットの頁の Bullet pattern で選ぶ。");
         BulletPatternSettings& pattern = data.Patterns[static_cast<std::size_t>(s_Pattern)];
-        isChanged |= Int("Bullets per wave", pattern.Count, 1, 512, "一波（射撃動作一回）で同時に撃つ弾の数。");
-        isChanged |= Float("Spread (deg)", pattern.SpreadDegrees, 0.5f, 0.0f, 180.0f, "%.1f", "一波の弾を並べる水平の角度幅。射手の正面を中心に、等間隔で左右へ広げる。\n0 なら全弾が同じ方向へ飛ぶ。弾数が 1 の時は使わない。");
-        isChanged |= Int("Waves", pattern.Waves, 1, 64, "一回の攻撃で繰り返す射撃動作の回数。\n一波ごとに射撃アニメーションを一回再生する。途中で被弾すると残りの波は撃たない。");
+        isChanged |= Int("Bullets per wave", pattern.Count, 1, 512, "一つの銃口が一波で同時に撃つ弾の数。王は両腕から撃つので、この 2 倍の弾が出る。");
+        int shape = static_cast<int>(pattern.Shape);
+        const bool isShapeChanged = ImGui::Combo("Shape", &shape, "Fan\0Cone\0");
+        ImGui::SetItemTooltip("一波の弾の広げ方。\nFan: 水平に等間隔で並べる扇。\nCone: 円錐の中へ一発ずつ無作為に散らす。間隔を短くすると掃射になる。");
+        if (isShapeChanged)
+        {
+            pattern.Shape = static_cast<BulletPatternShape>(shape);
+            isChanged = true;
+        }
+        isChanged |= Float("Spread (deg)", pattern.SpreadDegrees, 0.5f, 0.0f, 180.0f, "%.1f", "弾を広げる角度の幅。狙う方向が中央。\nFan は左右の端から端までの角度で、弾数が 1 の時は使わない。Cone は円錐の頂点の角度。\n0 なら全弾が同じ方向へ飛ぶ。");
+        isChanged |= Int("Waves", pattern.Waves, 1, 64, "一回の攻撃で撃つ波の数。途中で動作が中断されると残りの波は撃たない。\nInterval が 0 なら一波ごとに射撃アニメーションを一回再生する。0 より大きければ、波の数 × 間隔が撃ち続ける秒数になる。");
         int aim = static_cast<int>(pattern.Aim);
         const bool isAimChanged = ImGui::Combo("Aim", &aim, "Each wave\0Keep first wave direction\0");
         ImGui::SetItemTooltip("二波目以降の向き。\nEach wave: 毎波、標的へ向き直してから撃つ（追いかける弾幕）。\nKeep first wave direction: 一波目の向きを最後まで使う（動けば避けられる弾幕）。");
@@ -746,7 +754,7 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
             pattern.IntervalMinSeconds = pattern.IntervalMaxSeconds;
         }
         isChanged |= isMinChanged || isMaxChanged;
-        isChanged |= Float("Bullet speed", pattern.BulletSpeed, 0.05f, 0.01f, 200.0f, "%.2f", "弾の速さ（ワールド単位/秒）。弾は水平にまっすぐ飛ぶ。");
+        isChanged |= Float("Bullet speed", pattern.BulletSpeed, 0.05f, 0.01f, 200.0f, "%.2f", "弾の速さ（ワールド単位/秒）。弾はまっすぐ飛ぶ。");
         isChanged |= Float("Bullet lifetime (sec)", pattern.BulletLifetimeSeconds, 0.05f, 0.01f, 600.0f, "%.2f", "撃ってから消えるまでの秒数。速さ × 秒数が届く距離になる。");
         ImGui::TextDisabled("Reach: %.1f world units", pattern.BulletSpeed * pattern.BulletLifetimeSeconds);
         isChanged |= Float("Bullet radius", pattern.BulletRadius, 0.005f, 0.005f, 50.0f, "%.3f", "弾の半径（ワールド単位）。見た目の大きさと当たり判定の両方に使う。");

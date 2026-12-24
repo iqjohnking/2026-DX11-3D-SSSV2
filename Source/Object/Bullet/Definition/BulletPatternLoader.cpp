@@ -16,9 +16,11 @@ namespace
 
     void ReadPattern(const Json& object, BulletPatternSettings& pattern, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"count", "spreadDegrees", "waves", "aim", "intervalMinSeconds", "intervalMaxSeconds", "bulletSpeed",
+        JsonData::CheckKeys(object, {"count", "shape", "spreadDegrees", "waves", "aim", "intervalMinSeconds", "intervalMaxSeconds", "bulletSpeed",
             "bulletLifetimeSeconds", "bulletRadius", "bulletStyle", "bulletIntensity"}, isAllRequired, context);
         JsonData::Read(object, "count", pattern.Count, context);
+        JsonData::ReadEnum(object, "shape", pattern.Shape,
+            {{"fan", BulletPatternShape::Fan}, {"cone", BulletPatternShape::Cone}}, context);
         JsonData::Read(object, "spreadDegrees", pattern.SpreadDegrees, context);
         JsonData::Read(object, "waves", pattern.Waves, context);
         JsonData::ReadEnum(object, "aim", pattern.Aim,
@@ -136,6 +138,7 @@ bool BulletPatternLoader::SaveAll(const std::vector<BulletPatternSettings>& patt
             Validate(pattern, std::string(kPath) + ".patterns." + pattern.Name);
             nlohmann::ordered_json& entry = document["patterns"][pattern.Name];
             JsonData::WriteDiff(entry, defaults, "count", pattern.Count);
+            JsonData::WriteDiff(entry, defaults, "shape", (pattern.Shape == BulletPatternShape::Fan) ? "fan" : "cone");
             JsonData::WriteDiff(entry, defaults, "spreadDegrees", JsonData::Number(pattern.SpreadDegrees));
             JsonData::WriteDiff(entry, defaults, "waves", pattern.Waves);
             JsonData::WriteDiff(entry, defaults, "aim", (pattern.Aim == BulletPatternAim::EachWave) ? "eachWave" : "lockAtStart");

@@ -1,5 +1,8 @@
 ﻿#include "Object/Character/EnemyRobot/EnemyRobotBoss.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <utility>
 
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
@@ -68,6 +71,7 @@ bool EnemyRobotBoss::InitializeVariant(EnemyRobotData& outData, std::string& err
 void EnemyRobotBoss::UpdateAI(float deltaTime)
 {
     m_AIController.Update(deltaTime);
+    UpdateAim(deltaTime);
     if (m_AIController.ConsumeTimedShot())
     {
         FireWave();
@@ -84,13 +88,40 @@ void EnemyRobotBoss::OnShootEvent()
 
 void EnemyRobotBoss::FireWave()
 {
-    // 王は傾かないので、銃口は機体の姿勢だけで決まる。銃口の位置は設定で大きさに合わせてある。
-    const Vector3 muzzle = Vector3::Transform(m_Shooting.GetSettings().MuzzleOffset, GetWorldMatrix());
+    // 両腕の弾を機体の正面の一点へ集める。左右の狙いは機体の旋回だけで決まる。
+    Vector3 forward = Vector3::TransformNormal(Vector3::Forward, GetWorldMatrix());
+    forward.y = 0.0f;
+    forward.Normalize();
+    Vector3 aimPoint = GetMuzzlePosition(0.0f) + forward * m_AimDistance;
+    aimPoint.y += std::tan(m_AimPitch) * m_AimDistance;
+    const std::array<Vector3, 2> muzzles{GetMuzzlePosition(1.0f), GetMuzzlePosition(-1.0f)};
     const std::shared_ptr<CharacterBase> target = m_AIController.GetTarget();
-    if (m_Shooting.FireWave(*this, muzzle, target.get(), std::nullopt))
-    {
-        m_AIController.OnWaveFired();
-    }
+    m_Shooting.FireWaveToward(*this, muzzles, target.get(), aimPoint);
+    m_AIController.OnWaveFired();
+}
+
+void EnemyRobotBoss::UpdateAim(float deltaTime)
+{
+    const std::shared_ptr<CharacterBase> target = m_AIController.GetTarget();
+    if (!target || m_AIController.IsDirectionLocked()) return;
+
+    // 銃口は人の背より高いので、足元ではなく体の中央を狙う。
+    const BoundingCapsule& capsule = target->GetMovement().GetCapsule();
+    const Vector3 offset = (capsule.StartPoint + capsule.EndPoint) * 0.5f - GetMuzzlePosition(0.0f);
+    // 懐に入られても左右の弾が目の前で交差しないよう、放電の距離より手前には集めない。
+    m_AimDistance = std::max(std::hypot(offset.x, offset.z), GetElectricAttackSettings().TriggerRange);
+    const float targetPitch = std::atan2(offset.y, m_AimDistance);
+    // 撃つ前は標的へ合わせておき、撃ち始めたら跳ばれてもすぐには追わない。
+    const float maxStep = m_AIController.IsShooting() ? GetActionSettings().Shoot.TurnSpeed * deltaTime : DirectX::XM_PI;
+    m_AimPitch += std::clamp(targetPitch - m_AimPitch, -maxStep, maxStep);
+}
+
+Vector3 EnemyRobotBoss::GetMuzzlePosition(float side) const
+{
+    // 王は傾かないので、銃口は機体の姿勢だけで決まる。銃口の位置は設定で大きさに合わせてある。
+    Vector3 offset = m_Shooting.GetSettings().MuzzleOffset;
+    offset.x *= side;
+    return Vector3::Transform(offset, GetWorldMatrix());
 }
 
 void EnemyRobotBoss::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
