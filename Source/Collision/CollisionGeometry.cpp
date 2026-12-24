@@ -1271,18 +1271,20 @@ bool GetCapsuleOBBContact(const BoundingCapsule& capsule, const BoundingBoxOBB& 
         }
     }
 
-    // 中心線が半径分だけ拡張した OBB 内にある場合、最も近い面を押し出しに使う。
-    const float contactT = std::clamp(enterT, 0.0f, 1.0f);
-    const Vector3 localPoint = localStart + direction * contactT;
+    // 中心線のうち、半径分だけ拡張した OBB 内にある区間全体を外へ出せる、最も近い面を押し出しに使う。
+    // 入口の一点だけで量ると、せり出した壁に上半身だけが入った時に深さが 0 になり、押し戻せない。
+    const Vector3 localEnter = localStart + direction * enterT;
+    const Vector3 localExit = localStart + direction * exitT;
     float smallestClearance = std::numeric_limits<float>::max();
     int bestAxis = 0;
     float bestSign = 1.0f;
 
     for (int axis = 0; axis < 3; ++axis)
     {
-        const float value = (&localPoint.x)[axis];
-        const float positiveClearance = expandedExtent[axis] - value;
-        const float negativeClearance = expandedExtent[axis] + value;
+        const float enterValue = (&localEnter.x)[axis];
+        const float exitValue = (&localExit.x)[axis];
+        const float positiveClearance = expandedExtent[axis] - std::min(enterValue, exitValue);
+        const float negativeClearance = expandedExtent[axis] + std::max(enterValue, exitValue);
         if (positiveClearance < smallestClearance)
         {
             smallestClearance = positiveClearance;
