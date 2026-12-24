@@ -233,7 +233,7 @@ void GameScene::ApplyAreaSettings()
     {
         BlendLighting(request->Target, request->BlendSeconds);
         m_Environment.BlendTo(request->Environment, request->EnvironmentBlendSeconds);
-        m_Environment.SetWeather(request->Weather, GetDefinition().Wind);
+        m_Environment.SetWeather(request->Weather, GetDefinition().Wind, request->EnvironmentBlendSeconds);
     }
 }
 

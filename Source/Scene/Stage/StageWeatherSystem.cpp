@@ -71,16 +71,24 @@ bool StageWeatherSystem::PrepareEffects(const SceneDefinition& definition, std::
 
 // ===== 毎フレーム =====
 
-void StageWeatherSystem::SetWeather(StageWeather weather, const StageWindSettings& wind)
+void StageWeatherSystem::SetWeather(StageWeather weather, const StageWindSettings& wind, float fadeSeconds)
 {
+    const bool isImmediate = !std::isfinite(fadeSeconds) || fadeSeconds <= 0.0f;
     if (weather != m_Weather && m_Weather != StageWeather::None)
     {
         ParticleEffect& previous = m_Effects.at(m_Weather);
         previous.Stop();
-        // 室内に入ったフレームに、屋外で出た雨や砂も片付ける。
-        previous.ClearParticles();
+        if (isImmediate)
+        {
+            previous.ClearParticles();
+        }
     }
     m_Weather = weather;
+    m_DustFadeSeconds = isImmediate ? 0.0f : fadeSeconds;
+    if (isImmediate)
+    {
+        m_DustProgress = IsSandActive() ? 1.0f : 0.0f;
+    }
 
     // 同じ天気でも F3 で風だけを変えたときは、新しく出す粒子に反映する。
     const float radians = DirectX::XMConvertToRadians(wind.DirectionDegrees);
@@ -128,7 +136,14 @@ void StageWeatherSystem::UpdateParticles(const DirectX::SimpleMath::Vector3& pla
 
 void StageWeatherSystem::UpdateDust(const FogSettings& fog, float deltaTime)
 {
-    if (!IsSandActive()) return;
+    if (m_DustFadeSeconds > 0.0f && std::isfinite(deltaTime) && deltaTime > 0.0f)
+    {
+        const float step = deltaTime / m_DustFadeSeconds;
+        const float target = IsSandActive() ? 1.0f : 0.0f;
+        m_DustProgress += std::clamp(target - m_DustProgress, -step, step);
+    }
+    // 砂の天気から移った後も、消え切るまでは流し続ける。
+    if (m_DustProgress <= 0.0f) return;
 
     // 格子単位で巻き戻し、Area の切り替えで縮尺が変わっても位相を保つ。
     if (fog.DustNoise)

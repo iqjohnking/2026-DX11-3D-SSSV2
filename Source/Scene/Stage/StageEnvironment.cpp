@@ -223,9 +223,11 @@ EnvironmentData StageEnvironment::GetRenderData(float night) const
         fog.HeightFog = *m_Current.Fog.HeightFog;
         fog.HeightFog.Color = Vector3::Lerp(fog.HeightFog.Color, m_Current.NightHeightFog, night);
     }
-    if (m_Weather.IsSandActive() && m_Current.Fog.DustNoise)
+    const float dustOpacity = m_Weather.GetDustOpacity();
+    if (dustOpacity > 0.0f && m_Current.Fog.DustNoise)
     {
         fog.DustNoise = *m_Current.Fog.DustNoise;
+        fog.DustNoise.Strength *= dustOpacity;
         fog.DustNoise.Color = Vector3::Lerp(fog.DustNoise.Color, m_Current.NightDust, night);
         fog.WindDirection = m_Weather.GetWindDirection();
         fog.NoisePhase = m_Weather.GetNoisePhase();

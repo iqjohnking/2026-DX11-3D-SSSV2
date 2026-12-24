@@ -37,7 +37,8 @@ public:
     static bool HasFootprintTerrain(const SceneDefinition& definition);
     /// 足跡の記録は続け、地形へ描くかだけを切り替える。
     static bool IsFootprintDrawingEnabled(const SceneDefinition& definition);
-    void SetWeather(StageWeather weather, const StageWindSettings& wind) { m_Weather.SetWeather(weather, wind); }
+    /// 天気を fadeSeconds 秒かけて切り替える。0 以下は即時。
+    void SetWeather(StageWeather weather, const StageWindSettings& wind, float fadeSeconds) { m_Weather.SetWeather(weather, wind, fadeSeconds); }
     /// 天気の粒子を focus（普通はプレイヤーの位置）の周りに出す。
     void UpdateParticles(const SceneDefinition& definition, const DirectX::SimpleMath::Vector3& focus);
 

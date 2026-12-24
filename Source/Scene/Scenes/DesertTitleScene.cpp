@@ -58,7 +58,7 @@ bool DesertTitleScene::Initialize(Game& game, std::string& error)
     // 区画の切り替えはないので、関卡の基本の光源と天気だけを使う。
     BlendLighting(definition.LightingProfiles.at(definition.DefaultLightingProfileId), 0.0f);
     m_Environment.BlendTo(definition.EnvironmentProfiles.at(definition.DefaultEnvironmentProfileId), 0.0f);
-    m_Environment.SetWeather(definition.DefaultWeather, definition.Wind);
+    m_Environment.SetWeather(definition.DefaultWeather, definition.Wind, 0.0f);
     m_Environment.UpdateParticles(definition, player->GetWorldPosition());
 
     m_Cutscenes.Initialize(game, applier);
@@ -106,7 +106,7 @@ void DesertTitleScene::Update(Game& game, float deltaTime)
         const SceneDefinition& definition = GetDefinition();
         BlendLighting(definition.LightingProfiles.at(definition.DefaultLightingProfileId), 0.0f);
         m_Environment.BlendTo(definition.EnvironmentProfiles.at(definition.DefaultEnvironmentProfileId), 0.0f);
-        m_Environment.SetWeather(definition.DefaultWeather, definition.Wind);
+        m_Environment.SetWeather(definition.DefaultWeather, definition.Wind, 0.0f);
         if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
         {
             Camera& camera = cameras->GetCamera();

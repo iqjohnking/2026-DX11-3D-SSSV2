@@ -807,6 +807,7 @@ namespace
         ImGui::SetItemTooltip("Area が切り替わる時、光源をこの秒数かけて移す。Area ごとに変えられる。0 で即時。");
         isChanged |= ImGui::DragFloat("Environment blend seconds", &definition.EnvironmentBlendSeconds, 0.05f, 0.0f, 30.0f,
             "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Area が切り替わる時、空と霧と天気をこの秒数かけて移す。Area ごとに変えられる。0 で即時。");
         ImGui::SeparatorText("Day / Night");
         DayNightSettings& cycle = definition.DayNight;
         isChanged |= ImGui::SliderFloat("Fade start (deg)", &cycle.StartDegrees, cycle.NightDegrees + 0.1f,
@@ -1471,6 +1472,7 @@ namespace
         {
             isChanged |= ImGui::DragFloat("Environment blend seconds", &*area.EnvironmentBlendSeconds, 0.05f, 0.0f, 30.0f,
                 "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("この Area に入った時、空と霧と天気をこの秒数かけて移す。0 で即時。");
         }
         isChanged |= ImGui::Checkbox("Require grounded entry", &area.IsGroundedEntryRequired);
         ImGui::SetItemTooltip("接地して進入します。経路付きレールは端点を含む入口から入り、同じ経路ではジャンプ中も移動できます。");
