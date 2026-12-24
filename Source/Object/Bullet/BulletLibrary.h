@@ -25,8 +25,8 @@ public:
     std::shared_ptr<BulletType> FindStyle(const std::string& name) const;
     /// 読み直しのたびに増える。世界側が種類ごとに作った命中特效を作り直す目安。
     std::uint32_t GetRevision() const { return m_Revision; }
-    void DrawOpaque(std::span<const Bullet> bullets) { m_Renderer.DrawOpaque(bullets); }
-    void DrawTranslucent(std::span<const Bullet> bullets) { m_Renderer.DrawTranslucent(bullets); }
+    void DrawOpaque(std::span<const BulletDrawItem> bullets) { m_Renderer.DrawOpaque(bullets); }
+    void DrawTranslucent(std::span<const BulletDrawItem> bullets) { m_Renderer.DrawTranslucent(bullets); }
 
 private:
     std::unordered_map<std::string, std::shared_ptr<BulletType>> m_Types;

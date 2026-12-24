@@ -8,8 +8,6 @@
 using namespace DirectX::SimpleMath;
 using Animation = EnemyRobotAnimationState;
 
-// ===== 初期化 =====
-
 // ===== 準備 =====
 
 EnemyRobotActionControllerBase::EnemyRobotActionControllerBase(EnemyRobotBase& character)

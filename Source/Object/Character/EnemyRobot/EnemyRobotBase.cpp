@@ -33,27 +33,12 @@ namespace
 {
     // 転存 FBX は高さ約 239。
     constexpr float kModelScale = 0.0067f;
-    const char* GetModelPath(EnemyRobotBase::Variant variant)
-    {
-        using Variant = EnemyRobotBase::Variant;
-        switch (variant)
-        {
-        case Variant::Melee: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee_electric.fbx";
-        case Variant::Ranged: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx";
-        case Variant::Flying: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_flying.fbx";
-        // 王は遠距離の機体を色と大きさで変えて使う。
-        case Variant::Boss: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx";
-        }
-        return "";
-    }
 }
-
-// ===== 初期化と外部からの編集 =====
 
 // ===== 準備 =====
 
-EnemyRobotBase::EnemyRobotBase(Variant variant)
-    : EnemyBase(1), m_Variant(variant)
+EnemyRobotBase::EnemyRobotBase(const EnemyRobotTraits& traits)
+    : EnemyBase(1), m_Traits(traits)
 {
     Collider body;
     body.shape = ColliderShape::Capsule;
@@ -83,9 +68,6 @@ bool EnemyRobotBase::Initialize(std::string& error)
     m_AnimationDefinitions = std::move(animations);
     m_Body = data.Body;
     m_ModelScale = data.ModelScale;
-    m_DefaultHoverHeight = data.HoverHeightAboveGround;
-    m_HoverHeight = m_DefaultHoverHeight;
-    m_Tilt = data.Tilt;
     m_Waiting = data.Waiting;
     ResetMaxHealth(data.MaxHealth);
     GetMovement().SetLocalBounds({{-m_Body.Radius, 0.0f, -m_Body.Radius}, {m_Body.Radius, m_Body.Height, m_Body.Radius}});
@@ -95,15 +77,14 @@ bool EnemyRobotBase::Initialize(std::string& error)
         error = "ResourceManager is unavailable.";
         return false;
     }
-    const char* modelPath = GetModelPath(m_Variant);
-    m_Model = resources->LoadSkinnedModel(modelPath, error);
+    m_Model = resources->LoadSkinnedModel(m_Traits.ModelPath, error);
     if (!m_Model) return false;
 
     m_Shader = resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true);
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
 
     const Skeleton& skeleton = m_Model->GetSkeleton();
-    if (!m_Animation.Initialize(modelPath, skeleton, m_AnimationDefinitions, HasElectricDischarge(m_Variant), error)) return false;
+    if (!m_Animation.Initialize(m_Traits.ModelPath, skeleton, m_AnimationDefinitions, m_Traits.HasElectricDischarge, error)) return false;
 
     if (!InitializeModelEffects(skeleton, error)) return false;
 
@@ -115,7 +96,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     return true;
 }
 
-bool EnemyRobotBase::PreloadResources(Variant variant, const std::atomic_bool& cancelled, std::string& error)
+bool EnemyRobotBase::PreloadResources(const EnemyRobotTraits& traits, const std::atomic_bool& cancelled, std::string& error)
 {
     if (cancelled.load()) return false;
 
@@ -128,14 +109,13 @@ bool EnemyRobotBase::PreloadResources(Variant variant, const std::atomic_bool& c
         error = "ResourceManager is unavailable.";
         return false;
     }
-    const char* modelPath = GetModelPath(variant);
-    if (!resources->LoadSkinnedModel(modelPath, error) || cancelled.load()) return false;
+    if (!resources->LoadSkinnedModel(traits.ModelPath, error) || cancelled.load()) return false;
     if (!resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
     for (EnemyRobotAnimationState state : {EnemyRobotAnimationState::Idle, EnemyRobotAnimationState::Walk,
         EnemyRobotAnimationState::WalkBack, EnemyRobotAnimationState::Run, EnemyRobotAnimationState::Shoot,
         EnemyRobotAnimationState::ElectricDischarge, EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
     {
-        if (!HasElectricDischarge(variant) && state == EnemyRobotAnimationState::ElectricDischarge) continue;
+        if (!traits.HasElectricDischarge && state == EnemyRobotAnimationState::ElectricDischarge) continue;
         if (cancelled.load()) return false;
 
         const EnemyRobotAnimationDefinition* animation = animations.Find(state);
@@ -145,7 +125,7 @@ bool EnemyRobotBase::PreloadResources(Variant variant, const std::atomic_bool& c
             return false;
         }
         const std::string animationPath = std::string(EnemyRobotAnimationDefinitionSet::kDirectory) + animation->AnimationFile;
-        if (!resources->LoadAnimationClip(modelPath, animationPath, error)) return false;
+        if (!resources->LoadAnimationClip(traits.ModelPath, animationPath, error)) return false;
     }
     return ParticleEffectLoader::Preload("RobotExplosion", cancelled, error);
 }
@@ -202,10 +182,9 @@ void EnemyRobotBase::SetCombatEnabled(bool isEnabled)
     }
 }
 
-void EnemyRobotBase::AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds, std::optional<float> flyingHeight)
+void EnemyRobotBase::AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds, std::optional<float>)
 {
     m_IsAreaAssigned = true;
-    m_HoverHeight = flyingHeight.value_or(m_DefaultHoverHeight);
     m_EngageBounds = std::move(engageBounds);
     CharacterMovementComponent& movement = GetMovement();
     movement.ApplyAreaMovementSettings(settings);
@@ -239,7 +218,7 @@ void EnemyRobotBase::OnTransformApplied()
 
     // 浮遊型は置いた高さのまま止め、動き出してから地形からの高さへ移る。地上型は従来通り接地を確かめる。
     CharacterMovementComponent::MoveRequest request;
-    if (IsFlying())
+    if (m_Traits.IsFlying)
     {
         request.VerticalVelocity = 0.0f;
     }
@@ -293,7 +272,7 @@ void EnemyRobotBase::Update(float deltaTime)
     const Vector3 velocity = movement.GetVelocity();
     const float horizontalSpeedSquared = velocity.x * velocity.x + velocity.z * velocity.z;
     const char* soundName = nullptr;
-    if (!IsFlying() && IsAlive() && movement.IsGrounded() && horizontalSpeedSquared > 1.0e-6f)
+    if (!m_Traits.IsFlying && IsAlive() && movement.IsGrounded() && horizontalSpeedSquared > 1.0e-6f)
     {
         if (state == ActionState::Walk || state == ActionState::Run)
         {
@@ -431,50 +410,8 @@ void EnemyRobotBase::UpdateBodyAndHurtColliders()
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
         hurt->capsule = capsule;
-        // 受傷判定だけは機体と一緒に傾ける。地形と押し合いの判定は直立のまま。
-        if (m_TiltAngle != 0.0f)
-        {
-            const Matrix world = GetWorldMatrix();
-            Vector3 right = Vector3::TransformNormal(Vector3::Right, world);
-            right.Normalize();
-            const Vector3 pivot = Vector3::Transform(Vector3(0.0f, m_Tilt.PivotHeight, 0.0f), world);
-            const Matrix turn = Matrix::CreateFromAxisAngle(right, m_TiltAngle);
-            hurt->capsule.StartPoint = pivot + Vector3::TransformNormal(capsule.StartPoint - pivot, turn);
-            hurt->capsule.EndPoint = pivot + Vector3::TransformNormal(capsule.EndPoint - pivot, turn);
-        }
+        TiltHurtCapsule(hurt->capsule);
     }
-}
-
-void EnemyRobotBase::UpdateTilt(float deltaTime)
-{
-    if (!IsFlying()) return;
-
-    // 被弾・死亡中は水平へ戻す。
-    float target = 0.0f;
-    const ActionState state = GetActionState();
-    if (IsAlive() && state != ActionState::Damaged)
-    {
-        if (const std::optional<float> pitch = GetAimPitch())
-        {
-            target = std::clamp(*pitch, -m_Tilt.MaxAngle, m_Tilt.MaxAngle);
-        }
-        else if (state == ActionState::Walk || state == ActionState::Run)
-        {
-            target = -m_Tilt.MoveAngle;
-        }
-        else if (state == ActionState::WalkBack)
-        {
-            target = m_Tilt.MoveAngle;
-        }
-    }
-    const float step = m_Tilt.AngleSpeed * deltaTime;
-    m_TiltAngle += std::clamp(target - m_TiltAngle, -step, step);
-}
-
-Matrix EnemyRobotBase::GetTiltLocal() const
-{
-    const Vector3 pivot(0.0f, m_Tilt.PivotHeight, 0.0f);
-    return Matrix::CreateTranslation(-pivot) * Matrix::CreateRotationX(m_TiltAngle) * Matrix::CreateTranslation(pivot);
 }
 
 void EnemyRobotBase::FinishDeath()

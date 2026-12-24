@@ -23,18 +23,24 @@ class Shader;
 class CollisionSystem;
 class ObjectManager;
 
+/// 種類ごとに決まり、実行中に変わらない性質。派生クラスが自分の分を一か所に書き、構築と先読みの両方へ渡す。
+struct EnemyRobotTraits
+{
+    const char* ModelPath = "";
+    /// 放電の動作を読む。
+    bool HasElectricDischarge = false;
+    /// 地面を歩かず、浮いて移動する。
+    bool IsFlying = false;
+    /// 出手の順番を近戦の組で数える。false なら射撃の組。
+    bool IsMelee = false;
+};
+
 /// ロボット型の敵の抽象基底。資源・行動・アニメーション・判定・描画を協調する。
 /// 行動の選び方（AI）と射撃時の処理は派生クラスが決める。
 class EnemyRobotBase : public EnemyBase
 {
 public:
-    enum class Variant { Melee, Ranged, Flying, Boss };
-    /// 放電の動作を読む種類。
-    static bool HasElectricDischarge(Variant variant) { return variant == Variant::Melee || variant == Variant::Boss; }
-    bool IsFlying() const { return m_Variant == Variant::Flying; }
     void SetDefeatListener(std::function<void(std::uint64_t)> listener) { m_DefeatListener = std::move(listener); }
-    /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。
-    static bool PreloadResources(Variant variant, const std::atomic_bool& cancelled, std::string& error);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     using ActionState = EnemyRobotActionState;
@@ -46,12 +52,12 @@ public:
     /// 配置した区域の移動設定と戦闘範囲を受け取る。軌道の経路があれば線上へ寄せ、以後の移動と吹き飛びを経路に沿わせる。
     /// engageBounds は標的を見つけられる範囲。空なら制限しない。
     /// flyingHeight は浮遊型が保つ地形からの高さ。空なら設定ファイルの値。
-    void AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds, std::optional<float> flyingHeight = std::nullopt);
+    virtual void AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds, std::optional<float> flyingHeight);
     /// 位置が戦闘範囲の中か。
     bool CanEngage(const DirectX::SimpleMath::Vector3& position) const;
     /// 生成か配置の編集の後、まだ区域の設定を受け取っていなければ false。
     bool IsAreaAssigned() const { return m_IsAreaAssigned; }
-    bool IsMelee() const { return m_Variant == Variant::Melee; }
+    bool IsMelee() const { return m_Traits.IsMelee; }
     /// 出手中か、出手のために詰めている。順番の数え方に使う。
     virtual bool IsEngaging() const { return false; }
     /// 標的を見ているか、見失った後もまだ追っている。
@@ -89,7 +95,9 @@ public:
 
 protected:
     // 最大体力は Initialize で設定ファイルから設定する。
-    explicit EnemyRobotBase(Variant variant);
+    explicit EnemyRobotBase(const EnemyRobotTraits& traits);
+    /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。派生側の PreloadResources から呼ぶ。
+    static bool PreloadResources(const EnemyRobotTraits& traits, const std::atomic_bool& cancelled, std::string& error);
     /// 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
     virtual bool InitializeVariant(EnemyRobotData& outData, std::string& error) = 0;
     // 骨格とアニメーションが揃った後に、派生型のモデル用エフェクトを初期化する。
@@ -105,12 +113,13 @@ protected:
     virtual const EnemyRobotActionControllerBase& GetActionController() const = 0;
     const StageCollisionData& GetStageCollision() const;
     DirectX::SimpleMath::Matrix GetModelWorld() const;
-    /// 機体の傾き。ワールド行列の前に掛ける。傾かない型は単位行列。
-    DirectX::SimpleMath::Matrix GetTiltLocal() const;
-    /// 浮遊型が機首で狙う仰角。狙っていなければ空。
-    virtual std::optional<float> GetAimPitch() const { return std::nullopt; }
-    /// 浮遊型が保つ、真下の地形からの高さ。区域の指定か設定ファイルの値。
-    float GetHoverHeight() const { return m_HoverHeight; }
+    // 以下の三つは、移動や狙いに合わせて機体を傾ける型だけが上書きする。
+    /// 行動の更新の後、判定を合わせる前に毎フレーム呼ぶ。
+    virtual void UpdateTilt(float deltaTime) { (void)deltaTime; }
+    /// 機体の傾き。ワールド行列の前に掛ける。
+    virtual DirectX::SimpleMath::Matrix GetTiltLocal() const { return DirectX::SimpleMath::Matrix::Identity; }
+    /// 受傷判定を機体と一緒に傾ける。地形と押し合いの判定は直立のまま。
+    virtual void TiltHurtCapsule(BoundingCapsule& capsule) const { (void)capsule; }
 
 private:
     std::function<void(std::uint64_t)> m_DefeatListener;
@@ -119,14 +128,8 @@ private:
     friend class EnemyRobotActionControllerBase;
     void UpdateBodyAndHurtColliders();
     void FinishDeath();
-    void UpdateTilt(float deltaTime);
     CameraInteractionState m_CameraInteraction;
-    const Variant m_Variant;
-    // 浮遊型が保つ、真下の地形からの高さ。設定ファイルの値を区域が上書きする。
-    float m_DefaultHoverHeight = 0.0f;
-    float m_HoverHeight = 0.0f;
-    EnemyRobotTiltSettings m_Tilt{};
-    float m_TiltAngle = 0.0f;
+    const EnemyRobotTraits m_Traits;
     // Animator が借用する骨格を、再生状態より長く保持する。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;

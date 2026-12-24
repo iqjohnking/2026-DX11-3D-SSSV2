@@ -171,6 +171,8 @@ namespace
     }
 }
 
+// ===== 読み込み =====
+
 bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefinition, std::string& error)
 {
     const std::string path = MakePath(id);
@@ -350,6 +352,8 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
         return false;
     }
 }
+
+// ===== 書き込み（Debug のみ） =====
 
 #if defined(_DEBUG)
 bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& error)

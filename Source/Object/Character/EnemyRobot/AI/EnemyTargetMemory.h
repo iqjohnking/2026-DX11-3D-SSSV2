@@ -1,8 +1,10 @@
 ﻿#pragma once
 
+#include <memory>
 #include <optional>
 #include <SimpleMath.h>
 
+class CharacterBase;
 class EnemyRobotBase;
 
 /// このフレームの標的の見え方。どの AI の感知も同じ形で返す。
@@ -17,11 +19,18 @@ struct EnemyTargetSight
     float Distance = 0.0f;
 };
 
+/// 標的のどこを位置として使うか。Feet は足元、BodyCenter は体の中央。
+enum class EnemyTargetPoint { Feet, BodyCenter };
+
+/// 生きている敵対の標的の位置。いなければ空。どの AI もこの判定で標的を選ぶ。
+std::optional<DirectX::SimpleMath::Vector3> FindEnemyTargetPosition(const EnemyRobotBase& character,
+    const std::weak_ptr<CharacterBase>& target, EnemyTargetPoint point);
+
 /// 標的を最後に見た位置を、見失ってからしばらく覚えておく。経路は探さず、AI はその位置へ直接向かう。
 class EnemyTargetMemory final
 {
 public:
-    /// 射撃する AI の感知。character から標的を見て、見えていれば位置を覚え、標的がいなければ忘れる。
+    /// どの AI も使う感知。character から標的を見て、見えていれば位置を覚え、標的がいなければ忘れる。
     /// 見つける距離は Walk の detectionRange を使う。targetPosition は生きている敵対の標的の位置。いなければ空。
     EnemyTargetSight Look(const EnemyRobotBase& character, const std::optional<DirectX::SimpleMath::Vector3>& targetPosition);
     void Remember(const DirectX::SimpleMath::Vector3& position)

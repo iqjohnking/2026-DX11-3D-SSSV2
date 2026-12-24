@@ -18,7 +18,6 @@
 // Action時計（m_ActionClock）：正式Actionの素材の再生位置。Actionの判定（停止位置・前進・イベント）はここだけを読む。
 // Animator（m_Animator）：表示する姿勢。先行表示では次の候補へ早めに混合するが、Action時計は変えない。
 // 先行表示をしていない間は、両者は同じ素材を同じ位置で再生している。
-//
 
 // ===== Root Motion の流れ（RunTurn180・RunToStop）=====
 
@@ -29,6 +28,7 @@
 // 3. Action（LucianAction_Locomotion / LucianAction_RunTurn）：差分を受け取り、開始時の向きでワールドの速度にして移動へ渡す。
 //    旋回は Actor の向きへ足す。
 // 素材を切り替えるたびに ResetRootMotion で差分の起点を取り直す（前の素材の Hips の位置と比べない）。
+
 namespace
 {
     // 素材の水平移動を Actor へ渡し、姿勢からは除く素材（旋回も渡すのは RunTurn180 だけ）。それ以外は素材の根の位置をそのまま表示する。
@@ -36,25 +36,7 @@ namespace
     {
         return state == LucianAnimationState::RunTurn180 || state == LucianAnimationState::RunToStop;
     }
-}
 
-const LucianAnimationDefinition* LucianAnimationDefinitionSet::Find(LucianAnimationState animationState) const
-{
-    if (static_cast<std::size_t>(animationState) >= std::size(LucianActionTable::kAnimations)) return nullptr;
-
-    return &(this->*LucianActionTable::GetAnimationEntry(animationState).Definition);
-}
-
-bool LucianAnimationDefinition::IsValid() const
-{
-    const LucianAnimationDefinition& definition = *this;
-    return !definition.AnimationFile.empty() &&
-        std::isfinite(definition.FootIKMinContactRange) && definition.FootIKMinContactRange >= 0.0f &&
-        std::isfinite(definition.ModelYawOffsetDegrees);
-}
-
-namespace
-{
     using State = LucianAnimationController::State;
 
     FootIK::RigDefinition MakeLucianFootIKRig()
@@ -96,6 +78,21 @@ namespace
 }
 
 // ===== 準備 =====
+
+const LucianAnimationDefinition* LucianAnimationDefinitionSet::Find(LucianAnimationState animationState) const
+{
+    if (static_cast<std::size_t>(animationState) >= std::size(LucianActionTable::kAnimations)) return nullptr;
+
+    return &(this->*LucianActionTable::GetAnimationEntry(animationState).Definition);
+}
+
+bool LucianAnimationDefinition::IsValid() const
+{
+    const LucianAnimationDefinition& definition = *this;
+    return !definition.AnimationFile.empty() &&
+        std::isfinite(definition.FootIKMinContactRange) && definition.FootIKMinContactRange >= 0.0f &&
+        std::isfinite(definition.ModelYawOffsetDegrees);
+}
 
 bool LucianAnimationController::Initialize(
     const std::string& modelPath,
@@ -245,40 +242,6 @@ bool LucianAnimationController::Initialize(
     return true;
 }
 
-void LucianAnimationController::ApplyFootIK(
-    bool isGrounded,
-    const Transform& transform,
-    const StageCollisionData& stageCollision,
-    float deltaTime)
-{
-    // IK が無効なフレームでは前回の描画情報と腰の下げ量を残さない。
-    m_FootIKDebugLegs = {};
-    const State displayState = GetDisplayAnimationState();
-    const LucianAnimationDefinition* definition =
-        (m_AnimationDefinitions) ? m_AnimationDefinitions->Find(displayState) : nullptr;
-    if (!isGrounded || !m_FootIK.IsInitialized() || !definition || !definition->IsFootIKEnabled)
-    {
-        m_FootIK.ResetPelvisDrop();
-        return;
-    }
-
-    const Matrix actorWorld = transform.GetMatrix();
-    const LucianAnimationDefinition& displayDefinition = *definition;
-    m_Animator.ModifyLocalPose([&](
-        const Skeleton& skeleton,
-        std::vector<DirectX::SimpleMath::Matrix>& localPose)
-    {
-        m_FootIK.Apply(
-            skeleton,
-            localPose,
-            actorWorld,
-            stageCollision,
-            deltaTime,
-            displayDefinition.FootIKMinContactRange,
-            &m_FootIKDebugLegs);
-    });
-}
-
 void LucianAnimationController::ApplyPlaybackToAnimators()
 {
     if (!m_AnimationDefinitions) return;
@@ -301,6 +264,52 @@ void LucianAnimationController::ApplyPlaybackToAnimators()
     m_Animator.SetPlaybackSettings(IsLooping(m_DisplayAnimationState), GetPlaybackSpeed(m_DisplayAnimationState));
     const LucianPlaybackSettings* displayPlayback = FindAppliedPlayback(m_DisplayAnimationState);
     m_Animator.SetHoldNormalizedTime(displayPlayback ? displayPlayback->StopClipRatio : 1.0f);
+}
+
+// クリップを読んだ後にしか分からない長さを検証する。Phase時計と同じ計算を使う。
+bool LucianAnimationController::ValidateActionEvents(const LucianActionSettingsSet& actionSettingsSet, std::string& error) const
+{
+    for (const LucianActionTable::ActionSettingsEntry& entry : LucianActionTable::kActionSettings)
+    {
+        const LucianActionSettings& actionSettings = actionSettingsSet.*entry.Settings;
+        for (std::size_t phaseIndex = 0; phaseIndex < actionSettings.Phases.size(); ++phaseIndex)
+        {
+            const LucianActionPhaseSettings& phase = actionSettings.Phases[phaseIndex];
+            const std::shared_ptr<const AnimationClip> clip = GetClip(phase.Animation);
+            if (!clip || clip->Duration <= 0.0 || clip->TicksPerSecond <= 0.0)
+            {
+                error = std::string("actions.") + entry.Name + ".phases[" + std::to_string(phaseIndex) +
+                    "].animation: animation clip must have a positive duration.";
+                return false;
+            }
+            const float fullSeconds = static_cast<float>(clip->Duration / clip->TicksPerSecond);
+            const float duration = phase.GetDurationSeconds(fullSeconds);
+            const bool isTimed = phase.End == LucianPhaseEnd::Animation || phase.End == LucianPhaseEnd::Time;
+            const bool isContinuedClip = phaseIndex > 0 && actionSettings.Phases[phaseIndex - 1].Animation == phase.Animation;
+            for (std::size_t index = 0; index < actionSettings.Events.size(); ++index)
+            {
+                const LucianActionEventDefinition& event = actionSettings.Events[index];
+                if (event.Phase && *event.Phase != phase.Phase)
+                {
+                    continue;
+                }
+                bool isUnreachable = isTimed && event.TimeBasis == LucianEventTime::PhaseSeconds && event.Time > duration + 1.0e-6f;
+                if (isTimed && !isContinuedClip && event.TimeBasis == LucianEventTime::ClipRatio)
+                {
+                    const float seconds = (event.Time - phase.Playback.StartClipRatio) * fullSeconds / phase.Playback.PlaybackSpeed;
+                    isUnreachable = seconds > duration + 1.0e-6f;
+                }
+                if (isUnreachable)
+                {
+                    const char* key = (event.TimeBasis == LucianEventTime::PhaseSeconds) ? "atPhaseSeconds" : "atClipRatio";
+                    error = std::string("actions.") + entry.Name + ".events[" + std::to_string(index) + "]." + key +
+                        " exceeds the phase duration (animation " + GetAnimationStateName(phase.Animation) + ").";
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
 }
 
 // ===== 開始 =====
@@ -327,6 +336,48 @@ bool LucianAnimationController::PlayAnimationImmediately(State state, float star
     m_DisplayAnimationState = state;
     ApplyPlaybackToAnimators();
     ResetRootMotion();
+    return true;
+}
+
+bool LucianAnimationController::TransitionTo(State state)
+{
+    return RequestTransition(state, GetTransitionSettings(m_AnimationState, state));
+}
+
+bool LucianAnimationController::TransitionTo(State state, const AnimationTransitionSettings& settings)
+{
+    return RequestTransition(state, settings);
+}
+
+bool LucianAnimationController::RestartTransition(State state, const AnimationTransitionSettings& settings)
+{
+    if (state != m_AnimationState)
+    {
+        return TransitionTo(state, settings);
+    }
+    if (!HasAnimationClip(state) || !LucianAnimationTransitions::IsValid(settings)) return false;
+
+    return BeginTransition(state, settings);
+}
+
+bool LucianAnimationController::PlayVictory(const std::string& name, float blendSeconds, float speed)
+{
+    const std::optional<State> state = FindAnimationStateByName(name);
+    if (!state || !HasAnimationClip(*state) || !std::isfinite(blendSeconds) || blendSeconds < 0.0f || !std::isfinite(speed) || speed <= 0.0f) return false;
+
+    ClearEarlyDisplay();
+    CancelPreviewTransition();
+    ResetRootMotion();
+    m_AnimationState = *state;
+    m_DisplayAnimationState = *state;
+#if defined(_DEBUG)
+    m_IsPreviewing = false;
+#endif
+    m_PlayingVictorySpeed = speed;
+    // 通常Actionのループ設定は変えず、演出中の一回だけ最後まで再生する。
+    m_Animator.BlendTo(GetClip(*state), blendSeconds, true, Animator::BlendCurve::SmoothStep, false, speed, 0.0f);
+    m_Animator.SetHoldNormalizedTime(1.0f);
+    m_ActionClock.Play(GetClip(*state), false, speed, 0.0f);
     return true;
 }
 
@@ -362,27 +413,6 @@ void LucianAnimationController::SeekPreview(float clipRatio)
 }
 
 #endif
-
-bool LucianAnimationController::PlayVictory(const std::string& name, float blendSeconds, float speed)
-{
-    const std::optional<State> state = FindAnimationStateByName(name);
-    if (!state || !HasAnimationClip(*state) || !std::isfinite(blendSeconds) || blendSeconds < 0.0f || !std::isfinite(speed) || speed <= 0.0f) return false;
-
-    ClearEarlyDisplay();
-    CancelPreviewTransition();
-    ResetRootMotion();
-    m_AnimationState = *state;
-    m_DisplayAnimationState = *state;
-#if defined(_DEBUG)
-    m_IsPreviewing = false;
-#endif
-    m_PlayingVictorySpeed = speed;
-    // 通常Actionのループ設定は変えず、演出中の一回だけ最後まで再生する。
-    m_Animator.BlendTo(GetClip(*state), blendSeconds, true, Animator::BlendCurve::SmoothStep, false, speed, 0.0f);
-    m_Animator.SetHoldNormalizedTime(1.0f);
-    m_ActionClock.Play(GetClip(*state), false, speed, 0.0f);
-    return true;
-}
 
 // ===== 毎フレーム =====
 
@@ -482,6 +512,100 @@ void LucianAnimationController::Update(float deltaTime)
     }
 }
 
+void LucianAnimationController::ApplyFootIK(
+    bool isGrounded,
+    const Transform& transform,
+    const StageCollisionData& stageCollision,
+    float deltaTime)
+{
+    // IK が無効なフレームでは前回の描画情報と腰の下げ量を残さない。
+    m_FootIKDebugLegs = {};
+    const State displayState = GetDisplayAnimationState();
+    const LucianAnimationDefinition* definition =
+        (m_AnimationDefinitions) ? m_AnimationDefinitions->Find(displayState) : nullptr;
+    if (!isGrounded || !m_FootIK.IsInitialized() || !definition || !definition->IsFootIKEnabled)
+    {
+        m_FootIK.ResetPelvisDrop();
+        return;
+    }
+
+    const Matrix actorWorld = transform.GetMatrix();
+    const LucianAnimationDefinition& displayDefinition = *definition;
+    m_Animator.ModifyLocalPose([&](
+        const Skeleton& skeleton,
+        std::vector<DirectX::SimpleMath::Matrix>& localPose)
+    {
+        m_FootIK.Apply(
+            skeleton,
+            localPose,
+            actorWorld,
+            stageCollision,
+            deltaTime,
+            displayDefinition.FootIKMinContactRange,
+            &m_FootIKDebugLegs);
+    });
+}
+
+LucianAnimationController::RootMotionDelta LucianAnimationController::ConsumeRootMotionDelta()
+{
+    return std::exchange(m_RootMotionDelta, RootMotionDelta{});
+}
+
+void LucianAnimationController::PrepareEarlyTransition(std::optional<State> nextAnimation, std::optional<float> targetStartClipRatio,
+    std::optional<float> secondsUntilPhaseEnd)
+{
+    if (!nextAnimation || *nextAnimation == m_AnimationState || !HasAnimationClip(*nextAnimation))
+    {
+        CancelEarlyTransition();
+        return;
+    }
+    AnimationTransitionSettings settings = GetTransitionSettings(m_AnimationState, *nextAnimation);
+    if (targetStartClipRatio)
+    {
+        settings.TargetStartClipRatio = *targetStartClipRatio;
+    }
+    // Phase の残りが EarlySeconds 以下になったら先行表示を始める。
+    const bool isEarlyStartReached = settings.StartMode == AnimationTransitionStartMode::BeforeEnd &&
+        secondsUntilPhaseEnd && *secondsUntilPhaseEnd <= settings.EarlySeconds;
+    if (!isEarlyStartReached)
+    {
+        CancelEarlyTransition();
+        return;
+    }
+    if (m_IsEarlyDisplay && m_DisplayAnimationState == *nextAnimation) return;
+
+    const State sourceAnimation = GetDisplayAnimationState();
+    const LucianAnimationDefinition* definition = (m_AnimationDefinitions) ? m_AnimationDefinitions->Find(sourceAnimation) : nullptr;
+    if (!definition)
+    {
+        CancelEarlyTransition();
+        return;
+    }
+    // ここから Animator は次の候補を表示する。正式Actionの時間はAction時計がそのまま数え続ける。
+    m_IsEarlyDisplay = true;
+    // 前方回避 → RunToStop の先行表示：この間 Actor はまだ回避の速度（RunToStop の出だしの速さまで減速）で進む。
+    // 表示の RunToStop の腰は今の位置に固定し、素材の前進は Actor の移動に任せる（腰が前へ出たり後ろへ戻ったりしない）。
+    m_EarlyStopRootAnchor.reset();
+    if (m_AnimationState == State::DashForward && *nextAnimation == State::RunToStop && m_RootMotionNodeIndex >= 0)
+    {
+        m_EarlyStopRootAnchor = m_Animator.GetNodeModelMatrix(m_RootMotionNodeIndex).Translation();
+    }
+    const bool isSourcePoseFrozen = IsRootMotionAnimation(sourceAnimation) || definition->ModelYawOffsetDegrees != 0.0f;
+    const bool isSourcePosePreserved = isSourcePoseFrozen || settings.IsCurrentPosePreserved;
+    m_Animator.BlendTo(
+        GetClip(*nextAnimation),
+        settings.BlendSeconds,
+        isSourcePosePreserved,
+        settings.Curve, // 混合設定。
+        IsLooping(*nextAnimation),
+        GetPlaybackSpeed(*nextAnimation),              // 目標の再生設定。
+        settings.TargetStartClipRatio);
+    m_TransitionSource = sourceAnimation;
+    m_DisplayAnimationState = *nextAnimation;
+    m_IsDisplayAlignedToAction = false;
+    ApplyPlaybackToAnimators();
+}
+
 // ===== 終了 =====
 
 void LucianAnimationController::CancelEarlyTransition()
@@ -518,6 +642,135 @@ void LucianAnimationController::FinishVictory()
 }
 
 // ===== 細部 =====
+
+// ----- 切り替えの手順（TransitionTo・RestartTransition から） -----
+
+AnimationTransitionSettings LucianAnimationController::GetTransitionSettings(State fromAnimation, State toAnimation) const
+{
+    if (const std::optional<AnimationTransitionSettings> settings = m_Transitions.Find(fromAnimation, toAnimation))
+    {
+        return *settings;
+    }
+    // 個別の遷移設定がなければ遷移の既定値を使い、開始位置だけはActionの再生方法に従う。
+    AnimationTransitionSettings settings = m_Transitions.GetDefaults();
+    if (const LucianPlaybackSettings* playback = FindAppliedPlayback(toAnimation))
+    {
+        settings.TargetStartClipRatio = playback->StartClipRatio;
+    }
+    return settings;
+}
+
+// 正式な遷移は待たずに始める。開始の時機はAction側が決める。
+bool LucianAnimationController::RequestTransition(State state, const AnimationTransitionSettings& settings)
+{
+    if (!HasAnimationClip(state) || !LucianAnimationTransitions::IsValid(settings)) return false;
+
+    if (state == m_AnimationState)
+    {
+        CancelPreviewTransition();
+        return true;
+    }
+#if defined(_DEBUG)
+    // プレビューだけは先行表示の始点まで待ち、実ゲームで先行表示が始まる位置を確認できるようにする。
+    // shortcut: 残りは再生範囲（停止位置まで）から数え、Phase の DurationSeconds 上限は見ない。上限で切る Phase をプレビューで正確に見たくなったら Phase を渡す。
+    const LucianPlaybackSettings* playback = FindAppliedPlayback(m_AnimationState);
+    if (IsPreviewing() && settings.StartMode == AnimationTransitionStartMode::BeforeEnd && playback && !IsLooping(m_AnimationState) &&
+        (playback->StopClipRatio - GetClipRatio()) * GetFullClipSeconds(m_AnimationState) > settings.EarlySeconds)
+    {
+        m_PreviewPending = PreviewTransition{m_AnimationState, state};
+        return false;
+    }
+#endif
+    return BeginTransition(state, settings);
+}
+
+bool LucianAnimationController::BeginTransition(State state, const AnimationTransitionSettings& settings)
+{
+    if (!m_AnimationDefinitions) return false;
+
+    m_PlayingVictorySpeed.reset();
+    const State source = GetDisplayAnimationState();
+    const LucianAnimationDefinition* sourceDefinition = m_AnimationDefinitions->Find(source);
+    const LucianPlaybackSettings* targetPlayback = FindAppliedPlayback(state);
+    if (!sourceDefinition || !targetPlayback) return false;
+
+    CancelPreviewTransition();
+    // 先行表示と違う素材へ移るときだけ固定位置を捨てる。先行表示した RunToStop へ正式に移るときは残し、表示の腰を飛ばさない。
+    if (m_DisplayAnimationState != state)
+    {
+        m_EarlyStopRootAnchor.reset();
+    }
+    // 先行表示した目標へ正式に移る際は、表示を巻き戻さず、動作の時計も表示中の位置から始める。
+    // それ以外（先行表示なし・別の素材・同じ状態の再開）は、表示中の姿勢から目標へ混合する。
+    const bool isEarlyTargetReached = m_IsEarlyDisplay && m_DisplayAnimationState == state && m_AnimationState != state;
+    if (!isEarlyTargetReached)
+    {
+        // 補正済みの姿勢を混合元に固定し、元クリップの Root Motion を再サンプリングしない。
+        const bool isSourcePoseFrozen = IsRootMotionAnimation(source) || sourceDefinition->ModelYawOffsetDegrees != 0.0f;
+        const bool isSourcePosePreserved = isSourcePoseFrozen || settings.IsCurrentPosePreserved;
+        m_Animator.BlendTo(
+            GetClip(state),
+            settings.BlendSeconds,
+            isSourcePosePreserved,
+            settings.Curve,
+            IsLooping(state),
+            GetPlaybackSpeed(state),
+            settings.TargetStartClipRatio);
+        m_TransitionSource = source;
+        m_DisplayAnimationState = state;
+        // 先行表示中だった場合は、表示が目標の先頭から再生し直すので、混合が終われば先行表示をやめられる。
+        m_IsDisplayAlignedToAction = true;
+    }
+    // 先行表示した目標へ移るときは、Action時計を表示の位置から始めて表示とそろえる。
+    // 目標の先頭から数えると、表示だけが先に停止位置へ着いて止まり、Action の終わりまで余計に待つ。
+    const float clockStartClipRatio = isEarlyTargetReached ? m_Animator.GetNormalizedTime() : settings.TargetStartClipRatio;
+    m_ActionClock.Play(GetClip(state), IsLooping(state), GetPlaybackSpeed(state), clockStartClipRatio);
+    m_AnimationState = state;
+    ApplyPlaybackToAnimators();
+    ResetRootMotion();
+    return true;
+}
+
+void LucianAnimationController::SelectClipBySwingFoot(State state)
+{
+    const std::size_t index = static_cast<std::size_t>(state);
+    if (!IsValid(state) || !m_MirrorClips[index] || m_LeftFootNodeIndex < 0 || m_RightFootNodeIndex < 0) return;
+
+    // 直前の Update で前（-Z）へ多く動いた足が、今振り出している足。着地している足は後ろへ動いている。
+    const bool isLeftFootSwinging = (m_LeftFootZ - m_PreviousLeftFootZ) < (m_RightFootZ - m_PreviousRightFootZ);
+    m_IsMirrorSelected[index] = isLeftFootSwinging != m_IsLeftFootSwingingAtStart[index];
+}
+
+#if defined(_DEBUG)
+bool LucianAnimationController::TryStartPreviewTransition()
+{
+    if (!m_PreviewPending) return false;
+
+    if (m_PreviewPending->From != m_AnimationState || !HasAnimationClip(m_PreviewPending->To))
+    {
+        CancelPreviewTransition();
+        return false;
+    }
+    return TransitionTo(m_PreviewPending->To);
+}
+#endif
+
+// ----- 混合元の姿勢の置き直し -----
+
+void LucianAnimationController::RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform)
+{
+    m_Animator.RebaseBlendSource(modelTransform);
+}
+
+void LucianAnimationController::RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform)
+{
+    if (m_IsEarlyDisplay)
+    {
+        m_Animator.RebaseBlendSource(modelTransform);
+    }
+}
+
+// ----- Root Motion と姿勢の補正 -----
 
 void LucianAnimationController::RootCurve::Sample(float normalizedTime, DirectX::SimpleMath::Vector3& position, float& yaw) const
 {
@@ -602,24 +855,6 @@ void LucianAnimationController::CorrectPose(State state)
     }
 }
 
-LucianAnimationController::RootMotionDelta LucianAnimationController::ConsumeRootMotionDelta()
-{
-    return std::exchange(m_RootMotionDelta, RootMotionDelta{});
-}
-
-void LucianAnimationController::RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform)
-{
-    m_Animator.RebaseBlendSource(modelTransform);
-}
-
-void LucianAnimationController::RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform)
-{
-    if (m_IsEarlyDisplay)
-    {
-        m_Animator.RebaseBlendSource(modelTransform);
-    }
-}
-
 void LucianAnimationController::ResetRootMotion()
 {
     m_IsRootMotionInitialized = false;
@@ -632,181 +867,7 @@ void LucianAnimationController::ResetRootMotion()
 #endif
 }
 
-void LucianAnimationController::PrepareEarlyTransition(std::optional<State> nextAnimation, std::optional<float> targetStartClipRatio,
-    std::optional<float> secondsUntilPhaseEnd)
-{
-    if (!nextAnimation || *nextAnimation == m_AnimationState || !HasAnimationClip(*nextAnimation))
-    {
-        CancelEarlyTransition();
-        return;
-    }
-    AnimationTransitionSettings settings = GetTransitionSettings(m_AnimationState, *nextAnimation);
-    if (targetStartClipRatio)
-    {
-        settings.TargetStartClipRatio = *targetStartClipRatio;
-    }
-    // Phase の残りが EarlySeconds 以下になったら先行表示を始める。
-    const bool isEarlyStartReached = settings.StartMode == AnimationTransitionStartMode::BeforeEnd &&
-        secondsUntilPhaseEnd && *secondsUntilPhaseEnd <= settings.EarlySeconds;
-    if (!isEarlyStartReached)
-    {
-        CancelEarlyTransition();
-        return;
-    }
-    if (m_IsEarlyDisplay && m_DisplayAnimationState == *nextAnimation) return;
-
-    const State sourceAnimation = GetDisplayAnimationState();
-    const LucianAnimationDefinition* definition = (m_AnimationDefinitions) ? m_AnimationDefinitions->Find(sourceAnimation) : nullptr;
-    if (!definition)
-    {
-        CancelEarlyTransition();
-        return;
-    }
-    // ここから Animator は次の候補を表示する。正式Actionの時間はAction時計がそのまま数え続ける。
-    m_IsEarlyDisplay = true;
-    // 前方回避 → RunToStop の先行表示：この間 Actor はまだ回避の速度（RunToStop の出だしの速さまで減速）で進む。
-    // 表示の RunToStop の腰は今の位置に固定し、素材の前進は Actor の移動に任せる（腰が前へ出たり後ろへ戻ったりしない）。
-    m_EarlyStopRootAnchor.reset();
-    if (m_AnimationState == State::DashForward && *nextAnimation == State::RunToStop && m_RootMotionNodeIndex >= 0)
-    {
-        m_EarlyStopRootAnchor = m_Animator.GetNodeModelMatrix(m_RootMotionNodeIndex).Translation();
-    }
-    const bool isSourcePoseFrozen = IsRootMotionAnimation(sourceAnimation) || definition->ModelYawOffsetDegrees != 0.0f;
-    const bool isSourcePosePreserved = isSourcePoseFrozen || settings.IsCurrentPosePreserved;
-    m_Animator.BlendTo(
-        GetClip(*nextAnimation),
-        settings.BlendSeconds,
-        isSourcePosePreserved,
-        settings.Curve, // 混合設定。
-        IsLooping(*nextAnimation),
-        GetPlaybackSpeed(*nextAnimation),              // 目標の再生設定。
-        settings.TargetStartClipRatio);
-    m_TransitionSource = sourceAnimation;
-    m_DisplayAnimationState = *nextAnimation;
-    m_IsDisplayAlignedToAction = false;
-    ApplyPlaybackToAnimators();
-}
-
-bool LucianAnimationController::TransitionTo(State state)
-{
-    return RequestTransition(state, GetTransitionSettings(m_AnimationState, state));
-}
-
-bool LucianAnimationController::TransitionTo(State state, const AnimationTransitionSettings& settings)
-{
-    return RequestTransition(state, settings);
-}
-
-bool LucianAnimationController::RestartTransition(State state, const AnimationTransitionSettings& settings)
-{
-    if (state != m_AnimationState)
-    {
-        return TransitionTo(state, settings);
-    }
-    if (!HasAnimationClip(state) || !LucianAnimationTransitions::IsValid(settings)) return false;
-
-    return BeginTransition(state, settings);
-}
-
-AnimationTransitionSettings LucianAnimationController::GetTransitionSettings(State fromAnimation, State toAnimation) const
-{
-    if (const std::optional<AnimationTransitionSettings> settings = m_Transitions.Find(fromAnimation, toAnimation))
-    {
-        return *settings;
-    }
-    // 個別の遷移設定がなければ遷移の既定値を使い、開始位置だけはActionの再生方法に従う。
-    AnimationTransitionSettings settings = m_Transitions.GetDefaults();
-    if (const LucianPlaybackSettings* playback = FindAppliedPlayback(toAnimation))
-    {
-        settings.TargetStartClipRatio = playback->StartClipRatio;
-    }
-    return settings;
-}
-
-// 正式な遷移は待たずに始める。開始の時機はAction側が決める。
-bool LucianAnimationController::RequestTransition(State state, const AnimationTransitionSettings& settings)
-{
-    if (!HasAnimationClip(state) || !LucianAnimationTransitions::IsValid(settings)) return false;
-
-    if (state == m_AnimationState)
-    {
-        CancelPreviewTransition();
-        return true;
-    }
-#if defined(_DEBUG)
-    // プレビューだけは先行表示の始点まで待ち、実ゲームで先行表示が始まる位置を確認できるようにする。
-    // shortcut: 残りは再生範囲（停止位置まで）から数え、Phase の DurationSeconds 上限は見ない。上限で切る Phase をプレビューで正確に見たくなったら Phase を渡す。
-    const LucianPlaybackSettings* playback = FindAppliedPlayback(m_AnimationState);
-    if (IsPreviewing() && settings.StartMode == AnimationTransitionStartMode::BeforeEnd && playback && !IsLooping(m_AnimationState) &&
-        (playback->StopClipRatio - GetClipRatio()) * GetFullClipSeconds(m_AnimationState) > settings.EarlySeconds)
-    {
-        m_PreviewPending = PreviewTransition{m_AnimationState, state};
-        return false;
-    }
-#endif
-    return BeginTransition(state, settings);
-}
-
-#if defined(_DEBUG)
-bool LucianAnimationController::TryStartPreviewTransition()
-{
-    if (!m_PreviewPending) return false;
-
-    if (m_PreviewPending->From != m_AnimationState || !HasAnimationClip(m_PreviewPending->To))
-    {
-        CancelPreviewTransition();
-        return false;
-    }
-    return TransitionTo(m_PreviewPending->To);
-}
-#endif
-
-bool LucianAnimationController::BeginTransition(State state, const AnimationTransitionSettings& settings)
-{
-    if (!m_AnimationDefinitions) return false;
-
-    m_PlayingVictorySpeed.reset();
-    const State source = GetDisplayAnimationState();
-    const LucianAnimationDefinition* sourceDefinition = m_AnimationDefinitions->Find(source);
-    const LucianPlaybackSettings* targetPlayback = FindAppliedPlayback(state);
-    if (!sourceDefinition || !targetPlayback) return false;
-
-    CancelPreviewTransition();
-    // 先行表示と違う素材へ移るときだけ固定位置を捨てる。先行表示した RunToStop へ正式に移るときは残し、表示の腰を飛ばさない。
-    if (m_DisplayAnimationState != state)
-    {
-        m_EarlyStopRootAnchor.reset();
-    }
-    // 先行表示した目標へ正式に移る際は、表示を巻き戻さず、動作の時計も表示中の位置から始める。
-    // それ以外（先行表示なし・別の素材・同じ状態の再開）は、表示中の姿勢から目標へ混合する。
-    const bool isEarlyTargetReached = m_IsEarlyDisplay && m_DisplayAnimationState == state && m_AnimationState != state;
-    if (!isEarlyTargetReached)
-    {
-        // 補正済みの姿勢を混合元に固定し、元クリップの Root Motion を再サンプリングしない。
-        const bool isSourcePoseFrozen = IsRootMotionAnimation(source) || sourceDefinition->ModelYawOffsetDegrees != 0.0f;
-        const bool isSourcePosePreserved = isSourcePoseFrozen || settings.IsCurrentPosePreserved;
-        m_Animator.BlendTo(
-            GetClip(state),
-            settings.BlendSeconds,
-            isSourcePosePreserved,
-            settings.Curve,
-            IsLooping(state),
-            GetPlaybackSpeed(state),
-            settings.TargetStartClipRatio);
-        m_TransitionSource = source;
-        m_DisplayAnimationState = state;
-        // 先行表示中だった場合は、表示が目標の先頭から再生し直すので、混合が終われば先行表示をやめられる。
-        m_IsDisplayAlignedToAction = true;
-    }
-    // 先行表示した目標へ移るときは、Action時計を表示の位置から始めて表示とそろえる。
-    // 目標の先頭から数えると、表示だけが先に停止位置へ着いて止まり、Action の終わりまで余計に待つ。
-    const float clockStartClipRatio = isEarlyTargetReached ? m_Animator.GetNormalizedTime() : settings.TargetStartClipRatio;
-    m_ActionClock.Play(GetClip(state), IsLooping(state), GetPlaybackSpeed(state), clockStartClipRatio);
-    m_AnimationState = state;
-    ApplyPlaybackToAnimators();
-    ResetRootMotion();
-    return true;
-}
+// ----- 素材と再生の問い合わせ -----
 
 bool LucianAnimationController::IsAtStopClipRatio() const
 {
@@ -844,16 +905,6 @@ DirectX::SimpleMath::Vector3 LucianAnimationController::SampleNodePosition(
         model *= Matrix::CreateScale(local.Scale) * Matrix::CreateFromQuaternion(local.Rotation) * Matrix::CreateTranslation(local.Position);
     }
     return (model * skeleton.RootInverse).Translation();
-}
-
-void LucianAnimationController::SelectClipBySwingFoot(State state)
-{
-    const std::size_t index = static_cast<std::size_t>(state);
-    if (!IsValid(state) || !m_MirrorClips[index] || m_LeftFootNodeIndex < 0 || m_RightFootNodeIndex < 0) return;
-
-    // 直前の Update で前（-Z）へ多く動いた足が、今振り出している足。着地している足は後ろへ動いている。
-    const bool isLeftFootSwinging = (m_LeftFootZ - m_PreviousLeftFootZ) < (m_RightFootZ - m_PreviousRightFootZ);
-    m_IsMirrorSelected[index] = isLeftFootSwinging != m_IsLeftFootSwingingAtStart[index];
 }
 
 const char* LucianAnimationController::GetAnimationStateName(State state)
@@ -895,52 +946,6 @@ float LucianAnimationController::GetFullClipSeconds(State state) const
         return static_cast<float>(clip->Duration / (clip->TicksPerSecond * speed));
     }
     return 0.0f;
-}
-
-// クリップを読んだ後にしか分からない長さを検証する。Phase時計と同じ計算を使う。
-bool LucianAnimationController::ValidateActionEvents(const LucianActionSettingsSet& actionSettingsSet, std::string& error) const
-{
-    for (const LucianActionTable::ActionSettingsEntry& entry : LucianActionTable::kActionSettings)
-    {
-        const LucianActionSettings& actionSettings = actionSettingsSet.*entry.Settings;
-        for (std::size_t phaseIndex = 0; phaseIndex < actionSettings.Phases.size(); ++phaseIndex)
-        {
-            const LucianActionPhaseSettings& phase = actionSettings.Phases[phaseIndex];
-            const std::shared_ptr<const AnimationClip> clip = GetClip(phase.Animation);
-            if (!clip || clip->Duration <= 0.0 || clip->TicksPerSecond <= 0.0)
-            {
-                error = std::string("actions.") + entry.Name + ".phases[" + std::to_string(phaseIndex) +
-                    "].animation: animation clip must have a positive duration.";
-                return false;
-            }
-            const float fullSeconds = static_cast<float>(clip->Duration / clip->TicksPerSecond);
-            const float duration = phase.GetDurationSeconds(fullSeconds);
-            const bool isTimed = phase.End == LucianPhaseEnd::Animation || phase.End == LucianPhaseEnd::Time;
-            const bool isContinuedClip = phaseIndex > 0 && actionSettings.Phases[phaseIndex - 1].Animation == phase.Animation;
-            for (std::size_t index = 0; index < actionSettings.Events.size(); ++index)
-            {
-                const LucianActionEventDefinition& event = actionSettings.Events[index];
-                if (event.Phase && *event.Phase != phase.Phase)
-                {
-                    continue;
-                }
-                bool isUnreachable = isTimed && event.TimeBasis == LucianEventTime::PhaseSeconds && event.Time > duration + 1.0e-6f;
-                if (isTimed && !isContinuedClip && event.TimeBasis == LucianEventTime::ClipRatio)
-                {
-                    const float seconds = (event.Time - phase.Playback.StartClipRatio) * fullSeconds / phase.Playback.PlaybackSpeed;
-                    isUnreachable = seconds > duration + 1.0e-6f;
-                }
-                if (isUnreachable)
-                {
-                    const char* key = (event.TimeBasis == LucianEventTime::PhaseSeconds) ? "atPhaseSeconds" : "atClipRatio";
-                    error = std::string("actions.") + entry.Name + ".events[" + std::to_string(index) + "]." + key +
-                        " exceeds the phase duration (animation " + GetAnimationStateName(phase.Animation) + ").";
-                    return false;
-                }
-            }
-        }
-    }
-    return true;
 }
 
 bool LucianAnimationController::IsVictoryAnimationAvailable(const std::string& name) const

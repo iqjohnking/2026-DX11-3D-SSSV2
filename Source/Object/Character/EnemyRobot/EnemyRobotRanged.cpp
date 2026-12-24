@@ -6,12 +6,23 @@
 
 using namespace DirectX::SimpleMath;
 
+namespace
+{
+    constexpr EnemyRobotTraits kTraits{
+        .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx"};
+}
+
 // ===== 準備 =====
 
 EnemyRobotRanged::EnemyRobotRanged(std::weak_ptr<CharacterBase> target, BulletManager& bullets)
-    : EnemyRobotBase(Variant::Ranged), m_ActionController(*this), m_Shooting(bullets),
+    : EnemyRobotBase(kTraits), m_ActionController(*this), m_Shooting(bullets),
     m_AIController(*this, m_ActionController, m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
 {
+}
+
+bool EnemyRobotRanged::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+{
+    return EnemyRobotBase::PreloadResources(kTraits, cancelled, error);
 }
 
 // ===== 細部 =====

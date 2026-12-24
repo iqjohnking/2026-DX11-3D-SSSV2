@@ -9,7 +9,6 @@
 #include "Graphics/Model/StaticModel.h"
 #include "Graphics/Model/SphereMesh.h"
 #include "Graphics/Material/Texture.h"
-#include "Object/Bullet/Bullet.h"
 #include "Graphics/Material/ModelAppearance.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/ShaderSlots.h"
@@ -52,8 +51,6 @@ namespace
         return Vector4(value.x, value.y, value.z, 0.0f);
     }
 }
-
-// ===== 初期化と終了 =====
 
 // ===== 準備 =====
 
@@ -169,18 +166,17 @@ bool BulletRenderer::Initialize(const std::vector<BulletStyleSettings>& styles, 
 
 // ===== 毎フレーム =====
 
-void BulletRenderer::DrawOpaque(std::span<const Bullet> bullets)
+void BulletRenderer::DrawOpaque(std::span<const BulletDrawItem> bullets)
 {
-    for (const Bullet& bullet : bullets)
+    for (const BulletDrawItem& bullet : bullets)
     {
-        const BulletAppearance& appearance = *bullet.Type->Appearance;
+        const BulletAppearance& appearance = *bullet.Appearance;
         if (!appearance.Model || !appearance.ModelShader)
         {
             continue;
         }
 
-        const Transform pose = bullet.Pose.GetWorldTransform();
-        const Matrix world = Matrix::CreateScale(bullet.GetWorldRadius()) * pose.GetRotationMatrix() * Matrix::CreateTranslation(pose.GetPosition());
+        const Matrix world = Matrix::CreateScale(bullet.Radius) * bullet.Rotation * Matrix::CreateTranslation(bullet.Position);
         const ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(bullet.CameraInteraction, 1.0f);
         ModelAppearance material;
         material.Parameters.Tint = Vector4(bullet.Intensity, bullet.Intensity, bullet.Intensity, 1.0f);
@@ -189,26 +185,26 @@ void BulletRenderer::DrawOpaque(std::span<const Bullet> bullets)
     DrawOrbs(bullets, BulletBlendMode::Opaque);
 }
 
-void BulletRenderer::DrawTranslucent(std::span<const Bullet> bullets)
+void BulletRenderer::DrawTranslucent(std::span<const BulletDrawItem> bullets)
 {
     DrawOrbs(bullets, BulletBlendMode::IsAdditive);
     DrawOrbs(bullets, BulletBlendMode::Alpha);
 }
 
-void BulletRenderer::DrawOrbs(std::span<const Bullet> bullets, BulletBlendMode blendMode)
+void BulletRenderer::DrawOrbs(std::span<const BulletDrawItem> bullets, BulletBlendMode blendMode)
 {
     m_Instances.clear();
-    for (const Bullet& bullet : bullets)
+    for (const BulletDrawItem& bullet : bullets)
     {
-        const BulletAppearance& appearance = *bullet.Type->Appearance;
+        const BulletAppearance& appearance = *bullet.Appearance;
         if (!appearance.IsAvailable || appearance.Model || appearance.BlendMode != blendMode)
         {
             continue;
         }
 
         BulletInstanceData instance;
-        instance.Position = bullet.Pose.GetWorldPosition();
-        instance.Radius = bullet.GetWorldRadius();
+        instance.Position = bullet.Position;
+        instance.Radius = bullet.Radius;
         instance.StyleIndex = appearance.OrbStyleIndex;
         instance.Intensity = bullet.Intensity;
         instance.AnimationTime = bullet.AnimationTime;

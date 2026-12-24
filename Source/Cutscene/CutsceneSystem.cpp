@@ -14,8 +14,6 @@
 #include "Core/Game.h"
 #include "Object/Bullet/BulletManager.h"
 #include "Object/Character/EnemyManager.h"
-
-#include "Object/Character/EnemyManager.h"
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/VictoryAnimationSettings.h"
 #include "Scene/Definition/SceneDefinitionApplier.h"

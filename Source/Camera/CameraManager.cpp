@@ -27,6 +27,9 @@ std::shared_ptr<CameraManager> CameraManager::GetInstance()
     return instance;
 }
 
+CameraManager::CameraManager() = default;
+CameraManager::~CameraManager() = default;
+
 // プレイヤーを追従するゲームプレイ用カメラを設定する。
 void CameraManager::ConfigureGameplay(
     const ObjectManager& objects,
@@ -35,7 +38,7 @@ void CameraManager::ConfigureGameplay(
     m_Objects = &objects;
     m_Player = std::move(player);
 
-    if (!SelectCameraController())
+    if (!CreateGameplayController())
     {
         OutputDebugStringA("Failed to configure the camera controller.\n");
     }
@@ -45,17 +48,8 @@ bool CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
 {
     if (!GameplayCameraController::IsValidAreaCameraSettings(settings)) return false;
 
-    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get());
-        gameplay && !gameplay->ApplyAreaCameraSettings(settings))
-    {
-        return false;
-    }
-#if defined(_DEBUG)
-    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_SavedEditorController.get()))
-    {
-        if (!gameplay->ApplyAreaCameraSettings(settings)) return false;
-    }
-#endif
+    if (m_GameplayController && !m_GameplayController->ApplyAreaCameraSettings(settings)) return false;
+
     m_AreaCameraSettings = settings;
     return true;
 }
@@ -69,26 +63,16 @@ bool CameraManager::SetEditorCameraEnabled(bool isEnabled)
 
     if (isEnabled)
     {
-        std::unique_ptr<FreeCameraController> controller = std::make_unique<FreeCameraController>();
-        if (!controller->SetSettings(m_FreeCameraSettings)) return false;
-
-        controller->ResetFromCamera(m_Camera);
         m_SavedEditorCamera = m_Camera;
-        m_SavedEditorController = std::move(m_CameraController);
-        m_CameraController = std::move(controller);
+        m_EditorController.ResetFromCamera(m_Camera);
         ClearHitShake();
     }
     else
     {
-        if (const FreeCameraController* controller = dynamic_cast<const FreeCameraController*>(m_CameraController.get()))
-        {
-            m_FreeCameraSettings = controller->GetSettings();
-        }
         // 編集中に変更したクリップ距離は残し、視点だけ元へ戻す。
         m_SavedEditorCamera->SetPerspective(m_SavedEditorCamera->GetFieldOfView(), m_Camera.GetNearPlane(), m_Camera.GetFarPlane());
         m_Camera = *m_SavedEditorCamera;
         m_SavedEditorCamera.reset();
-        m_CameraController = std::move(m_SavedEditorController);
     }
     return true;
 }
@@ -98,31 +82,19 @@ void CameraManager::SetGameplayCameraSettings(const GameplayCameraSettings& sett
 {
     m_GameplayCameraSettings = settings;
     ClearHitShake();
-    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
+    if (m_GameplayController)
     {
-        gameplay->SetAutoTurnSettings(settings.AutoTurn);
+        m_GameplayController->SetAutoTurnSettings(settings.AutoTurn);
     }
-#if defined(_DEBUG)
-    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_SavedEditorController.get()))
-    {
-        gameplay->SetAutoTurnSettings(settings.AutoTurn);
-    }
-#endif
 }
 
 void CameraManager::SetCameraPreferences(const CameraPreferences& preferences)
 {
     m_Preferences = preferences;
-    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
+    if (m_GameplayController)
     {
-        gameplay->SetCameraPreferences(preferences);
+        m_GameplayController->SetCameraPreferences(preferences);
     }
-#if defined(_DEBUG)
-    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_SavedEditorController.get()))
-    {
-        gameplay->SetCameraPreferences(preferences);
-    }
-#endif
 }
 
 // ===== 開始 =====
@@ -134,7 +106,6 @@ bool CameraManager::BeginPhotoMode(const FreeCameraControllerSettings& settings)
     if (!m_PhotoController.SetSettings(settings)) return false;
 
     ClearHitShake();
-    // 編集中もコントローラーを残し、終了時に撮影前の視点へ戻す。
     m_SavedPhotoCamera = m_Camera;
     m_PhotoController.ResetFromCamera(m_Camera);
     return true;
@@ -142,9 +113,8 @@ bool CameraManager::BeginPhotoMode(const FreeCameraControllerSettings& settings)
 
 bool CameraManager::BeginCutscene()
 {
-    if (!IsGameplayCameraActive() || !m_CameraController) return false;
+    if (!IsGameplayCameraActive() || !m_GameplayController) return false;
 
-    // 通常の追従状態を止め、表示用カメラだけ演出に渡す。
     m_SavedCutsceneCamera = m_Camera;
     ClearHitShake();
     return true;
@@ -152,7 +122,7 @@ bool CameraManager::BeginCutscene()
 
 // ===== 毎フレーム =====
 
-// 現在の制御に従ってカメラの視点を更新する。
+// 今カメラを動かしている用途に従って視点を更新する。写真モードは暫停中に UpdatePhotoMode が進める。
 void CameraManager::Update(float deltaTime)
 {
     if (m_SavedCutsceneCamera)
@@ -161,14 +131,19 @@ void CameraManager::Update(float deltaTime)
         AdvanceDirectionalShake(deltaTime);
         return;
     }
-
-    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
+#if defined(_DEBUG)
+    if (IsEditorCameraActive())
     {
-        gameplay->SetShotOffset(m_Shots.GetShotOffset());
+        m_EditorController.Update(m_Camera, deltaTime);
+        ClearHitShake();
+        return;
     }
-    if (m_CameraController)
+#endif
+
+    if (m_GameplayController)
     {
-        m_CameraController->Update(m_Camera, deltaTime);
+        m_GameplayController->SetShotOffset(m_Shots.GetShotOffset());
+        m_GameplayController->Update(m_Camera, deltaTime);
     }
 
     if (!IsGameplayCameraActive() || IsPhotoModeActive())
@@ -266,7 +241,7 @@ void CameraManager::Reset()
 {
     EndPhotoMode();
     m_SavedCutsceneCamera.reset();
-    m_CameraController.reset();
+    m_GameplayController.reset();
     m_Player.reset();
     m_Objects = nullptr;
     m_Camera = Camera{};
@@ -278,8 +253,7 @@ void CameraManager::Reset()
     m_AreaCameraSettings = AreaCameraSettings{};
 #if defined(_DEBUG)
     m_SavedEditorCamera.reset();
-    m_SavedEditorController.reset();
-    m_FreeCameraSettings = FreeCameraControllerSettings{};
+    m_EditorController.SetSettings(FreeCameraControllerSettings{});
 #endif
 }
 
@@ -311,17 +285,16 @@ void CameraManager::EndCutscene()
 
 std::optional<Camera> CameraManager::PlaceGameplayCamera(const Vector3& position, const Vector3& target)
 {
-    GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get());
-    if (!m_SavedCutsceneCamera || !gameplay) return std::nullopt;
+    if (!m_SavedCutsceneCamera || !m_GameplayController) return std::nullopt;
 
-    const float previousYaw = gameplay->GetYaw();
-    const float previousPitch = gameplay->GetPitch();
-    const auto place = [this, gameplay](float yaw, float pitch)
+    const float previousYaw = m_GameplayController->GetYaw();
+    const float previousPitch = m_GameplayController->GetPitch();
+    const auto place = [this](float yaw, float pitch)
     {
         Camera camera = *m_SavedCutsceneCamera;
-        gameplay->SnapToAngles(yaw, pitch);
-        gameplay->SetShotOffset({});
-        gameplay->Update(camera, 0.0f);
+        m_GameplayController->SnapToAngles(yaw, pitch);
+        m_GameplayController->SetShotOffset({});
+        m_GameplayController->Update(camera, 0.0f);
         return camera;
     };
 
@@ -340,7 +313,7 @@ std::optional<Camera> CameraManager::PlaceGameplayCamera(const Vector3& position
         const float width = static_cast<float>(renderer->GetWidth());
         const float height = static_cast<float>(renderer->GetHeight());
         const float yaw = std::atan2(forward.x, forward.z);
-        const float minPitch = DirectX::XMConvertToRadians(gameplay->GetSettings().MinPitchDegrees);
+        const float minPitch = DirectX::XMConvertToRadians(m_GameplayController->GetSettings().MinPitchDegrees);
         constexpr float kPitchStep = DirectX::XMConvertToRadians(5.0f);
         // 映るまで俯角を浅くしていく（視線を見せていた物の側へ上げる）。
         for (float pitch = previousPitch; ; pitch = std::max(pitch - kPitchStep, minPitch))
@@ -362,12 +335,9 @@ std::optional<Camera> CameraManager::PlaceGameplayCamera(const Vector3& position
 std::optional<float> CameraManager::GetGameplayMovementYaw() const
 {
     // 視線基準を選んだ場合、役者側の Camera 視線による計算を使う。
-    if (!IsGameplayCameraActive() || m_Preferences.IsCameraViewMovementEnabled) return std::nullopt;
+    if (!IsGameplayCameraActive() || !m_GameplayController || m_Preferences.IsCameraViewMovementEnabled) return std::nullopt;
 
-    const GameplayCameraController* gameplay = dynamic_cast<const GameplayCameraController*>(m_CameraController.get());
-    if (!gameplay) return std::nullopt;
-
-    return gameplay->GetYaw();
+    return m_GameplayController->GetYaw();
 }
 
 Camera CameraManager::GetRenderCamera() const
@@ -437,13 +407,13 @@ Camera CameraManager::GetRenderCamera() const
     return camera;
 }
 
-// 現在の設定を引き継ぎ、ゲーム用コントローラーを作る。
-bool CameraManager::SelectCameraController()
+// 現在の設定を引き継ぎ、通常の追従を作る。
+bool CameraManager::CreateGameplayController()
 {
-    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
+    if (m_GameplayController)
     {
-        m_AreaCameraSettings = gameplay->GetAreaCameraSettings();
-        if (!gameplay->IsFieldOfViewTransitionActive())
+        m_AreaCameraSettings = m_GameplayController->GetAreaCameraSettings();
+        if (!m_GameplayController->IsFieldOfViewTransitionActive())
         {
             m_AreaCameraSettings.FieldOfViewDegrees = DirectX::XMConvertToDegrees(m_Camera.GetFieldOfView());
         }
@@ -456,7 +426,7 @@ bool CameraManager::SelectCameraController()
     controller->SetCameraPreferences(m_Preferences);
     controller->SetAutoTurnSettings(m_GameplayCameraSettings.AutoTurn);
     controller->ResetFromCamera(m_Camera);
-    m_CameraController = std::move(controller);
+    m_GameplayController = std::move(controller);
     return true;
 }
 

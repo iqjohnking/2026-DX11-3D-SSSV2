@@ -17,6 +17,7 @@ public:
     bool IsAwareOfTarget() const override { return m_AIController.IsAwareOfTarget(); }
     /// bullets は同じ世界の弾。世界はこのロボットより長く生きる。
     EnemyRobotRanged(std::weak_ptr<CharacterBase> target, BulletManager& bullets);
+    static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
 
 protected:
     EnemyRobotRangedActionController& GetActionController() override { return m_ActionController; }

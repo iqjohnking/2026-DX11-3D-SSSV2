@@ -35,8 +35,6 @@ public:
     /// 標的を見ているか、見失った後もまだ追っている。
     bool IsAwareOfTarget() const { return m_Memory.HasTarget(); }
     bool IsDirectionLocked() const { return m_Shots.IsDirectionLocked(); }
-    /// 狙う位置。生きている敵対の標的がいなければ空。
-    std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const;
     std::shared_ptr<CharacterBase> GetTarget() const { return m_Target.lock(); }
 
 private:

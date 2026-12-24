@@ -297,6 +297,31 @@ std::shared_ptr<InputActions> InputActions::GetInstance()
     return instance;
 }
 
+void InputActions::SetBindings(const ControlBindingsData& bindings)
+{
+    m_Bindings = bindings;
+    m_GamepadBindings.clear();
+    for (const bool isCombo : {true, false})
+    {
+        const std::uint32_t modifier = isCombo ? m_Bindings.Get(RebindableAction::ComboModifier, BindingDevice::Gamepad) : 0u;
+        for (const FixedGamepadBinding& binding : kFixedGamepadBindings)
+        {
+            if (binding.IsCombo == isCombo)
+            {
+                m_GamepadBindings.push_back({binding.Action, static_cast<std::uint32_t>(binding.Button), modifier});
+            }
+        }
+        for (const ControlBindings::ActionInfo& info : ControlBindings::GetActions())
+        {
+            const std::uint32_t button = m_Bindings.Get(info.Action, BindingDevice::Gamepad);
+            if (button != 0 && info.IsGamepadCombo == isCombo)
+            {
+                m_GamepadBindings.push_back({info.Input, button, modifier});
+            }
+        }
+    }
+}
+
 // ===== 毎フレーム =====
 
 void InputActions::Update(const InputManager& input, float realDeltaTime, bool isKeyboardCaptured, bool isMouseCaptured)
@@ -332,31 +357,6 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
     UpdateLastUsedDevice(input, isKeyboardCaptured, isMouseCaptured, keyboardMouse, gamepad);
 }
 
-void InputActions::SetBindings(const ControlBindingsData& bindings)
-{
-    m_Bindings = bindings;
-    m_GamepadBindings.clear();
-    for (const bool isCombo : {true, false})
-    {
-        const std::uint32_t modifier = isCombo ? m_Bindings.Get(RebindableAction::ComboModifier, BindingDevice::Gamepad) : 0u;
-        for (const FixedGamepadBinding& binding : kFixedGamepadBindings)
-        {
-            if (binding.IsCombo == isCombo)
-            {
-                m_GamepadBindings.push_back({binding.Action, static_cast<std::uint32_t>(binding.Button), modifier});
-            }
-        }
-        for (const ControlBindings::ActionInfo& info : ControlBindings::GetActions())
-        {
-            const std::uint32_t button = m_Bindings.Get(info.Action, BindingDevice::Gamepad);
-            if (button != 0 && info.IsGamepadCombo == isCombo)
-            {
-                m_GamepadBindings.push_back({info.Input, button, modifier});
-            }
-        }
-    }
-}
-
 // ===== 終了 =====
 
 void InputActions::Shutdown()
@@ -375,40 +375,7 @@ void InputActions::Shutdown()
 
 // ===== 細部 =====
 
-void InputActions::SetButton(InputAction action, ButtonSample keyboardMouse, ButtonSample gamepad)
-{
-    ActionState& state = m_States[static_cast<std::size_t>(action)];
-    const ButtonSample combined = AnyOf(keyboardMouse, gamepad);
-    state.IsButton = true;
-    state.IsDown = combined.IsDown;
-    // 装置の切断で生の前回値がなくなっても、操作の解放を通知する。
-    const bool isPrevious = combined.IsPrevious ||
-        (!m_IsTransitionResetPending && m_PreviousStates[static_cast<std::size_t>(action)].IsDown);
-    state.IsPressed = combined.IsDown && !isPrevious;
-    state.IsReleased = !combined.IsDown && isPrevious;
-    state.Value.x = keyboardMouse.IsDown ? 1.0f : 0.0f;
-    state.GamepadValue.x = gamepad.IsDown ? 1.0f : 0.0f;
-}
-
-Vector2 InputActions::FilterStickSnapback(StickSnapback& snapback, const Vector2& stick, float realDeltaTime)
-{
-    const float tilt = stick.Length();
-    if (snapback.Seconds > 0.0f)
-    {
-        snapback.Seconds -= realDeltaTime;
-        // 逆向きの大きな入力は新しい「大きく倒した方向」として扱わず、先に捨てる。
-        if (tilt > 0.0f && stick.Dot(snapback.Direction) < kSnapbackOppositeDot * tilt)
-        {
-            return Vector2::Zero;
-        }
-    }
-    if (tilt > kSnapbackHighTilt)
-    {
-        snapback.Direction = stick / tilt;
-        snapback.Seconds = kSnapbackSeconds;
-    }
-    return stick;
-}
+// ----- 入力の問い合わせ -----
 
 bool InputActions::IsActionAvailable(InputAction action) const
 {
@@ -766,4 +733,39 @@ void InputActions::UpdateLastUsedDevice(const InputManager& input, bool isKeyboa
     {
         m_IsGamepadLastUsed = false;
     }
+}
+
+void InputActions::SetButton(InputAction action, ButtonSample keyboardMouse, ButtonSample gamepad)
+{
+    ActionState& state = m_States[static_cast<std::size_t>(action)];
+    const ButtonSample combined = AnyOf(keyboardMouse, gamepad);
+    state.IsButton = true;
+    state.IsDown = combined.IsDown;
+    // 装置の切断で生の前回値がなくなっても、操作の解放を通知する。
+    const bool isPrevious = combined.IsPrevious ||
+        (!m_IsTransitionResetPending && m_PreviousStates[static_cast<std::size_t>(action)].IsDown);
+    state.IsPressed = combined.IsDown && !isPrevious;
+    state.IsReleased = !combined.IsDown && isPrevious;
+    state.Value.x = keyboardMouse.IsDown ? 1.0f : 0.0f;
+    state.GamepadValue.x = gamepad.IsDown ? 1.0f : 0.0f;
+}
+
+Vector2 InputActions::FilterStickSnapback(StickSnapback& snapback, const Vector2& stick, float realDeltaTime)
+{
+    const float tilt = stick.Length();
+    if (snapback.Seconds > 0.0f)
+    {
+        snapback.Seconds -= realDeltaTime;
+        // 逆向きの大きな入力は新しい「大きく倒した方向」として扱わず、先に捨てる。
+        if (tilt > 0.0f && stick.Dot(snapback.Direction) < kSnapbackOppositeDot * tilt)
+        {
+            return Vector2::Zero;
+        }
+    }
+    if (tilt > kSnapbackHighTilt)
+    {
+        snapback.Direction = stick / tilt;
+        snapback.Seconds = kSnapbackSeconds;
+    }
+    return stick;
 }

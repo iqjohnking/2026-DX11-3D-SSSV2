@@ -44,7 +44,7 @@ std::optional<float> EnemyRobotFlyingActionController::GetVerticalVelocity(float
         !CollisionSystem::GetInstance()->RaycastStage({position, position - Vector3(0.0f, kGroundSearchDistance, 0.0f)}, hitT)) return 0.0f;
 
     const float ground = position.y - kGroundSearchDistance * hitT;
-    const float heightDelta = ground + m_Robot.GetHoverHeight() - position.y;
+    const float heightDelta = ground + m_Robot.m_HoverHeight - position.y;
     const float returnSpeed = m_Robot.m_HoverReturnSpeed;
     return std::clamp(heightDelta / deltaTime, -returnSpeed, returnSpeed);
 }

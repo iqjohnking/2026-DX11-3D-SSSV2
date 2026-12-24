@@ -32,6 +32,8 @@ namespace
 {
     using Kind = EditorSelection::Kind;
 
+    // ----- 共通の部品 -----
+
     // 検証は読み込みと同じ規則で SetDefinition が行う。通らなければ編集稿は変わらず、理由を表示する。
     bool Apply(SceneEditor& editor, const SceneDefinition& next)
     {
@@ -191,6 +193,8 @@ namespace
         return true;
     }
 
+    // ----- 演出の編集稿と保存 -----
+
     // 開いた演出ファイルごとの下書き。保存するまでファイルは変わらない。別の演出へ切り替えても残る。
     struct CutsceneDraft
     {
@@ -268,6 +272,8 @@ namespace
     {
         return std::find(kEveryStageCutscenes.begin(), kEveryStageCutscenes.end(), id) != kEveryStageCutscenes.end();
     }
+
+    // ----- 演出の各項目（DrawCutscenePage の分頁） -----
 
     // 並びの末尾の少し後を、新しい項目の開始にする。
     template<typename T>
@@ -697,7 +703,7 @@ namespace
     }
 }
 
-// ===== 追加 =====
+// ===== 規則の頁 =====
 
 void ImGui_StageMechanisms::AddRule(SceneEditor& editor)
 {
@@ -843,6 +849,8 @@ void ImGui_StageMechanisms::DrawRule(SceneEditor& editor)
     DeleteButton(editor, next);
 }
 
+// ===== 演出の編集窓 =====
+
 std::vector<std::string> ImGui_StageMechanisms::ListCutscenes()
 {
     std::vector<std::string> ids;
@@ -914,6 +922,8 @@ void ImGui_StageMechanisms::AddUnsaved(std::vector<ImGui_GameSettings::UnsavedIt
         items.push_back({"Cutscene " + id, [id](std::string& message) { return SaveDraft(id, message); }});
     }
 }
+
+// ===== 扉の項目（Object 頁から） =====
 
 bool ImGui_StageMechanisms::DrawDoor(SceneObjectDefinition& object, SceneEditor& editor)
 {

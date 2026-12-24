@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "Camera/CameraControllerBase.h"
+#include "Camera/Camera.h"
 
 /// 移動速度と、マウスのピクセル差分・パッドの入力から回転量への換算を持つ。
 struct FreeCameraControllerSettings
@@ -16,12 +16,12 @@ struct FreeCameraControllerSettings
     bool IsGamepadEnabled = true;
 };
 
-/// 開発ツールと Photo Mode で共用できる自由カメラ。各利用側が自身の実体を持つ。
-class FreeCameraController final : public CameraControllerBase
+/// F1 の編集と写真モードで使う自由カメラ。CameraManager が用途ごとに一つずつ持つ。
+class FreeCameraController final
 {
 public:
-    void ResetFromCamera(const Camera& camera) override;
-    void Update(Camera& camera, float deltaTime) override;
+    void ResetFromCamera(const Camera& camera);
+    void Update(Camera& camera, float deltaTime);
     const FreeCameraControllerSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(const FreeCameraControllerSettings& settings);
     float GetYaw() const { return m_Yaw; }
@@ -30,6 +30,7 @@ public:
     bool SetAngles(float yawDegrees, float pitchDegrees);
     DirectX::SimpleMath::Vector3 GetViewDirection() const;
 
+private:
     FreeCameraControllerSettings m_Settings{};
     float m_Yaw = 0.0f;
     float m_Pitch = 0.0f;

@@ -2,9 +2,9 @@
 
 #include <memory>
 #include <optional>
-#include <random>
 #include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
 #include "Object/Character/EnemyRobot/AI/EnemyTargetMemory.h"
+#include "Object/Character/EnemyRobot/AI/EnemyWalkAroundTarget.h"
 #include <SimpleMath.h>
 
 struct StageCollisionData;
@@ -33,14 +33,11 @@ public:
 private:
     void UpdateTurn(const EnemyTargetSight& sight, float deltaTime);
     // 順番待ちの周回。扱った場合は true。遠い間は false で、通常の接近に任せる。
-    bool UpdateOrbit(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, const EnemyTargetSight& sight);
+    bool UpdateWalkAroundTarget(const StageCollisionData& collision, const EnemyTargetSight& sight);
     bool m_IsEngaging = false;
     bool m_HasTurn = false;
     float m_TurnRemaining = 0.0f;
     float m_TurnSeconds = 0.0f;
-    // 回る向き。+1 か -1。
-    float m_OrbitSign = (std::random_device{}() & 1u) ? 1.0f : -1.0f;
-    bool CanMove(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, const DirectX::SimpleMath::Vector3& direction, bool* outIsWallBlocked = nullptr) const;
     DirectX::SimpleMath::Vector3 m_ProgressPosition{};
     DirectX::SimpleMath::Vector3 m_DetourDirection{};
     float m_DetourSeconds = 0.0f;
@@ -53,7 +50,6 @@ private:
     bool m_IsWaiting = false;
     // 攻撃・被弾・死亡・落下の間は true。
     bool UpdateOngoingAttack(State current);
-    EnemyTargetSight UpdatePerception();
     bool TryAttack(const EnemyTargetSight& sight);
     // 進めなくなった後の休み。
     bool UpdateRest(const EnemyRobotMeleeAISettings& settings, float deltaTime);
@@ -66,11 +62,11 @@ private:
     void UpdateWalk(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings,
         const DirectX::SimpleMath::Vector3& goal, const DirectX::SimpleMath::Vector3& position,
         const DirectX::SimpleMath::Vector3& toward, State current, bool canMoveDirect, float deltaTime);
-    std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const;
     bool CanApproach(const DirectX::SimpleMath::Vector3& targetPosition, State moveState) const;
     bool IsTargetInElectricRange(const DirectX::SimpleMath::Vector3& targetPosition) const;
     const EnemyRobotMelee& m_Character;
     EnemyRobotActionControllerBase& m_Action;
     std::weak_ptr<CharacterBase> m_Target;
     EnemyTargetMemory m_Memory;
+    EnemyWalkAroundTarget m_WalkAroundTarget;
 };

@@ -56,7 +56,7 @@ void LucianActionController::MoveRunTurn(MoveStep& step)
 
 // ===== 細部 =====
 
-// ===== 走行転向・止まる演出の共通：素材の Hips の動きを Actor へ渡す =====
+// ----- 走行転向・止まる演出の共通：素材の Hips の動きを Actor へ渡す -----
 // translation は素材のモデル空間での今回の Hips の水平移動、yaw は今回の旋回（RunTurn180 だけ。RunToStop は 0）。
 // 旋回はそのまま Actor の向きへ足す。移動はワールドの速度にして返し、呼び出し側が当たり判定付きの移動に使う。
 Vector3 LucianActionController::UpdateRootMotionRotationAndVelocity(const Vector3& translation, float yaw, float deltaTime)

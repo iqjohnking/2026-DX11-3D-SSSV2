@@ -80,7 +80,7 @@ void LockOnUI::Draw(Renderer& renderer, const Camera& camera, const std::optiona
 void LockOnUI::DrawFrame(Renderer& renderer, const Camera& camera, const Vector3& position, float progress, float scale)
 {
     const std::optional<Vector2> screen = camera.ProjectToScreen(position, static_cast<float>(renderer.GetWidth()), static_cast<float>(renderer.GetHeight()));
-    // TODO: 画面外の候補を画面端に表示するか、表示方法を決める。
+    // 画面外の候補は表示しない。
     if (!screen) return;
 
     const float size = (m_Settings.StartSize + (m_Settings.LockedSize - m_Settings.StartSize) * progress) * scale;

@@ -95,6 +95,55 @@ HRESULT PostProcessPipeline::Initialize(Renderer& renderer)
     return m_Fog.Initialize(renderer, "shader/FogPS.cso", sizeof(FogBuffer));
 }
 
+// ===== 毎フレーム（Game が呼ぶ順） =====
+
+HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,
+    const SkyData& sky, const Camera* camera)
+{
+    ID3D11Device* device = renderer.GetDevice();
+    ID3D11DeviceContext* context = renderer.GetContext();
+    if (!device || !context || !renderer.GetDepthTarget()) return E_UNEXPECTED;
+
+    const UINT width = renderer.GetWidth(), height = renderer.GetHeight();
+    HRESULT result = m_Scene.EnsureSize(device, width, height);
+    if (FAILED(result)) return result;
+
+    result = m_WorkA.EnsureSize(device, width, height);
+    if (FAILED(result)) return result;
+
+    result = m_WorkB.EnsureSize(device, width, height);
+    if (FAILED(result)) return result;
+
+    ID3D11RenderTargetView* target = m_Scene.GetTarget();
+    context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
+    const DirectX::SimpleMath::Color background = sky.BackgroundColor.value_or(ColorSpace::SrgbToLinear(DirectX::SimpleMath::Color(
+        Renderer::kBackgroundColor[0], Renderer::kBackgroundColor[1],
+        Renderer::kBackgroundColor[2], Renderer::kBackgroundColor[3])));
+    const DirectX::SimpleMath::Vector3& nightSky = sky.NightColor;
+    const DirectX::SimpleMath::Vector3 backgroundRgb(background.x, background.y, background.z);
+    const DirectX::SimpleMath::Vector3 clear = DirectX::SimpleMath::Vector3::Lerp(backgroundRgb, nightSky, sky.Night);
+    const float clearColor[] = {clear.x, clear.y, clear.z, background.w};
+    context->ClearRenderTargetView(target, clearColor);
+    if (sky.TextureMap && camera && sky.Opacity > 0.0f)
+    {
+        const float renderWidth = static_cast<float>(width);
+        const float renderHeight = static_cast<float>(height);
+        DirectX::SimpleMath::Matrix view = camera->GetViewMatrix();
+        // 回転だけを使い、カメラが移動しても空は動かさない。
+        view.Translation(DirectX::SimpleMath::Vector3::Zero);
+        const DirectX::SimpleMath::Matrix projection = camera->GetProjectionMatrix(renderWidth / renderHeight);
+        const SkyboxBuffer data{(view * projection).Invert(), {1.0f / renderWidth, 1.0f / renderHeight, 0.0f, 0.0f},
+            {nightSky.x, nightSky.y, nightSky.z, sky.Night}, {clear.x, clear.y, clear.z, sky.Opacity}};
+        Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
+        context->RSGetState(previousRasterizer.GetAddressOf());
+        result = m_Skybox.Execute(renderer, sky.TextureMap->GetShaderResourceView(), target, width, height, &data);
+        context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
+        context->RSSetState(previousRasterizer.Get());
+        if (FAILED(result)) return result;
+    }
+    return S_OK;
+}
+
 HRESULT PostProcessPipeline::ApplyFog(Renderer& renderer, const Camera& camera, const FogData& fog)
 {
     const DistanceFogSettings& distance = fog.Distance;
@@ -144,76 +193,6 @@ ID3D11ShaderResourceView* PostProcessPipeline::CaptureSceneColor(Renderer& rende
     context->CopyResource(copy.Get(), scene.Get());
     return m_WorkB.GetView();
 }
-
-// ===== 開始 =====
-
-HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,
-    const SkyData& sky, const Camera* camera)
-{
-    ID3D11Device* device = renderer.GetDevice();
-    ID3D11DeviceContext* context = renderer.GetContext();
-    if (!device || !context || !renderer.GetDepthTarget()) return E_UNEXPECTED;
-
-    const UINT width = renderer.GetWidth(), height = renderer.GetHeight();
-    HRESULT result = m_Scene.EnsureSize(device, width, height);
-    if (FAILED(result)) return result;
-
-    result = m_WorkA.EnsureSize(device, width, height);
-    if (FAILED(result)) return result;
-
-    result = m_WorkB.EnsureSize(device, width, height);
-    if (FAILED(result)) return result;
-
-    ID3D11RenderTargetView* target = m_Scene.GetTarget();
-    context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
-    const DirectX::SimpleMath::Color background = sky.BackgroundColor.value_or(ColorSpace::SrgbToLinear(DirectX::SimpleMath::Color(
-        Renderer::kBackgroundColor[0], Renderer::kBackgroundColor[1],
-        Renderer::kBackgroundColor[2], Renderer::kBackgroundColor[3])));
-    const DirectX::SimpleMath::Vector3& nightSky = sky.NightColor;
-    const DirectX::SimpleMath::Vector3 backgroundRgb(background.x, background.y, background.z);
-    const DirectX::SimpleMath::Vector3 clear = DirectX::SimpleMath::Vector3::Lerp(backgroundRgb, nightSky, sky.Night);
-    const float clearColor[] = {clear.x, clear.y, clear.z, background.w};
-    context->ClearRenderTargetView(target, clearColor);
-    if (sky.TextureMap && camera && sky.Opacity > 0.0f)
-    {
-        const float renderWidth = static_cast<float>(width);
-        const float renderHeight = static_cast<float>(height);
-        DirectX::SimpleMath::Matrix view = camera->GetViewMatrix();
-        // 回転だけを使い、カメラが移動しても空は動かさない。
-        view.Translation(DirectX::SimpleMath::Vector3::Zero);
-        const DirectX::SimpleMath::Matrix projection = camera->GetProjectionMatrix(renderWidth / renderHeight);
-        const SkyboxBuffer data{(view * projection).Invert(), {1.0f / renderWidth, 1.0f / renderHeight, 0.0f, 0.0f},
-            {nightSky.x, nightSky.y, nightSky.z, sky.Night}, {clear.x, clear.y, clear.z, sky.Opacity}};
-        Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
-        context->RSGetState(previousRasterizer.GetAddressOf());
-        result = m_Skybox.Execute(renderer, sky.TextureMap->GetShaderResourceView(), target, width, height, &data);
-        context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
-        context->RSSetState(previousRasterizer.Get());
-        if (FAILED(result)) return result;
-    }
-    return S_OK;
-}
-
-// ===== 終了 =====
-
-void PostProcessPipeline::Shutdown()
-{
-    m_Fog.Shutdown();
-    m_Skybox.Shutdown();
-    m_OutputTransform.Shutdown();
-    m_ScreenGlitch.Shutdown();
-    m_RadialBlur.Shutdown();
-    m_Ripple.Shutdown();
-    m_Fxaa.Shutdown();
-    m_ColorGrading.Shutdown();
-    m_ToneMapping.Shutdown();
-    m_Bloom.Shutdown();
-    m_WorkB.Reset();
-    m_WorkA.Reset();
-    m_Scene.Reset();
-}
-
-// ===== 細部 =====
 
 HRESULT PostProcessPipeline::Execute(Renderer& renderer)
 {
@@ -284,4 +263,23 @@ HRESULT PostProcessPipeline::Execute(Renderer& renderer)
     }
     renderer.BindBackBuffer();
     return S_OK;
+}
+
+// ===== 終了 =====
+
+void PostProcessPipeline::Shutdown()
+{
+    m_Fog.Shutdown();
+    m_Skybox.Shutdown();
+    m_OutputTransform.Shutdown();
+    m_ScreenGlitch.Shutdown();
+    m_RadialBlur.Shutdown();
+    m_Ripple.Shutdown();
+    m_Fxaa.Shutdown();
+    m_ColorGrading.Shutdown();
+    m_ToneMapping.Shutdown();
+    m_Bloom.Shutdown();
+    m_WorkB.Reset();
+    m_WorkA.Reset();
+    m_Scene.Reset();
 }

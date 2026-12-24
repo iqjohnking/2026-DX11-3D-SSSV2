@@ -9,17 +9,25 @@
 
 using namespace DirectX::SimpleMath;
 
+namespace
+{
+    // 遠距離ロボットの機体を、色と大きさを変えて使う。
+    constexpr EnemyRobotTraits kTraits{
+        .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx",
+        .HasElectricDischarge = true};
+}
+
 // ===== 準備 =====
 
 EnemyRobotBoss::EnemyRobotBoss(std::weak_ptr<CharacterBase> target, BulletManager& bullets)
-    : EnemyRobotBase(Variant::Boss), m_Shooting(bullets), m_ElectricAttack(*this), m_ActionController(*this, m_ElectricAttack),
+    : EnemyRobotBase(kTraits), m_Shooting(bullets), m_ElectricAttack(*this), m_ActionController(*this, m_ElectricAttack),
     m_AIController(*this, m_ActionController, m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
 {
 }
 
 bool EnemyRobotBoss::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
-    return EnemyRobotBase::PreloadResources(Variant::Boss, cancelled, error) &&
+    return EnemyRobotBase::PreloadResources(kTraits, cancelled, error) &&
         EnemyRobotElectricAttack::PreloadResources(cancelled, error);
 }
 

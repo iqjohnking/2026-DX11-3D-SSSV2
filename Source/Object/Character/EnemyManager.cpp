@@ -16,27 +16,31 @@ EnemyManager::EnemyManager(ObjectManager& objects, BulletManager& bullets)
 {
 }
 
+bool EnemyManager::PreloadResources(EnemyRobotType type, const std::atomic_bool& cancelled, std::string& error)
+{
+    switch (type)
+    {
+    case EnemyRobotType::Melee: return EnemyRobotMelee::PreloadResources(cancelled, error);
+    case EnemyRobotType::Ranged: return EnemyRobotRanged::PreloadResources(cancelled, error);
+    case EnemyRobotType::Flying: return EnemyRobotFlying::PreloadResources(cancelled, error);
+    case EnemyRobotType::Boss: return EnemyRobotBoss::PreloadResources(cancelled, error);
+    }
+    error = "Unknown enemy robot type.";
+    return false;
+}
+
 // ===== 生成と削除 =====
 
-std::shared_ptr<EnemyRobotBase> EnemyManager::Spawn(const std::string& id, EnemyRobotBase::Variant variant,
+std::shared_ptr<EnemyRobotBase> EnemyManager::Spawn(const std::string& id, EnemyRobotType type,
     std::weak_ptr<CharacterBase> target, const Transform& world, std::string& error)
 {
     std::shared_ptr<EnemyRobotBase> enemy;
-    if (variant == EnemyRobotBase::Variant::Melee)
+    switch (type)
     {
-        enemy = std::make_shared<EnemyRobotMelee>(std::move(target));
-    }
-    else if (variant == EnemyRobotBase::Variant::Flying)
-    {
-        enemy = std::make_shared<EnemyRobotFlying>(std::move(target), m_Bullets);
-    }
-    else if (variant == EnemyRobotBase::Variant::Boss)
-    {
-        enemy = std::make_shared<EnemyRobotBoss>(std::move(target), m_Bullets);
-    }
-    else
-    {
-        enemy = std::make_shared<EnemyRobotRanged>(std::move(target), m_Bullets);
+    case EnemyRobotType::Melee: enemy = std::make_shared<EnemyRobotMelee>(std::move(target)); break;
+    case EnemyRobotType::Ranged: enemy = std::make_shared<EnemyRobotRanged>(std::move(target), m_Bullets); break;
+    case EnemyRobotType::Flying: enemy = std::make_shared<EnemyRobotFlying>(std::move(target), m_Bullets); break;
+    case EnemyRobotType::Boss: enemy = std::make_shared<EnemyRobotBoss>(std::move(target), m_Bullets); break;
     }
     enemy->SetWorldTransform(world);
     if (!enemy->Initialize(error)) return nullptr;

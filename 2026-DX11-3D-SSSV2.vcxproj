@@ -81,6 +81,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Core\Application.cpp" />
     <ClCompile Include="Source\Core\Game.cpp" />
     <ClCompile Include="Source\Core\HitStopSettingsLoader.cpp" />
+    <ClCompile Include="Source\Core\CombatFeedback.cpp" />
     <ClCompile Include="Source\Core\HitVibration.cpp" />
     <ClCompile Include="Source\Core\HitVibrationSettingsLoader.cpp" />
     <ClCompile Include="Source\Core\PlayerHitFeedback.cpp" />
@@ -130,6 +131,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Core\Game.h" />
+    <ClInclude Include="Source\Core\CombatFeedback.h" />
     <ClInclude Include="Source\Core\HitStop.h" />
     <ClInclude Include="Source\Core\HitStopSettingsLoader.h" />
     <ClInclude Include="Source\Core\HitVibration.h" />
@@ -197,6 +199,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyWalkAroundTarget.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyShotSequence.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.cpp" />
     <ClCompile Include="Source\Object\Bullet\BulletLibrary.cpp" />
@@ -274,10 +277,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyWalkAroundTarget.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyShotSequence.h" />
     <ClInclude Include="Source\Object\Bullet\BulletLibrary.h" />
     <ClInclude Include="Source\Object\Bullet\BulletManager.h" />
     <ClInclude Include="Source\Object\Character\EnemyManager.h" />
+    <ClInclude Include="Source\Graphics\Bullets\BulletAppearance.h" />
     <ClInclude Include="Source\Graphics\Bullets\BulletRenderer.h" />
     <ClInclude Include="Source\Graphics\Bullets\BulletStyleLoader.h" />
     <ClInclude Include="Source\Object\Bullet\Definition\BulletPatternLoader.h" />
@@ -545,11 +550,11 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDrone.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.h" />
-    <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianDroneBeam.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDroneBeam.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSword.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.cpp" />
-    <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianDroneBeam.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDroneBeam.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianSwordTrail.h" />
@@ -596,7 +601,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Model\RampMesh.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Camera\CameraControllerBase.h" />
     <ClInclude Include="Source\Camera\FreeCameraController.h" />
     <ClCompile Include="Source\Camera\FreeCameraController.cpp" />
     <ClInclude Include="Source\Camera\CameraPreferences.h" />
@@ -881,6 +885,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   <ItemGroup>
     <ClInclude Include="Source\Graphics\Material\OutlineSettings.h" />
     <None Include="shader\Outline.hlsli" />
+    <None Include="shader\ColorSpace.hlsli" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianAnimationTransitions.h" />

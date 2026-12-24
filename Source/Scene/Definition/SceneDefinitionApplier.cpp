@@ -13,10 +13,6 @@
 #include "Core/Game.h"
 #include "Object/Bullet/BulletManager.h"
 #include "Object/Character/EnemyManager.h"
-
-#include "Object/Character/EnemyManager.h"
-#include "Object/Character/EnemyRobot/EnemyRobotBoss.h"
-#include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 #include "Object/Character/DoubleJumpCircles.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/OffscreenEnemyIndicator.h"
@@ -41,6 +37,19 @@ namespace
     {
         return {effects.IsTerrainTextureBlendEnabled, effects.IsTerrainDistanceDetailEnabled,
             effects.IsTerrainSlopeShadeEnabled, effects.IsTerrainColorVariationEnabled};
+    }
+
+    // 配置の種類に当たる敵。敵でなければ空。
+    std::optional<EnemyRobotType> FindEnemyRobotType(SceneObjectType type)
+    {
+        switch (type)
+        {
+        case SceneObjectType::EnemyRobot: return EnemyRobotType::Melee;
+        case SceneObjectType::EnemyRobotRanged: return EnemyRobotType::Ranged;
+        case SceneObjectType::EnemyRobotFlying: return EnemyRobotType::Flying;
+        case SceneObjectType::EnemyRobotBoss: return EnemyRobotType::Boss;
+        default: return std::nullopt;
+        }
     }
 
     // 配置の外観設定を適用するため、対応するオブジェクトの外観を取得する。
@@ -231,10 +240,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
 bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition, const std::atomic_bool& cancelled, std::string& error)
 {
     bool isPlayerLoaded = false;
-    bool isMeleeRobotLoaded = false;
-    bool isRangedRobotLoaded = false;
-    bool isFlyingRobotLoaded = false;
-    bool isBossRobotLoaded = false;
+    std::set<EnemyRobotType> loadedEnemies;
     for (const SceneObjectDefinition& object : definition.Objects)
     {
         if (cancelled.load()) return false;
@@ -251,26 +257,9 @@ bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition,
 
             isPlayerLoaded = true;
         }
-        if (object.Type == SceneObjectType::EnemyRobot && !isMeleeRobotLoaded)
-        {
-            if (!EnemyRobotMelee::PreloadResources(cancelled, error)) return false;
-            isMeleeRobotLoaded = true;
-        }
-        if (object.Type == SceneObjectType::EnemyRobotRanged && !isRangedRobotLoaded)
-        {
-            if (!EnemyRobotBase::PreloadResources(EnemyRobotBase::Variant::Ranged, cancelled, error)) return false;
-            isRangedRobotLoaded = true;
-        }
-        if (object.Type == SceneObjectType::EnemyRobotFlying && !isFlyingRobotLoaded)
-        {
-            if (!EnemyRobotBase::PreloadResources(EnemyRobotBase::Variant::Flying, cancelled, error)) return false;
-            isFlyingRobotLoaded = true;
-        }
-        if (object.Type == SceneObjectType::EnemyRobotBoss && !isBossRobotLoaded)
-        {
-            if (!EnemyRobotBoss::PreloadResources(cancelled, error)) return false;
-            isBossRobotLoaded = true;
-        }
+        const std::optional<EnemyRobotType> enemyType = FindEnemyRobotType(object.Type);
+        if (enemyType && loadedEnemies.insert(*enemyType).second &&
+            !EnemyManager::PreloadResources(*enemyType, cancelled, error)) return false;
     }
     error.clear();
     return !cancelled.load();
@@ -771,11 +760,8 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
     case SceneObjectType::EnemyRobotFlying:
     case SceneObjectType::EnemyRobotBoss:
     {
-        const EnemyRobotBase::Variant variant = (definition.Type == SceneObjectType::EnemyRobot) ? EnemyRobotBase::Variant::Melee :
-            (definition.Type == SceneObjectType::EnemyRobotFlying) ? EnemyRobotBase::Variant::Flying :
-            (definition.Type == SceneObjectType::EnemyRobotBoss) ? EnemyRobotBase::Variant::Boss : EnemyRobotBase::Variant::Ranged;
         // 敵の生成と世界への追加は EnemyManager が行う。
-        const std::shared_ptr<EnemyRobotBase> enemy = game.GetEnemies().Spawn(definition.Id, variant, GetPlayer(), initialWorld, error);
+        const std::shared_ptr<EnemyRobotBase> enemy = game.GetEnemies().Spawn(definition.Id, *FindEnemyRobotType(definition.Type), GetPlayer(), initialWorld, error);
         if (!enemy) return false;
 
         ApplyCameraInteraction(*enemy, definition);

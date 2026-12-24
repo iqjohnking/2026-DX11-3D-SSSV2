@@ -133,10 +133,6 @@ bool EnemyRobotFlyingAIController::UpdateFlight(const EnemyTargetSight& sight, f
 
 std::optional<Vector3> EnemyRobotFlyingAIController::FindTargetPosition() const
 {
-    const std::shared_ptr<CharacterBase> target = m_Target.lock();
-    if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
-
-    // 上下も狙うので、足元ではなく体の中央を返す。
-    const BoundingCapsule& capsule = target->GetMovement().GetCapsule();
-    return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
+    // 上下も狙うので、足元ではなく体の中央を使う。
+    return FindEnemyTargetPosition(m_Character, m_Target, EnemyTargetPoint::BodyCenter);
 }

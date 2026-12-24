@@ -47,7 +47,8 @@ struct Collider
     Collider& operator=(Collider&& other) noexcept;
     ColliderId GetId() const { return m_Id; }
     Vector3 GetCenter() const;
-    bool IsTrigger() const { return IsTriggerFlag || type == ColliderType::Sensor; }
+    /// 接触だけを通知し、移動用の検索からは除外する。
+    bool IsTrigger() const { return type == ColliderType::Sensor; }
 
     ColliderShape shape = ColliderShape::None;
     ColliderType type = ColliderType::Body;
@@ -55,10 +56,6 @@ struct Collider
     AttackSettings Attack; // type が Hitbox の場合に使う。
     /// 同じ Collider で攻撃を出し直すたびに持ち主が一つ増やす。受け側が同じ判定の別の攻撃を見分けるのに使う。
     std::uint32_t Activation = 0;
-    /// 接触だけ通知し、移動用検索から除外できる。Sensor も Trigger として扱う。
-    bool IsTriggerFlag = false;
-    /// 地形や Body 以外でも、子機弾のように物体自体を表す形状をカメラの検索対象にできる。
-    bool IsCameraShape = false;
 
     CollisionBoundingSphere sphere{};
     BoundingCapsule capsule{};

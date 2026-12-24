@@ -12,6 +12,10 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
+    constexpr EnemyRobotTraits kTraits{
+        .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee_electric.fbx",
+        .HasElectricDischarge = true,
+        .IsMelee = true};
     constexpr const char* kElectricArcEffect = "RobotElectricArc";
     constexpr const char* kElectricChargeEffect = "RobotElectricCharge";
     // 電極の露出部。FBX のスキニング前の座標で指定する。
@@ -24,7 +28,7 @@ namespace
 // ===== 初期化 =====
 
 EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
-    : EnemyRobotBase(Variant::Melee), m_ElectricAttack(*this), m_ActionController(*this, m_ElectricAttack),
+    : EnemyRobotBase(kTraits), m_ElectricAttack(*this), m_ActionController(*this, m_ElectricAttack),
     m_AIController(*this, GetActionController(), std::move(target))
 {
 }
@@ -33,7 +37,7 @@ EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
 
 bool EnemyRobotMelee::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
-    if (!EnemyRobotBase::PreloadResources(Variant::Melee, cancelled, error)) return false;
+    if (!EnemyRobotBase::PreloadResources(kTraits, cancelled, error)) return false;
     if (!ParticleEffectLoader::Preload(kElectricArcEffect, cancelled, error)) return false;
     if (!ParticleEffectLoader::Preload(kElectricChargeEffect, cancelled, error)) return false;
     return EnemyRobotElectricAttack::PreloadResources(cancelled, error);

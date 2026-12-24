@@ -45,6 +45,8 @@ namespace
     using LucianActionTable::kActionSettings;
     using LucianActionTable::kAnimations;
 
+    // ----- 部品ごとの読み取り -----
+
     BoneSpringSettings DecodeBoneSpring(const Json& object, const std::string& context)
     {
         BoneSpringSettings settings;
@@ -196,6 +198,8 @@ namespace
             JsonData::Fail(context + "." + key, "must be a burst effect.");
         }
     }
+
+    // ----- 剣と子機 -----
 
     void ReadSwordSocket(const Json& sword, const char* key, LucianSwordSocket& socket, const std::string& swordContext)
     {
@@ -389,6 +393,8 @@ namespace
         ReadDroneShooting(drone, data.Drone.Shooting, droneContext);
     }
 
+    // ----- 体の揺れと傾き -----
+
     void ReadDroneHoldSway(const Json& document, LucianCharacterData& data, const std::string& context)
     {
         const std::string swayContext = context + ".droneHoldSway";
@@ -428,6 +434,8 @@ namespace
             JsonData::Fail(leanContext + ".maxDegrees", "must be less than 90.");
         }
     }
+
+    // ----- ジャスト回避・衝撃波・残像 -----
 
     void ReadJustEvade(const Json& document, LucianCharacterData& data, const std::string& context)
     {
@@ -545,6 +553,8 @@ namespace
         }
     }
 
+    // ----- ロックと死亡 -----
+
     void ReadLockFraming(const Json& lockOn, CameraLockFramingSettings& framing, const std::string& lockContext)
     {
         const std::string framingContext = lockContext + ".framing";
@@ -645,6 +655,8 @@ namespace
         }
         if (deathEffect.IsLooping) JsonData::Fail(deathContext + ".effect", "must be a burst effect.");
     }
+
+    // ----- 全体 -----
 
     LucianCharacterData DecodeCharacter(Json document)
     {

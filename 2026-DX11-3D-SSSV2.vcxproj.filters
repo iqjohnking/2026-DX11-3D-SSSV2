@@ -107,6 +107,9 @@
     <ClCompile Include="Source\Core\HitStopSettingsLoader.cpp">
       <Filter>Source\Core</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Core\CombatFeedback.cpp">
+      <Filter>Source\Core</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Core\HitVibration.cpp">
       <Filter>Source\Core</Filter>
     </ClCompile>
@@ -224,6 +227,9 @@
       <Filter>Source\Resource</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\Game.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\CombatFeedback.h">
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\HitStop.h">
@@ -1163,8 +1169,8 @@
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.h">
       <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianDroneBeam.h">
-      <Filter>Source\Object\Character\Lucian\Effects</Filter>
+    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDroneBeam.h">
+      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.h">
       <Filter>Source\Object\Character\Lucian\Effects</Filter>
@@ -1175,8 +1181,8 @@
     <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.cpp">
       <Filter>Source\Object\Character\Lucian\Effects</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianDroneBeam.cpp">
-      <Filter>Source\Object\Character\Lucian\Effects</Filter>
+    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDroneBeam.cpp">
+      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Effects\LucianPhantomSwords.cpp">
       <Filter>Source\Object\Character\Lucian\Effects</Filter>
@@ -1195,6 +1201,9 @@
     </ClInclude>
     <ClInclude Include="Source\Object\Bullet\BulletManager.h">
       <Filter>Source\Object\Bullet</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Graphics\Bullets\BulletAppearance.h">
+      <Filter>Source\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Source\Graphics\Bullets\BulletRenderer.h">
       <Filter>Source\Graphics</Filter>
@@ -1330,9 +1339,6 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Camera\CameraControllerBase.h">
-      <Filter>Source\Camera</Filter>
-    </ClInclude>
     <ClInclude Include="Source\Camera\FreeCameraController.h">
       <Filter>Source\Camera</Filter>
     </ClInclude>
@@ -1944,6 +1950,9 @@
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.h">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyWalkAroundTarget.h">
+      <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyShotSequence.h">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClInclude>
@@ -1954,6 +1963,9 @@
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.cpp">
+      <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyWalkAroundTarget.cpp">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyShotSequence.cpp">
@@ -2424,6 +2436,9 @@
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
     <None Include="shader\BloomCommon.hlsli">
+      <Filter>shader\PostProcess</Filter>
+    </None>
+    <None Include="shader\ColorSpace.hlsli">
       <Filter>shader\PostProcess</Filter>
     </None>
   </ItemGroup>

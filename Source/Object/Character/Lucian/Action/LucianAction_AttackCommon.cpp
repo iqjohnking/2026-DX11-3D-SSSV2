@@ -51,7 +51,7 @@ void LucianActionController::MoveSwordAttack(MoveStep& step)
 
 // ===== 細部 =====
 
-// ===== 攻撃の前進・接続時の転向 =====
+// ----- 攻撃の前進・接続時の転向 -----
 Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float deltaTime)
 {
     if ((m_ActionState == ActionState::AttackA || m_ActionState == ActionState::AttackB || m_ActionState == ActionState::AttackC || IsHeavyAttack(m_ActionState) ||

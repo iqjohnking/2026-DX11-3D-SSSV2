@@ -120,12 +120,12 @@ void BulletManager::Update(float deltaTime)
 
 void BulletManager::DrawOpaque()
 {
-    m_Library.DrawOpaque(m_Bullets);
+    m_Library.DrawOpaque(MakeDrawItems());
 }
 
 void BulletManager::DrawTranslucent()
 {
-    m_Library.DrawTranslucent(m_Bullets);
+    m_Library.DrawTranslucent(MakeDrawItems());
 }
 
 // ===== 終了 =====
@@ -162,6 +162,25 @@ bool BulletManager::Spawn(const Bullet& bullet)
     spawned.AttackId = Collider{}.GetId();
     m_Bullets.push_back(std::move(spawned));
     return true;
+}
+
+std::span<const BulletDrawItem> BulletManager::MakeDrawItems()
+{
+    m_DrawItems.clear();
+    for (const Bullet& bullet : m_Bullets)
+    {
+        const Transform pose = bullet.Pose.GetWorldTransform();
+        BulletDrawItem item;
+        item.Appearance = bullet.Type->Appearance.get();
+        item.Position = pose.GetPosition();
+        item.Rotation = pose.GetRotationMatrix();
+        item.Radius = bullet.GetWorldRadius();
+        item.CameraInteraction = bullet.CameraInteraction;
+        item.Intensity = bullet.Intensity;
+        item.AnimationTime = bullet.AnimationTime;
+        m_DrawItems.push_back(item);
+    }
+    return m_DrawItems;
 }
 
 Bullet* BulletManager::FindBullet(ColliderId id)

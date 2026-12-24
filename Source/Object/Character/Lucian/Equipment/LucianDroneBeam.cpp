@@ -1,13 +1,15 @@
-﻿#include "Object/Character/Lucian/Effects/LucianDroneBeam.h"
+﻿#include "Object/Character/Lucian/Equipment/LucianDroneBeam.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
+#include "Collision/CollisionSystem.h"
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/Texture.h"
-
+#include "Graphics/Particles/ParticleEffectLoader.h"
+#include "Object/Character/Lucian/Equipment/LucianDrone.h"
 #include "Resource/ResourceManager.h"
 
 using namespace DirectX::SimpleMath;
@@ -44,8 +46,10 @@ namespace
 
 // ===== 準備 =====
 
-bool LucianDroneBeam::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+bool LucianDroneBeam::PreloadResources(const LucianDroneBeamSettings& settings, const std::atomic_bool& cancelled, std::string& error)
 {
+    if (!ParticleEffectLoader::Preload(settings.HitEffect, cancelled, error)) return false;
+
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources)
     {
@@ -57,8 +61,11 @@ bool LucianDroneBeam::PreloadResources(const std::atomic_bool& cancelled, std::s
         resources->LoadShader("shader/SpriteVS.cso", "shader/SwordTrailRefractionPS.cso", error) && !cancelled.load();
 }
 
-bool LucianDroneBeam::Initialize(std::string& error)
+bool LucianDroneBeam::Initialize(const LucianDroneBeamSettings& settings, std::string& error)
 {
+    m_HitEffect = ParticleEffectLoader::Create(settings.HitEffect, error);
+    if (!m_HitEffect) return false;
+
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources)
     {
@@ -81,25 +88,47 @@ bool LucianDroneBeam::Initialize(std::string& error)
 
 // ===== 開始 =====
 
-void LucianDroneBeam::Fire(const LucianDroneBeamSettings& settings)
+bool LucianDroneBeam::Fire(const LucianDroneBeamSettings& settings, LucianDrone& drone)
 {
+    m_FiredDirection = drone.AimMuzzle();
+    if (!m_FiredDirection) return false;
+
     m_Settings = settings;
     m_ShotSeconds = 0.0f;
     m_IsCharging = false;
     m_IsShotVisible = true;
+    // 光線が止まった壁にも、敵に当たった時と同じ効果を出す。
+    if (UpdateLine(drone))
+    {
+        EmitHitEffect(m_EndPoint, *m_FiredDirection);
+    }
+    return true;
 }
 
 // ===== 毎フレーム =====
 
-void LucianDroneBeam::SetCharge(const LucianDroneBeamSettings& settings, const Vector3& dronePosition,
-    const Vector3& muzzlePosition, float elapsedSeconds, float totalSeconds)
+void LucianDroneBeam::FollowDrone(const LucianDroneBeamSettings& settings, const LucianDrone& drone,
+    const std::optional<std::pair<float, float>>& chargeSeconds)
 {
-    m_Settings = settings;
-    m_DronePosition = dronePosition;
-    m_MuzzlePosition = muzzlePosition;
-    m_ChargeSeconds = elapsedSeconds;
-    m_ChargeTotalSeconds = totalSeconds;
-    m_IsCharging = totalSeconds > 0.0f;
+    if (chargeSeconds && !m_FiredDirection)
+    {
+        m_Settings = settings;
+        m_DronePosition = drone.GetWorldPosition();
+        m_MuzzlePosition = drone.GetMuzzlePosition();
+        m_ChargeSeconds = chargeSeconds->first;
+        m_ChargeTotalSeconds = chargeSeconds->second;
+        m_IsCharging = m_ChargeTotalSeconds > 0.0f;
+        return;
+    }
+    m_IsCharging = false;
+    if (!IsFiring()) return;
+
+    if (!m_FiredDirection)
+    {
+        Stop();
+        return;
+    }
+    UpdateLine(drone);
 }
 
 void LucianDroneBeam::Update(float deltaTime)
@@ -142,6 +171,31 @@ void LucianDroneBeam::Draw()
 }
 
 // ===== 細部 =====
+
+bool LucianDroneBeam::UpdateLine(const LucianDrone& drone)
+{
+    m_StartPoint = drone.GetMuzzlePosition();
+    m_EndPoint = m_StartPoint + *m_FiredDirection * m_Settings.Length;
+    // 最初の壁で光線を止める。
+    float hitT = 1.0f;
+    if (!CollisionSystem::GetInstance()->RaycastStage({m_StartPoint, m_EndPoint}, hitT) || hitT >= 1.0f) return false;
+
+    m_EndPoint = Vector3::Lerp(m_StartPoint, m_EndPoint, hitT);
+    return true;
+}
+
+std::optional<BoundingCapsule> LucianDroneBeam::GetAttackCapsule(float radius) const
+{
+    if (!IsFiring()) return std::nullopt;
+
+    return BoundingCapsule{m_StartPoint, m_EndPoint, radius};
+}
+
+void LucianDroneBeam::EmitHitEffect(const Vector3& position, const Vector3& direction)
+{
+    m_HitEffect->SetDirection(-direction);
+    m_HitEffect->EmitAt(position);
+}
 
 // 一点に重なった三本の縦線が、伸びながら左右へ開いて散る。
 void LucianDroneBeam::BuildMarks()

@@ -24,9 +24,9 @@
 #include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
 #include "Object/Character/Lucian/Effects/LucianActionEffects.h"
 #include "Object/Character/Lucian/Effects/LucianAfterimages.h"
-#include "Object/Character/Lucian/Effects/LucianDroneBeam.h"
 #include "Object/Character/Lucian/Effects/LucianPhantomSwords.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
+#include "Object/Character/Lucian/Equipment/LucianDroneBeam.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 
 class SkinnedModel;
@@ -226,13 +226,6 @@ private:
         float followYaw, const DirectX::SimpleMath::Vector3& podAimInput,
         const std::optional<DirectX::SimpleMath::Vector3>& aimPosition) const;
     void UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime);
-    // 子機の光線を撃つ。砲口が壁に埋まっていて撃てなければ false。
-    bool FireDroneBeam();
-    void UpdateDroneBeam();
-    // 光線の両端を今の砲口から決める。壁で止まったら true。
-    bool UpdateDroneBeamLine();
-    // 光線の攻撃判定の形。光線が出ていなければ nullopt。
-    std::optional<BoundingCapsule> GetDroneBeamCapsule() const;
     bool IsDroneHoldGripActive() const;
     DirectX::SimpleMath::Matrix GetDroneHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;
     DirectX::SimpleMath::Matrix GetDroneHoldGripShakeOffset(const DirectX::SimpleMath::Matrix& hitWorld) const;
@@ -372,13 +365,8 @@ private:
     LucianPhantomSwords m_PhantomSwords;
     // 精密回避の残像。独立した半透明オブジェクトとして世界へ登録し、寿命は動作と別に走る。
     std::shared_ptr<LucianAfterimages> m_Afterimages;
-    // 子機の光線。独立した半透明オブジェクトとして世界へ登録する。
+    // 子機の光線一式。Initialize の最後に作るまでは nullptr。
     std::shared_ptr<LucianDroneBeam> m_DroneBeam;
-    // 光線を放った方向。放ってから構えを解くまで値を持つ。
-    std::optional<DirectX::SimpleMath::Vector3> m_DroneBeamDirection;
-    // 子機を構える左手の位置（ワールド座標）。放った後は更新せず、反動で体が動いても子機と光線をその場に残す。
-    DirectX::SimpleMath::Vector3 m_DroneBeamHandPosition{};
-    std::unique_ptr<ParticleEffect> m_DroneBeamHitEffect;
     // Actionイベントの粒子エフェクト。発射元と使用中のものを持ち、剣の更新の後に動かす。
     LucianActionEffects m_ActionEffects;
     // 剣の命中効果。設定の hitEffect が空なら作らない。

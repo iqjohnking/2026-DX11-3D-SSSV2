@@ -5,25 +5,12 @@
 #include <vector>
 #include "Camera/CameraInteractionSettings.h"
 #include "Collision/Collider.h"
-#include "Graphics/Bullets/BulletStyleSettings.h"
+#include "Graphics/Bullets/BulletAppearance.h"
 #include "Graphics/Particles/ParticleEffectData.h"
 #include "Object/Character/CharacterFaction.h"
 #include "Object/Transform.h"
 
 class ParticleEffect;
-class Shader;
-class StaticModel;
-
-/// 弾種ごとに共有する描画資源。
-struct BulletAppearance
-{
-    std::shared_ptr<const StaticModel> Model;
-    std::shared_ptr<const Shader> ModelShader;
-    bool IsAvailable = false;
-    /// 光弾の描画設定を参照するためのインデックス。
-    std::uint32_t OrbStyleIndex = 0;
-    BulletBlendMode BlendMode = BulletBlendMode::Opaque;
-};
 
 /// 発射元が選ぶ外見と命中時の動作。所属は発射ごとに決まる。
 struct BulletType

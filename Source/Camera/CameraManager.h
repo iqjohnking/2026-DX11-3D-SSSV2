@@ -9,10 +9,12 @@
 #include "Camera/CameraPreferences.h"
 #include "Camera/CameraShotPlayer.h"
 
+class GameplayCameraController;
 class ObjectManager;
 class PlayableCharacterBase;
 
 /// カメラと制御を所有し、Game が入力処理と更新の順序を決める。
+/// 編集（F1）・写真モード・演出は、通常の追従を残したまま表示用の Camera だけを借りて動かし、抜ける時に入る前の視点へ戻す。
 class CameraManager final
 {
 public:
@@ -20,12 +22,12 @@ public:
     static std::shared_ptr<CameraManager> GetInstance();
     CameraManager(const CameraManager&) = delete;
     CameraManager& operator=(const CameraManager&) = delete;
+    ~CameraManager();
 
     Camera& GetCamera() { return m_Camera; }
     const Camera& GetCamera() const { return m_Camera; }
     /// 描画用のカメラを値で返す。被弾の揺れはこの写しだけに加える。
     Camera GetRenderCamera() const;
-    CameraControllerBase* GetCameraController() const { return m_CameraController.get(); }
     bool IsMouseLookEnabled() const { return IsGameplayCameraActive(); }
     /// ゲームプレイ中に視線基準の移動が無効なら、描画用の注視点補正を含まない Arm の水平角を返す。
     std::optional<float> GetGameplayMovementYaw() const;
@@ -36,9 +38,11 @@ public:
         const ObjectManager& objects,
         std::weak_ptr<PlayableCharacterBase> player);
 #if defined(_DEBUG)
-    /// Game が決めた開発モードに合わせて制御を切り替える。
+    /// Game が決めた開発モードに合わせて、編集用の自由カメラへ切り替える。演出か写真モードの間は切り替えず false。
     bool SetEditorCameraEnabled(bool isEnabled);
     bool IsEditorCameraActive() const { return m_SavedEditorCamera.has_value(); }
+    /// 編集用の自由カメラ。編集中でなければ nullptr。
+    FreeCameraController* GetEditorCameraController() { return IsEditorCameraActive() ? &m_EditorController : nullptr; }
 #endif
     bool IsGameplayCameraActive() const;
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
@@ -82,9 +86,9 @@ public:
     std::optional<Camera> PlaceGameplayCamera(const DirectX::SimpleMath::Vector3& position, const DirectX::SimpleMath::Vector3& target);
 
 private:
-    CameraManager() = default;
-    // 現在の設定を引き継ぎ、ゲーム用コントローラーを作る。
-    bool SelectCameraController();
+    CameraManager();
+    // 現在の設定を引き継ぎ、通常の追従を作る。
+    bool CreateGameplayController();
     const CameraShakeSettings::Profile& GetHitShakeProfile(HitStrength strength) const;
     void AdvanceDirectionalShake(float deltaTime);
 
@@ -104,18 +108,18 @@ private:
     float m_DirectionalShakeCycles = 0.0f;
     DirectX::SimpleMath::Vector3 m_DirectionalShakeDirection{};
     CameraShotPlayer m_Shots;
-    // 通常制御の状態を残したまま、同じ Camera の表示だけ一時的に変更する。
+    // 値がある間は、その用途が m_Camera を動かしている。中身は入る前の視点。
     std::optional<Camera> m_SavedPhotoCamera;
     std::optional<Camera> m_SavedCutsceneCamera;
     FreeCameraController m_PhotoController;
     CameraPreferences m_Preferences;
-    std::unique_ptr<CameraControllerBase> m_CameraController;
+    // 通常の追従。他の用途が m_Camera を動かしている間も残す。
+    std::unique_ptr<GameplayCameraController> m_GameplayController;
     const ObjectManager* m_Objects = nullptr;
     std::weak_ptr<PlayableCharacterBase> m_Player;
     AreaCameraSettings m_AreaCameraSettings{};
 #if defined(_DEBUG)
     std::optional<Camera> m_SavedEditorCamera;
-    std::unique_ptr<CameraControllerBase> m_SavedEditorController;
-    FreeCameraControllerSettings m_FreeCameraSettings{};
+    FreeCameraController m_EditorController;
 #endif
 };

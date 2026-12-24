@@ -21,11 +21,24 @@
 
 #include "Resource/ResourceManager.h"
 
+namespace
+{
+    // 有限なら 0 以上に収め、有限でなければ fallback を使う。
+    float NonNegativeOr(float value, float fallback)
+    {
+        if (std::isfinite(value))
+        {
+            return std::max(value, 0.0f);
+        }
+        return fallback;
+    }
+}
+
+// ===== 準備 =====
+
 Renderer::Renderer() = default;
 
 Renderer::~Renderer() = default;
-
-// ===== 準備 =====
 
 std::shared_ptr<Renderer> Renderer::GetInstance()
 {
@@ -153,6 +166,369 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
     return result;
 }
 
+HRESULT Renderer::SetRenderSize(UINT width, UINT height)
+{
+    if (!m_Device || width == 0 || height == 0) return E_INVALIDARG;
+    if (width == m_Width && height == m_Height) return S_OK;
+    if (m_TextRenderer) m_TextRenderer->ReleaseRenderTarget();
+    ID3D11ShaderResourceView* empty[2] = {nullptr, nullptr};
+    m_Context->PSSetShaderResources(0, 2, empty);
+    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
+    const UINT oldWidth = m_Width, oldHeight = m_Height;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> oldTarget = std::move(m_RenderTarget);
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> oldView = std::move(m_RenderView);
+    Microsoft::WRL::ComPtr<IDXGISurface> oldSurface = std::move(m_RenderSurface);
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> oldDepth = std::move(m_DepthTarget);
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> oldReadOnlyDepth = std::move(m_ReadOnlyDepthTarget);
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> oldDepthResource = std::move(m_DepthShaderResource);
+    m_Width = width;
+    m_Height = height;
+    HRESULT result = CreateRenderTarget();
+    if (SUCCEEDED(result) && m_TextRenderer)
+    {
+        result = m_TextRenderer->RecreateRenderTarget(m_RenderSurface.Get());
+    }
+    if (FAILED(result))
+    {
+        m_Width = oldWidth;
+        m_Height = oldHeight;
+        m_RenderTarget = std::move(oldTarget);
+        m_RenderView = std::move(oldView);
+        m_RenderSurface = std::move(oldSurface);
+        m_DepthTarget = std::move(oldDepth);
+        m_ReadOnlyDepthTarget = std::move(oldReadOnlyDepth);
+        m_DepthShaderResource = std::move(oldDepthResource);
+        if (m_TextRenderer)
+        {
+            const HRESULT restoreResult = m_TextRenderer->RecreateRenderTarget(m_RenderSurface.Get());
+            if (FAILED(restoreResult)) return restoreResult;
+        }
+    }
+    return result;
+}
+
+HRESULT Renderer::Resize(UINT width, UINT height)
+{
+    if (!m_SwapChain || width == 0 || height == 0) return S_OK;
+    if (m_OutputTarget && width == m_OutputWidth && height == m_OutputHeight) return S_OK;
+    const UINT previousWidth = m_OutputWidth;
+    const UINT previousHeight = m_OutputHeight;
+    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
+    m_OutputTarget.Reset();
+    HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
+    if (FAILED(result))
+    {
+        const HRESULT restoreResult = CreateOutputTarget();
+        if (FAILED(restoreResult)) return restoreResult;
+        return result;
+    }
+    result = CreateOutputTarget();
+    if (FAILED(result))
+    {
+        const HRESULT resizeResult = m_SwapChain->ResizeBuffers(0, previousWidth, previousHeight, DXGI_FORMAT_UNKNOWN, 0);
+        if (FAILED(resizeResult)) return resizeResult;
+
+        const HRESULT restoreResult = CreateOutputTarget();
+        if (FAILED(restoreResult)) return restoreResult;
+        return result;
+    }
+    return S_OK;
+}
+
+// ===== 毎フレーム =====
+
+// ----- フレームの始まりと終わり -----
+
+HRESULT Renderer::BeginFrame()
+{
+    if (!m_RenderTarget || !m_DepthTarget)
+    {
+        return E_UNEXPECTED;
+    }
+    if (m_TextRenderer)
+    {
+        m_TextRenderer->BeginFrame();
+    }
+    ID3D11RenderTargetView* target = m_RenderTarget.Get();
+    m_Context->OMSetRenderTargets(1, &target, m_DepthTarget.Get());
+    D3D11_VIEWPORT viewport{};
+    viewport.Width = static_cast<float>(m_Width);
+    viewport.Height = static_cast<float>(m_Height);
+    viewport.MaxDepth = 1.0f;
+    m_Context->RSSetViewports(1, &viewport);
+    m_Context->ClearRenderTargetView(target, kBackgroundColor);
+    m_Context->ClearDepthStencilView(m_DepthTarget.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+    // 毎フレームの 3D 状態を明示し、前フレームの UI やオブジェクトの状態を引き継がない。
+    SetDepthMode(DepthMode::ReadWrite);
+    SetBlendMode(BlendMode::Opaque);
+    SetCullMode(D3D11_CULL_BACK);
+    SetTextureAddressMode(TextureAddressMode::Wrap);
+    return S_OK;
+}
+
+HRESULT Renderer::DrawText()
+{
+    if (!m_TextRenderer || !m_Context || !m_RenderTarget)
+    {
+        return E_UNEXPECTED;
+    }
+    // DX11 と Direct2D は同じ画面を共有する。文字パスの前後だけ描画先を切り替える。
+    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
+    const HRESULT result = m_TextRenderer->DrawPending(m_RenderSurface.Get());
+    ID3D11RenderTargetView* target = m_RenderTarget.Get();
+    m_Context->OMSetRenderTargets(1, &target, nullptr);
+    return result;
+}
+
+HRESULT Renderer::Present()
+{
+    if (m_SwapChain)
+    {
+        return m_SwapChain->Present(0, 0);
+    }
+    return E_UNEXPECTED;
+}
+
+// ----- 描画段階の切り替え（Game が順に呼ぶ） -----
+
+void Renderer::BeginOpaque(const Camera& camera)
+{
+    SetCamera(camera);
+    SetDepthMode(DepthMode::ReadWrite);
+    SetBlendMode(BlendMode::Opaque);
+    SetCullMode(D3D11_CULL_BACK);
+    SetTextureAddressMode(TextureAddressMode::Wrap);
+}
+
+void Renderer::BeginTransparent(const Camera& camera)
+{
+    SetCamera(camera);
+    SetDepthMode(DepthMode::ReadOnly);
+    SetBlendMode(BlendMode::Alpha);
+    SetCullMode(D3D11_CULL_NONE);
+    SetTextureAddressMode(TextureAddressMode::Clamp);
+}
+
+void Renderer::BeginWorldOverlay(const Camera& camera)
+{
+    // 後処理の後は、画面に 3D の深度を再び結んで重ねる。
+    BindBackBuffer();
+    BeginTransparent(camera);
+}
+
+void Renderer::BeginUI(const DirectX::SimpleMath::Vector2& offset)
+{
+    SetProjection2D(offset);
+    SetDepthMode(DepthMode::Disabled);
+    SetBlendMode(BlendMode::Alpha);
+    SetCullMode(D3D11_CULL_NONE);
+    SetTextureAddressMode(TextureAddressMode::Clamp);
+}
+
+bool Renderer::BeginLoadingScreen()
+{
+    if (!m_Context || !m_RenderTarget) return false;
+
+    ID3D11RenderTargetView* target = m_RenderTarget.Get();
+    constexpr float kBlack[] = {0.0f, 0.0f, 0.0f, 1.0f};
+    m_Context->OMSetRenderTargets(1, &target, nullptr);
+    m_Context->ClearRenderTargetView(target, kBlack);
+    BeginUI();
+    return true;
+}
+
+void Renderer::BindBackBuffer()
+{
+    if (!m_Context || !m_RenderTarget) return;
+
+    ID3D11RenderTargetView* target = m_RenderTarget.Get();
+    m_Context->OMSetRenderTargets(1, &target, m_DepthTarget.Get());
+}
+
+// ----- 描画の送出 -----
+
+void Renderer::Draw(UINT vertexCount, UINT startVertex)
+{
+    if (!m_Context || vertexCount == 0) return;
+
+    m_Context->Draw(vertexCount, startVertex);
+}
+
+void Renderer::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
+{
+    if (!m_Context || indexCount == 0) return;
+
+    m_Context->DrawIndexed(indexCount, startIndex, baseVertex);
+}
+
+void Renderer::DrawInstanced(UINT vertexCount, UINT instanceCount, UINT startVertex, UINT startInstance)
+{
+    if (!m_Context || vertexCount == 0 || instanceCount == 0) return;
+
+    m_Context->DrawInstanced(vertexCount, instanceCount, startVertex, startInstance);
+}
+
+// ----- カメラと物体の行列 -----
+
+void Renderer::SetCamera(const Camera& camera)
+{
+    m_CameraPosition = camera.GetPosition();
+    m_Matrices.View = camera.GetViewMatrix();
+    m_Matrices.Projection = camera.GetProjectionMatrix(static_cast<float>(m_Width) /
+                                                       static_cast<float>(m_Height ? m_Height : 1));
+}
+
+void Renderer::SetViewProjection(const DirectX::SimpleMath::Matrix& view, const DirectX::SimpleMath::Matrix& projection)
+{
+    m_Matrices.View = view;
+    m_Matrices.Projection = projection;
+}
+
+void Renderer::SetProjection2D(const DirectX::SimpleMath::Vector2& offset)
+{
+    // 左上原点のピクセル座標。画面サイズ変更後も現在の描画先を使用する。offset だけ全体を右下へずらす。
+    m_Matrices.View = DirectX::SimpleMath::Matrix::Identity;
+    m_Matrices.Projection = DirectX::SimpleMath::Matrix(DirectX::XMMatrixOrthographicOffCenterLH(
+        -offset.x,
+        static_cast<float>(m_Width ? m_Width : 1) - offset.x,
+        static_cast<float>(m_Height ? m_Height : 1) - offset.y,
+        -offset.y,
+        0.0f,
+        1.0f));
+}
+
+void Renderer::SetWorldMatrix(const DirectX::SimpleMath::Matrix& world)
+{
+    if (!m_Context || !m_MatrixBuffer)
+    {
+        return;
+    }
+    m_Matrices.World = world;
+    m_Context->UpdateSubresource(m_MatrixBuffer.Get(), 0, nullptr, &m_Matrices, 0, 0);
+    ID3D11Buffer* buffer = m_MatrixBuffer.Get();
+    m_Context->VSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &buffer);
+}
+
+void Renderer::SetInstanceOverride(const InstanceOverride& instanceOverride)
+{
+    if (!m_Context || !m_InstanceOverrideBuffer)
+    {
+        return;
+    }
+    m_Context->UpdateSubresource(m_InstanceOverrideBuffer.Get(), 0, nullptr, &instanceOverride, 0, 0);
+    ID3D11Buffer* buffer = m_InstanceOverrideBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::InstanceOverride, 1, &buffer);
+}
+
+// ----- 光源と材質 -----
+
+void Renderer::SetDirectionalLight(const DirectionalLightSettings& light)
+{
+    if (!m_Context || !m_LightBuffer) return;
+
+    m_Context->UpdateSubresource(m_LightBuffer.Get(), 0, nullptr, &light, 0, 0);
+    ID3D11Buffer* buffer = m_LightBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::Light, 1, &buffer);
+}
+
+void Renderer::SetToonParams(const ToonSettings& params)
+{
+    m_ToonParams = params;
+    if (!m_Context || !m_ToonBuffer) return;
+
+    m_Context->UpdateSubresource(m_ToonBuffer.Get(), 0, nullptr, &params, 0, 0);
+    ID3D11Buffer* buffer = m_ToonBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
+}
+
+void Renderer::BindToonForDraw()
+{
+    if (!m_Context || !m_ToonBuffer) return;
+
+    ID3D11Buffer* buffer = m_ToonBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
+    ID3D11ShaderResourceView* emptyTexture = nullptr;
+    SetFaceSDF({}, {}, {}, false, {}, false, 0.0f);
+    m_Context->PSSetShaderResources(ShaderSlots::FaceSDFTexture, 1, &emptyTexture);
+    m_Context->PSSetShaderResources(ShaderSlots::FaceMaskTexture, 1, &emptyTexture);
+}
+
+void Renderer::SetFaceSDF(
+    const DirectX::SimpleMath::Vector3& forward,
+    const DirectX::SimpleMath::Vector3& right,
+    const DirectX::SimpleMath::Vector3& up,
+    bool isEnabled,
+    const DirectX::SimpleMath::Vector3& shadowOrigin,
+    bool isCastShadowEnabled,
+    float shadowSampleOffset)
+{
+    if (!m_Context || !m_FaceSDFBuffer) return;
+
+    const FaceSDFBufferData data{
+        {forward.x, forward.y, forward.z, 0.0f},
+        {right.x, right.y, right.z, 0.0f},
+        {up.x, up.y, up.z, 0.0f},
+        {isEnabled ? 1.0f : 0.0f, isCastShadowEnabled ? 1.0f : 0.0f, shadowSampleOffset, 0.0f},
+        {shadowOrigin.x, shadowOrigin.y, shadowOrigin.z, 1.0f}};
+    m_Context->UpdateSubresource(m_FaceSDFBuffer.Get(), 0, nullptr, &data, 0, 0);
+    ID3D11Buffer* buffer = m_FaceSDFBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::FaceSDF, 1, &buffer);
+    ID3D11SamplerState* sampler = m_ClampSampler.Get();
+    m_Context->PSSetSamplers(ShaderSlots::FaceSDFSampler, 1, &sampler);
+}
+
+void Renderer::SetModelOutline(const OutlineSettings& settings, bool isDrawingOutline)
+{
+    if (!m_Context || !m_OutlineBuffer)
+    {
+        return;
+    }
+
+    // 公開の外観データから、不正な数値を GPU へ渡さない。
+    const OutlineSettings defaults;
+    OutlineBufferData data;
+    data.Color = {
+        NonNegativeOr(settings.Color.x, defaults.Color.x),
+        NonNegativeOr(settings.Color.y, defaults.Color.y),
+        NonNegativeOr(settings.Color.z, defaults.Color.z),
+        std::min(NonNegativeOr(settings.Color.w, defaults.Color.w), 1.0f)
+    };
+    data.NearDistance = NonNegativeOr(settings.NearDistance, defaults.NearDistance);
+    data.FarDistance = std::max(
+        data.NearDistance,
+        NonNegativeOr(settings.FarDistance, defaults.FarDistance));
+    data.NearExpansion = NonNegativeOr(settings.NearExpansion, defaults.NearExpansion);
+    data.FarExpansion = NonNegativeOr(settings.FarExpansion, defaults.FarExpansion);
+    data.DrawingEnabled = (settings.IsEnabled && isDrawingOutline) ? 1.0f : 0.0f;
+    m_Context->UpdateSubresource(m_OutlineBuffer.Get(), 0, nullptr, &data, 0, 0);
+    ID3D11Buffer* buffer = m_OutlineBuffer.Get();
+    m_Context->VSSetConstantBuffers(ShaderSlots::kOutline, 1, &buffer);
+    m_Context->PSSetConstantBuffers(ShaderSlots::kOutline, 1, &buffer);
+}
+
+void Renderer::BindAlphaDither(const AlphaDitherParams& params, float cameraOpacity)
+{
+    if (!m_Context || !m_AlphaDitherBuffer || !m_DitherTexture) return;
+
+    const AlphaDitherBufferData data{
+        {m_CameraPosition.x, m_CameraPosition.y, m_CameraPosition.z, 1.0f},
+        params.NearFadeEnd, params.NearFadeStart, params.FarFadeStart, params.FarFadeEnd,
+        static_cast<float>(m_Width), static_cast<float>(m_Height), params.DitherPatternSize, cameraOpacity};
+    m_Context->UpdateSubresource(m_AlphaDitherBuffer.Get(), 0, nullptr, &data, 0, 0);
+    ID3D11Buffer* buffer = m_AlphaDitherBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::AlphaDither, 1, &buffer);
+    m_DitherTexture->SetGpu(ShaderSlots::DitherTexture);
+}
+
+void Renderer::BindAlphaDitherWithoutFarFade(float cameraOpacity)
+{
+    AlphaDitherParams params = m_DefaultAlphaDither;
+    params.DisableFarFade();
+    BindAlphaDither(params, cameraOpacity);
+}
+
+// ----- GPU の描画状態 -----
+
 void Renderer::SetDepthMode(DepthMode mode)
 {
     const size_t index = static_cast<size_t>(mode);
@@ -195,6 +571,8 @@ void Renderer::SetTextureAddressMode(TextureAddressMode mode)
     ID3D11SamplerState* sampler = (mode == TextureAddressMode::Clamp) ? m_ClampSampler.Get() : m_Sampler.Get();
     m_Context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &sampler);
 }
+
+// ----- 法線の表示（Debug のみ） -----
 
 #if defined(_DEBUG)
 void Renderer::SetNormalDebug(bool isEnabled, float length)
@@ -265,48 +643,63 @@ void Renderer::DrawVertexNormals(UINT vertexCount, bool isSkinned)
 
 #endif
 
-void Renderer::SetProjection2D(const DirectX::SimpleMath::Vector2& offset)
-{
-    // 左上原点のピクセル座標。画面サイズ変更後も現在の描画先を使用する。offset だけ全体を右下へずらす。
-    m_Matrices.View = DirectX::SimpleMath::Matrix::Identity;
-    m_Matrices.Projection = DirectX::SimpleMath::Matrix(DirectX::XMMatrixOrthographicOffCenterLH(
-        -offset.x,
-        static_cast<float>(m_Width ? m_Width : 1) - offset.x,
-        static_cast<float>(m_Height ? m_Height : 1) - offset.y,
-        -offset.y,
-        0.0f,
-        1.0f));
-}
+// ===== 終了 =====
 
-void Renderer::SetCamera(const Camera& camera)
+void Renderer::Shutdown()
 {
-    m_CameraPosition = camera.GetPosition();
-    m_Matrices.View = camera.GetViewMatrix();
-    m_Matrices.Projection = camera.GetProjectionMatrix(static_cast<float>(m_Width) /
-                                                       static_cast<float>(m_Height ? m_Height : 1));
-}
-
-void Renderer::SetWorldMatrix(const DirectX::SimpleMath::Matrix& world)
-{
-    if (!m_Context || !m_MatrixBuffer)
+    // 文字のバックバッファ参照を DX11 資源より先に解放する。
+    m_TextRenderer.reset();
+    if (m_Context)
     {
-        return;
+        m_Context->ClearState();
+        m_Context->Flush();
     }
-    m_Matrices.World = world;
-    m_Context->UpdateSubresource(m_MatrixBuffer.Get(), 0, nullptr, &m_Matrices, 0, 0);
-    ID3D11Buffer* buffer = m_MatrixBuffer.Get();
-    m_Context->VSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &buffer);
-}
-
-void Renderer::SetInstanceOverride(const InstanceOverride& instanceOverride)
-{
-    if (!m_Context || !m_InstanceOverrideBuffer)
+    m_RenderTarget.Reset();
+    m_OutputTarget.Reset();
+    m_RenderView.Reset();
+    m_RenderSurface.Reset();
+    m_DepthTarget.Reset();
+    m_ReadOnlyDepthTarget.Reset();
+    m_DepthShaderResource.Reset();
+    m_MatrixBuffer.Reset();
+    m_InstanceOverrideBuffer.Reset();
+    m_OutlineBuffer.Reset();
+    m_LightBuffer.Reset();
+    m_ToonBuffer.Reset();
+    m_FaceSDFBuffer.Reset();
+    m_AlphaDitherBuffer.Reset();
+    m_DitherTexture.reset();
+#if defined(_DEBUG)
+    m_NormalDebugStaticShader.reset();
+    m_NormalDebugSkinnedShader.reset();
+    m_NormalDebugBuffer.Reset();
+    m_IsNormalDebugEnabled = false;
+#endif
+    m_ToonParams = {};
+    for (Microsoft::WRL::ComPtr<ID3D11DepthStencilState>& state : m_DepthStates)
     {
-        return;
+        state.Reset();
     }
-    m_Context->UpdateSubresource(m_InstanceOverrideBuffer.Get(), 0, nullptr, &instanceOverride, 0, 0);
-    ID3D11Buffer* buffer = m_InstanceOverrideBuffer.Get();
-    m_Context->PSSetConstantBuffers(ShaderSlots::InstanceOverride, 1, &buffer);
+    for (Microsoft::WRL::ComPtr<ID3D11BlendState>& state : m_BlendStates)
+    {
+        state.Reset();
+    }
+    for (Microsoft::WRL::ComPtr<ID3D11RasterizerState>& state : m_CullStates)
+    {
+        state.Reset();
+    }
+    m_Sampler.Reset();
+    m_ClampSampler.Reset();
+    m_CameraPosition = {};
+    m_Matrices = {};
+    m_SwapChain.Reset();
+    m_Context.Reset();
+    m_Device.Reset();
+    m_AdapterName.clear();
+    m_Width = 0;
+    m_Height = 0;
+    m_OutputWidth = 0;
+    m_OutputHeight = 0;
 }
 
 // ===== 細部 =====
@@ -560,389 +953,4 @@ HRESULT Renderer::Create3DResources()
     BindAlphaDitherWithoutFarFade();
     SetModelOutline({}, false);
     return S_OK;
-}
-
-namespace
-{
-    // 有限なら 0 以上に収め、有限でなければ fallback を使う。
-    float NonNegativeOr(float value, float fallback)
-    {
-        if (std::isfinite(value))
-        {
-            return std::max(value, 0.0f);
-        }
-        return fallback;
-    }
-}
-
-// ===== 準備 =====
-
-void Renderer::SetModelOutline(const OutlineSettings& settings, bool isDrawingOutline)
-{
-    if (!m_Context || !m_OutlineBuffer)
-    {
-        return;
-    }
-
-    // 公開の外観データから、不正な数値を GPU へ渡さない。
-    const OutlineSettings defaults;
-    OutlineBufferData data;
-    data.Color = {
-        NonNegativeOr(settings.Color.x, defaults.Color.x),
-        NonNegativeOr(settings.Color.y, defaults.Color.y),
-        NonNegativeOr(settings.Color.z, defaults.Color.z),
-        std::min(NonNegativeOr(settings.Color.w, defaults.Color.w), 1.0f)
-    };
-    data.NearDistance = NonNegativeOr(settings.NearDistance, defaults.NearDistance);
-    data.FarDistance = std::max(
-        data.NearDistance,
-        NonNegativeOr(settings.FarDistance, defaults.FarDistance));
-    data.NearExpansion = NonNegativeOr(settings.NearExpansion, defaults.NearExpansion);
-    data.FarExpansion = NonNegativeOr(settings.FarExpansion, defaults.FarExpansion);
-    data.DrawingEnabled = (settings.IsEnabled && isDrawingOutline) ? 1.0f : 0.0f;
-    m_Context->UpdateSubresource(m_OutlineBuffer.Get(), 0, nullptr, &data, 0, 0);
-    ID3D11Buffer* buffer = m_OutlineBuffer.Get();
-    m_Context->VSSetConstantBuffers(ShaderSlots::kOutline, 1, &buffer);
-    m_Context->PSSetConstantBuffers(ShaderSlots::kOutline, 1, &buffer);
-}
-
-void Renderer::SetDirectionalLight(const DirectionalLightSettings& light)
-{
-    if (!m_Context || !m_LightBuffer) return;
-
-    m_Context->UpdateSubresource(m_LightBuffer.Get(), 0, nullptr, &light, 0, 0);
-    ID3D11Buffer* buffer = m_LightBuffer.Get();
-    m_Context->PSSetConstantBuffers(ShaderSlots::Light, 1, &buffer);
-}
-
-void Renderer::SetToonParams(const ToonSettings& params)
-{
-    m_ToonParams = params;
-    if (!m_Context || !m_ToonBuffer) return;
-
-    m_Context->UpdateSubresource(m_ToonBuffer.Get(), 0, nullptr, &params, 0, 0);
-    ID3D11Buffer* buffer = m_ToonBuffer.Get();
-    m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
-}
-
-void Renderer::SetFaceSDF(
-    const DirectX::SimpleMath::Vector3& forward,
-    const DirectX::SimpleMath::Vector3& right,
-    const DirectX::SimpleMath::Vector3& up,
-    bool isEnabled,
-    const DirectX::SimpleMath::Vector3& shadowOrigin,
-    bool isCastShadowEnabled,
-    float shadowSampleOffset)
-{
-    if (!m_Context || !m_FaceSDFBuffer) return;
-
-    const FaceSDFBufferData data{
-        {forward.x, forward.y, forward.z, 0.0f},
-        {right.x, right.y, right.z, 0.0f},
-        {up.x, up.y, up.z, 0.0f},
-        {isEnabled ? 1.0f : 0.0f, isCastShadowEnabled ? 1.0f : 0.0f, shadowSampleOffset, 0.0f},
-        {shadowOrigin.x, shadowOrigin.y, shadowOrigin.z, 1.0f}};
-    m_Context->UpdateSubresource(m_FaceSDFBuffer.Get(), 0, nullptr, &data, 0, 0);
-    ID3D11Buffer* buffer = m_FaceSDFBuffer.Get();
-    m_Context->PSSetConstantBuffers(ShaderSlots::FaceSDF, 1, &buffer);
-    ID3D11SamplerState* sampler = m_ClampSampler.Get();
-    m_Context->PSSetSamplers(ShaderSlots::FaceSDFSampler, 1, &sampler);
-}
-
-HRESULT Renderer::SetRenderSize(UINT width, UINT height)
-{
-    if (!m_Device || width == 0 || height == 0) return E_INVALIDARG;
-    if (width == m_Width && height == m_Height) return S_OK;
-    if (m_TextRenderer) m_TextRenderer->ReleaseRenderTarget();
-    ID3D11ShaderResourceView* empty[2] = {nullptr, nullptr};
-    m_Context->PSSetShaderResources(0, 2, empty);
-    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
-    const UINT oldWidth = m_Width, oldHeight = m_Height;
-    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> oldTarget = std::move(m_RenderTarget);
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> oldView = std::move(m_RenderView);
-    Microsoft::WRL::ComPtr<IDXGISurface> oldSurface = std::move(m_RenderSurface);
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> oldDepth = std::move(m_DepthTarget);
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> oldReadOnlyDepth = std::move(m_ReadOnlyDepthTarget);
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> oldDepthResource = std::move(m_DepthShaderResource);
-    m_Width = width;
-    m_Height = height;
-    HRESULT result = CreateRenderTarget();
-    if (SUCCEEDED(result) && m_TextRenderer)
-    {
-        result = m_TextRenderer->RecreateRenderTarget(m_RenderSurface.Get());
-    }
-    if (FAILED(result))
-    {
-        m_Width = oldWidth;
-        m_Height = oldHeight;
-        m_RenderTarget = std::move(oldTarget);
-        m_RenderView = std::move(oldView);
-        m_RenderSurface = std::move(oldSurface);
-        m_DepthTarget = std::move(oldDepth);
-        m_ReadOnlyDepthTarget = std::move(oldReadOnlyDepth);
-        m_DepthShaderResource = std::move(oldDepthResource);
-        if (m_TextRenderer)
-        {
-            const HRESULT restoreResult = m_TextRenderer->RecreateRenderTarget(m_RenderSurface.Get());
-            if (FAILED(restoreResult)) return restoreResult;
-        }
-    }
-    return result;
-}
-
-void Renderer::SetViewProjection(const DirectX::SimpleMath::Matrix& view, const DirectX::SimpleMath::Matrix& projection)
-{
-    m_Matrices.View = view;
-    m_Matrices.Projection = projection;
-}
-
-// ===== 開始 =====
-
-void Renderer::BeginOpaque(const Camera& camera)
-{
-    SetCamera(camera);
-    SetDepthMode(DepthMode::ReadWrite);
-    SetBlendMode(BlendMode::Opaque);
-    SetCullMode(D3D11_CULL_BACK);
-    SetTextureAddressMode(TextureAddressMode::Wrap);
-}
-
-void Renderer::BeginTransparent(const Camera& camera)
-{
-    SetCamera(camera);
-    SetDepthMode(DepthMode::ReadOnly);
-    SetBlendMode(BlendMode::Alpha);
-    SetCullMode(D3D11_CULL_NONE);
-    SetTextureAddressMode(TextureAddressMode::Clamp);
-}
-
-void Renderer::BeginWorldOverlay(const Camera& camera)
-{
-    // 後処理の後は、画面に 3D の深度を再び結んで重ねる。
-    BindBackBuffer();
-    BeginTransparent(camera);
-}
-
-void Renderer::BeginUI(const DirectX::SimpleMath::Vector2& offset)
-{
-    SetProjection2D(offset);
-    SetDepthMode(DepthMode::Disabled);
-    SetBlendMode(BlendMode::Alpha);
-    SetCullMode(D3D11_CULL_NONE);
-    SetTextureAddressMode(TextureAddressMode::Clamp);
-}
-
-bool Renderer::BeginLoadingScreen()
-{
-    if (!m_Context || !m_RenderTarget) return false;
-
-    ID3D11RenderTargetView* target = m_RenderTarget.Get();
-    constexpr float kBlack[] = {0.0f, 0.0f, 0.0f, 1.0f};
-    m_Context->OMSetRenderTargets(1, &target, nullptr);
-    m_Context->ClearRenderTargetView(target, kBlack);
-    BeginUI();
-    return true;
-}
-
-// ===== 毎フレーム =====
-
-HRESULT Renderer::BeginFrame()
-{
-    if (!m_RenderTarget || !m_DepthTarget)
-    {
-        return E_UNEXPECTED;
-    }
-    if (m_TextRenderer)
-    {
-        m_TextRenderer->BeginFrame();
-    }
-    ID3D11RenderTargetView* target = m_RenderTarget.Get();
-    m_Context->OMSetRenderTargets(1, &target, m_DepthTarget.Get());
-    D3D11_VIEWPORT viewport{};
-    viewport.Width = static_cast<float>(m_Width);
-    viewport.Height = static_cast<float>(m_Height);
-    viewport.MaxDepth = 1.0f;
-    m_Context->RSSetViewports(1, &viewport);
-    m_Context->ClearRenderTargetView(target, kBackgroundColor);
-    m_Context->ClearDepthStencilView(m_DepthTarget.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
-    // 毎フレームの 3D 状態を明示し、前フレームの UI やオブジェクトの状態を引き継がない。
-    SetDepthMode(DepthMode::ReadWrite);
-    SetBlendMode(BlendMode::Opaque);
-    SetCullMode(D3D11_CULL_BACK);
-    SetTextureAddressMode(TextureAddressMode::Wrap);
-    return S_OK;
-}
-
-HRESULT Renderer::DrawText()
-{
-    if (!m_TextRenderer || !m_Context || !m_RenderTarget)
-    {
-        return E_UNEXPECTED;
-    }
-    // DX11 と Direct2D は同じ画面を共有する。文字パスの前後だけ描画先を切り替える。
-    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
-    const HRESULT result = m_TextRenderer->DrawPending(m_RenderSurface.Get());
-    ID3D11RenderTargetView* target = m_RenderTarget.Get();
-    m_Context->OMSetRenderTargets(1, &target, nullptr);
-    return result;
-}
-
-void Renderer::Draw(UINT vertexCount, UINT startVertex)
-{
-    if (!m_Context || vertexCount == 0) return;
-
-    m_Context->Draw(vertexCount, startVertex);
-}
-
-void Renderer::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
-{
-    if (!m_Context || indexCount == 0) return;
-
-    m_Context->DrawIndexed(indexCount, startIndex, baseVertex);
-}
-
-void Renderer::DrawInstanced(UINT vertexCount, UINT instanceCount, UINT startVertex, UINT startInstance)
-{
-    if (!m_Context || vertexCount == 0 || instanceCount == 0) return;
-
-    m_Context->DrawInstanced(vertexCount, instanceCount, startVertex, startInstance);
-}
-
-// ===== 終了 =====
-
-void Renderer::Shutdown()
-{
-    // 文字のバックバッファ参照を DX11 資源より先に解放する。
-    m_TextRenderer.reset();
-    if (m_Context)
-    {
-        m_Context->ClearState();
-        m_Context->Flush();
-    }
-    m_RenderTarget.Reset();
-    m_OutputTarget.Reset();
-    m_RenderView.Reset();
-    m_RenderSurface.Reset();
-    m_DepthTarget.Reset();
-    m_ReadOnlyDepthTarget.Reset();
-    m_DepthShaderResource.Reset();
-    m_MatrixBuffer.Reset();
-    m_InstanceOverrideBuffer.Reset();
-    m_OutlineBuffer.Reset();
-    m_LightBuffer.Reset();
-    m_ToonBuffer.Reset();
-    m_FaceSDFBuffer.Reset();
-    m_AlphaDitherBuffer.Reset();
-    m_DitherTexture.reset();
-#if defined(_DEBUG)
-    m_NormalDebugStaticShader.reset();
-    m_NormalDebugSkinnedShader.reset();
-    m_NormalDebugBuffer.Reset();
-    m_IsNormalDebugEnabled = false;
-#endif
-    m_ToonParams = {};
-    for (Microsoft::WRL::ComPtr<ID3D11DepthStencilState>& state : m_DepthStates)
-    {
-        state.Reset();
-    }
-    for (Microsoft::WRL::ComPtr<ID3D11BlendState>& state : m_BlendStates)
-    {
-        state.Reset();
-    }
-    for (Microsoft::WRL::ComPtr<ID3D11RasterizerState>& state : m_CullStates)
-    {
-        state.Reset();
-    }
-    m_Sampler.Reset();
-    m_ClampSampler.Reset();
-    m_CameraPosition = {};
-    m_Matrices = {};
-    m_SwapChain.Reset();
-    m_Context.Reset();
-    m_Device.Reset();
-    m_AdapterName.clear();
-    m_Width = 0;
-    m_Height = 0;
-    m_OutputWidth = 0;
-    m_OutputHeight = 0;
-}
-
-// ===== 細部 =====
-
-void Renderer::BindToonForDraw()
-{
-    if (!m_Context || !m_ToonBuffer) return;
-
-    ID3D11Buffer* buffer = m_ToonBuffer.Get();
-    m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
-    ID3D11ShaderResourceView* emptyTexture = nullptr;
-    SetFaceSDF({}, {}, {}, false, {}, false, 0.0f);
-    m_Context->PSSetShaderResources(ShaderSlots::FaceSDFTexture, 1, &emptyTexture);
-    m_Context->PSSetShaderResources(ShaderSlots::FaceMaskTexture, 1, &emptyTexture);
-}
-
-void Renderer::BindAlphaDither(const AlphaDitherParams& params, float cameraOpacity)
-{
-    if (!m_Context || !m_AlphaDitherBuffer || !m_DitherTexture) return;
-
-    const AlphaDitherBufferData data{
-        {m_CameraPosition.x, m_CameraPosition.y, m_CameraPosition.z, 1.0f},
-        params.NearFadeEnd, params.NearFadeStart, params.FarFadeStart, params.FarFadeEnd,
-        static_cast<float>(m_Width), static_cast<float>(m_Height), params.DitherPatternSize, cameraOpacity};
-    m_Context->UpdateSubresource(m_AlphaDitherBuffer.Get(), 0, nullptr, &data, 0, 0);
-    ID3D11Buffer* buffer = m_AlphaDitherBuffer.Get();
-    m_Context->PSSetConstantBuffers(ShaderSlots::AlphaDither, 1, &buffer);
-    m_DitherTexture->SetGpu(ShaderSlots::DitherTexture);
-}
-
-void Renderer::BindAlphaDitherWithoutFarFade(float cameraOpacity)
-{
-    AlphaDitherParams params = m_DefaultAlphaDither;
-    params.DisableFarFade();
-    BindAlphaDither(params, cameraOpacity);
-}
-
-HRESULT Renderer::Resize(UINT width, UINT height)
-{
-    if (!m_SwapChain || width == 0 || height == 0) return S_OK;
-    if (m_OutputTarget && width == m_OutputWidth && height == m_OutputHeight) return S_OK;
-    const UINT previousWidth = m_OutputWidth;
-    const UINT previousHeight = m_OutputHeight;
-    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
-    m_OutputTarget.Reset();
-    HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
-    if (FAILED(result))
-    {
-        const HRESULT restoreResult = CreateOutputTarget();
-        if (FAILED(restoreResult)) return restoreResult;
-        return result;
-    }
-    result = CreateOutputTarget();
-    if (FAILED(result))
-    {
-        const HRESULT resizeResult = m_SwapChain->ResizeBuffers(0, previousWidth, previousHeight, DXGI_FORMAT_UNKNOWN, 0);
-        if (FAILED(resizeResult)) return resizeResult;
-
-        const HRESULT restoreResult = CreateOutputTarget();
-        if (FAILED(restoreResult)) return restoreResult;
-        return result;
-    }
-    return S_OK;
-}
-
-void Renderer::BindBackBuffer()
-{
-    if (!m_Context || !m_RenderTarget) return;
-
-    ID3D11RenderTargetView* target = m_RenderTarget.Get();
-    m_Context->OMSetRenderTargets(1, &target, m_DepthTarget.Get());
-}
-
-HRESULT Renderer::Present()
-{
-    if (m_SwapChain)
-    {
-        return m_SwapChain->Present(0, 0);
-    }
-    return E_UNEXPECTED;
 }

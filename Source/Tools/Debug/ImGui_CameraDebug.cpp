@@ -103,7 +103,7 @@ void ImGui_CameraDebug::DrawEditorCamera()
 {
     ImGui_SettingsBar::DrawInfo("Not saved", "This PC, editor camera (F1)", "Immediately. Kept while switching F1 on and off; resets when the scene changes.");
     const std::shared_ptr<CameraManager> manager = CameraManager::GetInstance();
-    FreeCameraController* controller = manager ? dynamic_cast<FreeCameraController*>(manager->GetCameraController()) : nullptr;
+    FreeCameraController* controller = manager ? manager->GetEditorCameraController() : nullptr;
     if (!controller)
     {
         ImGui::TextDisabled("Turn on the editor camera (F1) to adjust it.");

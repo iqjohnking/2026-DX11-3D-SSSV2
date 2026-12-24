@@ -36,17 +36,8 @@
 #include "Camera/GameplayCameraSettingsLoader.h"
 
 #include "Collision/CollisionSystem.h"
-#include "Core/HitStop.h"
-#include "Core/HitStopSettingsLoader.h"
-#include "Core/HitVibration.h"
-#include "Core/HitVibrationSettingsLoader.h"
-#include "Core/PlayerHitFeedback.h"
-#include "Core/PlayerHitFeedbackSettingsLoader.h"
-#include "Core/JustEvadeFeedback.h"
-#include "Core/JustEvadeFeedbackSettingsLoader.h"
-#include "Core/SwordKillFeedback.h"
+#include "Core/CombatFeedback.h"
 #include "Cutscene/CutsceneSystem.h"
-#include "Core/SwordKillFeedbackSettingsLoader.h"
 #include "Graphics/Text/TextRenderer.h"
 #include "Core/Preferences/PlayerPreferences.h"
 
@@ -167,36 +158,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     m_FootprintMap.SetSettings(footprintSettings);
     m_FootprintTracker.SetSettings(footprintSettings);
 
-    HitStop::Settings = {};
-    std::string hitStopMessage;
-    if (!HitStopSettingsLoader::Load(HitStop::Settings, hitStopMessage))
-    {
-        OutputDebugStringA((hitStopMessage + "\n").c_str());
-    }
-    HitVibration::Settings = {};
-    std::string hitVibrationMessage;
-    if (!HitVibrationSettingsLoader::Load(HitVibration::Settings, hitVibrationMessage))
-    {
-        OutputDebugStringA((hitVibrationMessage + "\n").c_str());
-    }
-    PlayerHitFeedback::Settings = {};
-    std::string playerHitMessage;
-    if (!PlayerHitFeedbackSettingsLoader::Load(PlayerHitFeedback::Settings, playerHitMessage))
-    {
-        OutputDebugStringA((playerHitMessage + "\n").c_str());
-    }
-    JustEvadeFeedback::Settings = {};
-    std::string justEvadeMessage;
-    if (!JustEvadeFeedbackSettingsLoader::Load(JustEvadeFeedback::Settings, justEvadeMessage))
-    {
-        OutputDebugStringA((justEvadeMessage + "\n").c_str());
-    }
-    SwordKillFeedback::Settings = {};
-    std::string swordKillMessage;
-    if (!SwordKillFeedbackSettingsLoader::Load(SwordKillFeedback::Settings, swordKillMessage))
-    {
-        OutputDebugStringA((swordKillMessage + "\n").c_str());
-    }
+    CombatFeedback::LoadSettings();
 
     m_CameraManager->SetGameplayCameraSettings({});
     std::string cameraMessage;
@@ -340,6 +302,11 @@ HRESULT Game::SetRenderSize(int resolution)
     return result;
 }
 
+HRESULT Game::Resize(UINT width, UINT height)
+{
+    return m_Renderer->Resize(width, height);
+}
+
 bool Game::ReloadRenderingSettings(std::string& message, ObjectOutlineSettings* outOutlines)
 {
     RenderingSettingsData data;
@@ -464,7 +431,7 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
     if (!isPauseFrame)
     {
         // 残り時間がこのフレームで尽きても、世界の再開は次のフレームから。
-        const bool isHitStopFrame = isGameplayActive && HitStop::IsActive();
+        const bool isHitStopFrame = isGameplayActive && CombatFeedback::IsWorldStopped();
         if (!isHitStopFrame)
         {
             // 更新を始める前に、追加待ちのオブジェクトを世界へ反映する。
@@ -473,12 +440,8 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
 #if defined(_DEBUG)
         controlMode = UpdateEditorMode(controlMode);
 #endif
-        // このフレームの命中が始める振動を、始めから減らさないように先に進める。
-        HitVibration::Tick(realDeltaTime);
         UpdateWorld(scene, controlMode, isGameplayActive, isHitStopFrame, realDeltaTime);
-        // 被弾の画面の乱れは実時間で進め、ヒットストップ中も続ける。
-        PlayerHitFeedback::Tick(realDeltaTime);
-        SwordKillFeedback::Tick(realDeltaTime);
+        CombatFeedback::UpdateAfterWorld(realDeltaTime);
 
         // 移動後のオブジェクトを追従するため、カメラの位置更新は後に行う。
         m_CameraManager->Update(realDeltaTime);
@@ -492,8 +455,8 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
 
     // ポーズと読み込みの間は止める。キーボードとマウスで操作している間は、置いてあるゲームパッドを鳴らさない。
     const bool isVibrationEnabled = !isPauseFrame && m_InputActions->IsGamepadLastUsed();
-    m_InputManager->SetVibration(isVibrationEnabled ? HitVibration::GetLowFrequency() : 0.0f,
-        isVibrationEnabled ? HitVibration::GetHighFrequency() : 0.0f);
+    const DirectX::SimpleMath::Vector2 vibration = isVibrationEnabled ? CombatFeedback::GetVibration() : DirectX::SimpleMath::Vector2::Zero;
+    m_InputManager->SetVibration(vibration.x, vibration.y);
 
 #if defined(_DEBUG)
     DrawToolLayout(controlMode);
@@ -639,11 +602,7 @@ void Game::Shutdown()
 
 void Game::ClearWorld()
 {
-    HitStop::Clear();
-    HitVibration::Clear();
-    PlayerHitFeedback::Clear();
-    SwordKillFeedback::Clear();
-    JustEvadeFeedback::Clear();
+    CombatFeedback::Clear();
 #if defined(_DEBUG)
     m_SceneEditor.SetEnabled(false);
 #endif
@@ -674,6 +633,8 @@ void Game::ClearWorld()
 }
 
 // ===== 細部 =====
+
+// ----- Update の手順（呼び出し順） -----
 
 void Game::UpdateInput(float realDeltaTime)
 {
@@ -898,8 +859,7 @@ Game::ControlMode Game::UpdateEditorMode(ControlMode controlMode)
 void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGameplayActive, bool isHitStopFrame, float realDeltaTime)
 {
     const float gameTimeScale = PreparePlayer(controlMode, isGameplayActive, isHitStopFrame);
-    // 精密回避の放射ぼかしはスローの間だけ掛ける。波紋とともに実時間で進める。
-    JustEvadeFeedback::Tick(realDeltaTime, gameTimeScale < 1.0f);
+    CombatFeedback::UpdateBeforeWorld(realDeltaTime, gameTimeScale < 1.0f);
     if (scene)
     {
         scene->UpdateUI(realDeltaTime);
@@ -924,7 +884,7 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
     {
         if (isHitStopFrame)
         {
-            HitStop::Tick(worldRealDeltaTime);
+            CombatFeedback::TickWorldStop(worldRealDeltaTime);
         }
         else
         {
@@ -1028,6 +988,8 @@ void Game::DrawToolLayout(ControlMode controlMode)
 }
 #endif
 
+// ----- Draw の手順（呼び出し順） -----
+
 HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
 {
     ObjectManager& objects = *m_ObjectManager;
@@ -1122,11 +1084,11 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
     m_ParticleManager->Draw(environment.SandTint);
 
     // Bloom・Tone Mapping・調色・FXAA を適用し、操作用表示だけを後から重ねる。暫停の画面の後ろでは乱さない。
-    m_PostProcess.GetScreenGlitchPass().SetParameters(IsPaused() ? ScreenGlitchParameters{} : PlayerHitFeedback::GetGlitch());
+    m_PostProcess.GetScreenGlitchPass().SetParameters(IsPaused() ? ScreenGlitchParameters{} : CombatFeedback::GetGlitch());
     m_PostProcess.GetRipplePass().SetParameters(IsPaused() ? RippleParameters{} :
-        JustEvadeFeedback::GetRipple(camera, static_cast<float>(m_Renderer->GetWidth()), static_cast<float>(m_Renderer->GetHeight())));
+        CombatFeedback::GetRipple(camera, static_cast<float>(m_Renderer->GetWidth()), static_cast<float>(m_Renderer->GetHeight())));
     m_PostProcess.GetRadialBlurPass().SetStrength(IsPaused() ? 0.0f :
-        std::max({SwordKillFeedback::GetBlurStrength(), JustEvadeFeedback::GetBlurStrength(), CutsceneSystem::GetBlurStrength()}));
+        std::max(CombatFeedback::GetRadialBlurStrength(), CutsceneSystem::GetBlurStrength()));
     return m_PostProcess.Execute(*m_Renderer);
 }
 
@@ -1140,7 +1102,7 @@ void Game::DrawWorldOverlayAndUI(SceneBase& scene, const Camera& camera)
     DirectX::SimpleMath::Vector2 hudOffset;
     if (!IsPaused())
     {
-        hudOffset = PlayerHitFeedback::GetHudOffset() * (static_cast<float>(m_Renderer->GetHeight()) / 1080.0f);
+        hudOffset = CombatFeedback::GetHudOffset(static_cast<float>(m_Renderer->GetHeight()));
     }
     m_Renderer->BeginUI(hudOffset);
     TextRenderer* text = m_Renderer->GetTextRenderer();
@@ -1204,10 +1166,7 @@ void Game::DrawTools(const SceneBase* scene, const Camera& camera, bool isLoadin
 }
 #endif
 
-HRESULT Game::Resize(UINT width, UINT height)
-{
-    return m_Renderer->Resize(width, height);
-}
+// ----- 状態の問い合わせ -----
 
 bool Game::HasOutputTarget() const
 {

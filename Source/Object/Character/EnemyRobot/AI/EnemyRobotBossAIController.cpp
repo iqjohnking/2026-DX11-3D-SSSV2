@@ -39,7 +39,7 @@ void EnemyRobotBossAIController::Update(float deltaTime)
         m_IsDischarging = false;
         StartRest();
     }
-    const EnemyTargetSight sight = m_Memory.Look(m_Character, FindTargetPosition());
+    const EnemyTargetSight sight = m_Memory.Look(m_Character, FindEnemyTargetPosition(m_Character, m_Target, EnemyTargetPoint::Feet));
     const bool wasShooting = m_Shots.IsShooting();
     if (m_Shots.Update(sight, deltaTime)) return;
     // 撃っている途中で中断された時も休む。
@@ -106,12 +106,4 @@ void EnemyRobotBossAIController::OnWaveFired()
 void EnemyRobotBossAIController::StartRest()
 {
     m_RestRemaining = m_Character.GetBossSettings().RestSeconds;
-}
-
-std::optional<Vector3> EnemyRobotBossAIController::FindTargetPosition() const
-{
-    const std::shared_ptr<CharacterBase> target = m_Target.lock();
-    if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
-
-    return target->GetWorldPosition();
 }

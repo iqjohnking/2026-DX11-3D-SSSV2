@@ -157,6 +157,12 @@ void CollisionSystem::BeginFrame()
     }
 }
 
+void CollisionSystem::SubmitSweptAttack(SweptAttack attack)
+{
+    // Update 中の追加は次のフレームへ回す。射手は Update より前に提出する。
+    m_SweptAttacks.push_back(std::move(attack));
+}
+
 void CollisionSystem::Update()
 {
     // 通知から同じシステムを再更新すると配列が壊れるため、入れ子の呼出しは無視する。
@@ -192,7 +198,7 @@ void CollisionSystem::Update()
     CompleteSweeps(sweeps);
 }
 
-// ===== 細部 =====
+// ===== 終了 =====
 
 void CollisionSystem::Clear()
 {
@@ -202,71 +208,9 @@ void CollisionSystem::Clear()
     m_IsStageCached = false;
 }
 
-void CollisionSystem::SubmitSweptAttack(SweptAttack attack)
-{
-    // Update 中の追加は次のフレームへ回す。射手は Update より前に提出する。
-    m_SweptAttacks.push_back(std::move(attack));
-}
+// ===== 細部 =====
 
-std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders(bool isStageIncluded) const
-{
-    std::vector<Entry> entries;
-    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
-    {
-        if (!object->IsActive())
-        {
-            continue;
-        }
-        object->SynchronizeInheritedTransform();
-        for (const Collider& collider : object->GetColliders())
-        {
-            if (!collider.IsEnabled || collider.shape == ColliderShape::None) continue;
-            if (!isStageIncluded && collider.type == ColliderType::Stage && !collider.IsTrigger()) continue;
-
-            entries.push_back({object->GetId(), collider.GetId(), collider, object.get()});
-        }
-    }
-    return entries;
-}
-
-void CollisionSystem::Notify(CollisionPair& pair, CollisionEventType type, ObjectBase& receiver, ObjectBase* other, bool isFirst)
-{
-    bool& isNotified = isFirst ? pair.IsANotified : pair.IsBNotified;
-    if (type == CollisionEventType::Exit && !isNotified) return;
-
-    CollisionEventType sideType = CollisionEventType::Enter;
-    if (type == CollisionEventType::Exit)
-    {
-        sideType = CollisionEventType::Exit;
-    }
-    else if (isNotified)
-    {
-        sideType = CollisionEventType::Stay;
-    }
-    isNotified = type != CollisionEventType::Exit;
-    const CollisionEvent data{other, isFirst ? pair.ObjectB : pair.ObjectA,
-        isFirst ? pair.ColliderA : pair.ColliderB, isFirst ? pair.ColliderB : pair.ColliderA,
-        isFirst ? pair.ShapeA : pair.ShapeB, isFirst ? pair.ShapeB : pair.ShapeA, sideType, pair.HitT};
-    // 採用済みの通知は、先の回呼による無効化・削除要求で取り消さない。
-    if (pair.IsTrigger)
-    {
-        switch (sideType)
-        {
-        case CollisionEventType::Enter: receiver.OnTriggerEnter(data); break;
-        case CollisionEventType::Stay: receiver.OnTriggerStay(data); break;
-        case CollisionEventType::Exit: receiver.OnTriggerExit(data); break;
-        }
-    }
-    else
-    {
-        switch (sideType)
-        {
-        case CollisionEventType::Enter: receiver.OnCollisionEnter(data); break;
-        case CollisionEventType::Stay: receiver.OnCollisionStay(data); break;
-        case CollisionEventType::Exit: receiver.OnCollisionExit(data); break;
-        }
-    }
-}
+// ----- 重なりと地形の問い合わせ -----
 
 std::vector<ObjectBase*> CollisionSystem::Overlap(
     const Collider& collider,
@@ -287,65 +231,6 @@ std::vector<ObjectBase*> CollisionSystem::Overlap(
         }
     }
     return result;
-}
-
-void CollisionSystem::RebuildStageCache() const
-{
-    m_CachedStageTransformRevision = ObjectBase::GetStageTransformRevision();
-    // 容量を残し、毎回の確保を避ける。
-    m_OtherStageColliders.clear();
-    m_PreviousTerrain.swap(m_StageData.Terrain);
-    m_StageData.Terrain.clear();
-    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
-    {
-        if (!object->IsActive())
-        {
-            continue;
-        }
-        for (const Collider& collider : object->GetColliders())
-        {
-            if (!collider.IsEnabled || collider.IsTrigger() || collider.type != ColliderType::Stage)
-            {
-                continue;
-            }
-            switch (collider.shape)
-            {
-            case ColliderShape::Quad:
-            case ColliderShape::OBB:
-            case ColliderShape::Cylinder:
-            case ColliderShape::Ramp:
-            case ColliderShape::Heightfield: m_StageData.Terrain.push_back(collider); break;
-            default: m_OtherStageColliders.push_back(collider); break;
-            }
-        }
-    }
-    // 変更を通知してもらわず、内容を比べて版を進める。通知の漏れで古い地形が残ることを防ぐ。
-    if (std::ranges::equal(m_PreviousTerrain, m_StageData.Terrain, IsSameTerrain)) return;
-
-    ++m_StageData.Revision;
-    m_TerrainBounds.clear();
-    for (const Collider& collider : m_StageData.Terrain)
-    {
-        m_TerrainBounds.push_back(GetRaycastBounds(collider));
-    }
-#ifdef _DEBUG
-    EnvironmentSurfaceQuery::DebugVerifyCastDown(m_StageData);
-#endif
-}
-
-void CollisionSystem::EnsureStageCache() const
-{
-    if (!m_IsStageCached || m_CachedStageTransformRevision != ObjectBase::GetStageTransformRevision())
-    {
-        for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
-        {
-            if (object->IsActive() && object->HasStageColliders())
-            {
-                object->SynchronizeInheritedTransform();
-            }
-        }
-        RebuildStageCache();
-    }
 }
 
 const StageCollisionData& CollisionSystem::CollectStageCollision() const
@@ -400,7 +285,89 @@ std::optional<float> CollisionSystem::FindTerrainHeight(float x, float z, Vector
     return highest;
 }
 
+// ----- 地形の写しの用意（問い合わせの前に呼ぶ） -----
+
+void CollisionSystem::EnsureStageCache() const
+{
+    if (!m_IsStageCached || m_CachedStageTransformRevision != ObjectBase::GetStageTransformRevision())
+    {
+        for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+        {
+            if (object->IsActive() && object->HasStageColliders())
+            {
+                object->SynchronizeInheritedTransform();
+            }
+        }
+        RebuildStageCache();
+    }
+}
+
+void CollisionSystem::RebuildStageCache() const
+{
+    m_CachedStageTransformRevision = ObjectBase::GetStageTransformRevision();
+    // 容量を残し、毎回の確保を避ける。
+    m_OtherStageColliders.clear();
+    m_PreviousTerrain.swap(m_StageData.Terrain);
+    m_StageData.Terrain.clear();
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+    {
+        if (!object->IsActive())
+        {
+            continue;
+        }
+        for (const Collider& collider : object->GetColliders())
+        {
+            if (!collider.IsEnabled || collider.IsTrigger() || collider.type != ColliderType::Stage)
+            {
+                continue;
+            }
+            switch (collider.shape)
+            {
+            case ColliderShape::Quad:
+            case ColliderShape::OBB:
+            case ColliderShape::Cylinder:
+            case ColliderShape::Ramp:
+            case ColliderShape::Heightfield: m_StageData.Terrain.push_back(collider); break;
+            default: m_OtherStageColliders.push_back(collider); break;
+            }
+        }
+    }
+    // 変更を通知してもらわず、内容を比べて版を進める。通知の漏れで古い地形が残ることを防ぐ。
+    if (std::ranges::equal(m_PreviousTerrain, m_StageData.Terrain, IsSameTerrain)) return;
+
+    ++m_StageData.Revision;
+    m_TerrainBounds.clear();
+    for (const Collider& collider : m_StageData.Terrain)
+    {
+        m_TerrainBounds.push_back(GetRaycastBounds(collider));
+    }
+#ifdef _DEBUG
+    EnvironmentSurfaceQuery::DebugVerifyCastDown(m_StageData);
+#endif
+}
+
 // ----- Update の手順（呼び出し順） -----
+
+std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders(bool isStageIncluded) const
+{
+    std::vector<Entry> entries;
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+    {
+        if (!object->IsActive())
+        {
+            continue;
+        }
+        object->SynchronizeInheritedTransform();
+        for (const Collider& collider : object->GetColliders())
+        {
+            if (!collider.IsEnabled || collider.shape == ColliderShape::None) continue;
+            if (!isStageIncluded && collider.type == ColliderType::Stage && !collider.IsTrigger()) continue;
+
+            entries.push_back({object->GetId(), collider.GetId(), collider, object.get()});
+        }
+    }
+    return entries;
+}
 
 void CollisionSystem::AddOverlapPairs(const std::vector<Entry>& entries, const std::vector<SweptAttack>& sweeps)
 {
@@ -670,4 +637,43 @@ CollisionSystem::PendingPair CollisionSystem::MakePendingPair(const ObjectManage
     ObjectBase* b = objects.FindObject(pair.ObjectB);
     // 通知対象も回呼前に確定する。Exit の相手は既に削除されている場合がある。
     return {&pair, type, a, b, a && a->IsActive(), b && b->IsActive()};
+}
+
+void CollisionSystem::Notify(CollisionPair& pair, CollisionEventType type, ObjectBase& receiver, ObjectBase* other, bool isFirst)
+{
+    bool& isNotified = isFirst ? pair.IsANotified : pair.IsBNotified;
+    if (type == CollisionEventType::Exit && !isNotified) return;
+
+    CollisionEventType sideType = CollisionEventType::Enter;
+    if (type == CollisionEventType::Exit)
+    {
+        sideType = CollisionEventType::Exit;
+    }
+    else if (isNotified)
+    {
+        sideType = CollisionEventType::Stay;
+    }
+    isNotified = type != CollisionEventType::Exit;
+    const CollisionEvent data{other, isFirst ? pair.ObjectB : pair.ObjectA,
+        isFirst ? pair.ColliderA : pair.ColliderB, isFirst ? pair.ColliderB : pair.ColliderA,
+        isFirst ? pair.ShapeA : pair.ShapeB, isFirst ? pair.ShapeB : pair.ShapeA, sideType, pair.HitT};
+    // 採用済みの通知は、先の回呼による無効化・削除要求で取り消さない。
+    if (pair.IsTrigger)
+    {
+        switch (sideType)
+        {
+        case CollisionEventType::Enter: receiver.OnTriggerEnter(data); break;
+        case CollisionEventType::Stay: receiver.OnTriggerStay(data); break;
+        case CollisionEventType::Exit: receiver.OnTriggerExit(data); break;
+        }
+    }
+    else
+    {
+        switch (sideType)
+        {
+        case CollisionEventType::Enter: receiver.OnCollisionEnter(data); break;
+        case CollisionEventType::Stay: receiver.OnCollisionStay(data); break;
+        case CollisionEventType::Exit: receiver.OnCollisionExit(data); break;
+        }
+    }
 }

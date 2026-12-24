@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -10,6 +11,10 @@
 class BulletManager;
 class ObjectManager;
 class Transform;
+
+/// 生成できる敵の種類。増やす時は、EnemyManager の Spawn と PreloadResources に足す。
+/// 種類ごとの性質は、それぞれのクラスが EnemyRobotTraits で決める。
+enum class EnemyRobotType { Melee, Ranged, Flying, Boss };
 
 /// 場面の敵を生成・登録・削除する。Game が持ち、場面の切り替えで作り直す。
 /// 敵の生成はすべてここを通す（配置の読み込み、編集、演出）。敵の本体は ObjectManager と共同で持つ。
@@ -29,8 +34,10 @@ public:
     EnemyManager(const EnemyManager&) = delete;
     EnemyManager& operator=(const EnemyManager&) = delete;
 
+    /// その種類が使う素材を、生成する前に読んでおく。読み込みのスレッドから呼べる。
+    static bool PreloadResources(EnemyRobotType type, const std::atomic_bool& cancelled, std::string& error);
     /// 敵を作って初期化し、世界へ追加する。失敗時は nullptr を返し、error に理由を入れる。
-    std::shared_ptr<EnemyRobotBase> Spawn(const std::string& id, EnemyRobotBase::Variant variant,
+    std::shared_ptr<EnemyRobotBase> Spawn(const std::string& id, EnemyRobotType type,
         std::weak_ptr<CharacterBase> target, const Transform& world, std::string& error);
     /// 世界から取り除く。一覧からは EndFrame で外れる。
     void Remove(EnemyRobotBase& enemy);

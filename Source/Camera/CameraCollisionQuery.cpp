@@ -8,7 +8,7 @@ namespace
     bool IsCameraCollider(const Collider& collider)
     {
         if (!collider.IsEnabled || collider.IsTrigger()) return false;
-        return collider.type == ColliderType::Stage || collider.type == ColliderType::Body || collider.IsCameraShape;
+        return collider.type == ColliderType::Stage || collider.type == ColliderType::Body;
     }
 }
 

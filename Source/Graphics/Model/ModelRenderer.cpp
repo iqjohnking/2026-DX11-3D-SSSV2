@@ -21,13 +21,35 @@ ModelDrawSettings ModelRenderer::GetObjectDrawSettings(const CameraInteractionSe
 
 namespace
 {
-    void PrepareModel(Renderer& renderer, const Shader& shader, const ModelDrawSettings& settings)
+    // 通常は描画段階の Cull を使う。両面モデルを描く間だけ外し、描き終えたら呼ぶ前の状態へ戻す。
+    class DoubleSidedScope final
     {
-        // 通常は描画段階の Cull を使い、両面モデルだけ上書きする。
-        if (settings.IsDoubleSided)
+    public:
+        DoubleSidedScope(Renderer& renderer, bool isDoubleSided)
         {
+            if (!isDoubleSided || !renderer.GetContext()) return;
+
+            m_Context = renderer.GetContext();
+            m_Context->RSGetState(m_Previous.GetAddressOf());
             renderer.SetCullMode(D3D11_CULL_NONE);
         }
+        ~DoubleSidedScope()
+        {
+            if (m_Context)
+            {
+                m_Context->RSSetState(m_Previous.Get());
+            }
+        }
+        DoubleSidedScope(const DoubleSidedScope&) = delete;
+        DoubleSidedScope& operator=(const DoubleSidedScope&) = delete;
+
+    private:
+        ID3D11DeviceContext* m_Context = nullptr;
+        Microsoft::WRL::ComPtr<ID3D11RasterizerState> m_Previous;
+    };
+
+    void PrepareModel(Renderer& renderer, const Shader& shader, const ModelDrawSettings& settings)
+    {
         shader.SetGpu();
         renderer.BindToonForDraw();
         renderer.BindAlphaDither(settings.AlphaDither, settings.CameraOpacity);
@@ -40,12 +62,9 @@ void ModelRenderer::Draw(const StaticModel& model, const Shader& shader,
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
 
+    const DoubleSidedScope doubleSided(*renderer, settings.IsDoubleSided);
     PrepareModel(*renderer, shader, settings);
     model.Draw(world, appearance, settings.IsTextureColorUsed);
-    if (settings.IsDoubleSided)
-    {
-        renderer->SetCullMode(D3D11_CULL_BACK);
-    }
 }
 
 void ModelRenderer::Draw(const SkinnedModel& model, const Shader& shader,
@@ -56,6 +75,7 @@ void ModelRenderer::Draw(const SkinnedModel& model, const Shader& shader,
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
 
+    const DoubleSidedScope doubleSided(*renderer, settings.IsDoubleSided);
     PrepareModel(*renderer, shader, settings);
     if (const Texture* image = face.Image)
     {
@@ -69,10 +89,6 @@ void ModelRenderer::Draw(const SkinnedModel& model, const Shader& shader,
     }
     palette.Bind(bones);
     model.Draw(world, appearance, replacement);
-    if (settings.IsDoubleSided)
-    {
-        renderer->SetCullMode(D3D11_CULL_BACK);
-    }
     // 次の装備・オブジェクトに顔 SDF を残さない。
     renderer->BindToonForDraw();
 }
@@ -128,14 +144,11 @@ void ModelRenderer::DrawCopies(const StaticModel& model, const Shader& shader,
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
 
+    const DoubleSidedScope doubleSided(*renderer, settings.IsDoubleSided);
     PrepareModel(*renderer, shader, settings);
     for (const DirectX::SimpleMath::Matrix& pose : poses)
     {
         model.Draw(localTransform * pose, appearance, settings.IsTextureColorUsed);
-    }
-    if (settings.IsDoubleSided)
-    {
-        renderer->SetCullMode(D3D11_CULL_BACK);
     }
 }
 

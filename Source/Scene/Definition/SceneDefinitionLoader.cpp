@@ -977,6 +977,8 @@ namespace
     }
 }
 
+// ===== 読み込み =====
+
 bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition& outDefinition, std::string& error)
 {
     try

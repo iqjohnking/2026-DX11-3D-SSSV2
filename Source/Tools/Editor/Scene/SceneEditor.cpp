@@ -69,9 +69,9 @@ namespace
     }
 }
 
-SceneEditor::SceneEditor() = default;
-
 // ===== 準備 =====
+
+SceneEditor::SceneEditor() = default;
 
 // 退避した稿かファイルを読み込み、その配置で場面を再構築する。
 bool SceneEditor::Load(const std::string& path, std::string& error)
@@ -318,6 +318,8 @@ bool SceneEditor::UpdateArea(const StageAreaDefinition& area, std::string& error
 
 // ===== 細部 =====
 
+// ----- 場面と選択 -----
+
 // 開いた場面に合わせて編集稿を切り替える。別の関卡へ移るときは未保存の稿を退避し、その場面の退避稿があれば戻す。
 void SceneEditor::SwitchStageDraft(const SceneDefinition& sceneDefinition, const std::string& scenePath, const std::string& sceneKey,
     const std::string& draftKey, bool isSameStage)
@@ -499,6 +501,8 @@ void SceneEditor::RestoreUntitledDraft()
     Select(EditorSelection::Kind::Stage);
 }
 
+// ----- 関卡の保存 -----
+
 // 編集稿を配置ファイルへ保存し、保存先と変更状態を更新する。
 bool SceneEditor::Save(const std::string& path, std::string& error)
 {
@@ -529,6 +533,8 @@ bool SceneEditor::SaveStage(const std::string& path, std::string& message)
     message = "Saved stage: " + path;
     return true;
 }
+
+// ----- 物体と区域の編集 -----
 
 std::string SceneEditor::MakeObjectId() const
 {
@@ -683,6 +689,8 @@ bool SceneEditor::RemoveArea(const std::string& id, std::string& error)
     Select(EditorSelection::Kind::Stage);
     return true;
 }
+
+// ----- 設定ファイルの保存と再読込 -----
 
 bool SceneEditor::SaveLucianSettings(std::string& message)
 {

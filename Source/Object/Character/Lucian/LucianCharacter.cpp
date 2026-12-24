@@ -86,8 +86,6 @@ bool LucianCharacter::Initialize(std::string& error)
         m_SwordKillHitEffect = ParticleEffectLoader::Create(data.Sword.KillHitEffect, error);
         if (!m_SwordKillHitEffect) return false;
     }
-    m_DroneBeamHitEffect = ParticleEffectLoader::Create(data.ActionSettings.DroneBeamShot.HitEffect, error);
-    if (!m_DroneBeamHitEffect) return false;
 
     const auto initializeFootEffect = [&error](const std::string& name, std::unique_ptr<ParticleEffect>& effect)
     {
@@ -209,7 +207,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_Afterimages = std::move(afterimages);
 
     std::shared_ptr<LucianDroneBeam> droneBeam = std::make_shared<LucianDroneBeam>();
-    if (!droneBeam->Initialize(error)) return false;
+    if (!droneBeam->Initialize(m_ActionSettings.DroneBeamShot, error)) return false;
 
     ObjectManager::GetInstance()->Add(droneBeam);
     m_DroneBeam = std::move(droneBeam);
@@ -276,7 +274,6 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
     }
     if (!data.Sword.HitEffect.empty() && !ParticleEffectLoader::Preload(data.Sword.HitEffect, cancelled, error)) return false;
     if (!data.Sword.KillHitEffect.empty() && !ParticleEffectLoader::Preload(data.Sword.KillHitEffect, cancelled, error)) return false;
-    if (!ParticleEffectLoader::Preload(data.ActionSettings.DroneBeamShot.HitEffect, cancelled, error)) return false;
     const std::string& droneHitEffect = data.Drone.Shooting.HitEffect;
     if (!droneHitEffect.empty() && !ParticleEffectLoader::Preload(droneHitEffect, cancelled, error)) return false;
     const std::string& droneMuzzleEffect = data.Drone.Shooting.MuzzleEffect;
@@ -292,7 +289,7 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
         preloadFootEffect(footEffects.Dash) &&
         LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
         LucianAfterimages::PreloadResources(cancelled, error) &&
-        LucianDroneBeam::PreloadResources(cancelled, error) &&
+        LucianDroneBeam::PreloadResources(data.ActionSettings.DroneBeamShot, cancelled, error) &&
         LucianDrone::PreloadResources(cancelled, error);
 }
 

@@ -61,7 +61,7 @@
 15. **必須**：物件增刪與場景切換保持延後套用，不在走訪或回呼中清空世界；切換時先清舊世界再初始化新 Scene，失敗則清理半成品並回報。
 16. **必須**：持有實體與只做查找的索引分開。刪除時依序解除訂閱、從索引與碰撞等登錄處移除，最後才釋放實體，不讓索引留下已失效的借用。
 17. **必須**：換場景時保留下來的共用 Manager，若持有只屬於目前場景或關卡的狀態（物件、碰撞紀錄、追蹤對象、計時等），由該 Manager 的 `Clear()`／`Reset()` 清除，並由 `Game::ClearWorld()` 依借用的先後順序呼叫。新增這類欄位時，同時加進清除處理，避免狀態帶到下一個場景。
-18. **必須**：物件與其部品取得共用 Manager（`ObjectManager`、`CollisionSystem`、`BulletManager`、`ParticleManager` 等）時，在使用處呼叫 `GetInstance()`，不經由建構子接收或存成參考成員。建構子只接收該物件自己的設定與對象（例如追蹤的目標）。
+18. **必須**：物件與其部品取得共用 Manager（`ObjectManager`、`CollisionSystem`、`ParticleManager` 等）時，在使用處呼叫 `GetInstance()`，不經由建構子接收或存成參考成員。建構子只接收該物件自己的設定與對象（例如追蹤的目標）。`BulletManager` 不是共用 Manager，由 `Game` 持有，需要發射子彈的物件經由建構子接收。
 
 #### 事件與回呼
 
@@ -149,7 +149,7 @@
 #### 命名
 
 1. **慣例**：類別、結構、enum 型別、型別別名與 namespace 使用 `PascalCase`，例如 `ResourceManager`、`MaterialData`、`RenderLayer`、`ColliderId`、`JsonFile`。
-2. **必須**：共用基底類別以 `Base` 結尾，且設為抽象類別，例如 `ObjectBase`、`SceneBase`、`CameraControllerBase`。
+2. **必須**：共用基底類別以 `Base` 結尾，且設為抽象類別，例如 `ObjectBase`、`SceneBase`、`CharacterBase`。
 3. **慣例**：函式與方法使用 `PascalCase`，例如 `LoadTexture()`、`Update()`。
 4. **慣例**：區域變數及函式參數使用 `camelCase`，例如 `deltaTime`、`filePath`。函式內可變的 static 變數見第 8 條。
 5. **必須**：區域 const 以是否為 `constexpr` 區分：非 `constexpr` 的 const（含計算結果）使用 `camelCase`，不因加上 const 就加 `k`；`constexpr` 具名常數不論宣告在函式內、匿名 namespace 或類別內，一律使用 `kPascalCase`，例如 `kFormatVersion`、`kStride`。

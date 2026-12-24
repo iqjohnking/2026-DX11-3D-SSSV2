@@ -2,10 +2,10 @@
 
 #include <memory>
 #include <optional>
-#include <random>
 #include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
 #include "Object/Character/EnemyRobot/AI/EnemyShotSequence.h"
 #include "Object/Character/EnemyRobot/AI/EnemyTargetMemory.h"
+#include "Object/Character/EnemyRobot/AI/EnemyWalkAroundTarget.h"
 #include <SimpleMath.h>
 
 class CharacterBase;
@@ -33,15 +33,11 @@ public:
     /// 標的を見ているか、見失った後もまだ追っている。
     bool IsAwareOfTarget() const { return m_Memory.HasTarget(); }
     bool IsDirectionLocked() const { return m_Shots.IsDirectionLocked(); }
-    std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const;
     std::shared_ptr<CharacterBase> GetTarget() const { return m_Target.lock(); }
 
 private:
     bool TryAttack(const EnemyTargetSight& sight);
     void UpdateMovement(const EnemyTargetSight& sight, float deltaTime);
-    void UpdateOrbit(const EnemyTargetSight& sight);
-    // この向きへ一歩進めるか。壁と、落ちる先を避ける。
-    bool CanStep(const DirectX::SimpleMath::Vector3& direction) const;
 
     const EnemyRobotBase& m_Character;
     EnemyRobotActionControllerBase& m_Action;
@@ -49,6 +45,5 @@ private:
     std::weak_ptr<CharacterBase> m_Target;
     EnemyTargetMemory m_Memory;
     EnemyShotSequence m_Shots;
-    // 回る向き。+1 か -1。
-    float m_OrbitSign = (std::random_device{}() & 1u) ? 1.0f : -1.0f;
+    EnemyWalkAroundTarget m_WalkAroundTarget;
 };

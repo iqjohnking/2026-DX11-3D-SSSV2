@@ -4,6 +4,8 @@
 /// `main`（ピクセルシェーダー）
 
 /// @cond HLSL_IMPLEMENTATION
+#include "ColorSpace.hlsli"
+
 // R は真上 0・真下 1 で左右対称の角度、G は中心 0・画像の端 1 の距離。
 // 角度を左右で折り返しておくと、真上で値が 1 から 0 へ飛ばず、線形補間しても継ぎ目が出ない。
 Texture2D RingGradient : register(t0);
@@ -37,9 +39,7 @@ float4 main(PixelInput input) : SV_TARGET
     float inner = saturate((gradient.g - kOuterRadius * input.Parameters.y) / radiusWidth + 0.5f);
 
     // SpritePS と同じく頂点色はリニア値。UNORM 画面へ出す前に sRGB へ戻す。
-    float3 c = saturate(input.Color.rgb);
-    float3 srgb = lerp(c * 12.92f, 1.055f * pow(c, 1.0f / 2.4f) - 0.055f, step(0.0031308f, c));
-    return float4(srgb, input.Color.a * fill * outer * inner);
+    return float4(LinearToSrgb(input.Color.rgb), input.Color.a * fill * outer * inner);
 }
 
 /// @endcond

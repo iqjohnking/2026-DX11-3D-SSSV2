@@ -2,7 +2,7 @@
 
 #include <memory>
 #include <optional>
-#include "Camera/CameraControllerBase.h"
+#include "Camera/Camera.h"
 #include "Camera/AreaCameraSettings.h"
 #include "Camera/SpringArm.h"
 #include "Camera/CameraPreferences.h"
@@ -12,14 +12,14 @@ class ObjectManager;
 class PlayableCharacterBase;
 
 /// カメラ Manager が所有する第三者視点。追従対象は弱参照で観察する。
-class GameplayCameraController final : public CameraControllerBase
+class GameplayCameraController final
 {
 public:
     GameplayCameraController(
         const ObjectManager& objects,
         std::weak_ptr<PlayableCharacterBase> target);
-    void ResetFromCamera(const Camera& camera) override;
-    void Update(Camera& camera, float deltaTime) override;
+    void ResetFromCamera(const Camera& camera);
+    void Update(Camera& camera, float deltaTime);
     // 検証に失敗した場合は、設定と補間状態を変更しない。
     static bool IsValidAreaCameraSettings(const AreaCameraSettings& settings);
     /// 検証に失敗した場合は、設定と補間状態を変更しない。

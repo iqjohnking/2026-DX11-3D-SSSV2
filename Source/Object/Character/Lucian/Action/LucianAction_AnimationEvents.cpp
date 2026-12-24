@@ -185,7 +185,8 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
         if (shape == LucianActionTable::LucianAttackShape::Beam)
         {
             // 砲口が壁に埋まって撃てなかったときは、冷却も始めない。
-            if (!m_Character.FireDroneBeam()) return;
+            if (!m_Character.m_DroneBeam ||
+                !m_Character.m_DroneBeam->Fire(m_Character.m_ActionSettings.DroneBeamShot, m_Character.m_Drone)) return;
 
             m_DroneBeamCooldownRemainingSeconds = settings->CooldownSeconds;
         }

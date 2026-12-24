@@ -13,6 +13,7 @@
 
 class BulletLibrary;
 class ParticleEffect;
+struct BulletDrawItem;
 
 /// 場面の弾を所有し、移動・寿命・地形との命中を更新する。Game が持ち、場面の切り替えで作り直す。
 /// 弾の種類と描画資源は全ての世界で共有する BulletLibrary に任せる。射手やキャラクターへの参照は持たない。
@@ -42,6 +43,8 @@ public:
     void DrawTranslucent();
 
 private:
+    /// 今の弾を、描画へ渡す値の並びにする。
+    std::span<const BulletDrawItem> MakeDrawItems();
     Bullet* FindBullet(ColliderId id);
     /// 種類の命中特效を位置に出す。共有の種類の発射元はこの世界で初回だけ作る。
     /// direction は効果の局所 +X を向ける正規化済みの向き。inheritedVelocity は各発射元の inheritVelocity の割合で粒子の初速へ足す。
@@ -49,6 +52,7 @@ private:
         const DirectX::SimpleMath::Vector3& direction, const DirectX::SimpleMath::Vector3& inheritedVelocity);
     BulletLibrary& m_Library;
     std::vector<Bullet> m_Bullets;
+    std::vector<BulletDrawItem> m_DrawItems;
     std::unordered_map<const BulletType*, std::shared_ptr<ParticleEffect>> m_HitEffects;
     std::uint32_t m_HitEffectRevision = 0;
     std::mt19937 m_Random{std::random_device{}()};
