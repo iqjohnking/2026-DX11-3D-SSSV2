@@ -16,6 +16,8 @@ class CharacterMovementComponent final
 public:
     /// 通常の移動で乗り越えられる段差の高さ。接触判定ではわずかな許容差を加える。
     static constexpr float kMaxStepHeight = 0.3f;
+    /// これ以下の高さから歩いて降りた時は、落下も着地も演出しない（IsInSmallDrop）。落ち方そのものは変えない。
+    static constexpr float kSmallDropHeight = 0.5f;
     /// cos(50度)。全種類の地面で共通の、歩ける最も急な面。これより急な面は乗れば滑り落ちる。
     static constexpr float kWalkableNormalY = 0.64278761f;
     struct Settings
@@ -87,7 +89,7 @@ public:
     ///   地上ジャンプ、空中ジャンプの順に初速を決める → 小ステップごとに水平 → 上下 → 崖際の停止 → 位置と状態の書き戻し。
     /// @note 更新後に読める結果：IsGrounded（歩ける面に接地。急斜面の上は false で IsOnSteepSlope が true）、GetVelocity、GetCapsule、
     ///   GetJumpStartPosition、HasJumpedThisFrame（空中ジャンプでも true）、HasDoubleJumpedThisFrame、
-    ///   HasLandedThisFrame と GetLandingPositionThisFrame（このフレームで最初に空中から接地した位置。出生時の初回接地は除く）。
+    ///   HasLandedThisFrame と GetLandingPositionThisFrame（このフレームで最初に空中から接地した位置。出生時の初回接地と小さな段差は除く）。
     /// @note ジャンプの結果は Update の最初に戻る。着地位置は次の BeginFrame まで保持する。
     ///   deltaTime、HorizontalVelocity の X・Z、VerticalVelocity のどれかが不正なら、ジャンプの結果だけ戻して他は何も変えない。
     void Update(ObjectBase& object, const StageCollisionData& collision, MoveRequest request, float deltaTime);
@@ -125,6 +127,8 @@ public:
     bool IsGrounded() const { return m_IsGrounded; }
     /// 歩けない急斜面の上にいる。通常の接地には数えず、空中ジャンプの条件は動作側が決める。
     bool IsOnSteepSlope() const { return m_IsOnSteepSlope; }
+    /// 小さな段差から歩いて降りている途中。IsGrounded は false のままで、見た目だけを地上の動作に保つために使う。
+    bool IsInSmallDrop() const { return m_IsInSmallDrop; }
     bool HasLandedThisFrame() const { return m_LandingPositionThisFrame.has_value(); }
     const std::optional<Vector3>& GetLandingPositionThisFrame() const { return m_LandingPositionThisFrame; }
     bool HasJumpedThisFrame() const { return m_HasJumpedThisFrame; }
@@ -157,6 +161,8 @@ private:
     void ApplyLaunch(MovementStep& step, const MoveRequest& request, float deltaTime);
     RailMove FindRailMove(const Vector3& position, const Vector3& horizontalVelocity) const;
     void StepPhysics(MovementStep& step, const MoveRequest& request, const RailMove& railMove, bool isPulling, bool isHovering, float stepSeconds);
+    void UpdateSmallDrop(const MovementStep& step, const MoveRequest& request, float startFootY);
+    void ResetSmallDrop();
     void CommitStep(ObjectBase& object, const MovementStep& step, float deltaTime);
 
     Settings m_Settings{};
@@ -184,6 +190,10 @@ private:
     // 急斜面を滑る速さ。乗った時の落下の速さから、重力で上限まで加速する。
     float m_SteepSlideSpeed = 0.0f;
     std::optional<Vector3> m_LandingPositionThisFrame;
+    // 跳ばずに足場を離れた時の足の高さ。kSmallDropHeight より深く落ちるまで値を持つ。
+    std::optional<float> m_DropStartY;
+    // 離れた時に、真下の kSmallDropHeight 以内に歩ける床があった。
+    bool m_IsInSmallDrop = false;
     bool m_HasJumpedThisFrame = false;
     bool m_HasDoubleJumpedThisFrame = false;
     Vector3 m_JumpStartPosition{};

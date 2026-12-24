@@ -220,6 +220,8 @@ struct CharacterMovementComponent::MovementStep
     // これ以下の法線 Y は垂直・下向きの面。上向きの面（床・急斜面）は足元の射線で、それ以外は膠囊の接触で扱う。
     // 射線側（鉛直線と面の交差）が垂直とみなす値と同じにして、どの面もどちらか一方だけで扱う。
     static constexpr float kVerticalFaceNormalY = 1.0e-6f;
+    // sin(15度)。傾いた箱の側面とみなす、上向きの面の法線 Y の上限。ステージの傾いた建物はほぼこの角度に収まる。
+    static constexpr float kSideFaceNormalY = 0.25881905f;
 
     // 解く手順（StepPhysics の順）
     void ResolveHorizontalMovement(Vector3& velocity, float deltaTime);
@@ -432,6 +434,7 @@ void CharacterMovementComponent::Update(ObjectBase& object, const StageCollision
         // 引き寄せが終わったら、上下の指定速度を残さない。
         step.m_Velocity.y = 0.0f;
     }
+    UpdateSmallDrop(step, request, object.GetWorldPosition().y);
     CommitStep(object, step, deltaTime);
 #if defined(_DEBUG)
     if (MovementDebug::s_IsRecording)
@@ -763,6 +766,37 @@ void CharacterMovementComponent::StepPhysics(MovementStep& step, const MoveReque
     }
 }
 
+// 歩いて足場を離れてから落ちた高さを追う。m_IsGrounded はまだ前の更新の値。startFootY はこの更新で動く前の足の高さ。
+void CharacterMovementComponent::UpdateSmallDrop(const MovementStep& step, const MoveRequest& request, float startFootY)
+{
+    // 跳躍・打ち上げ・外力・上下速度の指定（滞空や緩降など）による空中は、小さな段差として扱わない。
+    const bool isLaunched = m_HasJumpedThisFrame || step.m_Velocity.y > 0.0f || IsKnockbackActive();
+    if (isLaunched || request.VerticalVelocity)
+    {
+        ResetSmallDrop();
+        return;
+    }
+    if (m_IsGrounded && !step.m_IsGrounded)
+    {
+        // 落下の動作を出すかは、離れた時に真下の床までの高さで決める。落ちた高さを待つと、本当の落下まで遅れて見える。
+        float groundHeight = 0.0f;
+        m_DropStartY = startFootY;
+        m_IsInSmallDrop = step.FindWalkableGround(step.m_Position, startFootY - kSmallDropHeight, startFootY, groundHeight);
+        return;
+    }
+    // 見つけた床を通り過ぎた時も含め、小さな段差より深く落ちたら通常の落下にする。
+    if (m_DropStartY && *m_DropStartY - step.m_Position.y > kSmallDropHeight)
+    {
+        ResetSmallDrop();
+    }
+}
+
+void CharacterMovementComponent::ResetSmallDrop()
+{
+    m_DropStartY.reset();
+    m_IsInSmallDrop = false;
+}
+
 // 解いた結果を Transform と保持する状態へ書き戻し、着地を判定する。
 void CharacterMovementComponent::CommitStep(ObjectBase& object, const MovementStep& step, float deltaTime)
 {
@@ -773,13 +807,18 @@ void CharacterMovementComponent::CommitStep(ObjectBase& object, const MovementSt
     m_IsOnSteepSlope = step.m_IsOnSteepSlope;
     m_SteepSlideSpeed = step.m_SteepSlideSpeed;
     // 出生時は除き、同じフレームに再び移動しても最初の着地位置を残す。
-    const bool hasLanded = m_IsPhysicsFrameAvailable && !m_IsGrounded && step.m_IsGrounded;
+    // m_DropStartY が残っていれば小さな段差しか落ちていないので、着地として知らせない。
+    const bool hasLanded = m_IsPhysicsFrameAvailable && !m_IsGrounded && step.m_IsGrounded && !m_DropStartY;
     if (hasLanded && !m_LandingPositionThisFrame.has_value())
     {
         m_LandingPositionThisFrame = step.m_Position;
     }
     m_IsPhysicsFrameAvailable = m_IsPhysicsFrameAvailable || deltaTime > 0.0f;
     m_IsGrounded = step.m_IsGrounded;
+    if (m_IsGrounded)
+    {
+        ResetSmallDrop();
+    }
 }
 
 // ----- 移動の小ステップ：解く手順（StepPhysics の順） -----
@@ -948,6 +987,7 @@ void CharacterMovementComponent::MovementStep::ResolveSlopedCeiling(const Vector
 void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& velocity, float deltaTime)
 {
     const float previousY = m_Position.y;
+    const bool wasGrounded = m_IsGrounded;
     const bool wasOnSteepSlope = m_IsOnSteepSlope;
     const bool isPreviouslySupported = m_IsGrounded || m_IsOnSteepSlope;
     // 足場にいた時は、この間の水平移動で歩ける最も急な坂を上り下りした分まで追従する。全種類の地面で共通。
@@ -1058,6 +1098,19 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
             m_Position.y = *ground.WalkableHeight;
             velocity.y = 0.0f;
             m_IsGrounded = true;
+        }
+        else if (wasGrounded)
+        {
+            // 歩いて越えられる高さの段なら、落下させずに下の床へ載せる。
+            // TryStepMovement は、下ろした先で段の側面に触れる時や壁に沿って動いた時に下りないので、ここで拾う。
+            // 側面への食い込みは、次の小ステップから上の壁の押し出しで戻る。
+            float stepHeight = 0.0f;
+            if (FindWalkableGround(m_Position, previousY - kMaxStepHeight - kCollisionSkinWidth, previousY, stepHeight))
+            {
+                m_Position.y = stepHeight;
+                velocity.y = 0.0f;
+                m_IsGrounded = true;
+            }
         }
     }
 }
@@ -1378,9 +1431,11 @@ CharacterMovementComponent::MovementStep::GroundSurface CharacterMovementCompone
     EnvironmentSurfaceQuery::VisitDownSampleHits(GetTerrainAround(capsule), points, topY, minY,
         [&](const Collider&, const EnvironmentSurfaceQuery::ShapeHits& hits)
         {
-            // 中心に当たった面を、この形状の足場として先に判定する。
-            if (hits.InRange.front())
+            // 中心に当たった面を、この形状の足場として判定する。高さ範囲外なら何もしない。
+            const auto considerCenter = [&]()
             {
+                if (!hits.InRange.front()) return;
+
                 const EnvironmentSurfaceQuery::SurfaceHit& center = *hits.InRange.front();
                 const bool isWalkable = center.Normal.y >= kWalkableNormalY;
                 // 空中から急斜面に乗るのは、足の中心がその面を通ったときだけ。
@@ -1390,13 +1445,17 @@ CharacterMovementComponent::MovementStep::GroundSurface CharacterMovementCompone
                 {
                     ground.Consider(center.Height, center.Normal);
                 }
+            };
+            // 中心に面があれば、周囲の点では支えない。
+            // 傾いた箱の側面だけは例外。縁から出た中心がそこに当たるので、傾いていない箱と同じく先に上面の縁を調べる。
+            const bool isCenterOnSideFace = hits.FirstPoint && hits.FirstPoint->Normal.y < kSideFaceNormalY;
+            if (hits.FirstPoint && !isCenterOnSideFace)
+            {
+                considerCenter();
                 return;
             }
 
-            // 中心の面が高さ範囲外なら、この形状の周囲の点では支えない。
-            if (hits.HasSurfaceAtFirstPoint) return;
-
-            // 中心が形状の外にある場合だけ、縁で支えられるか調べる。
+            // 中心が形状の外か側面の上にある場合だけ、縁で支えられるか調べる。
             struct EdgeSupport
             {
                 int Count = 0;
@@ -1409,7 +1468,7 @@ CharacterMovementComponent::MovementStep::GroundSurface CharacterMovementCompone
             EdgeSupport steep;
             for (const auto& hit : hits.InRange)
             {
-                if (!hit || hit->Normal.y <= kVerticalFaceNormalY) continue;
+                if (!hit || hit->Normal.y < kSideFaceNormalY) continue;
 
                 const bool isWalkable = hit->Normal.y >= kWalkableNormalY;
                 if (!isWalkable && previousAirFootY) continue;
@@ -1426,6 +1485,15 @@ CharacterMovementComponent::MovementStep::GroundSurface CharacterMovementCompone
             if (walkable.HasSupport())
             {
                 ground.Consider(walkable.Highest->Height, walkable.Highest->Normal);
+            }
+            if (isCenterOnSideFace)
+            {
+                // 上面の縁で支えられなければ、側面を滑り落ちる足場として扱う。
+                if (!walkable.HasSupport())
+                {
+                    considerCenter();
+                }
+                return;
             }
             if (steep.HasSupport())
             {

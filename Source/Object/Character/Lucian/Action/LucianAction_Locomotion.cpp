@@ -246,6 +246,8 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     const bool isGroundJumpStarted = movement.HasJumpedThisFrame() && !movement.HasDoubleJumpedThisFrame();
     const Animation currentAnimation = m_Character.m_AnimationController.GetAnimationState();
     const Animation idle = m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle;
+    // 小さな段差を降りる間は、足が離れていても地上の動作を続ける。
+    const bool isInAir = !movement.IsGrounded() && !movement.IsInSmallDrop();
     // ----- 次のAnimationを選ぶ -----
     // 止まる演出（RunToStop）を挟む三つの場合。どれも移動入力がないときだけ使う（下の選択を参照）。
     // ・走行から放した：放す途中で浅い傾き（Walk）を数フレーム通っても、猶予が残っていれば止まる演出にする。
@@ -273,7 +275,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         nextAnimation = Animation::JumpStart;
     }
-    else if (!movement.IsGrounded())
+    else if (isInAir)
     {
         nextAnimation = (currentAnimation == Animation::JumpStart && !IsPhaseFinished()) ? Animation::JumpStart : Animation::AirIdle;
     }
@@ -294,7 +296,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     m_IsRunToStopRequested = false;
     // shortcut: 猶予は固定の 0.25 秒。放し方で入らないことが続くなら設定へ出す。
     constexpr float kRunToStopGraceSeconds = 0.25f;
-    if (movementInput.HasMoveInput && movement.IsGrounded() && nextAnimation == Animation::Run)
+    if (movementInput.HasMoveInput && !isInAir && nextAnimation == Animation::Run)
     {
         m_RunToStopGraceSeconds = kRunToStopGraceSeconds;
     }
@@ -360,14 +362,14 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     }
     // ----- 走行方向を覚える -----
     // Action終了時の切替では今回の移動方向がまだない。回避から引き継いだ走行方向を保持する。
-    if (nextAnimation == Animation::Run && movementInput.HasMoveInput && movement.IsGrounded() &&
+    if (nextAnimation == Animation::Run && movementInput.HasMoveInput && !isInAir &&
         HasDirection(m_PreviousMoveDirection))
     {
         m_PreviousRunDirection = m_PreviousMoveDirection;
         m_PreviousRunDirection.Normalize();
         m_RunDirectionMemorySeconds = m_Character.m_ActionSettings.Run.DirectionMemorySeconds;
     }
-    else if (!movement.IsGrounded())
+    else if (isInAir)
     {
         m_RunDirectionMemorySeconds = 0.0f;
     }

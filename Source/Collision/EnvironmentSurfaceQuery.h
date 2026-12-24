@@ -45,8 +45,8 @@ namespace EnvironmentSurfaceQuery
     struct ShapeHits
     {
         std::array<std::optional<SurfaceHit>, kSampleCount> InRange{};
-        // 先頭点の真下に面があるか。高さ範囲外の面も含む。
-        bool HasSurfaceAtFirstPoint = false;
+        // 先頭点の真下の面。高さ範囲外の面も入れる。
+        std::optional<SurfaceHit> FirstPoint;
     };
     /// 指定範囲に一つでも当たった形状を渡す。範囲外の面は、他の形状の当たりを隠さない。
     void VisitDownSampleHits(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY,

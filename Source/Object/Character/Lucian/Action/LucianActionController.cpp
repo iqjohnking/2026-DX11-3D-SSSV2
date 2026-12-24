@@ -251,7 +251,9 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     // 先行表示を始める前に、正式に選ばれた走行だけで運鏡を維持する。
     const bool isDashingForward = (m_ActionState == ActionState::DashForward) && !m_IsDashReversed;
     const bool isRunning = (m_ActionState == ActionState::Locomotion) && (animationController.GetAnimationState() == Animation::Run);
-    if (!m_Character.IsInputEnabled() || !movementAfterUpdate.IsGrounded() || (!isDashingForward && !isRunning))
+    // 小さな段差を降りる間は走行が続いているので、運鏡も切らない。
+    const bool isInAir = !movementAfterUpdate.IsGrounded() && !movementAfterUpdate.IsInSmallDrop();
+    if (!m_Character.IsInputEnabled() || isInAir || (!isDashingForward && !isRunning))
     {
         if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
         {

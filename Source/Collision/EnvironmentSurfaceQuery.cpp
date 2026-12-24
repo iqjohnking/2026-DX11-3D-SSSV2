@@ -257,9 +257,9 @@ namespace EnvironmentSurfaceQuery
                     SurfaceHit hit{};
                     if (!CastDownShape(shape, points[index], hit)) continue;
 
-                    if (index == 0)
+                    if (index == 0 && std::isfinite(hit.Height))
                     {
-                        hits.HasSurfaceAtFirstPoint = std::isfinite(hit.Height);
+                        hits.FirstPoint = hit;
                     }
                     if (hit.Height <= topY && hit.Height >= bottomY)
                     {
