@@ -148,8 +148,8 @@
             "category": "SE",
             "loop": false,
             "volume": 0.55,
-            "minSpeed": 1,
-            "maxSpeed": 1
+            "minSpeed": 0.94,
+            "maxSpeed": 1.06
         },
         "RobotMoveForward": {
             "files": ["assets/sound/se/robot_move_01.wav"],
@@ -257,13 +257,26 @@
         },
         "MeleeHit": {
             "files": [
-                "assets/sound/se/robot_get_hit_01.wav"
+                "assets/sound/se/robot_get_hit_01.wav",
+                "assets/sound/se/robot_get_hit_02.wav",
+                "assets/sound/se/robot_get_hit_03.wav"
             ],
             "category": "SE",
             "loop": false,
             "volume": 0.75,
-            "minSpeed": 1,
-            "maxSpeed": 1
+            "minSpeed": 0.94,
+            "maxSpeed": 1.06
+        },
+        "MeleeHitHeavy": {
+            "files": [
+                "assets/sound/se/robot_get_hit_heavy_01.wav",
+                "assets/sound/se/robot_get_hit_heavy_02.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.95,
+            "minSpeed": 0.92,
+            "maxSpeed": 1.02
         },
         "FootstepRight": {
             "files": [

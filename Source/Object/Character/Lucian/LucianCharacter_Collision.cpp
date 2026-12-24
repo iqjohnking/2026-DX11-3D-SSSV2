@@ -389,7 +389,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     }
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
-        sounds->PlayOneShot("MeleeHit");
+        sounds->PlayOneShot((hit.Attack.Strength == HitStrength::Heavy) ? "MeleeHitHeavy" : "MeleeHit");
     }
 }
 
