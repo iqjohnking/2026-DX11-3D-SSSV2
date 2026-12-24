@@ -42,7 +42,7 @@
         "retreatDistance": 0.0,
         "cooldownSeconds": 2.5,
         "aimTolerance": 0.15,
-        "muzzleOffset": [ 0.7, 2.0, -1.2 ],
+        "muzzleOffset": [ 1.03, 2.57, -1.45 ],
         "pattern": "BossConeSpray",
         "attack": {
             "damage": 1,
