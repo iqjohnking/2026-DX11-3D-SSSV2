@@ -1,7 +1,7 @@
 {
     "formatVersion": 1,
     "skippable": false,
-    "durationSeconds": 6.9,
+    "durationSeconds": 4.5,
     "whenFinished": "restore",
     "shots": [
         {
@@ -21,7 +21,7 @@
             "fovDegrees": 45.0
         },
         {
-            "start": 4.2,
+            "start": 1.8,
             "blendSeconds": 0.4,
             "type": "gameplay",
             "behindPlayer": true
@@ -30,22 +30,22 @@
     "fades": [],
     "events": [
         {
-            "start": 3.2,
+            "start": 0.8,
             "type": "showBanner",
             "banner": "ready"
         },
         {
-            "start": 3.2,
+            "start": 0.8,
             "type": "playSound",
             "sound": "BannerReady"
         },
         {
-            "start": 6.2,
+            "start": 3.8,
             "type": "showBanner",
             "banner": "go"
         },
         {
-            "start": 6.2,
+            "start": 3.8,
             "type": "playSound",
             "sound": "BannerGo"
         }
