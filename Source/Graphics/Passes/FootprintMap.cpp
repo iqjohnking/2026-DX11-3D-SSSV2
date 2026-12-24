@@ -42,6 +42,9 @@ namespace
 #endif
     };
     static_assert(sizeof(TerrainBuffer) == 32);
+
+    // 一度に薄める割合。1 に近い値を毎フレーム掛けると、半精度の丸めで薄れる速さがフレームレートごとに変わる。
+    constexpr float kFadeStepRatio = 0.98f;
 }
 
 // ===== 毎フレーム =====
@@ -76,8 +79,14 @@ HRESULT FootprintMap::Update(Renderer& renderer, const Vector3& center)
     m_CenterX = centerX;
     m_CenterZ = centerZ;
     m_HasCenter = true;
-    data.Decay = std::pow(0.02f, m_PendingSeconds / m_Settings.FadeSeconds);
-    m_PendingSeconds = 0.0f;
+    // 丸めの影響を受けない幅になるまで時間を溜め、まとめて薄める。それまでは濃さを変えない。
+    const float decay = std::pow(0.02f, m_PendingSeconds / m_Settings.FadeSeconds);
+    data.Decay = 1.0f;
+    if (decay <= kFadeStepRatio)
+    {
+        data.Decay = decay;
+        m_PendingSeconds = 0.0f;
+    }
     data.Origin = Vector2(static_cast<float>(centerX - kResolution / 2), static_cast<float>(centerZ - kResolution / 2)) * texel;
     data.TexelSize = texel;
     const std::size_t count = std::min<std::size_t>(m_Stamps.size(), kMaxStampsPerUpdate);

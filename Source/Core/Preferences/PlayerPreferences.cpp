@@ -167,6 +167,23 @@ namespace
         }
         return data;
     }
+
+    // 読めない既存ファイルは消さず、名前を変えて残す。同じ名前のままだと、以後の保存が全て失敗する。
+    void SetAsideUnreadableFile(const std::filesystem::path& path, std::span<const PreferenceOption> options)
+    {
+        if (!std::filesystem::exists(path)) return;
+
+        try
+        {
+            Decode(JsonFile::Load(path), options);
+        }
+        catch (const std::exception&)
+        {
+            std::filesystem::path unreadable = path;
+            unreadable += L".unreadable";
+            std::filesystem::rename(path, unreadable);
+        }
+    }
 }
 
 // ===== 準備 =====
@@ -285,11 +302,7 @@ bool PlayerPreferences::Save(const PlayerPreferencesData& data, std::span<const 
     try
     {
         const std::filesystem::path path = Resolve();
-        // 読めない既存ファイルは保存操作でも上書きしない。
-        if (std::filesystem::exists(path))
-        {
-            Decode(JsonFile::Load(path), options);
-        }
+        SetAsideUnreadableFile(path, options);
         // 頁と項目は kBindings の順、つまり選択画面と同じ順で書く。
         nlohmann::ordered_json document = {{"formatVersion", 2}};
         for (const PreferenceBinding& binding : kBindings)
