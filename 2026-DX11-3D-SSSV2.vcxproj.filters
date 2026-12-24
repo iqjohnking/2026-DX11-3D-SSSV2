@@ -1019,6 +1019,12 @@
     <ClCompile Include="Source\Cutscene\CutsceneLoader.cpp">
       <Filter>Source\Cutscene</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Cutscene\CutsceneSkipController.h">
+      <Filter>Source\Cutscene</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Cutscene\CutsceneSkipController.cpp">
+      <Filter>Source\Cutscene</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Cutscene\CutsceneSystem.h">
       <Filter>Source\Cutscene</Filter>
     </ClInclude>

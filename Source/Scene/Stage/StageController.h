@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 #include "Scene/Stage/Area/StageAreaController.h"
+#include "Cutscene/CutsceneSkipController.h"
 #include "Cutscene/CutsceneSystem.h"
 #include "Scene/Stage/StageProgress.h"
 #include "Scene/Stage/StageMechanismController.h"
@@ -46,10 +47,10 @@ public:
     void UpdatePresentation(float realDeltaTime);
     bool IsCutscenePlaying() const { return m_Cutscenes.IsPlaying(); }
     bool CanSkipCutscene() const { return m_Cutscenes.CanSkip(); }
-    /// 暗転の進み具合を演出へ渡す。remaining は 1 から 0。
-    void SetCutsceneSkipFade(float remaining) { m_Cutscenes.SetSkipFade(remaining); }
-    /// 再生中の演出を最後まで進めた結果にし、完了としてステージの進行に渡す。
-    void SkipCutscene();
+    /// 演出を飛ばす長押しと暗転を実時間で進める。飛ばした演出は、完了としてステージの進行に渡す。
+    void UpdateCutsceneSkip(const CutsceneSkipSettings& settings, float realDeltaTime);
+    /// 演出を飛ばす長押しと暗転の進み具合。
+    const CutsceneSkipController& GetCutsceneSkip() const { return m_CutsceneSkip; }
     /// 演出の覆い（0〜1）。
     float GetCutsceneOverlayAlpha() const { return m_Cutscenes.GetOverlayAlpha(); }
     /// 演出が出している字卡の名前と、出してからの秒数。名前が空なら無し。
@@ -123,4 +124,5 @@ private:
 #endif
     // 再生中の演出を破棄時に終わらせるため、演出の持ち主より後に宣言する。
     CutsceneSystem m_Cutscenes;
+    CutsceneSkipController m_CutsceneSkip;
 };

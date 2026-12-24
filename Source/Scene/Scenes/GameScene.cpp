@@ -75,13 +75,13 @@ void GameScene::UpdateUI(float realDeltaTime)
 void GameScene::Update(Game& game, float deltaTime)
 {
     const bool wasStageGameplayActive = m_Stage.IsGameplayActive();
-    if (m_SkipFade == SkipFade::None)
+    if (!m_Stage.GetCutsceneSkip().IsFading())
     {
         m_Stage.Update(game, deltaTime);
     }
     m_IsPresentationStartingThisFrame = wasStageGameplayActive && !m_Stage.IsGameplayActive();
     ApplyAreaSettings();
-    if (wasStageGameplayActive && m_SkipFade == SkipFade::None)
+    if (wasStageGameplayActive && !m_Stage.GetCutsceneSkip().IsFading())
     {
         UpdateWeatherParticles();
     }
@@ -98,19 +98,15 @@ void GameScene::UpdatePresentation(Game& game, float realDeltaTime)
 {
     const bool isGameOver = m_Stage.IsGameOverActive();
     const bool isWaitingForConfirm = m_Stage.IsWaitingForConfirm();
-    const bool isSkipTransitionActive = m_SkipFade != SkipFade::None;
+    const bool wasSkipFading = m_Stage.GetCutsceneSkip().IsFading();
     // 開始フレームは入力がまだ遊び用で、確認キーの押下状態を取得できない。
     if (!m_IsPresentationStartingThisFrame)
     {
-        UpdateCutsceneSkip(game.GetSceneFlowData().CutsceneSkip, realDeltaTime);
+        m_Stage.UpdateCutsceneSkip(game.GetSceneFlowData().CutsceneSkip, realDeltaTime);
     }
     m_Stage.UpdatePresentation(realDeltaTime);
-    if (!m_Stage.IsCutscenePlaying())
-    {
-        ResetCutsceneSkipInput();
-    }
     // 明け切ったフレームも、スキップの押下をリザルト操作へ引き継がない。
-    if (m_IsPresentationStartingThisFrame || isSkipTransitionActive || m_SkipFade != SkipFade::None)
+    if (m_IsPresentationStartingThisFrame || wasSkipFading || m_Stage.GetCutsceneSkip().IsFading())
     {
         m_IsEndPromptInputArmed = false;
         return;
@@ -158,28 +154,23 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
     const std::shared_ptr<PlayableCharacterBase> player = m_Stage.GetPlayer();
     if (!player || !player->IsActive()) return;
 
+    const CutsceneSkipController& skip = m_Stage.GetCutsceneSkip();
     GameUIState state;
     state.IsVictoryVisible = m_Stage.IsVictoryActive();
-    state.IsVictoryConfirmVisible = m_SkipFade == SkipFade::None && m_Stage.IsWaitingForConfirm();
+    state.IsVictoryConfirmVisible = !skip.IsFading() && m_Stage.IsWaitingForConfirm();
     state.IsGameOverVisible = m_Stage.IsGameOverActive();
     state.IsGameOverRetrySelected = m_IsGameOverRetrySelected;
     state.Health = player->GetHealth();
     state.MaxHealth = player->GetMaxHealth();
-    // スキップの暗転は場面切り替えと同じく、頭と尾をゆっくりにする。
-    const float skipFade = m_SkipFadeAlpha * m_SkipFadeAlpha * (3.0f - 2.0f * m_SkipFadeAlpha);
-    state.SkipFadeAlpha = std::max(skipFade, m_Stage.GetCutsceneOverlayAlpha());
+    state.SkipFadeAlpha = std::max(skip.GetFadeAlpha(), m_Stage.GetCutsceneOverlayAlpha());
     state.BannerName = m_Stage.GetCutsceneBannerName();
     state.BannerElapsed = m_Stage.GetCutsceneBannerElapsed();
-    if (m_SkipFade == SkipFade::None && m_Stage.IsCutscenePlaying())
+    if (!skip.IsFading() && m_Stage.IsCutscenePlaying())
     {
         state.IsSkipAllowed = m_Stage.CanSkipCutscene();
-        const float holdSeconds = game.GetSceneFlowData().CutsceneSkip.HoldSeconds;
-        state.SkipHoldProgress = std::min(1.0f, m_SkipHoldSeconds / holdSeconds);
-        state.SkipDeniedElapsed = m_SkipDeniedElapsed;
-        if (m_IsSkipPromptShown)
-        {
-            state.SkipPromptElapsed = m_SkipPromptElapsed;
-        }
+        state.SkipHoldProgress = skip.GetHoldProgress(game.GetSceneFlowData().CutsceneSkip);
+        state.SkipDeniedElapsed = skip.GetDeniedElapsed();
+        state.SkipPromptElapsed = skip.GetPromptElapsed();
     }
     if (IsGameplayActive())
     {
@@ -308,95 +299,4 @@ void GameScene::ApplyAreaSettings()
         m_Environment.BlendTo(request->Environment, request->EnvironmentBlendSeconds);
         m_Environment.SetWeather(request->Weather, GetDefinition().Wind, request->EnvironmentBlendSeconds);
     }
-}
-
-void GameScene::UpdateCutsceneSkip(const CutsceneSkipSettings& settings, float deltaTime)
-{
-    switch (m_SkipFade)
-    {
-    case SkipFade::Out:
-        m_SkipFadeAlpha = std::min(1.0f, m_SkipFadeAlpha + deltaTime / settings.FadeOutSeconds);
-        m_Stage.SetCutsceneSkipFade(1.0f - m_SkipFadeAlpha);
-        if (m_SkipFadeAlpha >= 1.0f)
-        {
-            m_Stage.SkipCutscene();
-            m_SkipFade = SkipFade::Black;
-            m_SkipBlackSeconds = 0.0f;
-        }
-        return;
-    case SkipFade::Black:
-        m_SkipBlackSeconds += deltaTime;
-        if (m_SkipBlackSeconds >= settings.BlackSeconds)
-        {
-            m_SkipFade = SkipFade::In;
-        }
-        return;
-    case SkipFade::In:
-        m_SkipFadeAlpha = std::max(0.0f, m_SkipFadeAlpha - deltaTime / settings.FadeInSeconds);
-        if (m_SkipFadeAlpha <= 0.0f)
-        {
-            m_SkipFade = SkipFade::None;
-        }
-        return;
-    case SkipFade::None:
-        break;
-    }
-
-    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
-    if (!m_Stage.IsCutscenePlaying() || !input)
-    {
-        ResetCutsceneSkipInput();
-        return;
-    }
-    bool isAnyPressed = false;
-    for (int action = static_cast<int>(InputAction::Pause); action < static_cast<int>(InputAction::Count); ++action)
-    {
-        isAnyPressed = isAnyPressed || input->IsPressed(static_cast<InputAction>(action));
-    }
-    if (isAnyPressed)
-    {
-        m_IsSkipPromptShown = true;
-        m_SkipPromptElapsed = 0.0f;
-    }
-    else
-    {
-        m_SkipPromptElapsed += deltaTime;
-    }
-    if (m_SkipDeniedElapsed)
-    {
-        *m_SkipDeniedElapsed += deltaTime;
-    }
-
-    const bool isSkipHeld = input->IsDown(InputAction::CutsceneSkip);
-    m_IsSkipInputArmed = m_IsSkipInputArmed || !isSkipHeld;
-    if (!m_Stage.CanSkipCutscene())
-    {
-        m_SkipHoldSeconds = 0.0f;
-        if (input->IsPressed(InputAction::CutsceneSkip))
-        {
-            m_SkipDeniedElapsed = 0.0f;
-        }
-        return;
-    }
-    if (!m_IsSkipInputArmed || !isSkipHeld)
-    {
-        m_SkipHoldSeconds = 0.0f;
-        return;
-    }
-    // 押している間は提示を消さない。
-    m_SkipPromptElapsed = 0.0f;
-    m_SkipHoldSeconds += deltaTime;
-    if (m_SkipHoldSeconds >= settings.HoldSeconds)
-    {
-        m_SkipFade = SkipFade::Out;
-        m_SkipFadeAlpha = 0.0f;
-    }
-}
-
-void GameScene::ResetCutsceneSkipInput()
-{
-    m_IsSkipInputArmed = false;
-    m_SkipHoldSeconds = 0.0f;
-    m_IsSkipPromptShown = false;
-    m_SkipDeniedElapsed.reset();
 }

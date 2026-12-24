@@ -207,6 +207,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Cutscene\CutsceneDefinition.h" />
     <ClInclude Include="Source\Cutscene\CutsceneLoader.h" />
     <ClCompile Include="Source\Cutscene\CutsceneLoader.cpp" />
+    <ClInclude Include="Source\Cutscene\CutsceneSkipController.h" />
+    <ClCompile Include="Source\Cutscene\CutsceneSkipController.cpp" />
     <ClInclude Include="Source\Cutscene\CutsceneSystem.h" />
     <ClCompile Include="Source\Cutscene\CutsceneSystem.cpp" />
     <ClCompile Include="Source\Object\Bullet\BulletManager.cpp" />

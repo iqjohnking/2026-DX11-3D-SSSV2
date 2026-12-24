@@ -2,14 +2,7 @@
 
 #include <string>
 
-/// 演出を飛ばす操作の長押し時間と、前後の暗転に使う時間。
-struct CutsceneSkipSettings
-{
-    float HoldSeconds = 0.0f;
-    float FadeOutSeconds = 0.0f;
-    float BlackSeconds = 0.0f;
-    float FadeInSeconds = 0.0f;
-};
+#include "Cutscene/CutsceneSkipController.h"
 
 /// 場面を切り替える時の暗転。前の場面が暗くなる時間と、次の場面が明ける時間。
 struct SceneTransitionSettings

@@ -153,6 +153,10 @@ void StageController::UpdatePresentation(float realDeltaTime)
     {
         m_Mechanisms.PlayPendingCutscene(m_Cutscenes);
     }
+    if (!m_Cutscenes.IsPlaying())
+    {
+        m_CutsceneSkip.ResetInput();
+    }
 }
 
 // 勝敗 → F3 の編集 → 区域 → 機関の順に進める。
@@ -182,9 +186,9 @@ void StageController::UpdateGameplay(Game& game)
     }
 }
 
-void StageController::SkipCutscene()
+void StageController::UpdateCutsceneSkip(const CutsceneSkipSettings& settings, float realDeltaTime)
 {
-    if (m_Cutscenes.Skip())
+    if (m_CutsceneSkip.Update(m_Cutscenes, settings, realDeltaTime))
     {
         UpdateOutcome(0.0f);
     }

@@ -12,27 +12,22 @@
 #include "Collision/CollisionGeometry.h"
 #include "Collision/CollisionSystem.h"
 #include "Graphics/Model/SkinnedModel.h"
-#include "Object/ObjectManager.h"
+#include "Object/Character/EnemyManager.h"
 
 namespace
 {
-    // 照準線に最初に当たる、self の敵の Hurt までの割合を返す。
-    float FindDroneAimEnemyHitT(const CharacterBase& self, const ObjectManager& objects, const Segment& segment)
+    // 照準線に最初に当たる、敵の Hurt までの割合を返す。
+    float FindDroneAimEnemyHitT(const EnemyManager& enemies, const Segment& segment)
     {
         float nearestT = 1.0f;
-        for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
+        for (const EnemyManager::Entry& entry : enemies.GetEntries())
         {
-            const CharacterBase* enemy = dynamic_cast<const CharacterBase*>(object.get());
-            if (!enemy || !enemy->IsAlive() || !self.IsEnemyOf(*enemy))
+            if (!entry.Enemy->IsAlive()) continue;
+
+            for (const Collider& collider : entry.Enemy->GetColliders())
             {
-                continue;
-            }
-            for (const Collider& collider : enemy->GetColliders())
-            {
-                if (!collider.IsEnabled || collider.type != ColliderType::Hurtbox)
-                {
-                    continue;
-                }
+                if (!collider.IsEnabled || collider.type != ColliderType::Hurtbox) continue;
+
                 float hitT = 1.0f;
                 if (IntersectSegment(segment, collider, hitT))
                 {
@@ -120,7 +115,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         {
             float stageT = 1.0f;
             CollisionSystem::GetInstance()->RaycastStage(ray, stageT);
-            const float enemyT = FindDroneAimEnemyHitT(*this, *ObjectManager::GetInstance(), ray);
+            const float enemyT = FindDroneAimEnemyHitT(m_Enemies, ray);
             return Vector3::Lerp(ray.StartPoint, ray.EndPoint, std::min(stageT, enemyT));
         };
         const Vector3 hitPosition = findHit(*aimRay);

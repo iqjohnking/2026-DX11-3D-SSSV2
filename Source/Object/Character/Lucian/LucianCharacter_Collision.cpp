@@ -354,21 +354,20 @@ const CharacterBase* LucianCharacter::FindJustEvadeWarpTarget(std::uint64_t atta
 
 bool LucianCharacter::HasJustEvadeCounterTarget(bool isAirCounter) const
 {
-    const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
     const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
-    if (!objects || !collision) return false;
+    if (!collision) return false;
 
     Collider area;
     area.type = ColliderType::Hitbox;
     LucianAttackColliders::SetCounterAreaShape(area, isAirCounter, GetWorldPosition(), GetMovement().GetCapsule(), m_ActionSettings);
     const Vector3 center = area.GetCenter();
-    for (const std::shared_ptr<ObjectBase>& object : objects->GetObjects())
+    for (const EnemyManager::Entry& entry : m_Enemies.GetEntries())
     {
-        if (!object || !object->IsActive()) continue;
+        if (!entry.Enemy->IsActive()) continue;
 
-        for (const Collider& hurt : object->GetColliders())
+        for (const Collider& hurt : entry.Enemy->GetColliders())
         {
-            if (!FindHitTarget(*object, area, hurt) || !IsColliding(area, hurt)) continue;
+            if (!FindHitTarget(*entry.Enemy, area, hurt) || !IsColliding(area, hurt)) continue;
 
             const Vector3 target = hurt.GetCenter();
             if (isAirCounter)

@@ -11,7 +11,6 @@
 #endif
 
 class PlayableCharacterBase;
-struct CutsceneSkipSettings;
 
 /// ステージと UI を持ち、ステージの終了要求を Scene の切り替えへつなぐ。
 class GameScene final : public SceneBase
@@ -31,14 +30,14 @@ public:
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
     void Update(Game& game, float deltaTime) override;
     void UpdateUI(float realDeltaTime) override;
-    bool IsGameplayActive() const override { return m_SkipFade == SkipFade::None && m_Stage.IsGameplayActive(); }
+    bool IsGameplayActive() const override { return !m_Stage.GetCutsceneSkip().IsFading() && m_Stage.IsGameplayActive(); }
     bool IsWorldRunning() const override { return IsGameplayActive() || m_Stage.IsCutscenePlaying(); }
 #if defined(_DEBUG)
     /// 編集中の演出を試しに再生する。遊び中でなければ false。
     bool PreviewCutscene(const CutsceneDefinition& definition) override { return IsGameplayActive() && m_Stage.PreviewCutscene(definition); }
 #endif
-    /// 暗転から明けるまではポーズさせない。ポーズ中は更新が止まり、黒が残るため。
-    bool CanPause() const override { return m_SkipFade == SkipFade::None; }
+    /// 演出を飛ばす暗転から明けるまではポーズさせない。ポーズ中は更新が止まり、黒が残るため。
+    bool CanPause() const override { return !m_Stage.GetCutsceneSkip().IsFading(); }
     void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
 #if defined(_DEBUG)
@@ -56,9 +55,6 @@ public:
     const std::string& GetSourcePath() const override { return m_Stage.GetSourcePath(); }
 
 private:
-    // 演出スキップの長押しで暗転し、画面が戻るまで遊びもリザルト操作も進めない。
-    void UpdateCutsceneSkip(const CutsceneSkipSettings& settings, float deltaTime);
-    void ResetCutsceneSkipInput();
     void ApplyAreaSettings();
     void UpdateWeatherParticles();
     /// 今いる区域の画像と、主役の位置と向き。小地図のない関卡では値を持たない。
@@ -68,7 +64,6 @@ private:
     void RebuildEditedMap(Game& game);
 #endif
 
-    enum class SkipFade { None, Out, Black, In };
     StageController m_Stage;
     StageEnvironment m_Environment;
     StageMap m_StageMap;
@@ -85,14 +80,4 @@ private:
     // 演出中に押し続けていた確認入力は、いったん放すまで受け付けない。
     bool m_IsEndPromptInputArmed = false;
     bool m_IsPresentationStartingThisFrame = false;
-    SkipFade m_SkipFade = SkipFade::None;
-    float m_SkipFadeAlpha = 0.0f;
-    float m_SkipBlackSeconds = 0.0f;
-    // 演出の前から押していた確認入力は、いったん放すまで長押しに数えない。
-    bool m_IsSkipInputArmed = false;
-    float m_SkipHoldSeconds = 0.0f;
-    // 最後の入力からの秒数。提示はこの間だけ出し、その後で消える。
-    float m_SkipPromptElapsed = 0.0f;
-    bool m_IsSkipPromptShown = false;
-    std::optional<float> m_SkipDeniedElapsed;
 };

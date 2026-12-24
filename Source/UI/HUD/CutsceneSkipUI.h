@@ -11,7 +11,7 @@ class Renderer;
 class GamepadIcons;
 struct UiTextData;
 
-/// 演出中に右下へ出す長押しの提示と、飛ばす時の暗転を描く。進み具合は GameScene が持つ。
+/// 演出中に右下へ出す長押しの提示と、飛ばす時の暗転を描く。進み具合は CutsceneSkipController が持つ。
 class CutsceneSkipUI final
 {
 public:
