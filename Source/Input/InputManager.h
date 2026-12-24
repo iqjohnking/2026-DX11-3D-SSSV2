@@ -56,6 +56,8 @@ public:
         friend class InputManager;
         Microsoft::WRL::ComPtr<InputAPI::IGameInputDevice> m_Device;
         ControllerInput m_Input;
+        // 最後に装置へ送った振動。
+        InputAPI::GameInputRumbleParams m_Vibration{};
 #if defined(_DEBUG)
         std::string m_DisplayName;
         std::uint16_t m_VendorId = 0;
@@ -76,6 +78,8 @@ public:
     bool IsActive() const { return m_IsActive; }
     /// 同じフレーム内で失焦・復帰した場合も、操作側の比較基準を更新する。
     bool IsTransitionResetThisFrame() const { return m_IsTransitionResetThisFrame; }
+    /// 操作に使う先頭の標準ゲームパッドだけを 0～1 の強さで振動させる。変わった時だけ装置へ送り、入力停止中は鳴らさない。
+    void SetVibration(float lowFrequency, float highFrequency);
     void Shutdown();
 
     /// Windows 仮想キーが現在押されていれば true。

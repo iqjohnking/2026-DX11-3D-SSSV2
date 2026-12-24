@@ -108,6 +108,12 @@
     <ClCompile Include="Source\Core\HitStopSettingsLoader.cpp">
       <Filter>Source\Core</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Core\HitVibration.cpp">
+      <Filter>Source\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\HitVibrationSettingsLoader.cpp">
+      <Filter>Source\Core</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Core\PlayerHitFeedback.cpp">
       <Filter>Source\Core</Filter>
     </ClCompile>
@@ -225,6 +231,12 @@
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\HitStopSettingsLoader.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\HitVibration.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\HitVibrationSettingsLoader.h">
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\PlayerHitFeedback.h">

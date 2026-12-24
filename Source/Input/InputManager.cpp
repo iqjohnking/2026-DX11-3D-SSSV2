@@ -83,6 +83,28 @@ void InputManager::SetActive(bool isActive)
         input.Gamepad = {};
         input.PreviousGamepad = {};
     }
+    // 失焦中は Game の更新が続くとは限らないため、ここで止める。
+    SetVibration(0.0f, 0.0f);
+}
+
+void InputManager::SetVibration(float lowFrequency, float highFrequency)
+{
+    bool isTargetNeeded = m_IsActive;
+    for (InputManager::Controller& controller : m_Controllers)
+    {
+        GameInputRumbleParams vibration{};
+        if (isTargetNeeded && (controller.m_Input.Kind & GameInputKindGamepad) != 0)
+        {
+            isTargetNeeded = false;
+            vibration.lowFrequency = std::clamp(lowFrequency, 0.0f, 1.0f);
+            vibration.highFrequency = std::clamp(highFrequency, 0.0f, 1.0f);
+        }
+        const GameInputRumbleParams& previous = controller.m_Vibration;
+        if (vibration.lowFrequency == previous.lowFrequency && vibration.highFrequency == previous.highFrequency) continue;
+
+        controller.m_Device->SetRumbleState(&vibration);
+        controller.m_Vibration = vibration;
+    }
 }
 
 // ===== 毎フレーム =====
@@ -138,6 +160,8 @@ void InputManager::Shutdown()
     m_DeviceCallback = 0;
     m_KeyboardDevice.Reset();
     m_MouseDevice.Reset();
+    // 装置を手放す前に、鳴り続けないよう止める。
+    SetVibration(0.0f, 0.0f);
     m_Controllers.clear();
     {
         std::lock_guard lock(m_DeviceMutex);

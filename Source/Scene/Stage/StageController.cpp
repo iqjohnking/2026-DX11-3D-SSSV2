@@ -10,6 +10,7 @@
 
 #include "Core/Game.h"
 #include "Core/HitStop.h"
+#include "Core/HitVibration.h"
 #include "Core/PlayerHitFeedback.h"
 #include "Cutscene/CutsceneLoader.h"
 #include "Object/Character/EnemyManager.h"
@@ -419,6 +420,7 @@ void StageController::BindCharacterFeedback()
             // 体力は通知前に減っているので、ここで生きていなければこの一撃で倒れた。
             const bool isKill = !victim.IsAlive();
             HitStop::Request(victim.GetFaction(), hit.Attack, isKill);
+            HitVibration::Request(victim.GetFaction(), hit.Attack.Strength, isKill);
             const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
             if (cameras)
             {

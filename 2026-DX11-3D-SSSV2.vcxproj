@@ -81,6 +81,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Core\Application.cpp" />
     <ClCompile Include="Source\Core\Game.cpp" />
     <ClCompile Include="Source\Core\HitStopSettingsLoader.cpp" />
+    <ClCompile Include="Source\Core\HitVibration.cpp" />
+    <ClCompile Include="Source\Core\HitVibrationSettingsLoader.cpp" />
     <ClCompile Include="Source\Core\PlayerHitFeedback.cpp" />
     <ClCompile Include="Source\Core\PlayerHitFeedbackSettingsLoader.cpp" />
     <ClCompile Include="Source\Core\SwordKillFeedback.cpp" />
@@ -130,6 +132,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Core\Game.h" />
     <ClInclude Include="Source\Core\HitStop.h" />
     <ClInclude Include="Source\Core\HitStopSettingsLoader.h" />
+    <ClInclude Include="Source\Core\HitVibration.h" />
+    <ClInclude Include="Source\Core\HitVibrationSettingsLoader.h" />
     <ClInclude Include="Source\Core\PlayerHitFeedback.h" />
     <ClInclude Include="Source\Core\PlayerHitFeedbackSettingsLoader.h" />
     <ClInclude Include="Source\Core\SwordKillFeedback.h" />

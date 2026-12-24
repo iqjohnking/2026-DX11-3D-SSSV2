@@ -16,6 +16,8 @@
 #include "Core/Game.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
+#include "Core/HitVibration.h"
+#include "Core/HitVibrationSettingsLoader.h"
 #include "Core/JustEvadeFeedback.h"
 #include "Core/JustEvadeFeedbackSettingsLoader.h"
 #include "Core/PlayerHitFeedback.h"
@@ -65,6 +67,7 @@ namespace
     // 遊戯カメラの共通設定は CameraManager が現在値を持つ。ここは未保存かどうかだけを覚える。
     bool s_IsGameplayCameraModified = false;
     bool s_IsHitStopModified = false;
+    bool s_IsHitVibrationModified = false;
     bool s_IsTransitionModified = false;
     bool s_IsPlayerHitModified = false;
     bool s_IsSwordKillModified = false;
@@ -236,6 +239,49 @@ namespace
         if (isChanged)
         {
             s_IsHitStopModified = true;
+        }
+    }
+
+    // 命中時のゲームパッドの振動。最後に使った装置がゲームパッドの時だけ鳴る。
+    void DrawHitVibration(SceneEditor& editor)
+    {
+        std::string message;
+        const BarAction action = ImGui_SettingsBar::Draw("HitVibration", "All attacks", HitVibrationSettingsLoader::kPath, ImGui_SettingsBar::kLive, s_IsHitVibrationModified);
+        if (action == BarAction::Save && HitVibrationSettingsLoader::Save(HitVibration::Settings, message))
+        {
+            s_IsHitVibrationModified = false;
+        }
+        if (action == BarAction::Reload && HitVibrationSettingsLoader::Load(HitVibration::Settings, message))
+        {
+            s_IsHitVibrationModified = false;
+            message = "Reloaded hit vibration settings.";
+        }
+        if (!message.empty())
+        {
+            editor.SetMessage(message);
+        }
+        ImGui::TextWrapped("Vibrates the gamepad when an attack lands. Silent while playing with keyboard and mouse.");
+        bool isChanged = false;
+        const auto drawProfile = [&isChanged](const char* label, HitVibrationSettings::Profile& profile)
+        {
+            if (!ImGui::TreeNodeEx(label, ImGuiTreeNodeFlags_DefaultOpen)) return;
+
+            isChanged |= ImGui::SliderFloat("Heavy rumble", &profile.LowFrequency, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("Low frequency motor. A deep thump.");
+            isChanged |= ImGui::SliderFloat("Sharp buzz", &profile.HighFrequency, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("High frequency motor. A quick, light tick.");
+            isChanged |= ImGui::DragFloat("Time (sec)", &profile.Seconds, 0.005f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::TreePop();
+        };
+        HitVibrationSettings& settings = HitVibration::Settings;
+        drawProfile("Light hit (given or taken)", settings.Light);
+        drawProfile("Medium hit", settings.Medium);
+        drawProfile("Heavy hit", settings.Heavy);
+        drawProfile("Enemy kill", settings.Kill);
+        drawProfile("Player hit (medium / heavy)", settings.PlayerHit);
+        if (isChanged)
+        {
+            s_IsHitVibrationModified = true;
         }
     }
 
@@ -794,6 +840,8 @@ namespace
             PageItem(Page::HitStop, "Hit stop", "hit stop freeze impact light medium heavy time player enemy kill", s_IsHitStopModified);
             PageItem(Page::HitCameraShake, "Hit camera shake", "camera hit shake amplitude duration cycles medium heavy",
                 s_IsGameplayCameraModified);
+            PageItem(Page::HitVibration, "Hit vibration", "gamepad controller pad vibration rumble motor hit light medium heavy kill player",
+                s_IsHitVibrationModified);
             PageItem(Page::PlayerHit, "Player hit & defeat", "player hit glitch tear color split hud shake invincible death defeated freeze dolly zoom",
                 s_IsPlayerHitModified || ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::SwordKill, "Sword kill", "sword kill radial blur swing shake", s_IsSwordKillModified);
@@ -889,6 +937,8 @@ namespace
             }));
         if (s_IsHitStopModified) items.push_back(FlagItem("Hit stop", s_IsHitStopModified,
             [](std::string& m) { return HitStopSettingsLoader::Save(HitStop::Settings, m); }));
+        if (s_IsHitVibrationModified) items.push_back(FlagItem("Hit vibration", s_IsHitVibrationModified,
+            [](std::string& m) { return HitVibrationSettingsLoader::Save(HitVibration::Settings, m); }));
         if (s_IsPlayerHitModified) items.push_back(FlagItem("Player hit & defeat", s_IsPlayerHitModified,
             [](std::string& m) { return PlayerHitFeedbackSettingsLoader::Save(PlayerHitFeedback::Settings, m); }));
         if (s_IsSwordKillModified) items.push_back(FlagItem("Sword kill", s_IsSwordKillModified,
@@ -979,6 +1029,7 @@ namespace
         case Page::Bullets: ImGui_CombatSettings::DrawBullets(editor); break;
         case Page::HitStop: DrawHitStop(editor); break;
         case Page::HitCameraShake: DrawGameplayCamera(editor, game, true); break;
+        case Page::HitVibration: DrawHitVibration(editor); break;
         case Page::PlayerHit: DrawPlayerHitFeedback(editor, game); break;
         case Page::SwordKill: DrawSwordKillFeedback(editor); break;
         case Page::JustEvade: DrawJustEvadeFeedback(editor, game); break;

@@ -38,6 +38,8 @@
 #include "Collision/CollisionSystem.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
+#include "Core/HitVibration.h"
+#include "Core/HitVibrationSettingsLoader.h"
 #include "Core/PlayerHitFeedback.h"
 #include "Core/PlayerHitFeedbackSettingsLoader.h"
 #include "Core/JustEvadeFeedback.h"
@@ -171,6 +173,12 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     if (!HitStopSettingsLoader::Load(HitStop::Settings, hitStopMessage))
     {
         OutputDebugStringA((hitStopMessage + "\n").c_str());
+    }
+    HitVibration::Settings = {};
+    std::string hitVibrationMessage;
+    if (!HitVibrationSettingsLoader::Load(HitVibration::Settings, hitVibrationMessage))
+    {
+        OutputDebugStringA((hitVibrationMessage + "\n").c_str());
     }
     PlayerHitFeedback::Settings = {};
     std::string playerHitMessage;
@@ -466,6 +474,8 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
 #if defined(_DEBUG)
         controlMode = UpdateEditorMode(controlMode);
 #endif
+        // このフレームの命中が始める振動を、始めから減らさないように先に進める。
+        HitVibration::Tick(realDeltaTime);
         UpdateWorld(scene, controlMode, isGameplayActive, isHitStopFrame, realDeltaTime);
         // 被弾の画面の乱れは実時間で進め、ヒットストップ中も続ける。
         PlayerHitFeedback::Tick(realDeltaTime);
@@ -480,6 +490,11 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
     }
 
     m_CameraManager->UpdateOcclusion(realDeltaTime);
+
+    // ポーズと読み込みの間は止める。キーボードとマウスで操作している間は、置いてあるゲームパッドを鳴らさない。
+    const bool isVibrationEnabled = !isPauseFrame && m_InputActions->IsGamepadLastUsed();
+    m_InputManager->SetVibration(isVibrationEnabled ? HitVibration::GetLowFrequency() : 0.0f,
+        isVibrationEnabled ? HitVibration::GetHighFrequency() : 0.0f);
 
 #if defined(_DEBUG)
     DrawToolLayout(controlMode);
@@ -626,6 +641,7 @@ void Game::Shutdown()
 void Game::ClearWorld()
 {
     HitStop::Clear();
+    HitVibration::Clear();
     PlayerHitFeedback::Clear();
     SwordKillFeedback::Clear();
     JustEvadeFeedback::Clear();

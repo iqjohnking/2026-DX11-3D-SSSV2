@@ -1,0 +1,28 @@
+{
+    "formatVersion": 1,
+    "light": {
+        "lowFrequency": 0.0,
+        "highFrequency": 0.4,
+        "seconds": 0.08
+    },
+    "medium": {
+        "lowFrequency": 0.35,
+        "highFrequency": 0.5,
+        "seconds": 0.11
+    },
+    "heavy": {
+        "lowFrequency": 0.8,
+        "highFrequency": 0.6,
+        "seconds": 0.17
+    },
+    "kill": {
+        "lowFrequency": 1.0,
+        "highFrequency": 0.8,
+        "seconds": 0.25
+    },
+    "playerHit": {
+        "lowFrequency": 0.9,
+        "highFrequency": 0.3,
+        "seconds": 0.3
+    }
+}
