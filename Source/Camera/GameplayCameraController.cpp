@@ -160,7 +160,6 @@ bool GameplayCameraController::ApplyAreaCameraSettings(const AreaCameraSettings&
 
     m_Arm = nextArm;
     m_AreaSettings = settings;
-    m_LookAheadOffset = Vector3::Zero;
     // 4.1 プロファイル切り替え後は、現在の視野角から新しい設定へ徐々に寄せる。
     m_IsFovTransition = true;
     return true;
