@@ -474,6 +474,7 @@ namespace
         }
         isChanged |= ImGui::DragFloat("Blend Seconds", &settings.BlendSeconds, 0.005f, 0.0f, dragMaxSeconds, "%.3f s");
         constexpr const char* kTargetStartNote = "Ignored when B is an action phase; actions start at their playback start.";
+        ImGui::TextWrapped("Action phases that start from their playback range use the action's playback.startClipRatio instead of Target Start Clip Ratio / Seconds.");
         isChanged |= ImGui::SliderFloat("Target Start Clip Ratio (0-1)", &settings.TargetStartClipRatio, 0.0f, 1.0f, "%.3f");
         ImGui::SetItemTooltip("%s", kTargetStartNote);
         const float duration = animationController.GetFullClipSeconds(s_Editor.To);

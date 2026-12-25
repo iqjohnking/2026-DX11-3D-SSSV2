@@ -328,11 +328,20 @@ namespace
 
     // ----- 型をまたいで同じ並びの区画 -----
     // 遠距離・浮遊・王の射撃。弾の並びは Bullets の頁で編集する。
-    bool DrawShooting(SceneEditor& editor, EnemyRobotShootingSettings& shooting)
+    bool DrawShooting(SceneEditor& editor, EnemyRobotShootingSettings& shooting, bool isRetreatUsed = true)
     {
         ImGui::SeparatorText("Shooting");
         bool isChanged = Float("Attack range", shooting.AttackRange, 0.05f, shooting.RetreatDistance + 0.01f, 1000.0f, "%.2f", "標的がこの距離以内なら立ち止まって撃つ。これより遠いと歩いて近づく。\nWalk の Stop distance より大きくする（小さいと保存できない）。");
-        isChanged |= Float("Retreat distance", shooting.RetreatDistance, 0.05f, 0.0f, shooting.AttackRange - 0.01f, "%.2f", "標的がこの距離より近いと後ろへ下がる。Attack range より小さくする。0 なら下がらない。");
+        if (isRetreatUsed)
+        {
+            isChanged |= Float("Retreat distance", shooting.RetreatDistance, 0.05f, 0.0f, shooting.AttackRange - 0.01f, "%.2f", "標的がこの距離より近いと後ろへ下がる。Attack range より小さくする。0 なら下がらない。");
+        }
+        else if (ImGui::TreeNode("Not used by the current AI"))
+        {
+            ImGui::TextWrapped("The boss AI does not retreat, so Retreat distance does not affect its behavior. The shared file format still requires it to be smaller than Attack range.");
+            isChanged |= Float("Retreat distance", shooting.RetreatDistance, 0.05f, 0.0f, shooting.AttackRange - 0.01f, "%.2f", "王の AI はこの値を使わない。共通のファイル形式では、0 以上かつ Attack range 未満にする必要がある。");
+            ImGui::TreePop();
+        }
         isChanged |= Float("Cooldown seconds", shooting.CooldownSeconds, 0.05f, 0.0f, 600.0f, "%.2f", "パターンを撃ち終えるか中断されてから、次のパターンを始められるまでの秒数。攻撃の頻度を決める。");
         isChanged |= Degrees("Aim tolerance (deg)", shooting.AimTolerance, 0.25f, 0.0f, 180.0f, "体の正面と標的の方向の差がこの角度以内になったら撃ち始める。小さいほど正確に向いてから撃つ。");
         const bool isMuzzleChanged = ImGui::DragFloat3("Muzzle offset", &shooting.MuzzleOffset.x, 0.01f);
@@ -587,7 +596,7 @@ void ImGui_CombatSettings::DrawEnemyBoss(SceneEditor& editor)
     isChanged |= Float("Rest seconds", s_Boss.Data.Boss.RestSeconds, 0.05f, 0.0f, 60.0f, "%.2f", "一つの技を終えてから次の技を始めるまでの秒数。主役が攻めに転じる隙になる。");
 
     isChanged |= DrawElectricAttack(data.ElectricAttack);
-    isChanged |= DrawShooting(editor, s_Boss.Data.Shooting);
+    isChanged |= DrawShooting(editor, s_Boss.Data.Shooting, false);
     s_Boss.IsModified |= isChanged;
     ImGui::PopID();
 }
