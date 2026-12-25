@@ -384,9 +384,6 @@
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_1011.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
-    <None Include="assets\stage\sandglass_route_20261201.json">
-      <Filter>assets\stage</Filter>
-    </None>
     <None Include="assets\stage\training_ground.json">
       <Filter>assets\stage</Filter>
     </None>

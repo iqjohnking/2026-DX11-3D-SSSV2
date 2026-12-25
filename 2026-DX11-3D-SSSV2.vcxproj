@@ -171,7 +171,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_1011.fbx" />
-    <None Include="assets\stage\sandglass_route_20261201.json" />
     <None Include="assets\stage\training_ground.json" />
     <None Include="third_party\imgui\LICENSE.txt" />
     <None Include="third_party\nlohmann\LICENSE.MIT" />
