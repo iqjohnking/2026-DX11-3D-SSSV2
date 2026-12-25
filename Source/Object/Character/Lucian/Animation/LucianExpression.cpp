@@ -91,7 +91,7 @@ void LucianExpression::Update(float gameDeltaTime)
         m_Weights[i] = std::lerp(m_StartWeights[i], m_TargetWeights[i], ratio);
     }
 #if defined(_DEBUG)
-    if (std::exchange(m_IsPreviewShown, false)) return;
+    if (m_IsPreviewShown) return;
 #endif
     ApplyWeights(m_Weights);
 }
@@ -111,7 +111,16 @@ void LucianExpression::AddMeshReplacements(std::vector<SkinnedMeshReplacement>& 
 void LucianExpression::ShowPreview(const LucianExpressionSettings& settings)
 {
     m_IsPreviewShown = true;
+    m_IsPreviewRequested = true;
     ApplyWeights(MakeWeights(settings));
+}
+
+void LucianExpression::StopUnusedPreview()
+{
+    if (std::exchange(m_IsPreviewRequested, false) || !m_IsPreviewShown) return;
+
+    m_IsPreviewShown = false;
+    ApplyWeights(m_Weights);
 }
 #endif
 
@@ -151,9 +160,20 @@ void LucianExpression::ApplyWeights(const std::vector<float>& weights)
 {
     if (weights == m_AppliedWeights) return;
 
-    m_AppliedWeights = weights;
+    bool isApplied = true;
     for (Part& part : m_Parts)
     {
-        part.Mesh.Update(m_AppliedWeights);
+        if (!part.Mesh.Update(weights))
+        {
+            isApplied = false;
+        }
+    }
+    if (isApplied)
+    {
+        m_AppliedWeights = weights;
+    }
+    else
+    {
+        m_AppliedWeights.clear();
     }
 }

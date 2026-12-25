@@ -17,7 +17,8 @@ public:
     bool Initialize(const SkinnedMeshData& source, std::vector<bool> isMouthShape, std::string& error);
     /// 頂点を作り直して GPU へ送る。重みが変わった時だけ呼ぶ。
     /// weights は source の MorphTargets と同じ並び。1 で素材の形になり、1 を超えるとさらに強く動く。
-    void Update(std::span<const float> weights);
+    /// 反映できなければ false。その間は元のメッシュを描く。
+    bool Update(std::span<const float> weights);
     /// 変形したメッシュを借用で返す。重みが全て 0 なら nullptr で、元のメッシュをそのまま描けばよい。
     const MeshRenderer* GetRenderMesh() const
     {

@@ -43,10 +43,13 @@ namespace
 
     void StopPreview(LucianCharacter* character)
     {
-        if (character && character->GetAnimationController().IsPreviewing())
+        if (!character) return;
+
+        if (character->GetAnimationController().IsPreviewing())
         {
             character->StopAnimationPreview();
         }
+        character->GetExpression().StopUnusedPreview();
     }
 
     // 分頁の見出し。未保存なら * を付け、ID は ### 以降で固定して印の有無で分頁が切り替わらないようにする。
@@ -587,6 +590,10 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
         }
     }
     ImGui::End();
+    if (character)
+    {
+        character->GetExpression().StopUnusedPreview();
+    }
     if (!isOpen)
     {
         StopPreview(character);

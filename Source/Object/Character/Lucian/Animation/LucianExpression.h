@@ -36,8 +36,11 @@ public:
 
 #if defined(_DEBUG)
     const std::vector<std::string>& GetMorphNames() const { return m_MorphNames; }
-    /// 次の Update まで、再生中の表情の代わりに settings の顔を見せる。編集画面が毎フレーム呼ぶ。
+    /// 再生中の表情の代わりに settings の顔を見せる。見せている間、編集画面が毎フレーム呼ぶ。
     void ShowPreview(const LucianExpressionSettings& settings);
+    /// 編集画面が描画の最後に毎フレーム呼ぶ。ShowPreview が呼ばれなくなっていたら、再生中の表情へ戻す。
+    /// 世界が止まっている間は Update が来ないので、ここで戻す。
+    void StopUnusedPreview();
 #endif
 
 private:
@@ -59,7 +62,7 @@ private:
     std::vector<float> m_StartWeights;
     std::vector<float> m_TargetWeights;
     std::vector<float> m_Weights;
-    // 顔のメッシュに反映済みの重み。
+    // 顔のメッシュに反映済みの重み。反映に失敗したら空にし、次のフレームでやり直す。
     std::vector<float> m_AppliedWeights;
     float m_BlendSeconds = 0.0f;
     float m_BlendElapsedSeconds = 0.0f;
@@ -67,5 +70,7 @@ private:
     bool m_IsPlaying = false;
 #if defined(_DEBUG)
     bool m_IsPreviewShown = false;
+    // 前回の StopUnusedPreview より後に ShowPreview が呼ばれた。
+    bool m_IsPreviewRequested = false;
 #endif
 };

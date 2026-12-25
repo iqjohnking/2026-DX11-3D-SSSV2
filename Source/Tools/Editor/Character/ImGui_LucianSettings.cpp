@@ -629,6 +629,11 @@ namespace
 
         ImGui::PushID("Events");
         EventResourceNames& resources = GetEventResourceNames();
+        // 読み直すと一覧が全て空になるので、下で運鏡と表情を入れる前に行う。
+        if (ImGui::Button("Reload sound / effect lists"))
+        {
+            LoadEventResourceNames(resources);
+        }
         resources.CameraShots.clear();
         for (const auto& [name, shot] : actionSettingsSet.CameraShots)
         {
@@ -638,10 +643,6 @@ namespace
         for (const auto& [name, expression] : actionSettingsSet.Expressions)
         {
             resources.Expressions.push_back(name);
-        }
-        if (ImGui::Button("Reload sound / effect lists"))
-        {
-            LoadEventResourceNames(resources);
         }
         if (!resources.Error.empty())
         {

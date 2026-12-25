@@ -33,13 +33,13 @@ bool MorphMesh::Initialize(const SkinnedMeshData& source, std::vector<bool> isMo
 
 // ===== 毎フレーム =====
 
-void MorphMesh::Update(std::span<const float> weights)
+bool MorphMesh::Update(std::span<const float> weights)
 {
     m_IsDeformed = false;
-    if (!m_Source || weights.size() != m_Source->MorphTargets.size()) return;
+    if (!m_Source || weights.size() != m_Source->MorphTargets.size()) return false;
 
     const bool hasWeight = std::any_of(weights.begin(), weights.end(), [](float weight) { return weight != 0.0f; });
-    if (!hasWeight) return;
+    if (!hasWeight) return true;
 
     // 口角を下げる表情と口を開く形を足すと口の形が崩れるため、口の形を使うほど他のモーフを口から外す。
     float mouthShapeWeight = 0.0f;
@@ -71,4 +71,5 @@ void MorphMesh::Update(std::span<const float> weights)
         }
     }
     m_IsDeformed = m_RenderMesh.UpdateVertices(m_OutputVertices);
+    return m_IsDeformed;
 }
