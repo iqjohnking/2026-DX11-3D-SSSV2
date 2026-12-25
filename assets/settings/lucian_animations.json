@@ -10,7 +10,7 @@
     },
     "animations": {
         "Idle": {
-            "animationFile": "DX11_Lucian_SF_Idel_Anim.fbx",
+            "animationFile": "DX11_Lucian_SF_Idle_Anim.fbx",
             "loop": true,
             "footIKMinContactRange": 0.75
         },
@@ -20,7 +20,7 @@
             "footIKMinContactRange": 0.75
         },
         "Walk": {
-            "animationFile": "Walking.fbx",
+            "animationFile": "DX11_Lucian_SF_Walk_Anim.fbx",
             "loop": true,
             "footIKMinContactRange": 0.00
         },
@@ -45,7 +45,7 @@
             "footIKEnabled": false
         },
         "DashForward": {
-            "animationFile": "DX11_Lucian_SF_DashFoward_Anim.fbx",
+            "animationFile": "DX11_Lucian_SF_DashForward_Anim.fbx",
             "footIKEnabled": false
         },
         "DashBackward": {
@@ -91,7 +91,7 @@
             "footIKEnabled": false
         },
         "SpinAttack": {
-            "animationFile": "DX11_Lucian_SF_Sword_Air_v3_Anim.fbx",
+            "animationFile": "DX11_Lucian_SF_Sword_Air_Spin_Anim.fbx",
             "loop": true,
             "footIKEnabled": false
         },
@@ -131,7 +131,7 @@
             "footIKEnabled": false
         },
         "AirFloat": {
-            "animationFile": "DX11_Lucian_SF_Air_Flote_Anim.fbx",
+            "animationFile": "DX11_Lucian_SF_Air_Float_Anim.fbx",
             "loop": true,
             "footIKEnabled": false
         }

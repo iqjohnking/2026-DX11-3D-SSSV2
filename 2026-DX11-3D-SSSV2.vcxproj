@@ -170,7 +170,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="third_party\rapidcsv\rapidcsv.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_1011.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF.fbx" />
     <None Include="assets\stage\training_ground.json" />
     <None Include="third_party\imgui\LICENSE.txt" />
     <None Include="third_party\nlohmann\LICENSE.MIT" />
@@ -639,12 +639,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Animation\SkinningPalette.cpp" />
     <ClInclude Include="Source\Graphics\Model\SkinnedVertex3D.h" />
     <ClInclude Include="Source\Graphics\Model\SkinnedModelData.h" />
-    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Idel_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Idle_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Idle_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_RunFast_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_RunTurnL180_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_DashFoward_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_DashForward_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_DashBackward_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Regular_A_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Regular_A_Rec_Anim.fbx" />

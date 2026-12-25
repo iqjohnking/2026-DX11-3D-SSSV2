@@ -40,7 +40,7 @@ bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionS
     if (!actionEffects.Initialize(actionSettingsSet, error)) return false;
 
     LucianAnimationController animationController;
-    if (!animationController.Initialize("assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF_1011.fbx", m_Model->GetSkeleton(), animationDefinitions, playbacks, m_EditorFootIKSettings, error)) return false;
+    if (!animationController.Initialize("assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF.fbx", m_Model->GetSkeleton(), animationDefinitions, playbacks, m_EditorFootIKSettings, error)) return false;
 
     if (!animationController.ValidateActionEvents(actionSettingsSet, error)) return false;
 

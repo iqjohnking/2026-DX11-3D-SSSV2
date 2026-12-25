@@ -32,7 +32,7 @@
 
 namespace
 {
-    constexpr const char* kModelPath = "assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF_1011.fbx";
+    constexpr const char* kModelPath = "assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF.fbx";
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_Angle.png";
 }
 
@@ -114,8 +114,9 @@ bool LucianCharacter::Initialize(std::string& error)
 
     std::shared_ptr<const Texture> faceSDF = resources->LoadTexture(kFaceSDFPath, error, TextureSamplingMode::Raw);
     if (!faceSDF) return false;
+    // 顔の部分が 1、体の部分が 0 のマスク。
     std::shared_ptr<const Texture> faceMask = resources->LoadTexture(
-        "assets/model/DrHeart_Lucian_SF/TEX_Body--mask_1face0body.png", error, TextureSamplingMode::Raw);
+        "assets/model/DrHeart_Lucian_SF/TEX_Body_FaceMask.png", error, TextureSamplingMode::Raw);
     if (!faceMask) return false;
 
     const int headNode = model->GetSkeleton().FindNodeIndex("Head");
@@ -249,7 +250,7 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
     }
     if (!resources->LoadSkinnedModel(kModelPath, error) || cancelled.load() ||
         !resources->LoadTexture(kFaceSDFPath, error, TextureSamplingMode::Raw) ||
-        !resources->LoadTexture("assets/model/DrHeart_Lucian_SF/TEX_Body--mask_1face0body.png", error, TextureSamplingMode::Raw) ||
+        !resources->LoadTexture("assets/model/DrHeart_Lucian_SF/TEX_Body_FaceMask.png", error, TextureSamplingMode::Raw) ||
         !resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
     for (std::size_t index = 0; index < static_cast<std::size_t>(LucianAnimationState::Count); ++index)
     {

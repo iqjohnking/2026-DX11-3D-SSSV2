@@ -381,7 +381,7 @@
     <None Include="shader\PlatformAtlasSampling.hlsli">
       <Filter>shader\Shadow</Filter>
     </None>
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_1011.fbx">
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
     <None Include="assets\stage\training_ground.json">
@@ -1452,7 +1452,7 @@
     <ClInclude Include="Source\Graphics\Model\SkinnedModelData.h">
       <Filter>Source\Graphics\Model</Filter>
     </ClInclude>
-    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Idel_Anim.fbx">
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Idle_Anim.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Idle_Anim.fbx">
@@ -1467,7 +1467,7 @@
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_RunTurnL180_Anim.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
-    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_DashFoward_Anim.fbx">
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_DashForward_Anim.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_DashBackward_Anim.fbx">

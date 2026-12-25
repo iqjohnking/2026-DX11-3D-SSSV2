@@ -31,7 +31,7 @@
                     160.0
                 ],
                 "heightmap": "assets/texture/terrain/desert_height_seamless_center.png",
-                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_base_taupe.png",
                 "terrainBlend": {
                     "texture": "assets/texture/terrain/desert_sand_taupe.png",
                     "maskScale": 0.08,
@@ -102,7 +102,7 @@
                     160.0
                 ],
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
-                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_base_taupe.png",
                 "terrainBlend": {
                     "texture": "assets/texture/terrain/desert_sand_taupe.png",
                     "maskScale": 0.08,
@@ -173,7 +173,7 @@
                     160.0
                 ],
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
-                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_base_taupe.png",
                 "terrainBlend": {
                     "texture": "assets/texture/terrain/desert_sand_taupe.png",
                     "maskScale": 0.08,
@@ -244,7 +244,7 @@
                     160.0
                 ],
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
-                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_base_taupe.png",
                 "terrainBlend": {
                     "texture": "assets/texture/terrain/desert_sand_taupe.png",
                     "maskScale": 0.08,
@@ -315,7 +315,7 @@
                     160.0
                 ],
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
-                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_base_taupe.png",
                 "terrainBlend": {
                     "texture": "assets/texture/terrain/desert_sand_taupe.png",
                     "maskScale": 0.08,
@@ -386,7 +386,7 @@
                     160.0
                 ],
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
-                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_base_taupe.png",
                 "terrainBlend": {
                     "texture": "assets/texture/terrain/desert_sand_taupe.png",
                     "maskScale": 0.08,
@@ -457,7 +457,7 @@
                     160.0
                 ],
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
-                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_base_taupe.png",
                 "terrainBlend": {
                     "texture": "assets/texture/terrain/desert_sand_taupe.png",
                     "maskScale": 0.08,
@@ -528,7 +528,7 @@
                     160.0
                 ],
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
-                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_base_taupe.png",
                 "terrainBlend": {
                     "texture": "assets/texture/terrain/desert_sand_taupe.png",
                     "maskScale": 0.08,
@@ -599,7 +599,7 @@
                     160.0
                 ],
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
-                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_base_taupe.png",
                 "terrainBlend": {
                     "texture": "assets/texture/terrain/desert_sand_taupe.png",
                     "maskScale": 0.08,

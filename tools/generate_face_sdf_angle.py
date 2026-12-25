@@ -2,7 +2,7 @@
 
 使い方（Blender で実行する。FBX から顔の輪郭を読むため）:
     "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe" -b --factory-startup --python tools/generate_face_sdf_angle.py
-入力: assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF_1011.fbx（読むだけ。書き出さない）
+入力: assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF.fbx（読むだけ。書き出さない）
       assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png（元の美術素材。変更しない）
 出力: assets/model/DrHeart_Lucian_SF/FaceSDF_Angle.png
 
@@ -32,7 +32,7 @@ except ImportError:
     raise SystemExit("Run this script with Blender: blender -b --factory-startup --python tools/generate_face_sdf_angle.py")
 
 DIRECTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "model", "DrHeart_Lucian_SF")
-MODEL = os.path.join(DIRECTORY, "DX11_Lucian_SF_1011.fbx")
+MODEL = os.path.join(DIRECTORY, "DX11_Lucian_SF.fbx")
 INPUT = os.path.join(DIRECTORY, "FaceSDF_UV.png")
 OUTPUT = os.path.join(DIRECTORY, "FaceSDF_Angle.png")
 # 顔の上下の端（髪の生え際・顎）を外し、勾配が素直な範囲だけで対応を作る。

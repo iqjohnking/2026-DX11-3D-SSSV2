@@ -33,7 +33,7 @@
         },
         "Bgm": {
             "files": [
-                "assets/sound/bgm/y2mate-BGMPianoHouseLoop59_1.wav"
+                "assets/sound/bgm/azu_loop_bgm_piano_house.wav"
             ],
             "category": "BGM",
             "loop": true,
@@ -103,7 +103,7 @@
         },
         "Jump": {
             "files": [
-                "assets/sound/se/jump-kai.wav"
+                "assets/sound/se/jump.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -133,7 +133,7 @@
         },
         "DroneLatch": {
             "files": [
-                "assets/sound/se/kacha.wav"
+                "assets/sound/se/drone_latch.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -246,7 +246,7 @@
             "maxSpeed": 1
         },
         "LucianDeath": {
-            "files": ["assets/sound/se/boost_junp_2_for_death.wav"],
+            "files": ["assets/sound/se/lucian_death.wav"],
             "category": "SE",
             "loop": false,
             "volume": 1.5,
