@@ -674,6 +674,11 @@ namespace
         {
             JsonData::RequireFormatVersion(document, kCharacterFormatVersion, context);
         }
+        // 旧形式には表情がない。無表情のまま読み込む。
+        if (version < kCharacterFormatVersion && !document.contains("expressions"))
+        {
+            document["expressions"] = Json::object();
+        }
         LucianCharacterData data;
         std::string legacyJogDust;
         std::string legacyRunDust;
@@ -703,7 +708,7 @@ namespace
             document.erase("footContactEffects");
         }
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "hitInvincibleSeconds", "movement", "footIK", "skirt", "sword", "drone",
-            "droneHoldSway", "runLean", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "slamShockwave", "afterimage", "phantomSwords", "death"}, true, context);
+            "droneHoldSway", "runLean", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "expressions", "lockOn", "justEvade", "airHeavyShockwave", "slamShockwave", "afterimage", "phantomSwords", "death"}, true, context);
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
         {
@@ -1152,6 +1157,14 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
                 if (!actionSettingsSet.CameraShots.contains(GetLucianActionEventResourceName(event.Name)))
                 {
                     error = context + "unknown " + event.Name + " (not in cameraShots)";
+                    return false;
+                }
+            }
+            else if (kind == LucianActionEventKind::Expression)
+            {
+                if (!actionSettingsSet.Expressions.contains(GetLucianActionEventResourceName(event.Name)))
+                {
+                    error = context + "unknown " + event.Name + " (not in expressions)";
                     return false;
                 }
             }

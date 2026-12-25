@@ -44,6 +44,7 @@ void LucianCharacter::UpdateVictory(float deltaTime)
     m_AnimationController.Update(deltaTime);
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetWorldTransform(), stage, deltaTime);
     UpdateSecondaryMotion(deltaTime);
+    m_Expression.Update(deltaTime);
     UpdateWeapons(deltaTime);
     if (Collider* body = FindCollider(m_BodyColliderId))
     {

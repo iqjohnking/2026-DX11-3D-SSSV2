@@ -8,8 +8,8 @@ LucianRenderingSettings LucianRenderingSettingsLoader::Read(const nlohmann::json
     using Json = nlohmann::json;
     const std::string context = std::string(RenderingSettingsLoader::kPath) + ".lucian";
     const Json& lucian = JsonData::Object(document, "lucian", RenderingSettingsLoader::kPath);
-    JsonData::CheckKeys(lucian, {"faceSdfEnabled", "faceCastShadowEnabled", "faceShadowSampleOffset", "alphaDither"},
-        true, context);
+    JsonData::CheckKeys(lucian, {"faceSdfEnabled", "faceCastShadowEnabled", "faceShadowSampleOffset", "faceOutlineScale",
+        "alphaDither"}, true, context);
     LucianRenderingSettings settings;
     JsonData::Read(lucian, "faceSdfEnabled", settings.IsFaceSDFEnabled, context);
     JsonData::Read(lucian, "faceCastShadowEnabled", settings.IsFaceCastShadowEnabled, context);
@@ -17,6 +17,11 @@ LucianRenderingSettings LucianRenderingSettingsLoader::Read(const nlohmann::json
     if (settings.FaceShadowSampleOffset < 0.0f || settings.FaceShadowSampleOffset > 10.0f)
     {
         JsonData::Fail(context + ".faceShadowSampleOffset", "must be 0 to 10.");
+    }
+    JsonData::Read(lucian, "faceOutlineScale", settings.FaceOutlineScale, context);
+    if (settings.FaceOutlineScale < 0.0f || settings.FaceOutlineScale > 1.0f)
+    {
+        JsonData::Fail(context + ".faceOutlineScale", "must be 0 to 1.");
     }
     const std::string ditherContext = context + ".alphaDither";
     const Json& alphaDither = JsonData::Object(lucian, "alphaDither", context);
@@ -62,6 +67,7 @@ void LucianRenderingSettingsLoader::Write(nlohmann::ordered_json& document, cons
     lucian["faceSdfEnabled"] = settings.IsFaceSDFEnabled;
     lucian["faceCastShadowEnabled"] = settings.IsFaceCastShadowEnabled;
     lucian["faceShadowSampleOffset"] = JsonData::Number(settings.FaceShadowSampleOffset);
+    lucian["faceOutlineScale"] = JsonData::Number(settings.FaceOutlineScale);
     const AlphaDitherParams& dither = settings.AlphaDither;
     nlohmann::ordered_json& alphaDither = lucian["alphaDither"];
     alphaDither["nearFadeEnd"] = JsonData::Number(dither.NearFadeEnd);

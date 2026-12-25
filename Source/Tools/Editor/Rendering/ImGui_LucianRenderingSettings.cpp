@@ -61,6 +61,8 @@ bool ImGui_LucianRenderingSettings::Draw(LucianRenderingSettings& settings)
     isChanged |= ImGui::SliderFloat("Face shadow sample offset", &settings.FaceShadowSampleOffset, 0.0f, 2.0f, "%.3f",
         ImGuiSliderFlags_AlwaysClamp);
     ImGui::TextDisabled("Samples one point from Head toward the light; place it outside the hair.");
+    isChanged |= ImGui::SliderFloat("Face outline width", &settings.FaceOutlineScale, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SetItemTooltip("Chin line width. 1 = same as the body, 0 = no line. Needs Face SDF.");
     isChanged |= DrawAlphaDither(settings.AlphaDither);
     ImGui::TextDisabled("The sword and drone use the same distance fade as Lucian.");
     return isChanged;

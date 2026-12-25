@@ -44,6 +44,8 @@ bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionS
 
     if (!animationController.ValidateActionEvents(actionSettingsSet, error)) return false;
 
+    if (!m_Expression.ValidateSettings(actionSettingsSet.Expressions, error)) return false;
+
     animationController.SetTransitions(m_AnimationController.GetTransitions());
 
     // 資源の準備が終わるまで現在のActionには触れない。借用先はローカル変数からメンバーへ戻す。
@@ -81,6 +83,7 @@ LucianRenderingSettings LucianCharacter::GetRenderingSettings() const
     settings.IsFaceSDFEnabled = m_IsFaceSDFEnabled;
     settings.IsFaceCastShadowEnabled = m_IsFaceCastShadowEnabled;
     settings.FaceShadowSampleOffset = m_FaceShadowSampleOffset;
+    settings.FaceOutlineScale = m_FaceOutlineScale;
     settings.AlphaDither = m_AlphaDitherParams;
     return settings;
 }

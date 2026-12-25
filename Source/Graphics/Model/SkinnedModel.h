@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include <span>
+
 #include "Graphics/Model/SkinnedModelData.h"
 #include "Graphics/Model/MeshRenderer.h"
 #include "Graphics/Material/ModelMaterial.h"
@@ -8,7 +10,7 @@
 
 class ModelAppearance;
 
-/// 一回の描画中だけ借用する。材質と画像は元のメッシュのものを使う。
+/// 一つのメッシュを変形済みのものへ差し替える指定。一回の描画中だけ借用し、材質と画像は元のメッシュのものを使う。
 struct SkinnedMeshReplacement
 {
     std::size_t MeshIndex = 0;
@@ -29,12 +31,13 @@ public:
         const DirectX::SimpleMath::Matrix& world,
         const InstanceOverride& instanceOverride,
         const std::vector<std::shared_ptr<const Texture>>& textureOverrides = {},
-        const SkinnedMeshReplacement& replacement = {}) const;
-    /// 外輪郭も、本体と同じ更新済みの骨行列を使う。
+        std::span<const SkinnedMeshReplacement> replacements = {}) const;
+    /// 外輪郭も、本体と同じ更新済みの骨行列を使う。faceOutlineScale は顔の輪郭の幅の倍率。
     void Draw(
         const DirectX::SimpleMath::Matrix& world,
         const ModelAppearance& appearance,
-        const SkinnedMeshReplacement& replacement = {}) const;
+        std::span<const SkinnedMeshReplacement> replacements = {},
+        float faceOutlineScale = 1.0f) const;
     const BoundingBoxAABB& GetLocalBounds() const { return m_LocalBounds; }
     const Skeleton& GetSkeleton() const { return m_Skeleton; }
     /// CPU 変形の初期化用。共有する元データは変更しない。
@@ -42,9 +45,9 @@ public:
     const std::vector<std::string>& GetWarnings() const { return m_Warnings; }
     void DrawGeometry(
         const DirectX::SimpleMath::Matrix& world,
-        const SkinnedMeshReplacement& replacement = {}) const;
+        std::span<const SkinnedMeshReplacement> replacements = {}) const;
 private:
-    const MeshRenderer& GetMeshRenderer(std::size_t index, const SkinnedMeshReplacement& replacement) const;
+    const MeshRenderer& GetMeshRenderer(std::size_t index, std::span<const SkinnedMeshReplacement> replacements) const;
     struct Mesh { MeshRenderer Renderer; unsigned int MaterialIndex = 0; };
     BoundingBoxAABB m_LocalBounds{};
     Skeleton m_Skeleton;

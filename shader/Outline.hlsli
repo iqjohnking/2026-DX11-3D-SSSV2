@@ -14,7 +14,9 @@ cbuffer OutlineBuffer : register(b9)
     float OutlineNearExpansion;
     float OutlineFarExpansion;
     float OutlineDrawingEnabled;
-    float3 OutlinePadding;
+    // 顔の輪郭（あごの線）の幅の倍率。1 で身体と同じ幅。
+    float OutlineFaceScale;
+    float2 OutlinePadding;
 };
 
 float ComputeOutlineExpansion()

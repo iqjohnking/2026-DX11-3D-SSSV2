@@ -155,6 +155,8 @@ void LucianActionController::EndActionEvents(bool isKeepingRunCameraShot)
     {
         cameras->ReleaseShots(isKeepingRunCameraShot ? ShotRelease::ExceptRun : ShotRelease::All);
     }
+    // 次のActionがすぐ別の表情を始めれば、無表情を挟まずに今の顔から移る。
+    m_Character.m_Expression.Stop();
     ++m_ActionEventSerial;
     m_IsActionEventActive = false;
     m_EventDefinitions.clear();
@@ -236,6 +238,15 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
         {
             const bool isHeldThroughRun = (m_ActionState == ActionState::DashForward) && shot->second.IsHeldThroughRun;
             cameras->StartShot(shot->second, isHeldThroughRun);
+        }
+    }
+    else if (kind == LucianActionEventKind::Expression)
+    {
+        const std::map<std::string, LucianExpressionSettings, std::less<>>& expressions = m_Character.GetActionSettings().Expressions;
+        const auto expression = expressions.find(GetLucianActionEventResourceName(name));
+        if (expression != expressions.end())
+        {
+            m_Character.m_Expression.Play(expression->second);
         }
     }
     else if (kind == LucianActionEventKind::Footstep)

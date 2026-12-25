@@ -450,6 +450,7 @@ void Renderer::BindToonForDraw()
     ID3D11ShaderResourceView* emptyTexture = nullptr;
     SetFaceSDF({}, {}, {}, false, {}, false, 0.0f);
     m_Context->PSSetShaderResources(ShaderSlots::FaceSDFTexture, 1, &emptyTexture);
+    m_Context->VSSetShaderResources(ShaderSlots::FaceMaskTexture, 1, &emptyTexture);
     m_Context->PSSetShaderResources(ShaderSlots::FaceMaskTexture, 1, &emptyTexture);
 }
 
@@ -477,7 +478,7 @@ void Renderer::SetFaceSDF(
     m_Context->PSSetSamplers(ShaderSlots::FaceSDFSampler, 1, &sampler);
 }
 
-void Renderer::SetModelOutline(const OutlineSettings& settings, bool isDrawingOutline)
+void Renderer::SetModelOutline(const OutlineSettings& settings, bool isDrawingOutline, float faceScale)
 {
     if (!m_Context || !m_OutlineBuffer)
     {
@@ -500,6 +501,7 @@ void Renderer::SetModelOutline(const OutlineSettings& settings, bool isDrawingOu
     data.NearExpansion = NonNegativeOr(settings.NearExpansion, defaults.NearExpansion);
     data.FarExpansion = NonNegativeOr(settings.FarExpansion, defaults.FarExpansion);
     data.DrawingEnabled = (settings.IsEnabled && isDrawingOutline) ? 1.0f : 0.0f;
+    data.FaceScale = NonNegativeOr(faceScale, data.FaceScale);
     m_Context->UpdateSubresource(m_OutlineBuffer.Get(), 0, nullptr, &data, 0, 0);
     ID3D11Buffer* buffer = m_OutlineBuffer.Get();
     m_Context->VSSetConstantBuffers(ShaderSlots::kOutline, 1, &buffer);
@@ -825,7 +827,8 @@ HRESULT Renderer::Create3DResources()
     static_assert(offsetof(OutlineBufferData, NearDistance) == 16);
     static_assert(offsetof(OutlineBufferData, NearExpansion) == 24);
     static_assert(offsetof(OutlineBufferData, DrawingEnabled) == 32);
-    static_assert(offsetof(OutlineBufferData, Padding) == 36);
+    static_assert(offsetof(OutlineBufferData, FaceScale) == 36);
+    static_assert(offsetof(OutlineBufferData, Padding) == 40);
     const OutlineBufferData outlineDefaults;
     bufferDesc.ByteWidth = sizeof(OutlineBufferData);
     initialData.pSysMem = &outlineDefaults;

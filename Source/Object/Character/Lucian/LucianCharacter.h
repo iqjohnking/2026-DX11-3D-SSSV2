@@ -17,6 +17,7 @@
 #include "Object/Character/Lucian/LucianLockOn.h"
 #include "Object/Character/Lucian/Action/LucianActionController.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationController.h"
+#include "Object/Character/Lucian/Animation/LucianExpression.h"
 #include "Object/Character/Lucian/Animation/LucianSecondaryMotion.h"
 #include "Object/Character/Lucian/Camera/LucianCameraOffsets.h"
 #include "Object/Character/Lucian/Combat/LucianAttackColliders.h"
@@ -30,6 +31,7 @@
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 
 class SkinnedModel;
+struct SkinnedMeshReplacement;
 struct FaceSDFDrawData;
 class Shader;
 class BulletManager;
@@ -186,6 +188,7 @@ public:
     const LucianDroneHoldSwaySettings& GetDroneHoldSwaySettings() const { return m_SecondaryMotion.GetDroneHoldSwaySettings(); }
     void SetDroneHoldSwaySettings(const LucianDroneHoldSwaySettings& settings) { m_SecondaryMotion.SetDroneHoldSwaySettings(settings); }
     bool IsSkirtBoneSpringEnabled() const { return m_SecondaryMotion.IsSkirtBoneSpringEnabled(); }
+    LucianExpression& GetExpression() { return m_Expression; }
     bool GetEditorModelBounds(BoundingBoxAABB& outBounds, DirectX::SimpleMath::Matrix& outWorld) const override;
     /// 必要な資源を先に用意し、成功後だけAction・素材定義をまとめて切り替える。
     bool ApplyEditorSettings(const LucianActionSettingsSet& actionSettingsSet,
@@ -272,6 +275,8 @@ private:
     void EmitGroundDust(ParticleEffect& dust, const Vector3& position);
     void UpdateDeathPresentation(float deltaTime);
     FaceSDFDrawData GetFaceSDFDrawData(const DirectX::SimpleMath::Matrix& modelWorld) const;
+    /// 本体・外輪郭・影で共通に使う、布のスカートと表情の変形済みメッシュ。
+    std::vector<SkinnedMeshReplacement> GetMeshReplacements() const;
 
     // ===== メンバー =====
     // 宣言順の制約：m_Enemies は m_LockOn より前、m_Model・m_AnimationDefinitions・m_Playbacks は m_AnimationController より前、
@@ -339,6 +344,7 @@ private:
     bool m_IsFaceSDFEnabled = false;
     bool m_IsFaceCastShadowEnabled = false;
     float m_FaceShadowSampleOffset = 0.0f;
+    float m_FaceOutlineScale = 1.0f;
     int m_HeadNodeIndex = -1;
     // 空中で子機を掴む手。
     int m_LeftHandNodeIndex = -1;
@@ -352,6 +358,8 @@ private:
     SkinningPalette m_SkinningPalette;
     // スカート・耳・子機を掴んだ時の傾き。骨姿勢が確定した後に揺らす。
     LucianSecondaryMotion m_SecondaryMotion;
+    // 顔の形は m_Model の頂点を借用する。
+    LucianExpression m_Expression;
 
     // ----- 装備 -----
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。

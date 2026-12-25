@@ -70,7 +70,7 @@ void ModelRenderer::Draw(const StaticModel& model, const Shader& shader,
 void ModelRenderer::Draw(const SkinnedModel& model, const Shader& shader,
     const DirectX::SimpleMath::Matrix& world, const ModelAppearance& appearance, const ModelDrawSettings& settings,
     const SkinningPalette& palette, const std::vector<DirectX::SimpleMath::Matrix>& bones,
-    const SkinnedMeshReplacement& replacement, const FaceSDFDrawData& face)
+    std::span<const SkinnedMeshReplacement> replacements, const FaceSDFDrawData& face)
 {
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
@@ -85,10 +85,12 @@ void ModelRenderer::Draw(const SkinnedModel& model, const Shader& shader,
         if (face.Mask)
         {
             face.Mask->SetGpu(ShaderSlots::FaceMaskTexture);
+            ID3D11ShaderResourceView* mask = face.Mask->GetShaderResourceView();
+            renderer->GetContext()->VSSetShaderResources(ShaderSlots::FaceMaskTexture, 1, &mask);
         }
     }
     palette.Bind(bones);
-    model.Draw(world, appearance, replacement);
+    model.Draw(world, appearance, replacements, face.OutlineScale);
     // 次の装備・オブジェクトに顔 SDF を残さない。
     renderer->BindToonForDraw();
 }
@@ -105,7 +107,7 @@ void ModelRenderer::DrawShadow(const StaticModel& model, const Shader& shader, c
 
 void ModelRenderer::DrawShadow(const SkinnedModel& model, const Shader& shader, const DirectX::SimpleMath::Matrix& world,
     const SkinningPalette& palette, const std::vector<DirectX::SimpleMath::Matrix>& bones,
-    const SkinnedMeshReplacement& replacement, bool isDoubleSided)
+    std::span<const SkinnedMeshReplacement> replacements, bool isDoubleSided)
 {
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
@@ -113,7 +115,7 @@ void ModelRenderer::DrawShadow(const SkinnedModel& model, const Shader& shader, 
     renderer->SetCullMode(isDoubleSided ? D3D11_CULL_NONE : D3D11_CULL_FRONT);
     shader.SetVertexGpu();
     palette.Bind(bones);
-    model.DrawGeometry(world, replacement);
+    model.DrawGeometry(world, replacements);
 }
 
 void ModelRenderer::DrawShadow(const StaticModel& model, const Shader& shader,

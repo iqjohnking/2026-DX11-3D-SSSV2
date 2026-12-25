@@ -531,6 +531,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Data\LucianRenderingSettingsLoader.cpp" />
     <ClInclude Include="Source\Graphics\Animation\BoneSpringChain.h" />
     <ClInclude Include="Source\Graphics\Animation\SkirtCloth.h" />
+    <ClInclude Include="Source\Graphics\Animation\MorphMesh.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionController.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianActionController.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionSettings.h" />
@@ -549,6 +550,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Data\LucianSwordTrailLoader.cpp" />
     <ClCompile Include="Source\Graphics\Animation\BoneSpringChain.cpp" />
     <ClCompile Include="Source\Graphics\Animation\SkirtCloth.cpp" />
+    <ClCompile Include="Source\Graphics\Animation\MorphMesh.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDrone.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Effects\LucianAfterimages.h" />
@@ -625,6 +627,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianAnimationController.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianSecondaryMotion.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianSecondaryMotion.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianExpression.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianExpression.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Combat\LucianAttackColliders.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Combat\LucianAttackColliders.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Camera\LucianCameraOffsets.h" />

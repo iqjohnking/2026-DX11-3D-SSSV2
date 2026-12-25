@@ -95,5 +95,6 @@ void LucianCharacter::ApplyRenderingSettings(const LucianRenderingSettings& sett
     SetFaceSDFEnabled(settings.IsFaceSDFEnabled);
     m_IsFaceCastShadowEnabled = settings.IsFaceCastShadowEnabled;
     m_FaceShadowSampleOffset = settings.FaceShadowSampleOffset;
+    m_FaceOutlineScale = settings.FaceOutlineScale;
     GetAlphaDitherParams() = settings.AlphaDither;
 }

@@ -820,8 +820,8 @@ namespace
             PageItem(Page::SwordTrail, "Sword trail", "sword trail refraction distortion brightness", ImGui_LucianSettings::IsSwordTrailModified());
             PageItem(Page::SecondaryMotion, "Secondary motion", "run lean drone hover hang sway ear spring skirt cloth",
                 ImGui_LucianSettings::IsSecondaryMotionModified());
-            if (LinkItem("Actions & animations -> Action Editor", "action animation transition blend event attack combo",
-                "Opens the Action Editor window (actions, animations, blends).",
+            if (LinkItem("Actions & animations -> Action Editor", "action animation transition blend event attack combo camera shot face expression wink",
+                "Opens the Action Editor window (actions, animations, blends, camera shots, expressions).",
                 editor.GetCharacterSettingsEditor().IsActionSettingsModified || editor.GetCharacterSettingsEditor().IsAnimationDefinitionsModified ||
                 editor.IsAnimationModified()))
             {

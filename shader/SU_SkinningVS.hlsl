@@ -7,6 +7,20 @@
 // V1 の SU_SkinningVS.hlsl を移植。ファイル名と Toon の計算・調整値を維持する。
 #include "common.hlsl"
 
+// 顔の範囲の画像。基本色と同じ UV で、白い所が目・口・顔の正面。結ばれていなければ 0 になり、幅は変わらない。
+Texture2D FaceMaskTexture : register(t7);
+
+// 目や口は輪郭の幅より細かく、押し出すと黒い殻が表へ突き抜ける。画像の白い所は押し出さない。
+// 画像の外に残る顔の頂点（bodyWeight が 0）はあごの輪郭なので、線を残して幅だけを変える。
+float ComputeFaceOutlineScale(float2 uv, float bodyWeight)
+{
+    uint width;
+    uint height;
+    FaceMaskTexture.GetDimensions(width, height);
+    float mask = FaceMaskTexture.Load(int3(frac(uv) * float2(width, height), 0)).r;
+    return (1.0f - mask) * lerp(OutlineFaceScale, 1.0f, bodyWeight);
+}
+
 PixelInput main(in SkinnedVertexInput input)
 {
     PixelInput output = (PixelInput)0;
@@ -51,7 +65,8 @@ PixelInput main(in SkinnedVertexInput input)
     output.Uv = input.Uv;
     output.FaceUv = input.FaceUv;
 
-    float outlineExpansion = OutlineDrawingEnabled > 0.5f ? ComputeOutlineExpansion() : 0.0f;
+    float outlineExpansion = OutlineDrawingEnabled > 0.5f
+        ? ComputeOutlineExpansion() * ComputeFaceOutlineScale(input.Uv, input.Color.r) : 0.0f;
     float3 outlinedWorldPosition = ComputeOutlinedWorldPosition(output.WorldPosition, output.Normal, outlineExpansion);
     if (OutlineDrawingEnabled > 0.5f && outlineExpansion <= 0.0f)
     {

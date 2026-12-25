@@ -402,6 +402,34 @@ namespace
         }
     }
 
+    // モーフの名前がモデルにあるかは、モデルを読んだ後に LucianExpression が確かめる。
+    void ReadExpressions(const Json& document, LucianActionSettingsSet& result, const std::string& context)
+    {
+        const Json& expressions = JsonData::Object(document, "expressions", context);
+        for (const auto& [name, entry] : expressions.items())
+        {
+            const std::string expressionContext = context + ".expressions." + name;
+            JsonData::CheckKeys(entry, {"weights", "blendInSeconds", "blendOutSeconds"}, true, expressionContext);
+            LucianExpressionSettings expression;
+            JsonData::ReadNonNegative(entry, "blendInSeconds", expression.BlendInSeconds, expressionContext);
+            JsonData::ReadNonNegative(entry, "blendOutSeconds", expression.BlendOutSeconds, expressionContext);
+            const Json& weights = JsonData::Object(entry, "weights", expressionContext);
+            const std::string weightsContext = expressionContext + ".weights";
+            for (const auto& [morph, value] : weights.items())
+            {
+                float weight = 0.0f;
+                JsonData::ReadNonNegative(weights, morph.c_str(), weight, weightsContext);
+                if (weight > LucianExpressionSettings::kMaxWeight)
+                {
+                    JsonData::Fail(weightsContext + "." + morph,
+                        "must be at most " + std::to_string(static_cast<int>(LucianExpressionSettings::kMaxWeight)) + ".");
+                }
+                expression.Weights[morph] = weight;
+            }
+            result.Expressions[name] = std::move(expression);
+        }
+    }
+
     void ReadJustEvadeAttackLift(const Json& object, bool isLegacy, float durationSeconds,
         LucianJustEvadeAttackSettings& lift, const std::string& context)
     {
@@ -687,6 +715,7 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
     ReadTransitions(document, "freeTransitions", result.FreeTransitions, context);
     ValidateTransitions(result.FreeTransitions, nullptr, context + ".freeTransitions");
     ReadCameraShots(document, result, context);
+    ReadExpressions(document, result, context);
     if (!result.IsValid())
     {
         JsonData::Fail(actionsJsonContext, "contains values outside the allowed ranges; transitions are only allowed on actions that decide their own end.");
@@ -942,6 +971,20 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
         {
             shots[name]["holdSeconds"] = JsonData::Number(shot.HoldSeconds);
         }
+    }
+    OrderedJson& expressions = document["expressions"];
+    expressions = OrderedJson::object();
+    for (const auto& [name, expression] : actionSettingsSet.Expressions)
+    {
+        OrderedJson weights = OrderedJson::object();
+        for (const auto& [morph, weight] : expression.Weights)
+        {
+            weights[morph] = JsonData::Number(weight);
+        }
+        expressions[name] = {
+            {"weights", std::move(weights)},
+            {"blendInSeconds", JsonData::Number(expression.BlendInSeconds)},
+            {"blendOutSeconds", JsonData::Number(expression.BlendOutSeconds)}};
     }
 }
 #endif

@@ -1112,6 +1112,9 @@
     <ClInclude Include="Source\Graphics\Animation\SkirtCloth.h">
       <Filter>Source\Graphics\Animation</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Graphics\Animation\MorphMesh.h">
+      <Filter>Source\Graphics\Animation</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionController.h">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClInclude>
@@ -1164,6 +1167,9 @@
       <Filter>Source\Graphics\Animation</Filter>
     </ClCompile>
     <ClCompile Include="Source\Graphics\Animation\SkirtCloth.cpp">
+      <Filter>Source\Graphics\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Graphics\Animation\MorphMesh.cpp">
       <Filter>Source\Graphics\Animation</Filter>
     </ClCompile>
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDrone.h">
@@ -1408,6 +1414,12 @@
       <Filter>Source\Object\Character\Lucian\Animation</Filter>
     </ClInclude>
     <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianSecondaryMotion.cpp">
+      <Filter>Source\Object\Character\Lucian\Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianExpression.h">
+      <Filter>Source\Object\Character\Lucian\Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianExpression.cpp">
       <Filter>Source\Object\Character\Lucian\Animation</Filter>
     </ClCompile>
     <ClInclude Include="Source\Object\Character\Lucian\Combat\LucianAttackColliders.h">

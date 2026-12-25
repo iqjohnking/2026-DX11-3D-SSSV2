@@ -17,7 +17,8 @@
         },
         "faceCastShadowEnabled": true,
         "faceSdfEnabled": true,
-        "faceShadowSampleOffset": 0.5
+        "faceShadowSampleOffset": 0.5,
+        "faceOutlineScale": 0.4
     },
     "outline": {
         "defaults": {

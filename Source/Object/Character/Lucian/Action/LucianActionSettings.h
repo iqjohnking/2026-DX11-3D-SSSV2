@@ -70,13 +70,14 @@ enum class LucianEventTime { ActionRatio, PhaseRatio, PhaseSeconds, ClipRatio };
 using LucianEventRepeat = AnimationEventRepeat;
 
 // 動作イベントの名前の書式（設定ファイルの契約）。名前と種類の対応は LucianActionSettings.cpp の表だけが持つ。
-// 前置き付きの名前は Sound:音名／Footstep:音名／Effect:効果名／Camera:運鏡名。
+// 前置き付きの名前は Sound:音名／Footstep:音名／Effect:効果名／Camera:運鏡名／Expression:表情名。
 inline constexpr std::string_view kLucianSoundEventPrefix = "Sound:";
 /// 接地時に鳴らす足音の名前に付ける前置き。
 inline constexpr std::string_view kLucianFootstepEventPrefix = "Footstep:";
 inline constexpr std::string_view kLucianEffectEventPrefix = "Effect:";
 inline constexpr std::string_view kLucianCameraEventPrefix = "Camera:";
-enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, AirHop, Footstep };
+inline constexpr std::string_view kLucianExpressionEventPrefix = "Expression:";
+enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Expression, Shockwave, Shake, Afterimage, AirHop, Footstep };
 /// イベント名から種類を判定する。未対応の名前や、素材名のない前置きだけの入力は Invalid を返す。
 LucianActionEventKind GetLucianActionEventKind(std::string_view name);
 /// 固定名の種類の名前。前置き付きの種類と Invalid は空。
@@ -282,6 +283,18 @@ struct LucianDroneBeamSettings
     std::string HitEffect;
 };
 
+/// 表情一つ分のモーフの重みと、切り替えにかける時間。Expression:名前 のイベントで始まり、Actionが終わると無表情へ戻る。
+struct LucianExpressionSettings
+{
+    // 1 で素材の形になる。弱く見える表情は 1 を超えて強められる。
+    static constexpr float kMaxWeight = 2.0f;
+    // 鍵はモデルのモーフの名前。書いていないモーフは 0。
+    std::map<std::string, float, std::less<>> Weights;
+    // 実時間の秒数。精密回避のスロー中も同じ速さで切り替わる。
+    float BlendInSeconds = 0.0f;
+    float BlendOutSeconds = 0.0f;
+};
+
 /// 各Actionの完全な設定を保持する集合。値は LucianDataLoader がデータファイルから作る。
 struct LucianActionSettingsSet
 {
@@ -346,6 +359,8 @@ struct LucianActionSettingsSet
 
     // Camera:名前 が参照する運鏡。鍵は名前。
     std::map<std::string, CameraShotSettings, std::less<>> CameraShots;
+    // Expression:名前 が参照する表情。鍵は名前。
+    std::map<std::string, LucianExpressionSettings, std::less<>> Expressions;
 
     // 全Actionを順に調べる用途（資源の事前読み込み・検証など）に使う。順序と対象は LucianActionTable::kActionSettings。
     std::vector<std::reference_wrapper<const LucianActionSettings>> GetAllActionSettings() const;

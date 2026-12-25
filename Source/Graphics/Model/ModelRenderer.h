@@ -27,10 +27,12 @@ struct FaceSDFDrawData
     DirectX::SimpleMath::Vector3 Up{};
     DirectX::SimpleMath::Vector3 ShadowOrigin{};
     const Texture* Image = nullptr;
-    // 基本色と同じ UV で、白い所は MAT_FaceSDF 以外の材質でも顔として SDF で陰影を付ける（目など）。
+    // 基本色と同じ UV で、白い所は MAT_FaceSDF 以外の材質でも顔として SDF で陰影を付ける（目など）。外輪郭は描かない。
     const Texture* Mask = nullptr;
     bool IsCastShadowEnabled = false;
     float ShadowSampleOffset = 0.0f;
+    // あごの輪郭線の幅の倍率。
+    float OutlineScale = 1.0f;
 };
 
 /// オブジェクトから受け取った値を GPU へ設定し、モデルを描く。
@@ -42,7 +44,7 @@ namespace ModelRenderer
     void Draw(const SkinnedModel& model, const Shader& shader,
         const DirectX::SimpleMath::Matrix& world, const ModelAppearance& appearance, const ModelDrawSettings& settings,
         const SkinningPalette& palette, const std::vector<DirectX::SimpleMath::Matrix>& bones,
-        const SkinnedMeshReplacement& replacement = {}, const FaceSDFDrawData& face = {});
+        std::span<const SkinnedMeshReplacement> replacements = {}, const FaceSDFDrawData& face = {});
     /// 共通状態は一度だけ設定し、本体と外輪郭は姿勢ごとに描く。
     void DrawCopies(const StaticModel& model, const Shader& shader,
         const DirectX::SimpleMath::Matrix& localTransform, std::span<const DirectX::SimpleMath::Matrix> poses,
@@ -55,5 +57,5 @@ namespace ModelRenderer
         const DirectX::SimpleMath::Matrix& localTransform, std::span<const DirectX::SimpleMath::Matrix> poses);
     void DrawShadow(const SkinnedModel& model, const Shader& shader, const DirectX::SimpleMath::Matrix& world,
         const SkinningPalette& palette, const std::vector<DirectX::SimpleMath::Matrix>& bones,
-        const SkinnedMeshReplacement& replacement = {}, bool isDoubleSided = false);
+        std::span<const SkinnedMeshReplacement> replacements = {}, bool isDoubleSided = false);
 }

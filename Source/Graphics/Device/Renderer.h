@@ -63,7 +63,8 @@ public:
     /// 共用バッファへ描画直前に上書きする。オブジェクトごとの GPU バッファは作らない。
     void SetInstanceOverride(const InstanceOverride& instanceOverride);
     /// 同じ Toon Shader で本体と外輪郭を描き分ける。設定はオブジェクトから借用する。
-    void SetModelOutline(const OutlineSettings& settings, bool isDrawingOutline);
+    /// faceScale は顔の輪郭の幅の倍率。顔を持たないモデルでは使わない。
+    void SetModelOutline(const OutlineSettings& settings, bool isDrawingOutline, float faceScale = 1.0f);
     /// 場面の平行光源を描画用バッファに反映する。
     void SetDirectionalLight(const DirectionalLightSettings& light);
     /// 場面の Toon 設定を描画用バッファに反映する。
@@ -169,7 +170,8 @@ private:
         float NearExpansion = 0.0f;
         float FarExpansion = 0.0f;
         float DrawingEnabled = 0.0f;
-        DirectX::SimpleMath::Vector3 Padding{};
+        float FaceScale = 1.0f;
+        DirectX::SimpleMath::Vector2 Padding{};
     };
 
     std::unique_ptr<TextRenderer> m_TextRenderer;

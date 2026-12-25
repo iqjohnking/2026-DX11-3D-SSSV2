@@ -1,8 +1,10 @@
 ﻿#include "Graphics/Import/AnimationLoader.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
+#include <set>
 #include <utility>
 
 #include <assimp/config.h>
@@ -97,6 +99,37 @@ void InsertWeight(SkinnedVertex3D& vertex, std::uint32_t bone, float weight)
     }
 }
 
+// Assimp は変形後の形をそのまま持つので、元の形との差へ直し、動く頂点だけを残す。
+// 材質で分かれた片方だけが動くモーフも、並びを揃えるため空のまま残す。
+bool ReadMorphTargets(const aiMesh& source, SkinnedMeshData& mesh, std::string& error)
+{
+    constexpr float kDeltaEpsilon = 1.0e-5f;
+    for (unsigned int i = 0; i < source.mNumAnimMeshes; ++i)
+    {
+        const aiAnimMesh& target = *source.mAnimMeshes[i];
+        MorphTargetData morph;
+        morph.Name = target.mName.C_Str();
+        if (!target.HasPositions() || target.mNumVertices != source.mNumVertices)
+        {
+            error = "Invalid morph target: " + mesh.Name + "." + morph.Name;
+            return false;
+        }
+        const bool hasNormals = source.HasNormals() && target.HasNormals();
+        for (unsigned int vertex = 0; vertex < source.mNumVertices; ++vertex)
+        {
+            const aiVector3D position = target.mVertices[vertex] - source.mVertices[vertex];
+            const aiVector3D normal = hasNormals ? target.mNormals[vertex] - source.mNormals[vertex] : aiVector3D();
+            if (position.Length() <= kDeltaEpsilon && normal.Length() <= kDeltaEpsilon)
+            {
+                continue;
+            }
+            morph.Vertices.push_back({vertex, Vector3(position.x, position.y, position.z), Vector3(normal.x, normal.y, normal.z)});
+        }
+        mesh.MorphTargets.push_back(std::move(morph));
+    }
+    return true;
+}
+
 // V1 と同じ前面投影を、材質で分割された同じ顔メッシュの UV1 へ補完する。
 void CompleteFaceSDFUVs(const aiScene& scene, SkinnedModelData& model)
 {
@@ -140,6 +173,36 @@ void CompleteFaceSDFUVs(const aiScene& scene, SkinnedModelData& model)
         {
             const Vector3& position = vertex.Vertex.Position;
             vertex.Vertex.Uv1 = {position.x * scale.x + offset.x, position.y * scale.y + offset.y};
+        }
+    }
+}
+
+// 顔の外輪郭だけ幅を変えられるよう、顔の頂点の Color.r を 0、それ以外を 1 にする。
+// あごの線は、肌と材質が分かれた底の面が描く。肌の縁と同じ位置の頂点も顔に含める。
+void MarkFaceOutline(SkinnedModelData& model)
+{
+    std::set<std::array<float, 3>> facePositions;
+    for (const SkinnedMeshData& mesh : model.Meshes)
+    {
+        if (model.Materials[mesh.MaterialIndex].Name != "MAT_FaceSDF")
+        {
+            continue;
+        }
+        for (const SkinnedVertex3D& vertex : mesh.Vertices)
+        {
+            const Vector3& position = vertex.Vertex.Position;
+            facePositions.insert({position.x, position.y, position.z});
+        }
+    }
+    if (facePositions.empty()) return;
+
+    for (SkinnedMeshData& mesh : model.Meshes)
+    {
+        for (SkinnedVertex3D& vertex : mesh.Vertices)
+        {
+            const Vector3& position = vertex.Vertex.Position;
+            const bool isFace = facePositions.contains({position.x, position.y, position.z});
+            vertex.Vertex.Color.x = isFace ? 0.0f : 1.0f;
         }
     }
 }
@@ -188,6 +251,8 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
         {
             mesh.Vertices[vertex].Vertex = AssimpConverter::ToVertex(source, vertex);
         }
+        if (!ReadMorphTargets(source, mesh, error)) return std::nullopt;
+
         for (unsigned int face = 0; face < source.mNumFaces; ++face)
         {
             const aiFace& triangle = source.mFaces[face];
@@ -264,6 +329,7 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
         }
     }
     CompleteFaceSDFUVs(*scene, result);
+    MarkFaceOutline(result);
     if (result.Meshes.empty() || skeleton.Bones.empty())
     {
         error = "Model has no skinned triangles: " + filename;

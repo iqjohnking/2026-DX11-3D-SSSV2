@@ -69,7 +69,7 @@ void SkinnedModel::Draw(
     const DirectX::SimpleMath::Matrix& world,
     const InstanceOverride& instanceOverride,
     const std::vector<std::shared_ptr<const Texture>>& textureOverrides,
-    const SkinnedMeshReplacement& replacement) const
+    std::span<const SkinnedMeshReplacement> replacements) const
 {
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
@@ -87,16 +87,17 @@ void SkinnedModel::Draw(
         const std::shared_ptr<const Texture> textureOverride = (mesh.MaterialIndex < textureOverrides.size())
             ? textureOverrides[mesh.MaterialIndex] : nullptr;
         material.SetGpu(m_MaterialBuffer.Get(), textureOverride);
-        GetMeshRenderer(i, replacement).Draw();
+        GetMeshRenderer(i, replacements).Draw();
     }
 }
 
 void SkinnedModel::Draw(
     const DirectX::SimpleMath::Matrix& world,
     const ModelAppearance& appearance,
-    const SkinnedMeshReplacement& replacement) const
+    std::span<const SkinnedMeshReplacement> replacements,
+    float faceOutlineScale) const
 {
-    Draw(world, appearance.Parameters, appearance.GetTextureOverrides(), replacement);
+    Draw(world, appearance.Parameters, appearance.GetTextureOverrides(), replacements);
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
 
@@ -109,7 +110,7 @@ void SkinnedModel::Draw(
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
     context->RSGetState(previousRasterizer.GetAddressOf());
     renderer->SetCullMode(D3D11_CULL_FRONT);
-    renderer->SetModelOutline(appearance.Outline, true);
+    renderer->SetModelOutline(appearance.Outline, true, faceOutlineScale);
     // 骨行列は本体と同じものを借用し、ここではアニメーションを更新しない。
     const std::vector<std::shared_ptr<const Texture>>& textureOverrides = appearance.GetTextureOverrides();
     for (std::size_t i = 0; i < m_Meshes.size(); ++i)
@@ -118,7 +119,7 @@ void SkinnedModel::Draw(
         const std::shared_ptr<const Texture> textureOverride = (mesh.MaterialIndex < textureOverrides.size())
             ? textureOverrides[mesh.MaterialIndex] : nullptr;
         m_Materials[mesh.MaterialIndex].SetGpu(m_MaterialBuffer.Get(), textureOverride);
-        GetMeshRenderer(i, replacement).DrawGeometry();
+        GetMeshRenderer(i, replacements).DrawGeometry();
     }
     renderer->SetModelOutline(appearance.Outline, false);
     context->RSSetState(previousRasterizer.Get());
@@ -126,7 +127,7 @@ void SkinnedModel::Draw(
 
 void SkinnedModel::DrawGeometry(
     const DirectX::SimpleMath::Matrix& world,
-    const SkinnedMeshReplacement& replacement) const
+    std::span<const SkinnedMeshReplacement> replacements) const
 {
     if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
     {
@@ -134,15 +135,18 @@ void SkinnedModel::DrawGeometry(
     }
     for (std::size_t i = 0; i < m_Meshes.size(); ++i)
     {
-        GetMeshRenderer(i, replacement).DrawGeometry();
+        GetMeshRenderer(i, replacements).DrawGeometry();
     }
 }
 
-const MeshRenderer& SkinnedModel::GetMeshRenderer(std::size_t index, const SkinnedMeshReplacement& replacement) const
+const MeshRenderer& SkinnedModel::GetMeshRenderer(std::size_t index, std::span<const SkinnedMeshReplacement> replacements) const
 {
-    if (replacement.MeshIndex == index && replacement.Geometry && replacement.Geometry->IsValid())
+    for (const SkinnedMeshReplacement& replacement : replacements)
     {
-        return *replacement.Geometry;
+        if (replacement.MeshIndex == index && replacement.Geometry && replacement.Geometry->IsValid())
+        {
+            return *replacement.Geometry;
+        }
     }
     return m_Meshes[index].Renderer;
 }

@@ -139,6 +139,12 @@ bool LucianCharacter::Initialize(std::string& error)
 
     // ----- 部品の初期化 -----
     if (!m_SecondaryMotion.Initialize(*m_Model, data.Skirt, data.EarSpring, data.DroneHoldSway, data.RunLean, m_LeftHandNodeIndex, error)) return false;
+    if (!m_Expression.Initialize(*m_Model, error)) return false;
+    if (!m_Expression.ValidateSettings(m_ActionSettings.Expressions, error))
+    {
+        error = JsonData::DescribeError(LucianDataLoader::kCharacterPath, error);
+        return false;
+    }
     if (!m_AnimationController.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, m_Playbacks, data.FootIK, error)) return false;
 
     if (!m_AnimationController.ValidateActionEvents(m_ActionSettings, error))
@@ -358,6 +364,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         {
             m_DroneBeam->Stop();
         }
+        m_Expression.Update(realDeltaTime);
         UpdateDeathPresentation(gameDeltaTime);
         return;
     }
@@ -451,6 +458,8 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     m_SecondaryMotion.UpdateDroneHoldSway(IsDroneHoldGripActive(), velocityBeforeMovement, velocityAfterMovement, gameDeltaTime);
     // 耳とスカートの揺れ。頭と足の最終姿勢と子機を掴んだ傾きを使う。布か骨のばねかは本機の選択値で決まる。
     UpdateSecondaryMotion(gameDeltaTime);
+    // 表情。このフレームのActionイベントが選んだ顔へ移す。
+    m_Expression.Update(realDeltaTime);
 
     // ===== 5. 装備と当たり判定（剣を先に動かしてから、その位置で判定を作る） =====
     // 剣を手か背中へ付け、子機を追従させる（DroneHold 中は左手へ）。
@@ -503,9 +512,9 @@ void LucianCharacter::Draw()
         settings.CameraOpacity = cameraOpacity;
         settings.IsDoubleSided = true;
         const FaceSDFDrawData face = GetFaceSDFDrawData(modelWorld);
-        const MeshRenderer* skirtMesh = m_SecondaryMotion.GetSkirtRenderMesh();
+        const std::vector<SkinnedMeshReplacement> replacements = GetMeshReplacements();
         ModelRenderer::Draw(*m_Model, *m_Shader, modelWorld, m_Appearance, settings,
-            m_SkinningPalette, m_AnimationController.GetBoneMatrices(), {m_SecondaryMotion.GetSkirtMeshIndex(), skirtMesh}, face);
+            m_SkinningPalette, m_AnimationController.GetBoneMatrices(), replacements, face);
     }
     m_Sword.DrawCopies(m_PhantomSwords.GetActivePoses(), params, cameraOpacity);
     if (!m_PhantomSwords.IsOriginalSwordHidden() && !IsJustEvadeWarping())
@@ -523,14 +532,14 @@ void LucianCharacter::DrawShadow()
     if (deathOpacity <= 0.0f) return;
 
     // 髪・服は両面を投影し、更新済みの骨姿勢をそのまま使う。
-    const MeshRenderer* skirtMesh = m_SecondaryMotion.GetSkirtRenderMesh();
     const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
     const Matrix swayOffset = GetDroneHoldSwayOffset(hitWorld);
     const Matrix gripShakeOffset = GetDroneHoldGripShakeOffset(hitWorld);
     if (!IsBodyHidden())
     {
+        const std::vector<SkinnedMeshReplacement> replacements = GetMeshReplacements();
         ModelRenderer::DrawShadow(*m_Model, *m_Shader, hitWorld * swayOffset,
-            m_SkinningPalette, m_AnimationController.GetBoneMatrices(), {m_SecondaryMotion.GetSkirtMeshIndex(), skirtMesh}, true);
+            m_SkinningPalette, m_AnimationController.GetBoneMatrices(), replacements, true);
     }
     m_Sword.DrawCopiesShadow(m_PhantomSwords.GetActivePoses());
     if (!m_PhantomSwords.IsOriginalSwordHidden() && !IsJustEvadeWarping())
@@ -561,6 +570,17 @@ void LucianCharacter::StartAfterimages()
     m_Afterimages->Begin(m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld()), forward);
 }
 
+std::vector<SkinnedMeshReplacement> LucianCharacter::GetMeshReplacements() const
+{
+    std::vector<SkinnedMeshReplacement> replacements;
+    if (const MeshRenderer* skirtMesh = m_SecondaryMotion.GetSkirtRenderMesh())
+    {
+        replacements.push_back({m_SecondaryMotion.GetSkirtMeshIndex(), skirtMesh});
+    }
+    m_Expression.AddMeshReplacements(replacements);
+    return replacements;
+}
+
 FaceSDFDrawData LucianCharacter::GetFaceSDFDrawData(const Matrix& modelWorld) const
 {
     FaceSDFDrawData face;
@@ -583,5 +603,6 @@ FaceSDFDrawData LucianCharacter::GetFaceSDFDrawData(const Matrix& modelWorld) co
     face.Mask = m_FaceMaskTexture.get();
     face.IsCastShadowEnabled = m_IsFaceCastShadowEnabled;
     face.ShadowSampleOffset = m_FaceShadowSampleOffset;
+    face.OutlineScale = m_FaceOutlineScale;
     return face;
 }

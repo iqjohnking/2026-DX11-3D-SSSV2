@@ -108,6 +108,7 @@ namespace
         {kLucianFootstepEventPrefix, LucianActionEventKind::Footstep},
         {kLucianEffectEventPrefix, LucianActionEventKind::Effect},
         {kLucianCameraEventPrefix, LucianActionEventKind::Camera},
+        {kLucianExpressionEventPrefix, LucianActionEventKind::Expression},
     };
 }
 
