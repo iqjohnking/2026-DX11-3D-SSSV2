@@ -30,10 +30,6 @@
                     14.0,
                     160.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_center.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -105,10 +101,6 @@
                     14.0,
                     160.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -181,10 +173,6 @@
                     14.0,
                     160.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -257,10 +245,6 @@
                     14.0,
                     160.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -333,10 +317,6 @@
                     14.0,
                     160.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -409,10 +389,6 @@
                     14.0,
                     160.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -485,10 +461,6 @@
                     14.0,
                     160.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -561,10 +533,6 @@
                     14.0,
                     160.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -637,10 +605,6 @@
                     14.0,
                     160.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
                 "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
                 "terrainBlend": {
@@ -713,10 +677,6 @@
                     6.0,
                     19.5
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         2,
@@ -768,7 +728,6 @@
                     4.45,
                     10.0
                 ],
-                "radius": 1.0,
                 "bottomLength": 10.0,
                 "topLength": 1.0,
                 "topPosition": 1.0,
@@ -823,10 +782,6 @@
                     5.6,
                     1.35
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "door": {
                     "openSeconds": 2.6,
                     "dropDistance": 5.9,
@@ -910,10 +865,6 @@
                     6.0,
                     33.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -965,10 +916,6 @@
                     9.0,
                     35.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1020,10 +967,6 @@
                     9.0,
                     25.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1075,10 +1018,6 @@
                     11.0,
                     2.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1130,10 +1069,6 @@
                     6.0,
                     8.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1185,10 +1120,6 @@
                     6.2,
                     1.4
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1240,10 +1171,6 @@
                     8.8,
                     1.2
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1295,10 +1222,6 @@
                     5.1,
                     18.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         4,
@@ -1350,10 +1273,6 @@
                     6.4,
                     4.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1405,10 +1324,6 @@
                     5.5,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         4,
@@ -1460,10 +1375,6 @@
                     6.4,
                     34.5
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1514,10 +1425,6 @@
                     8.7,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1569,10 +1476,6 @@
                     8.7,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1624,10 +1527,6 @@
                     8.3,
                     20.48
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1679,10 +1578,6 @@
                     8.3,
                     9.98
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1734,10 +1629,6 @@
                     6.0,
                     6.04
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "door": {
                     "openSeconds": 2.6,
                     "dropDistance": 6.1,
@@ -1821,10 +1712,6 @@
                     6.4,
                     6.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         2,
@@ -1876,10 +1763,6 @@
                     17.0,
                     6.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -1931,7 +1814,6 @@
                     2.1,
                     9.0
                 ],
-                "radius": 1.0,
                 "bottomLength": 9.0,
                 "topLength": 0.35,
                 "topPosition": 1.0,
@@ -1994,10 +1876,6 @@
                     8.5,
                     6.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         2,
@@ -2049,7 +1927,6 @@
                     2.1,
                     6.0
                 ],
-                "radius": 1.0,
                 "bottomLength": 6.0,
                 "topLength": 0.35,
                 "topPosition": 1.0,
@@ -2112,10 +1989,6 @@
                     10.6,
                     6.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         2,
@@ -2167,7 +2040,6 @@
                     2.1,
                     9.0
                 ],
-                "radius": 1.0,
                 "bottomLength": 9.0,
                 "topLength": 0.35,
                 "topPosition": 1.0,
@@ -2230,10 +2102,6 @@
                     12.7,
                     10.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         2,
@@ -2285,10 +2153,6 @@
                     12.7,
                     5.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -2340,10 +2204,6 @@
                     12.7,
                     36.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -2395,10 +2255,6 @@
                     17.0,
                     2.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -2450,10 +2306,6 @@
                     16.0,
                     36.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -2505,10 +2357,6 @@
                     16.0,
                     36.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -2560,10 +2408,6 @@
                     16.0,
                     2.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -2615,10 +2459,6 @@
                     16.0,
                     2.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -2670,10 +2510,6 @@
                     6.0,
                     3.5
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -2725,10 +2561,6 @@
                     6.2,
                     4.3
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -2779,11 +2611,7 @@
                     1.0,
                     1.0,
                     1.0
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0
+                ]
             },
             "cameraInteraction": {
                 "collisionEnabled": false,
@@ -2819,10 +2647,6 @@
                     4.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -2873,11 +2697,7 @@
                     1.0,
                     1.0,
                     1.0
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0
+                ]
             },
             "cameraInteraction": {
                 "collisionEnabled": false,
@@ -2912,11 +2732,7 @@
                     1.0,
                     1.0,
                     1.0
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0
+                ]
             },
             "cameraInteraction": {
                 "collisionEnabled": false,
@@ -2951,11 +2767,7 @@
                     1.0,
                     1.0,
                     1.0
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0
+                ]
             },
             "cameraInteraction": {
                 "collisionEnabled": false,
@@ -2990,11 +2802,7 @@
                     1.0,
                     1.0,
                     1.0
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0
+                ]
             },
             "cameraInteraction": {
                 "collisionEnabled": false,
@@ -3030,10 +2838,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 11
             },
             "collisionEnabled": false,
@@ -3071,10 +2875,6 @@
                     11.5,
                     14.05
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -3134,10 +2934,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 1
             },
             "collisionEnabled": false,
@@ -3175,10 +2971,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 1
             },
             "collisionEnabled": false,
@@ -3216,10 +3008,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 1
             },
             "collisionEnabled": false,
@@ -3257,10 +3045,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 6
             },
             "collisionEnabled": false,
@@ -3298,10 +3082,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 7
             },
             "collisionEnabled": false,
@@ -3339,10 +3119,6 @@
                     5.75,
                     6.3
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -3394,10 +3170,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 12
             },
             "collisionEnabled": false,
@@ -3435,10 +3207,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 4
             },
             "collisionEnabled": false,
@@ -3476,10 +3244,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 9
             },
             "collisionEnabled": false,
@@ -3517,10 +3281,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 12
             },
             "collisionEnabled": false,
@@ -3558,10 +3318,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 8
             },
             "collisionEnabled": false,
@@ -3599,10 +3355,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 3
             },
             "collisionEnabled": false,
@@ -3640,10 +3392,6 @@
                     9.8,
                     2.15
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -3695,10 +3443,6 @@
                     6.9,
                     2.24
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -3750,10 +3494,6 @@
                     1.17,
                     7.6
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -3805,10 +3545,6 @@
                     1.21,
                     9.2
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -3860,10 +3596,6 @@
                     10.78,
                     3.1
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -3915,10 +3647,6 @@
                     10.14,
                     3.1
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -3970,10 +3698,6 @@
                     1.24,
                     2.1
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4025,10 +3749,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 11
             },
             "collisionEnabled": false,
@@ -4066,10 +3786,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 8
             },
             "collisionEnabled": false,
@@ -4107,10 +3823,6 @@
                     1.5,
                     4.8
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4162,10 +3874,6 @@
                     13.7,
                     3.1
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4217,10 +3925,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 8
             },
             "collisionEnabled": false,
@@ -4258,10 +3962,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 12
             },
             "collisionEnabled": false,
@@ -4299,10 +3999,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 13
             },
             "collisionEnabled": false,
@@ -4340,10 +4036,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 12
             },
             "collisionEnabled": false,
@@ -4381,10 +4073,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 4
             },
             "collisionEnabled": false,
@@ -4422,10 +4110,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 2
             },
             "collisionEnabled": false,
@@ -4463,10 +4147,6 @@
                     14.7,
                     1.74
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4518,10 +4198,6 @@
                     13.4,
                     1.74
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4573,10 +4249,6 @@
                     10.9,
                     1.74
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4628,10 +4300,6 @@
                     9.55,
                     1.74
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4683,10 +4351,6 @@
                     1.33,
                     2.48
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4738,10 +4402,6 @@
                     1.26,
                     2.42
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4793,10 +4453,6 @@
                     2.95,
                     1.36
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4848,10 +4504,6 @@
                     2.73,
                     4.88
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4903,10 +4555,6 @@
                     11.03,
                     2.73
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -4958,10 +4606,6 @@
                     9.64,
                     2.8
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -5013,10 +4657,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 5
             },
             "collisionEnabled": false,
@@ -5054,10 +4694,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 12
             },
             "collisionEnabled": false,
@@ -5095,10 +4731,6 @@
                     1.29,
                     5.81
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -5150,10 +4782,6 @@
                     8.17,
                     2.35
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -5205,10 +4833,6 @@
                     4.04,
                     2.31
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -5260,10 +4884,6 @@
                     19.1,
                     2.45
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -5315,10 +4935,6 @@
                     19.08,
                     2.45
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "platformAtlas": {
                     "top": [
                         5,
@@ -5370,10 +4986,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 12
             },
             "collisionEnabled": false,
@@ -5411,10 +5023,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 14
             },
             "cameraInteraction": {
@@ -5451,10 +5059,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 11
             },
             "collisionEnabled": false,
@@ -5492,10 +5096,6 @@
                     1.0,
                     1.0
                 ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
                 "buildingIndex": 13
             },
             "collisionEnabled": false,

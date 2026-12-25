@@ -210,9 +210,18 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"transform", {{"position", Vector(object.InitialTransform.GetPosition())},
                 {"rotationDegrees", Vector(object.InitialTransform.GetRotation() * (180.0f / DirectX::XM_PI))},
                 {"scale", Vector(object.InitialTransform.GetScale())}}},
-            {"properties", {{"size", Vector(object.Size)}, {"radius", Number(object.Radius)},
-                {"bottomLength", Number(object.BottomLength)}, {"topLength", Number(object.TopLength)},
-                {"topPosition", Number(object.TopPosition)}}}});
+            {"properties", {{"size", Vector(object.Size)}}}});
+        if (object.Type == SceneObjectType::StageCylinder)
+        {
+            objects.back()["properties"]["radius"] = Number(object.Radius);
+        }
+        else if (object.Type == SceneObjectType::StageRamp)
+        {
+            Json& properties = objects.back()["properties"];
+            properties["bottomLength"] = Number(object.BottomLength);
+            properties["topLength"] = Number(object.TopLength);
+            properties["topPosition"] = Number(object.TopPosition);
+        }
         if (!object.ParentId.empty())
         {
             objects.back()["parentId"] = object.ParentId;
