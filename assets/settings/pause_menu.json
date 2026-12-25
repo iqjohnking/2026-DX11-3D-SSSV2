@@ -81,8 +81,7 @@
         "photoTitleLeft": 0.034,
         "photoTitleTop": 0.037,
         "photoTitleWidth": 0.3,
-        "messageTop": 0.83,
-        "messageHeight": 0.05
+        "messageTop": 0.83
     },
     "colors": {
         "overlay": [

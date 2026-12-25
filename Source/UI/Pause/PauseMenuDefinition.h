@@ -88,7 +88,6 @@ struct PauseMenuStyle
     float PhotoTitleTop = 0.0f;
     float PhotoTitleWidth = 0.0f;
     float MessageTop = 0.0f;
-    float MessageHeight = 0.0f;
     DirectX::SimpleMath::Color Overlay{0.0f, 0.0f, 0.0f, 0.0f};
     DirectX::SimpleMath::Color Bars{0.0f, 0.0f, 0.0f, 0.0f};
     DirectX::SimpleMath::Color Unselected{0.0f, 0.0f, 0.0f, 0.0f};

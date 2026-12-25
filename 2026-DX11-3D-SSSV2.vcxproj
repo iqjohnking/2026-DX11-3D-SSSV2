@@ -444,10 +444,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Graphics\Material\ShaderSlots.h" />
     <ClInclude Include="Source\Object\Transform.h" />
     <ClCompile Include="Source\Scene\Scenes\GameScene.cpp" />
-    <None Include="assets\model\cylinder\cylinder.obj" />
-    <None Include="assets\model\cylinder\cylinder.mtl" />
-    <None Include="assets\model\cylinder\grass.jpg" />
-    <None Include="assets\model\cylinder\gravel.jpg" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Object\Sprite\SpriteBase.cpp" />
@@ -644,7 +640,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Animation\SkinningPalette.cpp" />
     <ClInclude Include="Source\Graphics\Model\SkinnedVertex3D.h" />
     <ClInclude Include="Source\Graphics\Model\SkinnedModelData.h" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_FaceSDF.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Idel_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Idle_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx" />
@@ -1307,7 +1302,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\settings\rendering.json" />
     <None Include="assets\settings\sounds.json" />
     <None Include="assets\settings\sword_trails.json" />
-    <None Include="assets\settings\victory.json" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotMeleeActionController.h" />

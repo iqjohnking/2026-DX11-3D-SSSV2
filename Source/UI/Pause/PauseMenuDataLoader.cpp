@@ -97,8 +97,7 @@ namespace
         {"photoTitleLeft", &PauseMenuStyle::PhotoTitleLeft},
         {"photoTitleTop", &PauseMenuStyle::PhotoTitleTop},
         {"photoTitleWidth", &PauseMenuStyle::PhotoTitleWidth, true},
-        {"messageTop", &PauseMenuStyle::MessageTop},
-        {"messageHeight", &PauseMenuStyle::MessageHeight, true}
+        {"messageTop", &PauseMenuStyle::MessageTop}
     };
     const std::pair<const char*, DirectX::SimpleMath::Color PauseMenuStyle::*> kColorFields[] =
     {

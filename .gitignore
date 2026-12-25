@@ -17,8 +17,46 @@
 /nuget_packages/
 
 # 操作アイコンの素材集は、ゲームが使う PNG と同梱のライセンスだけを登録する。
-/assets/texture/ui/keyboard-input-icons/
-/assets/texture/ui/mouse-input-icons/
+/assets/texture/ui/keyboard-input-icons/*
+!/assets/texture/ui/keyboard-input-icons/key-[a-z0-9].png
+!/assets/texture/ui/keyboard-input-icons/key-alt.png
+!/assets/texture/ui/keyboard-input-icons/key-arrow-down.png
+!/assets/texture/ui/keyboard-input-icons/key-arrow-left.png
+!/assets/texture/ui/keyboard-input-icons/key-arrow-right.png
+!/assets/texture/ui/keyboard-input-icons/key-arrow-up.png
+!/assets/texture/ui/keyboard-input-icons/key-backspace.png
+!/assets/texture/ui/keyboard-input-icons/key-backward-slash.png
+!/assets/texture/ui/keyboard-input-icons/key-bracket-close.png
+!/assets/texture/ui/keyboard-input-icons/key-bracket-open.png
+!/assets/texture/ui/keyboard-input-icons/key-caps.png
+!/assets/texture/ui/keyboard-input-icons/key-comma.png
+!/assets/texture/ui/keyboard-input-icons/key-ctrl.png
+!/assets/texture/ui/keyboard-input-icons/key-del.png
+!/assets/texture/ui/keyboard-input-icons/key-dot.png
+!/assets/texture/ui/keyboard-input-icons/key-end.png
+!/assets/texture/ui/keyboard-input-icons/key-enter.png
+!/assets/texture/ui/keyboard-input-icons/key-equals.png
+!/assets/texture/ui/keyboard-input-icons/key-esc.png
+!/assets/texture/ui/keyboard-input-icons/key-forward-slash.png
+!/assets/texture/ui/keyboard-input-icons/key-home.png
+!/assets/texture/ui/keyboard-input-icons/key-hyphen.png
+!/assets/texture/ui/keyboard-input-icons/key-ins.png
+!/assets/texture/ui/keyboard-input-icons/key-keyboard-arrows.png
+!/assets/texture/ui/keyboard-input-icons/key-keyboard-wasd.png
+!/assets/texture/ui/keyboard-input-icons/key-pgdn.png
+!/assets/texture/ui/keyboard-input-icons/key-pgup.png
+!/assets/texture/ui/keyboard-input-icons/key-quote.png
+!/assets/texture/ui/keyboard-input-icons/key-semi-colon.png
+!/assets/texture/ui/keyboard-input-icons/key-shift.png
+!/assets/texture/ui/keyboard-input-icons/key-space.png
+!/assets/texture/ui/keyboard-input-icons/key-tab.png
+!/assets/texture/ui/keyboard-input-icons/key-tilde.png
+/assets/texture/ui/mouse-input-icons/*
+!/assets/texture/ui/mouse-input-icons/mouse-g1.png
+!/assets/texture/ui/mouse-input-icons/mouse-g2.png
+!/assets/texture/ui/mouse-input-icons/mouse-left.png
+!/assets/texture/ui/mouse-input-icons/mouse-middle.png
+!/assets/texture/ui/mouse-input-icons/mouse-right.png
 /assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/**
 !/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/README.txt
 !/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/
@@ -37,6 +75,13 @@
 !/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/RightStick_Default_CORE.png
 !/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/ZL_Button.png
 !/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/ZR_Button.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/LeftStick_Button_CORE.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/Minus_Button.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/PlusControlPad_Down.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/PlusControlPad_Left.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/PlusControlPad_Right.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/PlusControlPad_Up.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/RightStick_Button_CORE.png
 /assets/texture/result_screen.png
 /docs/
 *.log

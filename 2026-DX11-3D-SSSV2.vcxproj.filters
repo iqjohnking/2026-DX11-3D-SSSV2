@@ -903,18 +903,6 @@
     <ClCompile Include="Source\Scene\Scenes\GameScene.cpp">
       <Filter>Source\Scene\Scenes</Filter>
     </ClCompile>
-    <None Include="assets\model\cylinder\cylinder.obj">
-      <Filter>assets\model\cylinder</Filter>
-    </None>
-    <None Include="assets\model\cylinder\cylinder.mtl">
-      <Filter>assets\model\cylinder</Filter>
-    </None>
-    <None Include="assets\model\cylinder\grass.jpg">
-      <Filter>assets\model\cylinder</Filter>
-    </None>
-    <None Include="assets\model\cylinder\gravel.jpg">
-      <Filter>assets\model\cylinder</Filter>
-    </None>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Object\Sprite\SpriteBase.cpp">
@@ -1467,9 +1455,6 @@
     <ClInclude Include="Source\Graphics\Model\SkinnedModelData.h">
       <Filter>Source\Graphics\Model</Filter>
     </ClInclude>
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_FaceSDF.fbx">
-      <Filter>assets\model\DrHeart_Lucian_SF</Filter>
-    </None>
     <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Idel_Anim.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
@@ -2658,9 +2643,6 @@
       <Filter>assets\settings</Filter>
     </None>
     <None Include="assets\settings\sword_trails.json">
-      <Filter>assets\settings</Filter>
-    </None>
-    <None Include="assets\settings\victory.json">
       <Filter>assets\settings</Filter>
     </None>
   </ItemGroup>

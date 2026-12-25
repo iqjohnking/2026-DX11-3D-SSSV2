@@ -25,13 +25,6 @@
             "aim": "lockAtStart",
             "bulletLifetimeSeconds": 3.0
         },
-        "BossLockedFan": {
-            "count": 5,
-            "spreadDegrees": 40.0,
-            "waves": 3,
-            "aim": "lockAtStart",
-            "bulletLifetimeSeconds": 5.0
-        },
         "BossConeSpray": {
             "count": 2,
             "shape": "cone",
