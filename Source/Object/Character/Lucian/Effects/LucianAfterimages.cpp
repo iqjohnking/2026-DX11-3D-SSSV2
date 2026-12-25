@@ -125,11 +125,11 @@ void LucianAfterimages::Begin(const Matrix& modelWorld, const Vector3& forward)
 
 // ===== 毎フレーム =====
 
-void LucianAfterimages::UpdateFrame(float, float realDeltaTime)
+void LucianAfterimages::Update(float gameDeltaTime)
 {
     if (!m_IsPlaying) return;
 
-    m_ElapsedSeconds += realDeltaTime;
+    m_ElapsedSeconds += gameDeltaTime;
     if (m_ElapsedSeconds >= m_Settings.FlightSeconds + m_Settings.HoldSeconds + m_Settings.FadeSeconds)
     {
         m_IsPlaying = false;

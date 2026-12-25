@@ -96,9 +96,9 @@ bool DesertTitleScene::PlayTitle(const CutsceneDefinition& shots)
 
 // ===== 毎フレーム =====
 
-void DesertTitleScene::Update(Game& game, float deltaTime)
+void DesertTitleScene::Update(Game& game, float gameDeltaTime, float realDeltaTime)
 {
-    SceneBase::Update(game, deltaTime);
+    SceneBase::Update(game, gameDeltaTime, realDeltaTime);
 #if defined(_DEBUG)
     if (m_DefinitionApplier && m_AppliedSettingsRevision != m_DefinitionApplier->GetSettingsRevision())
     {
@@ -114,8 +114,8 @@ void DesertTitleScene::Update(Game& game, float deltaTime)
         }
     }
 #endif
-    m_Environment.Update(deltaTime);
-    UpdateLightingBlend(deltaTime);
+    m_Environment.Update(realDeltaTime);
+    UpdateLightingBlend(realDeltaTime);
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     if (!input) return;
 

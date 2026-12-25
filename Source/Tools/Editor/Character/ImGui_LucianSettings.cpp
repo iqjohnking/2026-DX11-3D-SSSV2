@@ -1856,7 +1856,7 @@ void ImGui_LucianSettings::DrawAfterimage(LucianCharacter& character)
         drawPhase("消えていく", settings.FadeSeconds, 0.0f);
         ImGui::EndTable();
     }
-    ImGui::TextDisabled("スロー中も同じ秒数です。");
+    ImGui::TextDisabled("ゲーム時間で指定します。スロー中は残像もゆっくり動きます。");
     if (ImGui::CollapsingHeader("詳細：飛び出す速さのカーブ"))
     {
         isChanged |= DrawAfterimageCurve(settings);

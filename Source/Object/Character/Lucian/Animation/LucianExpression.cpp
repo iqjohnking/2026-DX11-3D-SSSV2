@@ -81,9 +81,9 @@ void LucianExpression::Play(const LucianExpressionSettings& settings)
 
 // ===== 毎フレーム =====
 
-void LucianExpression::Update(float realDeltaTime)
+void LucianExpression::Update(float gameDeltaTime)
 {
-    m_BlendElapsedSeconds = std::min(m_BlendElapsedSeconds + realDeltaTime, m_BlendSeconds);
+    m_BlendElapsedSeconds = std::min(m_BlendElapsedSeconds + gameDeltaTime, m_BlendSeconds);
     const float progress = (m_BlendSeconds > 0.0f) ? m_BlendElapsedSeconds / m_BlendSeconds : 1.0f;
     const float ratio = progress * progress * (3.0f - 2.0f * progress);
     for (std::size_t i = 0; i < m_Weights.size(); ++i)

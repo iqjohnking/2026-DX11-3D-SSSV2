@@ -37,7 +37,7 @@ public:
     virtual bool IsFootprintDrawingEnabled() const { return false; }
     /// 場面を初期化する。必要な配置や素材は派生クラスが用意する。既定の実装は何も作らず成功する。
     virtual bool Initialize(Game& game, std::string& error);
-    virtual void Update(Game& game, float deltaTime);
+    virtual void Update(Game& game, float gameDeltaTime, float realDeltaTime);
     /// UI の演出はゲーム時間倍率の影響を受けない。
     virtual void UpdateUI(float realDeltaTime) { (void)realDeltaTime; }
     virtual bool IsGameplayActive() const { return true; }

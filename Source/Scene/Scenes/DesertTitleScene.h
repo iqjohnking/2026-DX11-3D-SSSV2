@@ -30,7 +30,7 @@ public:
     /// 導入の文字が終わってから歩行とカメラを同時に進める。
     bool IsGameplayActive() const override { return false; }
     bool IsWorldRunning() const override { return !m_UIManager.IsIntroPlaying(); }
-    void Update(Game& game, float deltaTime) override;
+    void Update(Game& game, float gameDeltaTime, float realDeltaTime) override;
     void UpdateUI(float realDeltaTime) override { m_UIManager.Update(realDeltaTime); }
     void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;

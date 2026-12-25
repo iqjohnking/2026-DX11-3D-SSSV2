@@ -72,12 +72,12 @@ void GameScene::UpdateUI(float realDeltaTime)
     m_UIManager.Update(realDeltaTime, lockOnTargetId);
 }
 
-void GameScene::Update(Game& game, float deltaTime)
+void GameScene::Update(Game& game, float gameDeltaTime, float realDeltaTime)
 {
     const bool wasStageGameplayActive = m_Stage.IsGameplayActive();
     if (!m_Stage.GetCutsceneSkip().IsFading())
     {
-        m_Stage.Update(game, deltaTime);
+        m_Stage.Update(game, gameDeltaTime, realDeltaTime);
     }
     m_IsPresentationStartingThisFrame = wasStageGameplayActive && !m_Stage.IsGameplayActive();
     ApplyAreaSettings();
@@ -85,13 +85,15 @@ void GameScene::Update(Game& game, float deltaTime)
     {
         UpdateWeatherParticles();
     }
-    m_Environment.Update(deltaTime);
+    // 演出中と編集停止中は、従来どおり実時間で環境と照明を切り替える。
+    const float environmentDeltaTime = (IsGameplayActive() && !game.IsPaused()) ? gameDeltaTime : realDeltaTime;
+    m_Environment.Update(environmentDeltaTime);
 #if defined(_DEBUG)
     RebuildEditedMap(game);
 #endif
     m_StageMap.Update();
     // 演出中も漸変は進める。
-    UpdateLightingBlend(deltaTime);
+    UpdateLightingBlend(environmentDeltaTime);
 }
 
 void GameScene::UpdatePresentation(Game& game, float realDeltaTime)

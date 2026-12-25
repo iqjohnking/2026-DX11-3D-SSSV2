@@ -40,8 +40,8 @@ public:
         StageWeather Weather = StageWeather::None;
     };
     bool Initialize(Game& game, std::string& error);
-    /// 通常プレイの進行を更新する。deltaTime は通常プレイ中の扉に使う実時間。
-    void Update(Game& game, float deltaTime);
+    /// 通常プレイ中の扉はゲーム時間、訓練の再出現は実時間で進める。
+    void Update(Game& game, float gameDeltaTime, float realDeltaTime);
     /// 場面へ渡す区画設定の要求を取り出し、保存していた要求を消す。要求がなければ nullopt。
     std::optional<AreaRequest> TakeAreaRequest() { return std::exchange(m_AreaRequest, std::nullopt); }
     void UpdatePresentation(float realDeltaTime);

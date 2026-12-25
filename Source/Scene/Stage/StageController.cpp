@@ -130,7 +130,7 @@ bool StageController::Initialize(Game& game, std::string& error)
 
 // ===== 毎フレーム =====
 
-void StageController::Update(Game& game, float deltaTime)
+void StageController::Update(Game& game, float gameDeltaTime, float realDeltaTime)
 {
     if (!IsGameplayActive() || !m_DefinitionApplier) return;
 
@@ -138,8 +138,9 @@ void StageController::Update(Game& game, float deltaTime)
     // このフレームで演出が始まったら、扉は UpdatePresentation で進める。
     if (IsGameplayActive() && !game.IsPaused())
     {
-        m_Mechanisms.UpdateDoors(deltaTime);
-        UpdateTraining(game, deltaTime);
+        // 扉は世界の速度に合わせ、訓練の再出現は実時間で数える。
+        m_Mechanisms.UpdateDoors(gameDeltaTime);
+        UpdateTraining(game, realDeltaTime);
     }
 }
 

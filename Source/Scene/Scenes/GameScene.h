@@ -28,7 +28,7 @@ public:
     bool Initialize(Game& game, std::string& error) override;
     bool IsPreloadRequired() const override { return true; }
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
-    void Update(Game& game, float deltaTime) override;
+    void Update(Game& game, float gameDeltaTime, float realDeltaTime) override;
     void UpdateUI(float realDeltaTime) override;
     bool IsGameplayActive() const override { return !m_Stage.GetCutsceneSkip().IsFading() && m_Stage.IsGameplayActive(); }
     bool IsWorldRunning() const override { return IsGameplayActive() || m_Stage.IsCutscenePlaying(); }

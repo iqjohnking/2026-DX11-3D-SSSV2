@@ -308,7 +308,7 @@ private:
     std::vector<EvadedAttack> m_EvadedAttacks;
     float m_JustEvadeMessageRemainingSeconds = 0.0f;
     float m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
-    // 中・重の被弾の後に受撃判定を閉じる長さと、その残り時間（実時間）。
+    // 中・重の被弾の後に受撃判定を閉じる長さと、その残り時間（ゲーム時間）。
     float m_HitInvincibleSeconds = 0.0f;
     float m_HitInvincibilityRemainingSeconds = 0.0f;
 

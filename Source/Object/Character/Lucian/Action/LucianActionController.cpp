@@ -128,7 +128,8 @@ void LucianActionController::HandleInput(const Input& input, float gameDeltaTime
         }
         m_IsJustEvadeRequested = false;
     }
-    UpdateTransitionHoldSeconds(input, gameDeltaTime);
+    // 派生の長押しは、スロー中も実際にボタンを押した長さで判定する。
+    UpdateTransitionHoldSeconds(input, realDeltaTime);
     const std::vector<LucianTransitionRule>& transitionRules = GetCurrentTransitionRules();
     for (std::size_t ruleIndex = 0; ruleIndex < transitionRules.size(); ++ruleIndex)
     {

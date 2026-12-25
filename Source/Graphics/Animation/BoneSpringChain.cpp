@@ -7,9 +7,7 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    // フレームレートで揺れ方が変わらないよう、1 フレームをこの長さ以下の刻みに分けて積分する。
-    constexpr float kMaxStepSeconds = 1.0f / 120.0f;
-    // 一度に積分する時間の上限。読み込み直後などの長いフレームで刻みを増やし過ぎない。
+    // 長いフレームで揺れが発散しないよう、積分する時間だけを制限する。
     constexpr float kMaxFrameSeconds = 0.1f;
     constexpr float kEpsilon = 1.0e-6f;
 
@@ -87,15 +85,9 @@ void BoneSpringChain::Advance(Joint& joint, const Vector3& target, float deltaTi
     joint.TargetVelocity = targetVelocity;
 
     const float frameSeconds = std::min(deltaTime, kMaxFrameSeconds);
-    const int steps = std::max(1, static_cast<int>(std::ceil(frameSeconds / kMaxStepSeconds)));
-    const float stepSeconds = frameSeconds / static_cast<float>(steps);
-    const float damping = std::exp(-m_Settings.DampingRatePerSecond * stepSeconds);
-    for (int index = 0; index < steps; ++index)
-    {
-        joint.OffsetVelocity -= joint.Offset * (m_Settings.Stiffness * stepSeconds);
-        joint.OffsetVelocity *= damping;
-        joint.Offset += joint.OffsetVelocity * stepSeconds;
-    }
+    joint.OffsetVelocity -= joint.Offset * (m_Settings.Stiffness * frameSeconds);
+    joint.OffsetVelocity *= std::exp(-m_Settings.DampingRatePerSecond * frameSeconds);
+    joint.Offset += joint.OffsetVelocity * frameSeconds;
 }
 
 void BoneSpringChain::PushOutOfColliders(

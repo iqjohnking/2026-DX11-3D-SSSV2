@@ -8,7 +8,7 @@ class StartMenuTitleScene final : public SceneBase
 {
 public:
     bool Initialize(Game& game, std::string& error) override;
-    void Update(Game& game, float deltaTime) override;
+    void Update(Game& game, float gameDeltaTime, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
     SceneName GetName() const override { return SceneName::StartMenuTitle; }
 

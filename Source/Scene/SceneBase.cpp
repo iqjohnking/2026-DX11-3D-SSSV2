@@ -18,8 +18,9 @@ bool SceneBase::PreloadResources(const std::atomic_bool& cancelled, std::string&
 
 // ===== 毎フレーム =====
 
-void SceneBase::Update(Game& game, float deltaTime)
+void SceneBase::Update(Game& game, float gameDeltaTime, float realDeltaTime)
 {
     (void)game;
-    (void)deltaTime;
+    (void)gameDeltaTime;
+    (void)realDeltaTime;
 }

@@ -860,15 +860,6 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
 {
     const float gameTimeScale = PreparePlayer(controlMode, isGameplayActive, isHitStopFrame);
     CombatFeedback::UpdateBeforeWorld(realDeltaTime, gameTimeScale < 1.0f);
-    if (scene)
-    {
-        scene->UpdateUI(realDeltaTime);
-        if (!isHitStopFrame)
-        {
-            scene->Update(*this, realDeltaTime);
-        }
-    }
-
     float worldRealDeltaTime = realDeltaTime;
 #if defined(_DEBUG)
     // 編集中の停止はメニューと分け、カメラと編集の反映だけ続ける。
@@ -879,6 +870,18 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
     {
         worldRealDeltaTime = 1.0f / 60.0f;
     }
+#endif
+    const float gameDeltaTime = worldRealDeltaTime * gameTimeScale;
+    if (scene)
+    {
+        scene->UpdateUI(realDeltaTime);
+        if (!isHitStopFrame)
+        {
+            scene->Update(*this, gameDeltaTime, realDeltaTime);
+        }
+    }
+
+#if defined(_DEBUG)
     if (!m_SceneEditor.IsEnabled() || m_SceneEditor.IsSimulationEnabled() || isEditorStep)
 #endif
     {
@@ -891,7 +894,6 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
             const bool isWorldRunning = !scene || scene->IsWorldRunning();
             if (isWorldRunning)
             {
-                const float gameDeltaTime = worldRealDeltaTime * gameTimeScale;
                 // 全オブジェクトを更新してから衝突を通知し、キャラクターの重なりを解いて、最後に削除待ちのオブジェクトを解放する。
                 m_CollisionSystem->BeginFrame();
                 m_CharacterBodyPush.BeginFrame(*m_ObjectManager);

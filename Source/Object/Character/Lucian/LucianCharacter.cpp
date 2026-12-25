@@ -364,7 +364,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         {
             m_DroneBeam->Stop();
         }
-        m_Expression.Update(realDeltaTime);
+        m_Expression.Update(gameDeltaTime);
         UpdateDeathPresentation(gameDeltaTime);
         return;
     }
@@ -427,12 +427,12 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ヒットストップ中に押した操作は、再開した最初の更新だけで使う。
     m_LatchedActions.clear();
 
-    // 回避と反撃の無敵が終わった次のフレームから、追加分を実時間で数える。
+    // 回避と反撃の無敵が終わった次のフレームから、追加分をゲーム時間で数える。
     if (!isJustEvadingAtFrameStart && !IsJustEvading())
     {
-        m_PostEvadeInvincibilityRemainingSeconds = std::max(0.0f, m_PostEvadeInvincibilityRemainingSeconds - realDeltaTime);
+        m_PostEvadeInvincibilityRemainingSeconds = std::max(0.0f, m_PostEvadeInvincibilityRemainingSeconds - gameDeltaTime);
     }
-    m_HitInvincibilityRemainingSeconds = std::max(0.0f, m_HitInvincibilityRemainingSeconds - realDeltaTime);
+    m_HitInvincibilityRemainingSeconds = std::max(0.0f, m_HitInvincibilityRemainingSeconds - gameDeltaTime);
     if (!IsEngaged())
     {
         m_EvadedAttacks.clear();
@@ -459,7 +459,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // 耳とスカートの揺れ。頭と足の最終姿勢と子機を掴んだ傾きを使う。布か骨のばねかは本機の選択値で決まる。
     UpdateSecondaryMotion(gameDeltaTime);
     // 表情。このフレームのActionイベントが選んだ顔へ移す。
-    m_Expression.Update(realDeltaTime);
+    m_Expression.Update(gameDeltaTime);
 
     // ===== 5. 装備と当たり判定（剣を先に動かしてから、その位置で判定を作る） =====
     // 剣を手か背中へ付け、子機を追従させる（DroneHold 中は左手へ）。

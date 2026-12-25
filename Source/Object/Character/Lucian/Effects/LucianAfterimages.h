@@ -38,7 +38,7 @@ struct LucianAfterimageSettings
 };
 
 /// 主役の姿勢をコピーした残像を前後左右へ飛ばす。Begin で始め、SetPose で姿勢を更新する。
-/// 実時間で飛行・静止・フェードを進め、設定時間が過ぎると終了する。主役の死亡時は Clear で止める。
+/// ゲーム時間で飛行・静止・フェードを進め、設定時間が過ぎると終了する。主役の死亡時は Clear で止める。
 class LucianAfterimages final : public ObjectBase
 {
 public:
@@ -63,7 +63,7 @@ public:
     /// 飛行中と消える間は主役の姿勢を写し、静止中は姿勢を保つ。
     /// 主役の外輪郭設定から距離と押し出し量を使う。押し出し量に倍率を掛け、色は残像用の outlineColor を使う。
     void SetPose(const DirectX::SimpleMath::Matrix& modelWorld, const std::vector<DirectX::SimpleMath::Matrix>& bones, const OutlineSettings& outline);
-    void UpdateFrame(float gameDeltaTime, float realDeltaTime) override;
+    void Update(float gameDeltaTime) override;
     void Draw() override;
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldTransparent; }
     /// 描画が使う共用素材を先に読む。

@@ -26,8 +26,8 @@ public:
     void Play(const LucianExpressionSettings& settings);
     /// 無表情へ戻り始める。時間は再生中の表情の BlendOutSeconds を使う。
     void Stop();
-    /// 実時間で進める。精密回避のスロー中に、顔の切り替えまで遅くしないため。
-    void Update(float realDeltaTime);
+    /// 動作に合わせてゲーム時間で表情を切り替える。
+    void Update(float gameDeltaTime);
     /// 変形したメッシュを、描画で差し替える一覧へ足す。無表情なら何も足さない。
     void AddMeshReplacements(std::vector<SkinnedMeshReplacement>& outReplacements) const;
 

@@ -17,9 +17,9 @@ bool ResultScene::Initialize(Game& game, std::string& error)
 
 // ===== 毎フレーム =====
 
-void ResultScene::Update(Game& game, float deltaTime)
+void ResultScene::Update(Game& game, float gameDeltaTime, float realDeltaTime)
 {
-    SceneBase::Update(game, deltaTime);
+    SceneBase::Update(game, gameDeltaTime, realDeltaTime);
     if (const std::shared_ptr<InputActions> input = InputActions::GetInstance(); input && input->IsPressed(InputAction::MenuConfirm))
     {
         if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())

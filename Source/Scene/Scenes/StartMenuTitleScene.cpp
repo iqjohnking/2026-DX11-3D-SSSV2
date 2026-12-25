@@ -27,9 +27,9 @@ bool StartMenuTitleScene::Initialize(Game& game, std::string& error)
 
 // ===== 毎フレーム =====
 
-void StartMenuTitleScene::Update(Game& game, float deltaTime)
+void StartMenuTitleScene::Update(Game& game, float gameDeltaTime, float realDeltaTime)
 {
-    SceneBase::Update(game, deltaTime);
+    SceneBase::Update(game, gameDeltaTime, realDeltaTime);
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     if (!input) return;
 

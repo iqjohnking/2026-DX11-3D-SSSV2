@@ -19,12 +19,10 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-// 数値の安定と固定刻みの設定。追従や減衰の調整値は SkirtClothSettings に置く。
+// 数値の安定に使う定数。追従や減衰の調整値は SkirtClothSettings に置く。
 constexpr float kPositionEpsilon = 1.0e-5f;
 constexpr float kWeightEpsilon = 1.0e-4f;
 constexpr float kLengthEpsilon = 1.0e-6f;
-constexpr float kFixedStep = 1.0f / 120.0f;
-constexpr int kMaxSteps = 8;
 constexpr float kNormalLengthSquaredEpsilon = 1.0e-12f;
 constexpr int kConstraintIterations = 3;
 
@@ -159,7 +157,8 @@ void SkirtCloth::Update(
     }
     // GPU 用の転置は不要。骨格で使う範囲だけを参照する。
     boneMatrices = boneMatrices.first(m_BoneCount);
-    bool isMotionResetRequested = !m_IsPoseAvailable || !std::isfinite(deltaTime) || deltaTime < 0.0f || deltaTime > 0.1f;
+    // 編集で時間を進めずに姿勢を変えたときも、布を現在の姿勢に合わせる。
+    bool isMotionResetRequested = !m_IsPoseAvailable || !std::isfinite(deltaTime) || deltaTime <= 0.0f || deltaTime > 0.1f;
     if (!UpdateAnimationTargets(boneMatrices, actorWorld, isMotionResetRequested))
     {
         m_IsPoseAvailable = false;
@@ -173,7 +172,6 @@ void SkirtCloth::Update(
     {
         AdvanceSimulation(deltaTime, legCapsules);
     }
-    UpdateRenderPositions(legCapsules);
     UpdateRenderMesh(boneMatrices, actorInverse);
     m_IsPoseAvailable = m_RenderMesh.UpdateVertices(m_OutputVertices);
 }
@@ -309,69 +307,30 @@ void SkirtCloth::ResetToTargets(std::span<const BoundingCapsule> legCapsules)
     for (Particle& particle : m_Particles)
     {
         particle.Position = particle.Target;
-        particle.StepTarget = particle.Target;
         particle.Velocity = Vector3::Zero;
-        particle.PreviousOffset = Vector3::Zero;
+        if (particle.Mobility > 0.0f)
+        {
+            PushOutOfLegs(particle.Position, particle.Velocity, particle.Target, legCapsules);
+        }
     }
-    m_StepLegCapsules.assign(legCapsules.begin(), legCapsules.end());
-    m_Accumulator = 0.0f;
 }
 
 void SkirtCloth::AdvanceSimulation(float deltaTime, std::span<const BoundingCapsule> legCapsules)
 {
-    // 固定刻みと上限は V1 と同じ。大きなフレーム遅延では Update 側でリセットする。
-    m_Accumulator = std::min(m_Accumulator + std::max(deltaTime, 0.0f), kFixedStep * kMaxSteps);
-    int steps = 0;
-    while (m_Accumulator >= kFixedStep && steps < kMaxSteps)
-    {
-        MoveStepTargets(kFixedStep / m_Accumulator, legCapsules);
-        Step(kFixedStep);
-        m_Accumulator -= kFixedStep;
-        ++steps;
-    }
-}
-
-// 目標と脚を、最後の刻みから現在までの間で一刻み分だけ進める。
-// 全ての刻みに現在の目標を渡すと、一フレームの刻みの数によって揺れの大きさが変わる。
-void SkirtCloth::MoveStepTargets(float ratio, std::span<const BoundingCapsule> legCapsules)
-{
-    for (Particle& particle : m_Particles)
-    {
-        particle.PreviousOffset = particle.Position - particle.StepTarget;
-        particle.StepTarget = Vector3::Lerp(particle.StepTarget, particle.Target, ratio);
-    }
-    if (m_StepLegCapsules.size() != legCapsules.size())
-    {
-        m_StepLegCapsules.assign(legCapsules.begin(), legCapsules.end());
-        return;
-    }
-    for (std::size_t i = 0; i < legCapsules.size(); ++i)
-    {
-        BoundingCapsule& capsule = m_StepLegCapsules[i];
-        capsule.StartPoint = Vector3::Lerp(capsule.StartPoint, legCapsules[i].StartPoint, ratio);
-        capsule.EndPoint = Vector3::Lerp(capsule.EndPoint, legCapsules[i].EndPoint, ratio);
-        capsule.Radius = std::lerp(capsule.Radius, legCapsules[i].Radius, ratio);
-    }
-}
-
-void SkirtCloth::Step(float stepSeconds)
-{
-    std::vector<Vector3> oldPositions;
-    oldPositions.reserve(m_Particles.size());
     // 目標へ戻る力、減衰、重力を積分する。地形との衝突は扱わない。
     for (Particle& particle : m_Particles)
     {
-        oldPositions.push_back(particle.Position);
+        particle.PreviousPosition = particle.Position;
         if (particle.Mobility <= 0.0f)
         {
-            particle.Position = particle.StepTarget;
+            particle.Position = particle.Target;
             particle.Velocity = Vector3::Zero;
             continue;
         }
-        const Vector3 acceleration = (particle.StepTarget - particle.Position) * m_Settings.FollowStrength -
+        const Vector3 acceleration = (particle.Target - particle.Position) * m_Settings.FollowStrength -
             particle.Velocity * m_Settings.Damping + Vector3::Down * (m_Settings.Gravity * particle.Mobility);
-        particle.Velocity += acceleration * stepSeconds;
-        particle.Position += particle.Velocity * stepSeconds;
+        particle.Velocity += acceleration * deltaTime;
+        particle.Position += particle.Velocity * deltaTime;
     }
 
     // 三角形の辺長を補正し、腰などの固定点は動かさない。
@@ -400,28 +359,27 @@ void SkirtCloth::Step(float stepSeconds)
         {
             if (particle.Mobility <= 0.0f) continue;
 
-            PushOutOfLegs(particle.Position, &particle.Velocity, particle.StepTarget, m_StepLegCapsules);
+            PushOutOfLegs(particle.Position, particle.Velocity, particle.Target, legCapsules);
         }
     }
 
     // 変位と速度の上限で、急な移動による発散を抑える。
-    for (std::size_t i = 0; i < m_Particles.size(); ++i)
+    for (Particle& particle : m_Particles)
     {
-        Particle& particle = m_Particles[i];
         if (particle.Mobility <= 0.0f || !MathUtil::IsFinite(particle.Position))
         {
-            particle.Position = particle.StepTarget;
+            particle.Position = particle.Target;
             particle.Velocity = Vector3::Zero;
             continue;
         }
-        Vector3 displacement = particle.Position - particle.StepTarget;
+        Vector3 displacement = particle.Position - particle.Target;
         const float limit = m_Settings.MaxDisplacement * particle.Mobility;
         if (displacement.LengthSquared() > limit * limit)
         {
             displacement.Normalize();
-            particle.Position = particle.StepTarget + displacement * limit;
+            particle.Position = particle.Target + displacement * limit;
         }
-        particle.Velocity = (particle.Position - oldPositions[i]) / stepSeconds;
+        particle.Velocity = (particle.Position - particle.PreviousPosition) / deltaTime;
         if (!MathUtil::IsFinite(particle.Velocity))
         {
             particle.Velocity = Vector3::Zero;
@@ -432,30 +390,11 @@ void SkirtCloth::Step(float stepSeconds)
             particle.Velocity *= m_Settings.MaxSpeed;
         }
         // 脚との接触を優先し、変位上限によって脚の中へ戻さない。
-        PushOutOfLegs(particle.Position, &particle.Velocity, particle.StepTarget, m_StepLegCapsules);
+        PushOutOfLegs(particle.Position, particle.Velocity, particle.Target, legCapsules);
     }
 }
 
-// 描画は固定刻みと同時に来ないので、直前の二刻みの間のずれを現在の目標へ足す。
-// 刻みの位置をそのまま描くと、刻みのないフレームで布だけが取り残されて震える。
-void SkirtCloth::UpdateRenderPositions(std::span<const BoundingCapsule> legCapsules)
-{
-    const float ratio = std::min(m_Accumulator / kFixedStep, 1.0f);
-    for (Particle& particle : m_Particles)
-    {
-        particle.RenderPosition = particle.Target;
-        if (particle.Mobility <= 0.0f) continue;
-
-        particle.RenderPosition += Vector3::Lerp(particle.PreviousOffset, particle.Position - particle.StepTarget, ratio);
-        // 初期化、再開、固定刻み未満のフレームでも、現在の脚から押し出す。
-        for (int iteration = 0; iteration < kConstraintIterations; ++iteration)
-        {
-            PushOutOfLegs(particle.RenderPosition, nullptr, particle.Target, legCapsules);
-        }
-    }
-}
-
-void SkirtCloth::PushOutOfLegs(Vector3& position, Vector3* velocity, const Vector3& target, std::span<const BoundingCapsule> legCapsules)
+void SkirtCloth::PushOutOfLegs(Vector3& position, Vector3& velocity, const Vector3& target, std::span<const BoundingCapsule> legCapsules)
 {
     for (const BoundingCapsule& capsule : legCapsules)
     {
@@ -496,13 +435,12 @@ void SkirtCloth::PushOutOfLegs(Vector3& position, Vector3* velocity, const Vecto
         {
             position = closest + normal * (capsule.Radius + kPositionEpsilon);
         }
-        if (!velocity) continue;
 
         // 接線方向の滑りは残し、脚の中へ向かう速度だけを取り除く。
-        const float inwardSpeed = velocity->Dot(normal);
+        const float inwardSpeed = velocity.Dot(normal);
         if (inwardSpeed < 0.0f)
         {
-            *velocity -= normal * inwardSpeed;
+            velocity -= normal * inwardSpeed;
         }
     }
 }
@@ -513,7 +451,7 @@ void SkirtCloth::UpdateRenderMesh(std::span<const Matrix> boneMatrices, const Ma
     {
         const SkinnedVertex3D& source = m_SourceVertices[i];
         Vertex3D& output = m_OutputVertices[i].Vertex;
-        Vector3 position = Vector3::Transform(m_Particles[m_VertexParticles[i]].RenderPosition, actorInverse);
+        Vector3 position = Vector3::Transform(m_Particles[m_VertexParticles[i]].Position, actorInverse);
         if (!MathUtil::IsFinite(position))
         {
             position = SkinPosition(source, boneMatrices);

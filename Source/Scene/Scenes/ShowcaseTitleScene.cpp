@@ -88,12 +88,12 @@ bool ShowcaseTitleScene::Initialize(Game& game, std::string& error)
 
 // ===== 毎フレーム =====
 
-void ShowcaseTitleScene::Update(Game& game, float deltaTime)
+void ShowcaseTitleScene::Update(Game& game, float gameDeltaTime, float realDeltaTime)
 {
-    SceneBase::Update(game, deltaTime);
+    SceneBase::Update(game, gameDeltaTime, realDeltaTime);
     if (const std::shared_ptr<InputActions> input = InputActions::GetInstance())
     {
-        UpdateLighting(*input, deltaTime);
+        UpdateLighting(*input, realDeltaTime);
         if (input->IsPressed(InputAction::Quit))
         {
             game.RequestExit();

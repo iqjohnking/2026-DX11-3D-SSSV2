@@ -17,7 +17,7 @@ public:
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
     bool Initialize(Game& game, std::string& error) override;
     bool IsGameplayActive() const override { return false; }
-    void Update(Game& game, float deltaTime) override;
+    void Update(Game& game, float gameDeltaTime, float realDeltaTime) override;
     void UpdateUI(float realDeltaTime) override;
     void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;

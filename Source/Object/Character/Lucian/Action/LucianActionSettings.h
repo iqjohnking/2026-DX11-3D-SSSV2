@@ -290,7 +290,7 @@ struct LucianExpressionSettings
     static constexpr float kMaxWeight = 2.0f;
     // 鍵はモデルのモーフの名前。書いていないモーフは 0。
     std::map<std::string, float, std::less<>> Weights;
-    // 実時間の秒数。精密回避のスロー中も同じ速さで切り替わる。
+    // 表情の切り替えにかかるゲーム時間（秒）。
     float BlendInSeconds = 0.0f;
     float BlendOutSeconds = 0.0f;
 };

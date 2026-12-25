@@ -62,12 +62,9 @@ private:
         Vector3 BindPosition = Vector3::Zero;
         // このフレームのアニメーション位置と、描画する位置。
         Vector3 Target = Vector3::Zero;
-        Vector3 RenderPosition = Vector3::Zero;
-        // 以下は最後の固定刻みの値。PreviousOffset だけは、その一つ前の刻みの目標からのずれ。
         Vector3 Position = Vector3::Zero;
-        Vector3 StepTarget = Vector3::Zero;
+        Vector3 PreviousPosition = Vector3::Zero;
         Vector3 Velocity = Vector3::Zero;
-        Vector3 PreviousOffset = Vector3::Zero;
         // 0 はアニメーションに固定、1 は最大の変形量を許可する。
         float Mobility = 0.0f;
     };
@@ -85,11 +82,7 @@ private:
     bool UpdateAnimationTargets(std::span<const Matrix> boneMatrices, const Matrix& actorWorld, bool& isMotionResetRequested);
     void ResetToTargets(std::span<const BoundingCapsule> legCapsules);
     void AdvanceSimulation(float deltaTime, std::span<const BoundingCapsule> legCapsules);
-    void MoveStepTargets(float ratio, std::span<const BoundingCapsule> legCapsules);
-    void Step(float stepSeconds);
-    void UpdateRenderPositions(std::span<const BoundingCapsule> legCapsules);
-    /// velocity は、描画位置だけを直すときに nullptr。
-    static void PushOutOfLegs(Vector3& position, Vector3* velocity, const Vector3& target, std::span<const BoundingCapsule> legCapsules);
+    static void PushOutOfLegs(Vector3& position, Vector3& velocity, const Vector3& target, std::span<const BoundingCapsule> legCapsules);
     void UpdateRenderMesh(std::span<const Matrix> boneMatrices, const Matrix& actorInverse);
 
     SkirtClothSettings m_Settings{};
@@ -101,11 +94,7 @@ private:
     std::vector<std::size_t> m_VertexParticles;
     std::vector<Particle> m_Particles;
     std::vector<Edge> m_Edges;
-    // 最後の固定刻みの脚。
-    std::vector<BoundingCapsule> m_StepLegCapsules;
     std::size_t m_BoneCount = 0;
-    // 最後の固定刻みから現在までの時間。
-    float m_Accumulator = 0.0f;
     bool m_IsReady = false;
     bool m_IsPoseAvailable = false;
 };
