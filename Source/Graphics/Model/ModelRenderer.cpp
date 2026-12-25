@@ -84,9 +84,12 @@ void ModelRenderer::Draw(const SkinnedModel& model, const Shader& shader,
         image->SetGpu(ShaderSlots::FaceSDFTexture);
         if (face.Mask)
         {
-            face.Mask->SetGpu(ShaderSlots::FaceMaskTexture);
-            ID3D11ShaderResourceView* mask = face.Mask->GetShaderResourceView();
-            renderer->GetContext()->VSSetShaderResources(ShaderSlots::FaceMaskTexture, 1, &mask);
+            face.Mask->SetGpu(ShaderSlots::kFaceMaskTexture);
+            if (ID3D11DeviceContext* context = renderer->GetContext())
+            {
+                ID3D11ShaderResourceView* mask = face.Mask->GetShaderResourceView();
+                context->VSSetShaderResources(ShaderSlots::kFaceMaskTexture, 1, &mask);
+            }
         }
     }
     palette.Bind(bones);

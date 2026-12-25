@@ -441,7 +441,9 @@ float4 main(in PixelInput input) : SV_Target
     if (OutlineDrawingEnabled > 0.5f)
     {
         float4 outlineColor = OutlineColor;
-        outlineColor.a *= baseColor.a * Material.Diffuse.a * input.Color.a;
+        // 頂点の alpha 0 は「外輪郭を出さない」の印。出す頂点との境目で補間された値を半透明とみなすと、線に点状の穴が空く。
+        float outlineVisibility = (input.Color.a > 0.0001f) ? 1.0f : 0.0f;
+        outlineColor.a *= baseColor.a * Material.Diffuse.a * outlineVisibility;
         outlineColor = ApplyInstanceOverride(outlineColor);
         // 完全透明な髪・衣服の texel は、外輪郭にも残さない。
         clip(outlineColor.a - 0.0001f);
