@@ -15176,56 +15176,6 @@
                 ],
                 "lookAheadSmoothSpeed": 6.0
             },
-            "maintenance": {
-                "mode": "Orbit",
-                "inputMode": "Orbit",
-                "fieldOfViewDegrees": 56.0,
-                "yawDegrees": 0.0,
-                "pitchDegrees": 14.0,
-                "angleSmoothSpeed": 8.0,
-                "fieldOfViewSmoothSpeed": 2.0,
-                "yawSpeedDegrees": 120.0,
-                "pitchSpeedDegrees": 90.0,
-                "mouseRadiansPerPixel": 0.005,
-                "mouseTurnEaseInSeconds": 0.06,
-                "minPitchDegrees": -75.0,
-                "maxPitchDegrees": 75.0,
-                "initialPitchDegrees": 14.0,
-                "resetSeconds": 0.25,
-                "invertX": false,
-                "invertY": false,
-                "lookAtOffset": [
-                    0.0,
-                    1.0,
-                    0.0
-                ],
-                "viewPitchOffsetDegrees": 6.0,
-                "arm": {
-                    "length": 7.0,
-                    "targetOffset": [
-                        0.0,
-                        1.0,
-                        0.0
-                    ],
-                    "socketOffset": [
-                        0.0,
-                        1.0,
-                        0.0
-                    ],
-                    "positionLagSpeed": 8.0,
-                    "deadZoneRadius": 0.5,
-                    "focusCentering": 0.9,
-                    "collisionEnabled": true,
-                    "collisionMargin": 0.15,
-                    "recoverSpeed": 8.0
-                },
-                "lookAheadSpace": "CameraLocal",
-                "lookAheadMaxOffset": [
-                    2.0,
-                    1.0
-                ],
-                "lookAheadSmoothSpeed": 6.0
-            },
             "side": {
                 "mode": "FixedAngle",
                 "inputMode": "LookAhead",
@@ -15274,56 +15224,6 @@
                     2.6,
                     0.4
                 ],
-                "lookAheadSmoothSpeed": 6.0
-            },
-            "side_corner": {
-                "mode": "FixedAngle",
-                "inputMode": "LookAhead",
-                "fieldOfViewDegrees": 46.0,
-                "yawDegrees": 0.0,
-                "pitchDegrees": 10.0,
-                "angleSmoothSpeed": 8.0,
-                "fieldOfViewSmoothSpeed": 4.0,
-                "yawSpeedDegrees": 120.0,
-                "pitchSpeedDegrees": 90.0,
-                "mouseRadiansPerPixel": 0.005,
-                "mouseTurnEaseInSeconds": 0.0,
-                "minPitchDegrees": -75.0,
-                "maxPitchDegrees": 75.0,
-                "initialPitchDegrees": 10.0,
-                "resetSeconds": 0.25,
-                "invertX": false,
-                "invertY": false,
-                "lookAtOffset": [
-                    0.0,
-                    1.0,
-                    0.0
-                ],
-                "viewPitchOffsetDegrees": 7.0,
-                "arm": {
-                    "length": 14.5,
-                    "targetOffset": [
-                        0.0,
-                        1.0,
-                        0.0
-                    ],
-                    "socketOffset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "positionLagSpeed": 8.0,
-                    "deadZoneRadius": 0.0,
-                    "focusCentering": 0.0,
-                    "collisionEnabled": true,
-                    "collisionMargin": 0.15,
-                    "recoverSpeed": 8.0
-                },
-                "lookAheadSpace": "CameraLocal",
-                "lookAheadMaxOffset": [
-                    1.0,
-                    0.4
-                ],
                 "lookAheadSmoothSpeed": 6.0,
                 "positionYaw": {
                     "start": [
@@ -15338,56 +15238,6 @@
                     ],
                     "endYawDegrees": -90.0
                 }
-            },
-            "side_north": {
-                "mode": "FixedAngle",
-                "inputMode": "LookAhead",
-                "fieldOfViewDegrees": 44.0,
-                "yawDegrees": -90.0,
-                "pitchDegrees": 8.0,
-                "angleSmoothSpeed": 8.0,
-                "fieldOfViewSmoothSpeed": 4.0,
-                "yawSpeedDegrees": 120.0,
-                "pitchSpeedDegrees": 90.0,
-                "mouseRadiansPerPixel": 0.005,
-                "mouseTurnEaseInSeconds": 0.0,
-                "minPitchDegrees": -75.0,
-                "maxPitchDegrees": 75.0,
-                "initialPitchDegrees": 8.0,
-                "resetSeconds": 0.25,
-                "invertX": false,
-                "invertY": false,
-                "lookAtOffset": [
-                    0.0,
-                    1.0,
-                    0.0
-                ],
-                "viewPitchOffsetDegrees": 7.0,
-                "arm": {
-                    "length": 14.0,
-                    "targetOffset": [
-                        0.0,
-                        1.0,
-                        0.0
-                    ],
-                    "socketOffset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "positionLagSpeed": 8.0,
-                    "deadZoneRadius": 0.0,
-                    "focusCentering": 0.0,
-                    "collisionEnabled": true,
-                    "collisionMargin": 0.15,
-                    "recoverSpeed": 8.0
-                },
-                "lookAheadSpace": "CameraLocal",
-                "lookAheadMaxOffset": [
-                    2.0,
-                    0.6
-                ],
-                "lookAheadSmoothSpeed": 6.0
             },
             "third_person": {
                 "mode": "Orbit",
@@ -16123,7 +15973,7 @@
                     -13.3
                 ]
             },
-            "cameraProfileId": "side_corner",
+            "cameraProfileId": "side",
             "lightingProfileId": "",
             "movementSettings": {
                 "mode": "Rail",
@@ -16170,7 +16020,7 @@
                     10.0
                 ]
             },
-            "cameraProfileId": "side_north",
+            "cameraProfileId": "side",
             "lightingProfileId": "",
             "movementSettings": {
                 "mode": "Rail",
@@ -16310,7 +16160,7 @@
                     23.0
                 ]
             },
-            "cameraProfileId": "maintenance",
+            "cameraProfileId": "third_person",
             "lightingProfileId": "",
             "movementSettings": {
                 "mode": "Free3D",
