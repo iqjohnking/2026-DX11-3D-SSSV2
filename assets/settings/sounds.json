@@ -198,10 +198,10 @@
             "maxSpeed": 1
         },
         "EnemyAlert": {
-            "files": ["assets/sound/se/lock_on_shift.wav"],
+            "files": ["assets/sound/se/enemyFindYou.wav"],
             "category": "SE",
             "loop": false,
-            "volume": 1.5,
+            "volume": 1.0,
             "minSpeed": 1,
             "maxSpeed": 1
         },
