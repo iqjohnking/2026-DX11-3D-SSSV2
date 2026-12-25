@@ -693,14 +693,67 @@
             }
         },
         {
+            "id": "training_court_south_ramp",
+            "type": "StageRamp",
+            "active": true,
+            "transform": {
+                "position": [
+                    -24.0,
+                    2.5,
+                    -65.5
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    30.0,
+                    2.5,
+                    6.0
+                ],
+                "bottomLength": 6.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
             "id": "training_court_east_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
                 "position": [
-                    -4.0,
-                    0.55,
-                    -56.5
+                    -5.0,
+                    1.5,
+                    -52.75
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -715,11 +768,64 @@
             },
             "properties": {
                 "size": [
-                    6.0,
-                    4.45,
-                    10.0
+                    19.5,
+                    3.5,
+                    8.0
                 ],
-                "bottomLength": 10.0,
+                "bottomLength": 8.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "training_court_west_ramp",
+            "type": "StageRamp",
+            "active": true,
+            "transform": {
+                "position": [
+                    -42.0,
+                    2.5,
+                    -53.75
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    90.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    17.5,
+                    2.5,
+                    6.0
+                ],
+                "bottomLength": 6.0,
                 "topLength": 1.0,
                 "topPosition": 1.0,
                 "platformAtlas": {
