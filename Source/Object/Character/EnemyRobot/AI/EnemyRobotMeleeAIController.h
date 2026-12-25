@@ -1,29 +1,28 @@
 ﻿#pragma once
 
-#include <memory>
 #include <optional>
 #include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
+#include "Object/Character/EnemyRobot/AI/EnemyReturnHome.h"
 #include "Object/Character/EnemyRobot/AI/EnemyTargetMemory.h"
 #include "Object/Character/EnemyRobot/AI/EnemyWalkAroundTarget.h"
 #include <SimpleMath.h>
 
 struct StageCollisionData;
 struct EnemyRobotMeleeAISettings;
-class CharacterBase;
 class CollisionSystem;
 class EnemyRobotMelee;
 class EnemyRobotActionControllerBase;
 
-/// 近戦ロボットの AI。標的へ近づき、放電の開始を要求する。見失った後は、最後に見た位置へしばらく歩く。
+/// 近戦ロボットの AI。標的へ近づき、放電の開始を要求する。見失った後は、最後に見た位置へしばらく歩き、それから元の場所へ戻る。
 /// 順番が来るまでは標的の周りを回り、反撃の距離に入られたら順番を待たずに詰める。
-/// 更新は 出手中 → 感知 → 感嘆符の待ち → 出手 → 休息 → 走位 の順。出手中は感知もしない。実行可否と動作の実行は行動層が判断する。
+/// 更新は 出手中 → 感知 → 感嘆符の待ち → 帰還 → 出手 → 休息 → 走位 の順。出手中は感知もしない。実行可否と動作の実行は行動層が判断する。
 class EnemyRobotMeleeAIController final
 {
 public:
     using State = EnemyRobotActionState;
     /// memory は持ち主が保持し、この AI より長く生存する。
     EnemyRobotMeleeAIController(const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action,
-        EnemyTargetMemory& memory, std::weak_ptr<CharacterBase> target);
+        EnemyTargetMemory& memory);
     /// 地形と標的から次の行動を選ぶ。移動・攻撃を実行する行動層の更新より先に呼ぶ。
     void Update(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, float deltaTime);
     void Reset();
@@ -50,11 +49,17 @@ private:
     bool m_IsWaiting = false;
     // 攻撃・被弾・死亡・落下の間は true。
     bool UpdateOngoingAttack(State current);
+    // 歩いている途中の記録と、進めなくなった後の休みを捨てる。
+    void ResetMovement();
+    // 進み具合の記録だけを捨てる。自分の意思で進まない間に、移動の失敗を数えないため。
+    void ResetProgress();
     bool TryAttack(const EnemyTargetSight& sight);
     // 進めなくなった後の休み。
     bool UpdateRest(const EnemyRobotMeleeAISettings& settings, float deltaTime);
     void UpdateMovement(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings,
         const EnemyTargetSight& sight, const DirectX::SimpleMath::Vector3& goal, State current, float deltaTime);
+    // 標的が区域の外にいて、これ以上近づけない間は、その場で標的を向いて待つ。待っている間は true。
+    bool WaitAtAreaEdge(const DirectX::SimpleMath::Vector3& goal, const DirectX::SimpleMath::Vector3& destination, float distance);
     bool UpdateWallApproach(bool isWallBlocked, const DirectX::SimpleMath::Vector3& toward,
         const EnemyRobotMeleeAISettings& settings, float deltaTime);
     bool UpdateStuck(const DirectX::SimpleMath::Vector3& position, bool canMoveDirect,
@@ -66,7 +71,7 @@ private:
     bool IsTargetInElectricRange(const DirectX::SimpleMath::Vector3& targetPosition) const;
     const EnemyRobotMelee& m_Character;
     EnemyRobotActionControllerBase& m_Action;
-    std::weak_ptr<CharacterBase> m_Target;
     EnemyTargetMemory& m_Memory;
+    EnemyReturnHome m_ReturnHome;
     EnemyWalkAroundTarget m_WalkAroundTarget;
 };

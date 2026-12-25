@@ -1956,6 +1956,9 @@
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.h">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyReturnHome.h">
+      <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyWalkAroundTarget.h">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClInclude>
@@ -1978,6 +1981,9 @@
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.cpp">
+      <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyReturnHome.cpp">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClCompile>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationController.h">

@@ -27,8 +27,8 @@ void EnemyWalkAroundTarget::Update(const StageCollisionData& collision, const En
 {
     const EnemyRobotWaitingSettings& waiting = m_Character.GetWaitingSettings();
     m_Action.SetStrafeSpeed(waiting.OrbitSpeed);
-    // 軌道の区域は回れないので、その場で標的を向いて待つ。
-    if (m_Character.GetMovement().GetAreaMovementSettings().RailPathPoints.empty())
+    // 軌道の区域は回れない。標的が区域の外にいる間も回らず、その場で標的を向いて待つ。
+    if (m_Character.GetMovement().GetAreaMovementSettings().RailPathPoints.empty() && m_Character.IsInArea(*sight.Position))
     {
         for (int attempt = 0; attempt < 2; ++attempt)
         {
@@ -66,6 +66,7 @@ EnemyStepResult CheckEnemyStep(const EnemyRobotBase& character, const StageColli
     // 下りだけは許容落差まで着地面を探す。滑り落ちる急斜面は着地面にしない。
     const bool hasGround = EnvironmentSurfaceQuery::CastDown(collision, destination,
         destination.y + limits.GroundProbeHeight, position.y - limits.MaxDropHeight, surface) &&
-        surface.Normal.y >= CharacterMovementComponent::kWalkableNormalY;
+        surface.Normal.y >= CharacterMovementComponent::kWalkableNormalY &&
+        character.CanStepOnto(surface.Position);
     return hasGround ? EnemyStepResult::Clear : EnemyStepResult::NoGround;
 }

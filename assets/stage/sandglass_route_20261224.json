@@ -14536,6 +14536,46 @@
     },
     "stageAreas": [
         {
+            "id": "training_court_area",
+            "priority": 10,
+            "bounds": {
+                "min": [
+                    -50.0,
+                    -100.0,
+                    -73.0
+                ],
+                "max": [
+                    4.0,
+                    100.0,
+                    -43.0
+                ]
+            },
+            "cameraProfileId": "",
+            "lightingProfileId": "",
+            "movementSettings": {
+                "mode": "Free3D",
+                "moveAxis": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "railPoint": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "railAxis": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "enableRailAlign": false,
+                "railAlignSpeed": 4.0,
+                "directionHoldSeconds": 3.0,
+                "directionHoldBreakAngleDegrees": 15.0
+            }
+        },
+        {
             "id": "south_approach",
             "priority": 10,
             "bounds": {

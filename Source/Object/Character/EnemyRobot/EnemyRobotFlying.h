@@ -16,7 +16,7 @@ public:
     /// bullets は同じ世界の弾。世界はこのロボットより長く生きる。
     EnemyRobotFlying(std::weak_ptr<CharacterBase> target, BulletManager& bullets);
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
-    void AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds, std::optional<float> flyingHeight) override;
+    void AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> areaBounds, std::optional<float> flyingHeight) override;
 
 protected:
     EnemyRobotFlyingActionController& GetActionController() override { return m_ActionController; }

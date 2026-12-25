@@ -1,8 +1,5 @@
 ﻿#include "Object/Character/EnemyRobot/AI/EnemyRobotFlyingAIController.h"
 
-#include <cmath>
-#include <utility>
-
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 
 using namespace DirectX::SimpleMath;
@@ -11,8 +8,8 @@ using namespace DirectX::SimpleMath;
 
 EnemyRobotFlyingAIController::EnemyRobotFlyingAIController(const EnemyRobotBase& character,
     EnemyRobotActionControllerBase& action, EnemyTargetMemory& memory, const EnemyRobotShootingSettings& shooting,
-    const BulletPatternSettings& pattern, std::weak_ptr<CharacterBase> target)
-    : m_Character(character), m_Action(action), m_Shooting(shooting), m_Target(std::move(target)), m_Memory(memory),
+    const BulletPatternSettings& pattern)
+    : m_Character(character), m_Action(action), m_Shooting(shooting), m_Memory(memory), m_ReturnHome(character, action, memory),
     m_Shots(character, action, shooting, pattern)
 {
 }
@@ -23,13 +20,14 @@ void EnemyRobotFlyingAIController::Update(float deltaTime)
 {
     m_Action.SetMoveDirection(std::nullopt);
     m_Action.SetStrafeSpeed(std::nullopt);
-    const EnemyTargetSight sight = m_Memory.Look(m_Character, FindEnemyTargetPosition(m_Character, m_Target, EnemyTargetPoint::Feet));
+    const EnemyTargetSight sight = m_Memory.Look(m_Character);
     if (!sight.IsSeen || m_Action.GetState() == State::Damaged)
     {
         m_Destination.reset();
     }
     if (m_Shots.Update(sight, deltaTime)) return;
     if (WaitForAlertSign(m_Memory, m_Action)) return;
+    if (m_ReturnHome.Update(sight, deltaTime)) return;
     if (TryAttack(sight)) return;
     if (UpdateRest()) return;
 
@@ -62,39 +60,18 @@ bool EnemyRobotFlyingAIController::UpdateRest()
 
 void EnemyRobotFlyingAIController::UpdateMovement(const EnemyTargetSight& sight, float deltaTime)
 {
-    const EnemyRobotActionSettings* walk = m_Character.GetActionSettings().Find(State::Walk);
-    if (!sight.IsSeen)
-    {
-        // 最後に見た位置まで進み、着いたら残り時間はそこで待つ。
-        const std::optional<Vector3> lastSeen = m_Memory.Chase();
-        m_Action.SetMoveTarget(lastSeen);
-        bool canWalk = false;
-        if (lastSeen && walk && walk->MaxSpeed > 0.0f)
-        {
-            const Vector3 offset = *lastSeen - m_Character.GetWorldPosition();
-            canWalk = std::hypot(offset.x, offset.z) > walk->StopDistance + EnemyRobotActionControllerBase::kStopDistanceTolerance;
-        }
-        m_Action.TryStart(canWalk ? State::Walk : State::Idle);
-        return;
-    }
-    if (UpdateFlight(sight, deltaTime)) return;
+    if (sight.IsSeen && UpdateFlight(sight, deltaTime)) return;
 
     // 射程の外なら寄り、近すぎれば下がる。射程内は待機し、行動層がその場で標的へ向ける。
+    // 見失っている間は最後に見た位置まで進み、着いたら残り時間はそこで待つ。
+    if (!sight.IsSeen || sight.Distance > m_Shooting.AttackRange)
+    {
+        WalkTowardInArea(m_Character, m_Action, *m_Memory.GetPosition());
+        return;
+    }
     m_Action.SetMoveTarget(sight.Position);
-    const EnemyRobotActionSettingsSet& actions = m_Character.GetActionSettings();
-    State next = State::Idle;
-    if (sight.Distance < m_Shooting.RetreatDistance)
-    {
-        if (actions.WalkBack.MaxSpeed > 0.0f)
-        {
-            next = State::WalkBack;
-        }
-    }
-    else if (sight.Distance > m_Shooting.AttackRange && actions.Walk.MaxSpeed > 0.0f)
-    {
-        next = State::Walk;
-    }
-    m_Action.TryStart(next);
+    const bool canRetreat = sight.Distance < m_Shooting.RetreatDistance && CanWalkBackInArea(m_Character, sight);
+    m_Action.TryStart(canRetreat ? State::WalkBack : State::Idle);
 }
 
 bool EnemyRobotFlyingAIController::UpdateFlight(const EnemyTargetSight& sight, float deltaTime)
@@ -108,8 +85,9 @@ bool EnemyRobotFlyingAIController::UpdateFlight(const EnemyTargetSight& sight, f
         const bool isOutOfBand = sight.Distance > m_Shooting.AttackRange || sight.Distance < m_Shooting.RetreatDistance;
         if (!isOutOfBand || state == State::Shoot || state == State::Damaged || state == State::Dead) return false;
 
-        // 射程の中ほどの距離を目指す。
-        m_Destination = *sight.Position - sight.Direction * ((m_Shooting.AttackRange + m_Shooting.RetreatDistance) * 0.5f);
+        // 射程の中ほどの距離を目指す。区域の外になるなら、区域の中で一番近い所にする。
+        const float middleDistance = (m_Shooting.AttackRange + m_Shooting.RetreatDistance) * 0.5f;
+        m_Destination = m_Character.FindNearestPointInArea(*sight.Position - sight.Direction * middleDistance);
         m_IsRetreating = sight.Distance < m_Shooting.RetreatDistance;
         m_FlightRemaining = kMaxFlightSeconds;
     }
@@ -135,5 +113,5 @@ bool EnemyRobotFlyingAIController::UpdateFlight(const EnemyTargetSight& sight, f
 std::optional<Vector3> EnemyRobotFlyingAIController::FindTargetPosition() const
 {
     // 射撃は上下も狙うので、足元ではなく体の中央を使う。
-    return FindEnemyTargetPosition(m_Character, m_Target, EnemyTargetPoint::BodyCenter);
+    return FindEnemyTargetPosition(m_Character, EnemyTargetPoint::BodyCenter);
 }

@@ -1,8 +1,6 @@
 ﻿#include "Object/Character/EnemyRobot/AI/EnemyRobotBossAIController.h"
 
 #include <algorithm>
-#include <cmath>
-#include <utility>
 
 #include "Object/Character/EnemyRobot/EnemyRobotBoss.h"
 
@@ -12,8 +10,9 @@ using namespace DirectX::SimpleMath;
 
 EnemyRobotBossAIController::EnemyRobotBossAIController(const EnemyRobotBoss& character,
     EnemyRobotActionControllerBase& action, EnemyTargetMemory& memory, const EnemyRobotShootingSettings& shooting,
-    const BulletPatternSettings& pattern, std::weak_ptr<CharacterBase> target)
-    : m_Character(character), m_Action(action), m_Target(std::move(target)), m_Memory(memory), m_Shots(character, action, shooting, pattern)
+    const BulletPatternSettings& pattern)
+    : m_Character(character), m_Action(action), m_Memory(memory), m_ReturnHome(character, action, memory),
+    m_Shots(character, action, shooting, pattern)
 {
 }
 
@@ -39,7 +38,7 @@ void EnemyRobotBossAIController::Update(float deltaTime)
         m_IsDischarging = false;
         StartRest();
     }
-    const EnemyTargetSight sight = m_Memory.Look(m_Character, FindEnemyTargetPosition(m_Character, m_Target, EnemyTargetPoint::Feet));
+    const EnemyTargetSight sight = m_Memory.Look(m_Character);
     const bool wasShooting = m_Shots.IsShooting();
     if (m_Shots.Update(sight, deltaTime)) return;
     // 撃っている途中で中断された時も休む。
@@ -49,8 +48,9 @@ void EnemyRobotBossAIController::Update(float deltaTime)
     }
     // 放電・被弾・死亡の間は行動層に任せる。
     if (state == State::ElectricAttack || state == State::Damaged || state == State::Dead) return;
+    if (m_ReturnHome.Update(sight, deltaTime)) return;
     if (TryAttack(sight)) return;
-    UpdateMovement(sight);
+    UpdateMovement();
 }
 
 // ===== 出手 =====
@@ -73,24 +73,17 @@ bool EnemyRobotBossAIController::TryAttack(const EnemyTargetSight& sight)
 
 // ===== 走位 =====
 
-void EnemyRobotBossAIController::UpdateMovement(const EnemyTargetSight& sight)
+void EnemyRobotBossAIController::UpdateMovement()
 {
-    const EnemyRobotActionSettings* walk = m_Character.GetActionSettings().Find(State::Walk);
-    std::optional<Vector3> goal = sight.Position;
-    if (!sight.IsSeen)
-    {
-        // 最後に見た位置まで進み、着いたら残り時間はそこで待つ。
-        goal = m_Memory.Chase();
-    }
-    m_Action.SetMoveTarget(goal);
     // 休む間はその場で標的を向く。それ以外は停止距離まで寄る。
-    bool canWalk = false;
-    if (goal && m_RestRemaining <= 0.0f && walk && walk->MaxSpeed > 0.0f)
+    // 見失っている間は最後に見た位置まで進み、着いたら残り時間はそこで待つ。
+    if (m_RestRemaining > 0.0f)
     {
-        const Vector3 offset = *goal - m_Character.GetWorldPosition();
-        canWalk = std::hypot(offset.x, offset.z) > walk->StopDistance + EnemyRobotActionControllerBase::kStopDistanceTolerance;
+        m_Action.SetMoveTarget(m_Memory.GetPosition());
+        m_Action.TryStart(State::Idle);
+        return;
     }
-    m_Action.TryStart(canWalk ? State::Walk : State::Idle);
+    WalkTowardInArea(m_Character, m_Action, *m_Memory.GetPosition());
 }
 
 // ===== 細部 =====

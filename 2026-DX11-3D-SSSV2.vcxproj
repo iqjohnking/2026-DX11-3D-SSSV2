@@ -201,6 +201,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyWalkAroundTarget.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyShotSequence.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyReturnHome.cpp" />
     <ClCompile Include="Source\Object\Bullet\BulletLibrary.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyManager.cpp" />
     <ClInclude Include="Source\Cutscene\CutsceneDefinition.h" />
@@ -278,6 +279,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyReturnHome.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyWalkAroundTarget.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyShotSequence.h" />
     <ClInclude Include="Source\Object\Bullet\BulletLibrary.h" />

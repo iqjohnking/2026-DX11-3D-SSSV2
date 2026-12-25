@@ -2,6 +2,9 @@
     "formatVersion": 1,
     "maxHealth": 600,
     "chaseSeconds": 5.0,
+    "returnStuckSeconds": 2.0,
+    "returnArrivalDistance": 0.1,
+    "returnProgressDistance": 0.15,
     "movement": {
         "gravity": -24.0,
         "weight": "SuperHeavy"

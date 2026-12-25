@@ -16,8 +16,8 @@ namespace
 // ===== 準備 =====
 
 EnemyRobotRanged::EnemyRobotRanged(std::weak_ptr<CharacterBase> target, BulletManager& bullets)
-    : EnemyRobotBase(kTraits), m_ActionController(*this), m_Shooting(bullets),
-    m_AIController(*this, m_ActionController, GetTargetMemory(), m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
+    : EnemyRobotBase(kTraits, std::move(target)), m_ActionController(*this), m_Shooting(bullets),
+    m_AIController(*this, m_ActionController, GetTargetMemory(), m_Shooting.GetSettings(), m_Shooting.GetPattern())
 {
 }
 
@@ -60,7 +60,7 @@ void EnemyRobotRanged::FireWave()
 {
     // 地上型は傾かないので、銃口は機体の姿勢だけで決まる。
     const Vector3 muzzle = Vector3::Transform(m_Shooting.GetSettings().MuzzleOffset, GetWorldMatrix());
-    const std::shared_ptr<CharacterBase> target = m_AIController.GetTarget();
+    const std::shared_ptr<CharacterBase> target = GetTarget();
     if (m_Shooting.FireWave(*this, muzzle, target.get(), std::nullopt))
     {
         m_AIController.OnWaveFired();

@@ -21,7 +21,8 @@ void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision,
 {
     const Vector3 velocity = UpdateState(deltaTime);
     CharacterMovementComponent::MoveRequest request;
-    request.HorizontalVelocity = velocity;
+    // どの型も自分では区域から出ない。攻撃で飛ばされている間は、移動側がこの速度を使わない。
+    request.HorizontalVelocity = m_Character.LimitVelocityToArea(velocity, deltaTime);
     request.VerticalVelocity = GetVerticalVelocity(deltaTime);
     m_Character.GetMovement().Update(m_Character, collision, request, deltaTime);
 }
@@ -62,7 +63,7 @@ void EnemyRobotActionControllerBase::Interrupt()
     if (m_State == State::Idle || m_State == State::Damaged || m_State == State::Dead) return;
 
     m_MoveDirection.reset();
-    m_MoveTarget.reset();
+    SetMoveTarget(std::nullopt);
     m_StrafeSpeed.reset();
     ChangeState(State::Idle);
 }
@@ -195,7 +196,8 @@ Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotAc
     const float distance = toward.Length();
     if (distance <= 1.0e-6f) return Vector3::Zero;
 
-    if (!m_MoveDirection && m_State != State::WalkBack && distance <= settings.StopDistance + kStopDistanceTolerance) return Vector3::Zero;
+    const float stopDistance = GetStopDistance(settings);
+    if (!m_MoveDirection && m_State != State::WalkBack && distance <= stopDistance + kStopDistanceTolerance) return Vector3::Zero;
 
     toward /= distance;
     RotateToward(toward, settings.TurnSpeed * deltaTime);
@@ -205,7 +207,7 @@ Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotAc
     {
         return -toward * speed;
     }
-    return toward * (m_MoveDirection ? speed : std::min(speed, (distance - settings.StopDistance) / deltaTime));
+    return toward * (m_MoveDirection ? speed : std::min(speed, (distance - stopDistance) / deltaTime));
 }
 
 void EnemyRobotActionControllerBase::FaceMoveTarget(float maxAngle)

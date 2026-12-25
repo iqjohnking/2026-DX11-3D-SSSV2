@@ -171,6 +171,10 @@ namespace
         }
         ImGui::SetItemTooltip("体の重さ。\n被弾: 攻撃の Hit strength が重さ以上なら行動を中断し、Heavy の攻撃は Heavy より軽い相手を撃ち飛ばす。SuperHeavy は反応しない。\n"
             "押し合い: 体が重なった時は軽い方だけが退き、同じ重さなら半分ずつ退く。");
+        ImGui::SeparatorText("Return home");
+        isChanged |= Float("Return stuck seconds", data.ReturnStuckSeconds, 0.01f, 0.01f, 60.0f, "%.2f", "帰還中に近づけないまま、この秒数が過ぎるとその場で止まる。");
+        isChanged |= Float("Return arrival distance", data.ReturnArrivalDistance, 0.01f, 0.0f, 100.0f, "%.2f", "元の場所に着いたと見なす水平距離。移動を止めて元の向きに戻る。");
+        isChanged |= Float("Return progress distance", data.ReturnProgressDistance, 0.01f, 0.01f, 100.0f, "%.2f", "帰還先へこの距離だけ近づくたびに、進めない時間を数え直す。");
         return isChanged;
     }
 

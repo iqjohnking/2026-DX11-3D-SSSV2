@@ -1,11 +1,9 @@
 ﻿#pragma once
 
-#include <memory>
 #include <optional>
 #include <utility>
 #include <SimpleMath.h>
 
-class CharacterBase;
 class EnemyRobotActionControllerBase;
 class EnemyRobotBase;
 
@@ -14,7 +12,7 @@ struct EnemyTargetSight
 {
     /// 生きている敵対の標的の位置。いなければ空。
     std::optional<DirectX::SimpleMath::Vector3> Position;
-    /// 探知距離と戦闘範囲の中にいる。
+    /// 探知距離の中にいる。
     bool IsSeen = false;
     /// 標的への水平の単位方向と距離。Position が空なら 0。
     DirectX::SimpleMath::Vector3 Direction{};
@@ -24,9 +22,8 @@ struct EnemyTargetSight
 /// 標的のどこを位置として使うか。Feet は足元、BodyCenter は体の中央。
 enum class EnemyTargetPoint { Feet, BodyCenter };
 
-/// 生きている敵対の標的の位置。いなければ空。どの AI もこの判定で標的を選ぶ。
-std::optional<DirectX::SimpleMath::Vector3> FindEnemyTargetPosition(const EnemyRobotBase& character,
-    const std::weak_ptr<CharacterBase>& target, EnemyTargetPoint point);
+/// character が狙う、生きている敵対の標的の位置。いなければ空。どの AI もこの判定で標的を選ぶ。
+std::optional<DirectX::SimpleMath::Vector3> FindEnemyTargetPosition(const EnemyRobotBase& character, EnemyTargetPoint point);
 
 /// 標的を最後に見た位置を、見失ってからしばらく覚えておく。経路は探さず、AI はその位置へ直接向かう。
 /// 敵ごとに EnemyRobotBase が一つ持ち、どの AI もそれを使う。
@@ -34,8 +31,8 @@ class EnemyTargetMemory final
 {
 public:
     /// どの AI も使う感知。character から標的を見て、見えていれば位置を覚え、標的がいなければ忘れる。
-    /// 見つける距離は Walk の detectionRange を使う。targetPosition は生きている敵対の標的の足元。いなければ空。
-    EnemyTargetSight Look(const EnemyRobotBase& character, const std::optional<DirectX::SimpleMath::Vector3>& targetPosition);
+    /// 見つける距離は Walk の detectionRange を使う。標的が自分の区域の外にいても気付く。
+    EnemyTargetSight Look(const EnemyRobotBase& character);
     /// 仲間が覚えている位置と残り時間を写す。自分の残り時間が同じか長ければ何もしない。
     /// 残り時間も写すので、互いに知らせ合っても追う時間は延びない。
     /// まだ気付いていない敵は、仲間が見失ってから freshNewsSeconds より長く経った情報では気付かない。
@@ -100,3 +97,10 @@ private:
 /// 感嘆符が出ている間は、その場で標的の方を向いて待つ。待っている間は true。
 /// 感嘆符を出す敵の AI は、感知と撃ちかけの射撃の後、次の行動を選ぶ前に呼ぶ。
 bool WaitForAlertSign(const EnemyTargetMemory& memory, EnemyRobotActionControllerBase& action);
+
+/// goal へまっすぐ歩き、停止距離まで寄ったら goal の方を向いて待つ。
+/// goal が区域の外なら区域の中で一番近い所まで、区域の床が途切れていればその手前まで進む。
+void WalkTowardInArea(const EnemyRobotBase& character, EnemyRobotActionControllerBase& action,
+    const DirectX::SimpleMath::Vector3& goal);
+/// 標的を向いたまま下がっても、区域に留まれるか。
+bool CanWalkBackInArea(const EnemyRobotBase& character, const EnemyTargetSight& sight);

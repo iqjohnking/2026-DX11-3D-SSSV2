@@ -1,14 +1,16 @@
 ﻿#include "Object/Character/EnemyRobot/AI/EnemyTargetMemory.h"
 
+#include <cmath>
+#include <memory>
+
 #include "Object/Character/EnemyRobot/Action/EnemyRobotActionControllerBase.h"
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 
 using namespace DirectX::SimpleMath;
 
-std::optional<Vector3> FindEnemyTargetPosition(const EnemyRobotBase& character,
-    const std::weak_ptr<CharacterBase>& target, EnemyTargetPoint point)
+std::optional<Vector3> FindEnemyTargetPosition(const EnemyRobotBase& character, EnemyTargetPoint point)
 {
-    const std::shared_ptr<CharacterBase> found = target.lock();
+    const std::shared_ptr<CharacterBase> found = character.GetTarget();
     if (!found || !found->IsAlive() || !character.IsEnemyOf(*found)) return std::nullopt;
     if (point == EnemyTargetPoint::Feet) return found->GetWorldPosition();
 
@@ -16,10 +18,10 @@ std::optional<Vector3> FindEnemyTargetPosition(const EnemyRobotBase& character,
     return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
 }
 
-EnemyTargetSight EnemyTargetMemory::Look(const EnemyRobotBase& character, const std::optional<Vector3>& targetPosition)
+EnemyTargetSight EnemyTargetMemory::Look(const EnemyRobotBase& character)
 {
     EnemyTargetSight sight;
-    sight.Position = targetPosition;
+    sight.Position = FindEnemyTargetPosition(character, EnemyTargetPoint::Feet);
     if (!sight.Position)
     {
         Forget();
@@ -34,7 +36,7 @@ EnemyTargetSight EnemyTargetMemory::Look(const EnemyRobotBase& character, const 
         sight.Direction = toward / sight.Distance;
     }
     const EnemyRobotActionSettings* walk = character.GetActionSettings().Find(EnemyRobotActionState::Walk);
-    sight.IsSeen = walk && sight.Distance <= walk->DetectionRange && character.CanEngage(*sight.Position);
+    sight.IsSeen = walk && sight.Distance <= walk->DetectionRange;
     if (sight.IsSeen)
     {
         Remember(*sight.Position, m_ChaseSeconds);
@@ -73,4 +75,21 @@ bool WaitForAlertSign(const EnemyTargetMemory& memory, EnemyRobotActionControlle
     action.SetStrafeSpeed(0.0f);
     action.TryStart(EnemyRobotActionState::Idle);
     return true;
+}
+
+void WalkTowardInArea(const EnemyRobotBase& character, EnemyRobotActionControllerBase& action, const Vector3& goal)
+{
+    const EnemyRobotActionSettings& walk = character.GetActionSettings().Walk;
+    const Vector3 destination = character.FindNearestPointInArea(goal);
+    const Vector3 offset = destination - character.GetWorldPosition();
+    const bool isFar = std::hypot(offset.x, offset.z) > walk.StopDistance + EnemyRobotActionControllerBase::kStopDistanceTolerance;
+    const bool canWalk = isFar && walk.MaxSpeed > 0.0f && character.CanWalkToward(destination);
+    action.SetMoveTarget(canWalk ? destination : goal);
+    action.TryStart(canWalk ? EnemyRobotActionState::Walk : EnemyRobotActionState::Idle);
+}
+
+bool CanWalkBackInArea(const EnemyRobotBase& character, const EnemyTargetSight& sight)
+{
+    return character.GetActionSettings().WalkBack.MaxSpeed > 0.0f &&
+        character.CanWalkToward(character.GetWorldPosition() - sight.Direction * sight.Distance);
 }

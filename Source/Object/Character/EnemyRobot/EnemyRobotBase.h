@@ -2,6 +2,8 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -38,6 +40,13 @@ struct EnemyRobotTraits
     bool HasAlertSign = false;
 };
 
+/// 標的を見失った後に戻る場所と、そこで向く水平の単位方向。
+struct EnemyHome
+{
+    DirectX::SimpleMath::Vector3 Position{};
+    DirectX::SimpleMath::Vector3 Forward{};
+};
+
 /// ロボット型の敵の抽象基底。資源・行動・アニメーション・判定・描画を協調する。
 /// 行動の選び方（AI）と射撃時の処理は派生クラスが決める。
 class EnemyRobotBase : public EnemyBase
@@ -52,12 +61,29 @@ public:
     /// false にすると今の行動を中断して AI を止める。被弾・死亡・移動・アニメーションは続く。
     void SetCombatEnabled(bool isEnabled);
     bool IsCombatEnabled() const { return m_IsCombatEnabled; }
-    /// 配置した区域の移動設定と戦闘範囲を受け取る。軌道の経路があれば線上へ寄せ、以後の移動と吹き飛びを経路に沿わせる。
-    /// engageBounds は標的を見つけられる範囲。空なら制限しない。
+    /// 配置した区域の移動設定と範囲を受け取る。軌道の経路があれば線上へ寄せ、以後の移動と吹き飛びを経路に沿わせる。
+    /// areaBounds は自分では歩いて出ない範囲。空なら制限しない。
     /// flyingHeight は浮遊型が保つ地形からの高さ。空なら設定ファイルの値。
-    virtual void AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds, std::optional<float> flyingHeight);
-    /// 位置が戦闘範囲の中か。
-    bool CanEngage(const DirectX::SimpleMath::Vector3& position) const;
+    /// この時の位置と向きを、標的を見失った後に戻る場所として覚える。
+    virtual void AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> areaBounds, std::optional<float> flyingHeight);
+    /// 位置が自分の区域の中か。範囲の制限がなければ常に true。
+    bool IsInArea(const DirectX::SimpleMath::Vector3& position) const;
+    /// 自分の区域の中で、position に水平に一番近い点。軌道の区域では線上の点。高さは position のまま。
+    DirectX::SimpleMath::Vector3 FindNearestPointInArea(const DirectX::SimpleMath::Vector3& position) const;
+    /// destination へ体の半径だけ進んでも、区域に留まれるか。地上型は、その先の床が区域の下へ途切れていないかも見る。
+    bool CanWalkToward(const DirectX::SimpleMath::Vector3& destination) const;
+    /// 足を置く点が、自分では出てはいけない場所でなければ true。飛ばされて区域の外にいる間は、区域へ近づく点なら true。
+    bool CanStepOnto(const DirectX::SimpleMath::Vector3& footing) const;
+    /// 自分で動く速度を、区域の端で止まるように削る。端に沿う分は残す。
+    DirectX::SimpleMath::Vector3 LimitVelocityToArea(const DirectX::SimpleMath::Vector3& velocity, float deltaTime) const;
+    /// 標的を見失った後に戻る場所。区域の設定を受け取るまでは空。
+    const std::optional<EnemyHome>& GetHome() const { return m_Home; }
+    /// 戻る途中で、この秒数だけ近づけなければ諦めてその場に止まる。
+    float GetReturnStuckSeconds() const { return m_ReturnStuckSeconds; }
+    /// 帰還先に着いたと見なす距離。
+    float GetReturnArrivalDistance() const { return m_ReturnArrivalDistance; }
+    /// 帰還先に近づいたと見なす距離。
+    float GetReturnProgressDistance() const { return m_ReturnProgressDistance; }
     /// 生成か配置の編集の後、まだ区域の設定を受け取っていなければ false。
     bool IsAreaAssigned() const { return m_IsAreaAssigned; }
     bool IsMelee() const { return m_Traits.IsMelee; }
@@ -74,6 +100,8 @@ public:
     virtual bool IsEngaging() const { return false; }
     /// 標的を見ているか、見失った後もまだ追っている。
     bool IsAwareOfTarget() const { return m_TargetMemory.HasTarget(); }
+    /// 狙う相手。消えていれば空。
+    std::shared_ptr<CharacterBase> GetTarget() const { return m_Target.lock(); }
     /// 標的の記憶。AI が毎フレーム書き、仲間への知らせもここへ書く。
     EnemyTargetMemory& GetTargetMemory() { return m_TargetMemory; }
     const EnemyTargetMemory& GetTargetMemory() const { return m_TargetMemory; }
@@ -110,7 +138,7 @@ public:
 
 protected:
     // 最大体力は Initialize で設定ファイルから設定する。
-    explicit EnemyRobotBase(const EnemyRobotTraits& traits);
+    EnemyRobotBase(const EnemyRobotTraits& traits, std::weak_ptr<CharacterBase> target);
     /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。派生側の PreloadResources から呼ぶ。
     static bool PreloadResources(const EnemyRobotTraits& traits, const std::atomic_bool& cancelled, std::string& error);
     /// 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
@@ -143,8 +171,11 @@ private:
     friend class EnemyRobotActionControllerBase;
     void UpdateBodyAndHurtColliders();
     void FinishDeath();
+    // 区域の範囲の中で、position に水平に一番近い点。範囲の制限がなければ position のまま。
+    DirectX::SimpleMath::Vector3 ClampToAreaBounds(const DirectX::SimpleMath::Vector3& position) const;
     CameraInteractionState m_CameraInteraction;
     const EnemyRobotTraits m_Traits;
+    const std::weak_ptr<CharacterBase> m_Target;
     // 派生クラスの AI が構築時から借用する。
     EnemyTargetMemory m_TargetMemory;
     // Animator が借用する骨格を、再生状態より長く保持する。
@@ -162,7 +193,11 @@ private:
     float m_HitFlashRemaining = 0.0f;
     bool m_IsCombatEnabled = true;
     bool m_IsAreaAssigned = false;
-    std::vector<BoundingBoxAABB> m_EngageBounds;
+    std::vector<BoundingBoxAABB> m_AreaBounds;
+    std::optional<EnemyHome> m_Home;
+    float m_ReturnStuckSeconds = 0.0f;
+    float m_ReturnArrivalDistance = 0.0f;
+    float m_ReturnProgressDistance = 0.0f;
     EnemyRobotBodySettings m_Body{};
     float m_ModelScale = 1.0f;
     ParticleEffect m_DeathParticles;

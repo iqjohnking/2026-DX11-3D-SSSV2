@@ -62,6 +62,6 @@ float EnemyRobotFlyingActionController::LimitMoveSpeed(float speed, const EnemyR
     // 出だしを最高速にし、目的地の手前でなめらかに減速する。止まり切れるように最低の速さを残す。
     constexpr float kMinFlightSpeed = 0.6f;
     const Vector3 offset = *m_MoveTarget - m_Robot.GetWorldPosition();
-    const float remaining = std::hypot(offset.x, offset.z) - (m_MoveDirection ? 0.0f : settings.StopDistance);
+    const float remaining = std::hypot(offset.x, offset.z) - (m_MoveDirection ? 0.0f : GetStopDistance(settings));
     return std::min(speed, std::max(kMinFlightSpeed, remaining * m_Robot.m_FlightEaseRate));
 }

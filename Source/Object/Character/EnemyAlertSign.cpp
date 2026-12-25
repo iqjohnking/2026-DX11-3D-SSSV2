@@ -202,14 +202,11 @@ bool EnemyAlertSign::CanJoin(const EnemyRobotBase& enemy)
 void EnemyAlertSign::TellAllies(const EnemyRobotBase& informer) const
 {
     const EnemyTargetMemory& memory = informer.GetTargetMemory();
-    const std::optional<Vector3>& targetPosition = memory.GetPosition();
-    if (!targetPosition) return;
-
     for (const EnemyManager::Entry& entry : m_Enemies.GetEntries())
     {
         EnemyRobotBase& ally = *entry.Enemy;
-        // 標的が仲間の戦闘範囲の外にいる時は、持ち場を離れさせない。
-        if (&ally == &informer || !CanJoin(ally) || !ally.CanEngage(*targetPosition)) continue;
+        // 別の区域の仲間には知らせない。
+        if (&ally == &informer || !CanJoin(ally) || !ally.IsInArea(informer.GetWorldPosition())) continue;
 
         const Vector3 offset = ally.GetWorldPosition() - informer.GetWorldPosition();
         if (std::hypot(offset.x, offset.z) <= m_Settings.AllyDistance)

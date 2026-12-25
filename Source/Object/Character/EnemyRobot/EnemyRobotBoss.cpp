@@ -20,8 +20,8 @@ namespace
 // ===== 準備 =====
 
 EnemyRobotBoss::EnemyRobotBoss(std::weak_ptr<CharacterBase> target, BulletManager& bullets)
-    : EnemyRobotBase(kTraits), m_Shooting(bullets), m_ElectricAttack(*this), m_ActionController(*this, m_ElectricAttack),
-    m_AIController(*this, m_ActionController, GetTargetMemory(), m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
+    : EnemyRobotBase(kTraits, std::move(target)), m_Shooting(bullets), m_ElectricAttack(*this), m_ActionController(*this, m_ElectricAttack),
+    m_AIController(*this, m_ActionController, GetTargetMemory(), m_Shooting.GetSettings(), m_Shooting.GetPattern())
 {
 }
 
@@ -103,14 +103,14 @@ void EnemyRobotBoss::FireWave()
     Vector3 aimPoint = GetMuzzlePosition(0.0f) + forward * m_AimDistance;
     aimPoint.y += std::tan(m_AimPitch) * m_AimDistance;
     const std::array<Vector3, 2> muzzles{GetMuzzlePosition(1.0f), GetMuzzlePosition(-1.0f)};
-    const std::shared_ptr<CharacterBase> target = m_AIController.GetTarget();
+    const std::shared_ptr<CharacterBase> target = GetTarget();
     m_Shooting.FireWaveToward(*this, muzzles, target.get(), aimPoint);
     m_AIController.OnWaveFired();
 }
 
 void EnemyRobotBoss::UpdateAim(float deltaTime)
 {
-    const std::shared_ptr<CharacterBase> target = m_AIController.GetTarget();
+    const std::shared_ptr<CharacterBase> target = GetTarget();
     if (!target || m_AIController.IsDirectionLocked()) return;
 
     // 銃口は人の背より高いので、足元ではなく体の中央を狙う。

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -37,8 +38,8 @@ namespace
 
 // ===== 準備 =====
 
-EnemyRobotBase::EnemyRobotBase(const EnemyRobotTraits& traits)
-    : EnemyBase(1), m_Traits(traits)
+EnemyRobotBase::EnemyRobotBase(const EnemyRobotTraits& traits, std::weak_ptr<CharacterBase> target)
+    : EnemyBase(1), m_Traits(traits), m_Target(std::move(target))
 {
     Collider body;
     body.shape = ColliderShape::Capsule;
@@ -70,6 +71,9 @@ bool EnemyRobotBase::Initialize(std::string& error)
     m_ModelScale = data.ModelScale;
     m_Waiting = data.Waiting;
     m_TargetMemory.SetChaseSeconds(data.ChaseSeconds);
+    m_ReturnStuckSeconds = data.ReturnStuckSeconds;
+    m_ReturnArrivalDistance = data.ReturnArrivalDistance;
+    m_ReturnProgressDistance = data.ReturnProgressDistance;
     ResetMaxHealth(data.MaxHealth);
     GetMovement().SetLocalBounds({{-m_Body.Radius, 0.0f, -m_Body.Radius}, {m_Body.Radius, m_Body.Height, m_Body.Radius}});
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -183,10 +187,10 @@ void EnemyRobotBase::SetCombatEnabled(bool isEnabled)
     }
 }
 
-void EnemyRobotBase::AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds, std::optional<float>)
+void EnemyRobotBase::AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> areaBounds, std::optional<float>)
 {
     m_IsAreaAssigned = true;
-    m_EngageBounds = std::move(engageBounds);
+    m_AreaBounds = std::move(areaBounds);
     CharacterMovementComponent& movement = GetMovement();
     movement.ApplyAreaMovementSettings(settings);
     Vector3 position = GetWorldPosition();
@@ -198,16 +202,10 @@ void EnemyRobotBase::AssignArea(const AreaMovementSettings& settings, std::vecto
         movement.SyncBodyPosition(*this, CollisionSystem::GetInstance()->CollectStageCollision());
         UpdateBodyAndHurtColliders();
     }
-}
-
-bool EnemyRobotBase::CanEngage(const Vector3& position) const
-{
-    return m_EngageBounds.empty() || std::ranges::any_of(m_EngageBounds, [&position](const BoundingBoxAABB& bounds)
-    {
-        return position.x >= bounds.Min.x && position.x <= bounds.Max.x &&
-            position.y >= bounds.Min.y && position.y <= bounds.Max.y &&
-            position.z >= bounds.Min.z && position.z <= bounds.Max.z;
-    });
+    Vector3 forward = Vector3::TransformNormal(Vector3::Forward, GetWorldMatrix());
+    forward.y = 0.0f;
+    forward.Normalize();
+    m_Home = EnemyHome{position, forward};
 }
 
 void EnemyRobotBase::OnTransformApplied()
@@ -338,6 +336,102 @@ void EnemyRobotBase::DrawShadow()
 }
 
 // ===== 細部 =====
+
+bool EnemyRobotBase::IsInArea(const Vector3& position) const
+{
+    return m_AreaBounds.empty() || std::ranges::any_of(m_AreaBounds, [&position](const BoundingBoxAABB& bounds)
+    {
+        return position.x >= bounds.Min.x && position.x <= bounds.Max.x &&
+            position.y >= bounds.Min.y && position.y <= bounds.Max.y &&
+            position.z >= bounds.Min.z && position.z <= bounds.Max.z;
+    });
+}
+
+Vector3 EnemyRobotBase::FindNearestPointInArea(const Vector3& position) const
+{
+    Vector3 nearest = position;
+    if (const std::optional<Vector3> railPoint = GetMovement().FindRailPathPoint(position))
+    {
+        nearest.x = railPoint->x;
+        nearest.z = railPoint->z;
+    }
+    return ClampToAreaBounds(nearest);
+}
+
+bool EnemyRobotBase::CanWalkToward(const Vector3& destination) const
+{
+    if (m_AreaBounds.empty()) return true;
+
+    Vector3 step = destination - GetWorldPosition();
+    step.y = 0.0f;
+    const float distance = step.Length();
+    if (distance > m_Body.Radius)
+    {
+        step *= m_Body.Radius / distance;
+    }
+    Vector3 footing = GetWorldPosition() + step;
+    if (!m_Traits.IsFlying)
+    {
+        // 上り坂の先でも床より上から探し始めるよう、体の中心の高さから下ろす。
+        constexpr float kGroundSearchDistance = 100.0f;
+        footing.y = GetBodyCenter().y;
+        float hitT = 1.0f;
+        if (!CollisionSystem::GetInstance()->RaycastStage({footing, footing - Vector3(0.0f, kGroundSearchDistance, 0.0f)}, hitT)) return false;
+
+        footing.y -= kGroundSearchDistance * hitT;
+    }
+    return CanStepOnto(footing);
+}
+
+bool EnemyRobotBase::CanStepOnto(const Vector3& footing) const
+{
+    if (m_AreaBounds.empty()) return true;
+
+    const Vector3 position = GetWorldPosition();
+    const float distanceSquared = Vector3::DistanceSquared(ClampToAreaBounds(footing), footing);
+    if (distanceSquared > 0.0f && distanceSquared >= Vector3::DistanceSquared(ClampToAreaBounds(position), position)) return false;
+
+    // 区域の床より下へは降りない。もう下へ落ちている時は、その高さで動いてよい。
+    const float lowest = std::ranges::min(m_AreaBounds, {}, [](const BoundingBoxAABB& bounds) { return bounds.Min.y; }).Min.y;
+    return footing.y >= lowest || position.y < lowest;
+}
+
+Vector3 EnemyRobotBase::LimitVelocityToArea(const Vector3& velocity, float deltaTime) const
+{
+    if (m_AreaBounds.empty() || deltaTime <= 0.0f) return velocity;
+
+    const Vector3 position = GetWorldPosition();
+    const Vector3 next = position + velocity * deltaTime;
+    const Vector3 allowed = ClampToAreaBounds(next);
+    if (allowed == next) return velocity;
+
+    // 飛ばされて区域の外にいる間は、近づく動きだけをそのまま通す。
+    const Vector3 nearest = ClampToAreaBounds(position);
+    if (nearest != position)
+    {
+        const bool isApproaching = Vector3::DistanceSquared(allowed, next) < Vector3::DistanceSquared(nearest, position);
+        return isApproaching ? velocity : Vector3::Zero;
+    }
+    return (allowed - position) / deltaTime;
+}
+
+Vector3 EnemyRobotBase::ClampToAreaBounds(const Vector3& position) const
+{
+    Vector3 nearest = position;
+    float nearestDistanceSquared = std::numeric_limits<float>::max();
+    for (const BoundingBoxAABB& bounds : m_AreaBounds)
+    {
+        const Vector3 point(std::clamp(position.x, bounds.Min.x, bounds.Max.x), position.y,
+            std::clamp(position.z, bounds.Min.z, bounds.Max.z));
+        const float distanceSquared = Vector3::DistanceSquared(point, position);
+        if (distanceSquared < nearestDistanceSquared)
+        {
+            nearest = point;
+            nearestDistanceSquared = distanceSquared;
+        }
+    }
+    return nearest;
+}
 
 CharacterWeight EnemyRobotBase::GetHitWeight() const
 {

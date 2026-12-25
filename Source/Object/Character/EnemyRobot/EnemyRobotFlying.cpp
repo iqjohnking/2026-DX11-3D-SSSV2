@@ -19,8 +19,8 @@ namespace
 // ===== 準備 =====
 
 EnemyRobotFlying::EnemyRobotFlying(std::weak_ptr<CharacterBase> target, BulletManager& bullets)
-    : EnemyRobotBase(kTraits), m_ActionController(*this), m_Shooting(bullets),
-    m_AIController(*this, m_ActionController, GetTargetMemory(), m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
+    : EnemyRobotBase(kTraits, std::move(target)), m_ActionController(*this), m_Shooting(bullets),
+    m_AIController(*this, m_ActionController, GetTargetMemory(), m_Shooting.GetSettings(), m_Shooting.GetPattern())
 {
 }
 
@@ -29,10 +29,10 @@ bool EnemyRobotFlying::PreloadResources(const std::atomic_bool& cancelled, std::
     return EnemyRobotBase::PreloadResources(kTraits, cancelled, error);
 }
 
-void EnemyRobotFlying::AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds, std::optional<float> flyingHeight)
+void EnemyRobotFlying::AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> areaBounds, std::optional<float> flyingHeight)
 {
     m_HoverHeight = flyingHeight.value_or(m_DefaultHoverHeight);
-    EnemyRobotBase::AssignArea(settings, std::move(engageBounds), flyingHeight);
+    EnemyRobotBase::AssignArea(settings, std::move(areaBounds), flyingHeight);
 }
 
 // ===== 細部 =====
@@ -138,7 +138,7 @@ void EnemyRobotFlying::FireWave()
     Vector3 muzzleOffset = m_Shooting.GetSettings().MuzzleOffset;
     muzzleOffset.x = m_IsOtherArm ? -muzzleOffset.x : muzzleOffset.x;
     const Vector3 muzzle = Vector3::Transform(muzzleOffset, GetTiltLocal() * GetWorldMatrix());
-    const std::shared_ptr<CharacterBase> target = m_AIController.GetTarget();
+    const std::shared_ptr<CharacterBase> target = GetTarget();
     if (!m_Shooting.FireWave(*this, muzzle, target.get(), aimTarget)) return;
 
     m_IsOtherArm = !m_IsOtherArm;

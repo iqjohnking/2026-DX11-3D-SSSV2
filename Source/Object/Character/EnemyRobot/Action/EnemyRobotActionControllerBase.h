@@ -24,7 +24,12 @@ public:
     /// 移動時に優先するワールド方向。std::nullopt なら、目標位置がある場合だけそちらに向かう。
     void SetMoveDirection(const std::optional<DirectX::SimpleMath::Vector3>& direction) { m_MoveDirection = direction; }
     /// 移動先のワールド座標。待機・射撃中はこの位置に向くだけ。目標がなければ std::nullopt。
-    void SetMoveTarget(const std::optional<DirectX::SimpleMath::Vector3>& position) { m_MoveTarget = position; }
+    /// stopDistance は移動先の手前で止まる距離。空なら動作の設定を使う。
+    void SetMoveTarget(const std::optional<DirectX::SimpleMath::Vector3>& position, const std::optional<float>& stopDistance = std::nullopt)
+    {
+        m_MoveTarget = position;
+        m_StopDistance = stopDistance;
+    }
     /// 指定すると、移動先を向いたまま移動方向へこの速さで進む（横歩き）。待機中は移動先を向く。
     void SetStrafeSpeed(const std::optional<float>& speed) { m_StrafeSpeed = speed; }
     virtual void Update(const StageCollisionData& collision, float deltaTime);
@@ -50,11 +55,13 @@ protected:
     /// 移動の最高速を、型ごとの加減速で制限する。既定ではそのまま。
     virtual float LimitMoveSpeed(float speed, const EnemyRobotActionSettings& settings) const { (void)settings; return speed; }
     DirectX::SimpleMath::Vector3 CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime);
+    float GetStopDistance(const EnemyRobotActionSettings& settings) const { return m_StopDistance.value_or(settings.StopDistance); }
     void FaceMoveTarget(float maxAngle);
     // 水平方向へ、指定された角度の上限内で向きを近づける。
     void RotateToward(const DirectX::SimpleMath::Vector3& direction, float maxAngle);
     EnemyRobotBase& m_Character;
     std::optional<DirectX::SimpleMath::Vector3> m_MoveTarget;
+    std::optional<float> m_StopDistance;
     std::optional<DirectX::SimpleMath::Vector3> m_MoveDirection;
     std::optional<float> m_StrafeSpeed;
     State m_State = State::Idle;

@@ -299,22 +299,22 @@ void StageController::AssignEnemyAreas(Game& game)
         const SceneDefinition& definition = GetDefinition();
         StageAreaController selector;
         const StageAreaSelection selection = *selector.Update(position, definition);
-        // 区域の外の敵は制限しない。同じ軌道を使う区域は、まとめて一つの戦闘範囲にする。
-        std::vector<BoundingBoxAABB> engageBounds;
+        // 区域の外の敵は制限しない。同じ軌道を使う区域は、まとめて一つの範囲にする。
+        std::vector<BoundingBoxAABB> areaBounds;
         if (const std::optional<std::size_t> index = selector.GetCurrentAreaIndex())
         {
             const StageAreaDefinition& own = definition.StageAreas[*index];
-            engageBounds.push_back(own.Bounds);
+            areaBounds.push_back(own.Bounds);
             for (const StageAreaDefinition& area : definition.StageAreas)
             {
                 if (!own.RailPathId.empty() && area.RailPathId == own.RailPathId)
                 {
-                    engageBounds.push_back(area.Bounds);
+                    areaBounds.push_back(area.Bounds);
                 }
             }
         }
         const std::optional<std::size_t> index = selector.GetCurrentAreaIndex();
-        entry.Enemy->AssignArea(selection.MovementSettings, std::move(engageBounds),
+        entry.Enemy->AssignArea(selection.MovementSettings, std::move(areaBounds),
             index ? definition.StageAreas[*index].FlyingEnemyHeight : std::nullopt);
     }
 }

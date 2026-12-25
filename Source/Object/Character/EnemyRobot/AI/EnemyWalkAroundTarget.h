@@ -23,7 +23,7 @@ struct EnemyStepLimits
 
 enum class EnemyStepResult { Clear, WallBlocked, NoGround };
 
-/// 地上の敵が direction（水平の単位方向）へ進めるか。壁を先に見て、次に歩ける着地面があるかを見る。
+/// 地上の敵が direction（水平の単位方向）へ進めるか。壁を先に見て、次に歩ける着地面が自分の区域の中にあるかを見る。
 EnemyStepResult CheckEnemyStep(const EnemyRobotBase& character, const StageCollisionData& collision,
     const DirectX::SimpleMath::Vector3& direction, const EnemyStepLimits& limits);
 

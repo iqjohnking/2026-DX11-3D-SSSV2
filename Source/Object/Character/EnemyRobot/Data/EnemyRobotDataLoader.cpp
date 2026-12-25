@@ -132,6 +132,9 @@ namespace
             JsonData::Fail(context + ".maxHealth", "must be positive.");
         }
         JsonData::ReadNonNegative(document, "chaseSeconds", data.ChaseSeconds, context);
+        JsonData::ReadPositive(document, "returnStuckSeconds", data.ReturnStuckSeconds, context);
+        JsonData::ReadNonNegative(document, "returnArrivalDistance", data.ReturnArrivalDistance, context);
+        JsonData::ReadPositive(document, "returnProgressDistance", data.ReturnProgressDistance, context);
 
         CharacterMovementSettingsLoader::Read(JsonData::Object(document, "movement", context), data.Movement, context + ".movement");
 
@@ -230,7 +233,7 @@ namespace
     EnemyRobotData DecodeMelee(const Json& document, const std::string& context)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "movement", "body", "actionDefaults", "actions", "electricAttack", "meleeAI", "waiting"},
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "electricAttack", "meleeAI", "waiting"},
             true, context);
         EnemyRobotData data = ReadCharacter(document, context);
         const std::string attackContext = context + ".electricAttack";
@@ -283,12 +286,12 @@ namespace
         if (isFlying)
         {
             JsonData::CheckKeys(document,
-                {"formatVersion", "maxHealth", "chaseSeconds", "movement", "body", "actionDefaults", "actions", "shooting", "hoverReturnSpeed", "hoverHeightAboveGround", "flightEaseRate", "tilt"}, true, context);
+                {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "shooting", "hoverReturnSpeed", "hoverHeightAboveGround", "flightEaseRate", "tilt"}, true, context);
         }
         else
         {
             JsonData::CheckKeys(document,
-                {"formatVersion", "maxHealth", "chaseSeconds", "movement", "body", "actionDefaults", "actions", "shooting", "waiting"}, true, context);
+                {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "shooting", "waiting"}, true, context);
         }
         EnemyRobotData data = ReadCharacter(document, context);
         if (isFlying)
@@ -340,7 +343,7 @@ namespace
         EnemyRobotBossSettings& outBoss)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "movement", "body", "modelScale", "tint",
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "modelScale", "tint",
             "actionDefaults", "actions", "shooting", "electricAttack", "restSeconds"}, true, context);
         EnemyRobotData data = ReadCharacter(document, context);
         JsonData::ReadPositive(document, "modelScale", data.ModelScale, context);
@@ -480,6 +483,9 @@ namespace
     {
         document["maxHealth"] = data.MaxHealth;
         document["chaseSeconds"] = JsonData::Number(data.ChaseSeconds);
+        document["returnStuckSeconds"] = JsonData::Number(data.ReturnStuckSeconds);
+        document["returnArrivalDistance"] = JsonData::Number(data.ReturnArrivalDistance);
+        document["returnProgressDistance"] = JsonData::Number(data.ReturnProgressDistance);
         CharacterMovementSettingsLoader::Write(document["movement"], data.Movement);
         OrderedJson& body = document["body"];
         body["radius"] = JsonData::Number(data.Body.Radius);
