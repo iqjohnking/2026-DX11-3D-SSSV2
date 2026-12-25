@@ -55,7 +55,8 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
     // 途中で対象が見つからず半分だけ動いた状態を残さないよう、始める前に全部確かめる。
     for (const CutsceneEvent& event : definition.Events)
     {
-        if (event.Type == CutsceneEvent::Kind::OpenDoor && !(m_Mechanisms && m_Mechanisms->CanOpenDoor(event.Name)))
+        const bool isDoorEvent = event.Type == CutsceneEvent::Kind::OpenDoor || event.Type == CutsceneEvent::Kind::CloseDoor;
+        if (isDoorEvent && !(m_Mechanisms && m_Mechanisms->CanMoveDoor(event.Name)))
         {
             OutputDebugStringA(("Cutscene door not found: " + definition.Id + " -> " + event.Name + "\n").c_str());
             return false;
@@ -176,6 +177,8 @@ bool CutsceneSystem::Skip()
         switch (event.Type)
         {
         case CutsceneEvent::Kind::OpenDoor:
+        case CutsceneEvent::Kind::CloseDoor:
+            if (isPending) FireEvent(event);
             m_Mechanisms->FinishDoor(event.Name);
             break;
         case CutsceneEvent::Kind::PlayerVictory:
@@ -327,6 +330,8 @@ bool CutsceneSystem::FireEvent(const CutsceneEvent& event)
     {
     case CutsceneEvent::Kind::OpenDoor:
         return m_Mechanisms->OpenDoor(event.Name);
+    case CutsceneEvent::Kind::CloseDoor:
+        return m_Mechanisms->CloseDoor(event.Name);
     case CutsceneEvent::Kind::SummonEnemies:
         m_Mechanisms->SummonEnemies(event.Targets);
         return true;

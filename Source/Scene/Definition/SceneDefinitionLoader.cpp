@@ -282,9 +282,15 @@ namespace
 
     StageDoorDefinition ReadDoor(const Json& value, const std::string& context)
     {
+        // startsOpen は開いた状態で始まる扉だけに書く。
         JsonData::CheckKeys(value, {"openSeconds", "dropDistance", "shakeDistance", "shakeFrequency",
-            "smokeEffect", "smokePositions"}, true, context);
+            "smokeEffect", "smokePositions", "startsOpen"}, false, context);
+        for (const char* key : {"openSeconds", "dropDistance", "shakeDistance", "shakeFrequency", "smokeEffect", "smokePositions"})
+        {
+            Require(value.contains(key), context + "." + key + " is required.");
+        }
         StageDoorDefinition door;
+        JsonData::Read(value, "startsOpen", door.StartsOpen, context);
         JsonData::ReadPositive(value, "openSeconds", door.OpenSeconds, context);
         JsonData::ReadPositive(value, "dropDistance", door.DropDistance, context);
         JsonData::ReadNonNegative(value, "shakeDistance", door.ShakeDistance, context);
@@ -756,9 +762,10 @@ namespace
                     }
                     for (const CutsceneEvent& event : cutscene.Events)
                     {
-                        if (event.Type == CutsceneEvent::Kind::OpenDoor)
+                        if (event.Type == CutsceneEvent::Kind::OpenDoor || event.Type == CutsceneEvent::Kind::CloseDoor)
                         {
-                            RequireDoor(result, event.Name, actionContext + ".targetId (" + rule.TargetId + ") openDoor");
+                            const std::string name = (event.Type == CutsceneEvent::Kind::OpenDoor) ? "openDoor" : "closeDoor";
+                            RequireDoor(result, event.Name, actionContext + ".targetId (" + rule.TargetId + ") " + name);
                         }
                         else if (event.Type == CutsceneEvent::Kind::SummonEnemies)
                         {

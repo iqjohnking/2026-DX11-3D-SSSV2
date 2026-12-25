@@ -30,12 +30,14 @@ public:
     void PlayPendingCutscene(CutsceneSystem& cutscenes);
 
     /// id が有効な扉を指していれば true。演出は始める前にこれで確かめる。
-    bool CanOpenDoor(const std::string& id) const { return FindDoor(id) != nullptr; }
+    bool CanMoveDoor(const std::string& id) const { return FindDoor(id) != nullptr; }
     /// 扉を開き始める。見つからなければ false。
     bool OpenDoor(const std::string& id);
-    /// 扉を開き終えた状態にする。まだ開き始めていなければ開いてから終える。
+    /// 扉を閉じ始める。見つからなければ false。
+    bool CloseDoor(const std::string& id);
+    /// 動いている途中の扉を、動き終えた状態にする。
     void FinishDoor(const std::string& id);
-    /// 開いている途中の扉を進める。止めたい場面（ポーズなど）では呼ばない。
+    /// 動いている途中の扉を進める。止めたい場面（ポーズなど）では呼ばない。
     void UpdateDoors(float deltaTime);
 
     /// どの id も、場面に残っている敵を指していれば true。演出は始める前にこれで確かめる。

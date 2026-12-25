@@ -87,7 +87,7 @@ void StageMechanismController::UpdateDoors(float deltaTime)
 
         if (const std::shared_ptr<StageDoor> door = std::dynamic_pointer_cast<StageDoor>(m_Objects->FindObject(definition.Id)))
         {
-            door->UpdateOpening(deltaTime);
+            door->UpdateMovement(deltaTime);
         }
     }
 }
@@ -101,13 +101,18 @@ bool StageMechanismController::OpenDoor(const std::string& id)
     return true;
 }
 
-void StageMechanismController::FinishDoor(const std::string& id)
+bool StageMechanismController::CloseDoor(const std::string& id)
 {
     const std::shared_ptr<StageDoor> door = FindDoor(id);
-    if (!door) return;
+    if (!door) return false;
 
-    if (!door->HasStartedOpening()) door->Open();
-    door->FinishOpening();
+    door->Close();
+    return true;
+}
+
+void StageMechanismController::FinishDoor(const std::string& id)
+{
+    if (const std::shared_ptr<StageDoor> door = FindDoor(id)) door->FinishMovement();
 }
 
 bool StageMechanismController::CanSummonEnemies(const std::vector<std::string>& ids) const

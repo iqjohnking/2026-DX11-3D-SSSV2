@@ -32,7 +32,7 @@ public:
     /// 全ての画像を描く。地形の配置が済んでから呼ぶ。小地図の設定がない関卡では何も作らずに true を返す。
     /// margin は区域の端に立ったときに小地図へ映る、区域の外の幅（メートル）。
     bool Build(const SceneDefinition& definition, float margin, std::string& error);
-    /// 開き切った扉があれば、その扉が映る画像の、扉のあった部分だけを一度描き直す。
+    /// 開き切ったか閉じ切った扉があれば、その扉が映る画像の、扉の部分だけを一度描き直す。
     void Update();
     /// area の画像。area が nullptr か、専用の設定がなければステージ全体の画像。小地図のない関卡では nullptr。
     const Image* FindImage(const StageAreaDefinition* area) const;
@@ -43,10 +43,15 @@ private:
     /// 画像のうち、ワールドの XZ で min から max までの部分だけを描き直す。
     bool DrawImage(const Image& image, const DirectX::SimpleMath::Vector2& min, const DirectX::SimpleMath::Vector2& max, std::string& error) const;
 
+    struct DrawnDoor
+    {
+        std::weak_ptr<const StageDoor> Door;
+        // 画像に描いてある状態。扉の状態と違えば描き直す。
+        bool IsOpen = false;
+    };
     std::shared_ptr<const Shader> m_Shader;
     // 鍵は Area の Id。
     std::map<std::string, Image> m_AreaImages;
     Image m_StageImage;
-    // 開き切るのを待っている扉。
-    std::vector<std::weak_ptr<const StageDoor>> m_ClosedDoors;
+    std::vector<DrawnDoor> m_Doors;
 };

@@ -67,6 +67,11 @@
             "multiplier": 0.2
         },
         {
+            "start": 0.0,
+            "type": "closeDoor",
+            "doorId": "boss_court_gate"
+        },
+        {
             "start": 0.6,
             "type": "summonEnemies",
             "enemyIds": [

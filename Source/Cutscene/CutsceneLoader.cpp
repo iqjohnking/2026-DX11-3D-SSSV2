@@ -102,6 +102,7 @@ namespace
             switch (event.Type)
             {
             case CutsceneEvent::Kind::OpenDoor:
+            case CutsceneEvent::Kind::CloseDoor:
                 if (event.Name.empty()) JsonData::Fail(context + ".doorId", "must not be empty.");
                 break;
             case CutsceneEvent::Kind::PlayerVictory:
@@ -261,9 +262,10 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
             CutsceneEvent event;
             std::string type;
             JsonData::Read(value, "type", type, context);
-            if (type == "openDoor")
+            if (type == "openDoor" || type == "closeDoor")
             {
                 JsonData::CheckKeys(value, {"start", "type", "doorId"}, true, context);
+                event.Type = (type == "openDoor") ? CutsceneEvent::Kind::OpenDoor : CutsceneEvent::Kind::CloseDoor;
                 JsonData::Read(value, "doorId", event.Name, context);
             }
             else if (type == "playerVictory")
@@ -399,7 +401,8 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
             switch (event.Type)
             {
             case CutsceneEvent::Kind::OpenDoor:
-                value["type"] = "openDoor";
+            case CutsceneEvent::Kind::CloseDoor:
+                value["type"] = (event.Type == CutsceneEvent::Kind::OpenDoor) ? "openDoor" : "closeDoor";
                 value["doorId"] = event.Name;
                 break;
             case CutsceneEvent::Kind::PlayerVictory:

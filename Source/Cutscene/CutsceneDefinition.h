@@ -43,10 +43,10 @@ struct CutsceneFade
 /// 時刻 Start に一度だけ起こす出来事。
 struct CutsceneEvent
 {
-    enum class Kind { OpenDoor, PlayerVictory, PlaySound, BgmDucking, SummonEnemies, ShowBanner, CameraShake, EnemyAnimation, ChangeBgm, RadialBlur };
+    enum class Kind { OpenDoor, CloseDoor, PlayerVictory, PlaySound, BgmDucking, SummonEnemies, ShowBanner, CameraShake, EnemyAnimation, ChangeBgm, RadialBlur };
     float Start = 0.0f;
     Kind Type = Kind::OpenDoor;
-    /// OpenDoor は扉の id、PlayerVictory と EnemyAnimation はアニメーション名、PlaySound は音の名前、
+    /// OpenDoor と CloseDoor は扉の id、PlayerVictory と EnemyAnimation はアニメーション名、PlaySound は音の名前、
     /// ShowBanner は game_ui.json の字卡名、ChangeBgm は演出後も流し続ける BGM の名前。
     std::string Name;
     /// PlayerVictory の切り替え秒数、BgmDucking の倍率（0〜1）、CameraShake の振れ幅（度）、RadialBlur の最大の強さ。

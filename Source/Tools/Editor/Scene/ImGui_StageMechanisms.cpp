@@ -413,7 +413,7 @@ namespace
 
     void DrawEvents(SceneEditor& editor, CutsceneDefinition& cutscene)
     {
-        constexpr const char* names[] = {"Open door", "Player victory pose", "Play sound", "BGM volume", "Summon enemies", "Show banner",
+        constexpr const char* names[] = {"Open door", "Close door", "Player victory pose", "Play sound", "BGM volume", "Summon enemies", "Show banner",
             "Camera shake", "Enemy animation", "Change BGM", "Radial blur"};
         for (std::size_t index = 0; index < cutscene.Events.size(); ++index)
         {
@@ -430,6 +430,7 @@ namespace
             switch (event.Type)
             {
             case CutsceneEvent::Kind::OpenDoor:
+            case CutsceneEvent::Kind::CloseDoor:
                 SelectTarget("Door", editor.GetDefinition(), true, event.Name);
                 ImGui::TextDisabled("Leave time for the door's open seconds before going back to gameplay.");
                 break;
@@ -483,6 +484,11 @@ namespace
         if (ImGui::Button("Add open door"))
         {
             cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::OpenDoor, .Name = door});
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Add close door"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::CloseDoor, .Name = door});
         }
         ImGui::EndDisabled();
         ImGui::SameLine();
@@ -929,7 +935,9 @@ bool ImGui_StageMechanisms::DrawDoor(SceneObjectDefinition& object, SceneEditor&
 {
     StageDoorDefinition* door = &*object.Door;
     ImGui::SeparatorText("Opening");
-    bool isChanged = ImGui::DragFloat("Open seconds", &door->OpenSeconds, 0.01f, 0.01f, 30.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    bool isChanged = ImGui::Checkbox("Starts open", &door->StartsOpen);
+    ImGui::SetItemTooltip("Open when the stage starts. Close it with a cutscene's Close door event.");
+    isChanged |= ImGui::DragFloat("Open seconds", &door->OpenSeconds, 0.01f, 0.01f, 30.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
     isChanged |= ImGui::DragFloat("Drop distance", &door->DropDistance, 0.05f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
     if (ImGui::TreeNode("Advanced"))
     {

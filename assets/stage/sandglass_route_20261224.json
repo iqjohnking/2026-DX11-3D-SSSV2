@@ -1738,6 +1738,73 @@
             }
         },
         {
+            "id": "boss_court_gate",
+            "type": "StageDoor",
+            "active": true,
+            "transform": {
+                "position": [
+                    14.0,
+                    13.25,
+                    38.45
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.0,
+                    3.5,
+                    0.7
+                ],
+                "door": {
+                    "openSeconds": 1.2,
+                    "dropDistance": 3.5,
+                    "shakeDistance": 0.085,
+                    "shakeFrequency": 9.0,
+                    "smokeEffect": "",
+                    "smokePositions": [],
+                    "startsOpen": true
+                },
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.66,
+                    0.58,
+                    0.5,
+                    1.0
+                ]
+            }
+        },
+        {
             "id": "service_entrance",
             "type": "StagePlatform",
             "active": true,

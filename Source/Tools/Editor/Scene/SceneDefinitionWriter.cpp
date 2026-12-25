@@ -250,6 +250,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
                 {"dropDistance", Number(door.DropDistance)}, {"shakeDistance", Number(door.ShakeDistance)},
                 {"shakeFrequency", Number(door.ShakeFrequency)}, {"smokeEffect", door.SmokeEffect},
                 {"smokePositions", std::move(positions)}};
+            if (door.StartsOpen)
+            {
+                objects.back()["properties"]["door"]["startsOpen"] = true;
+            }
         }
         if (object.IsCollisionOnly)
         {

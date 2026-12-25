@@ -558,11 +558,11 @@ bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneDefinition
     {
         // 描画資源や建物の衝突形状が変わる場合は作り直す。失敗時は元の物体を残す。
         if (!CreateObject(game, definition, next, error)) return false;
-        if (!isPlatformToDoor && next.Type == SceneObjectType::StageDoor && static_cast<StageDoor&>(*object).HasStartedOpening())
+        if (!isPlatformToDoor && next.Type == SceneObjectType::StageDoor)
         {
             if (const std::shared_ptr<StageDoor> door = std::dynamic_pointer_cast<StageDoor>(FindObject(next.Id)))
             {
-                door->FinishOpening();
+                door->InheritMovement(static_cast<const StageDoor&>(*object));
             }
         }
         return true;
@@ -779,6 +779,11 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
         ApplyCameraInteraction(*terrain, definition);
         terrain->SetCollisionEnabled(definition.IsCollisionEnabled);
         terrain->SetWorldTransform(initialWorld);
+        if (StageDoor* door = dynamic_cast<StageDoor*>(terrain.get()))
+        {
+            // 開いた状態で始まる扉は、ここで下がった位置へ置く。
+            door->SetClosedTransform(initialWorld);
+        }
         const TerrainBlendSettings* blend = definition.TerrainBlend.has_value() ? &*definition.TerrainBlend : nullptr;
         const bool hasAtlas = definition.PlatformAtlas.has_value();
         const std::string texturePath = hasAtlas ? PlatformAtlasSettings::kTexturePath : definition.DiffuseTexture;

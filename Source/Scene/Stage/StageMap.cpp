@@ -269,7 +269,7 @@ bool StageMap::Build(const SceneDefinition& definition, float margin, std::strin
 {
     m_AreaImages.clear();
     m_StageImage = {};
-    m_ClosedDoors.clear();
+    m_Doors.clear();
     if (!definition.DefaultMinimap || !definition.Boundary) return true;
 
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -301,10 +301,9 @@ bool StageMap::Build(const SceneDefinition& definition, float margin, std::strin
     const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
     for (const std::shared_ptr<ObjectBase>& object : objects->GetObjects())
     {
-        const std::shared_ptr<const StageDoor> door = std::dynamic_pointer_cast<const StageDoor>(object);
-        if (door && !door->IsOpen())
+        if (const std::shared_ptr<const StageDoor> door = std::dynamic_pointer_cast<const StageDoor>(object))
         {
-            m_ClosedDoors.push_back(door);
+            m_Doors.push_back({door, door->IsOpen()});
         }
     }
     return true;
@@ -320,7 +319,7 @@ void StageMap::Update()
         {
             if (collider.shape != ColliderShape::OBB) continue;
 
-            // 扉は真下へ下がるので、開いた後の位置でも塞いでいた場所は同じ。
+            // 扉は真上と真下にしか動かないので、開いても閉じても塞ぐ場所は同じ。
             const MapRange range = GetRange(GetCornersOBB(collider.obb));
             if (!IsOverlapping(range, {image.Min, image.Min + image.Size})) continue;
 
@@ -331,19 +330,18 @@ void StageMap::Update()
             }
         }
     };
-    std::erase_if(m_ClosedDoors, [&](const std::weak_ptr<const StageDoor>& closedDoor)
+    for (DrawnDoor& drawn : m_Doors)
     {
-        const std::shared_ptr<const StageDoor> door = closedDoor.lock();
-        if (!door) return true;
-        if (!door->IsOpen()) return false;
+        const std::shared_ptr<const StageDoor> door = drawn.Door.lock();
+        if (!door || door->IsMoving() || door->IsOpen() == drawn.IsOpen) continue;
 
+        drawn.IsOpen = door->IsOpen();
         redraw(m_StageImage, *door);
         for (const auto& [id, image] : m_AreaImages)
         {
             redraw(image, *door);
         }
-        return true;
-    });
+    }
 }
 
 const StageMap::Image* StageMap::FindImage(const StageAreaDefinition* area) const

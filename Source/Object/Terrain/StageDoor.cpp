@@ -23,6 +23,11 @@ bool StageDoor::InitializeDoor(const StageDoorDefinition& definition, const Tran
 {
     m_Definition = definition;
     m_ClosedTransform = closedTransform;
+    if (m_Definition.StartsOpen)
+    {
+        m_State = State::Open;
+        m_Elapsed = m_Definition.OpenSeconds;
+    }
     if (m_Definition.SmokeEffect.empty()) return true;
 
     ParticleEffectData data;
@@ -54,9 +59,19 @@ bool StageDoor::InitializeDoor(const StageDoorDefinition& definition, const Tran
 
 void StageDoor::Open()
 {
-    if (m_State != State::Closed || !IsActive()) return;
+    if (m_State == State::Closed || m_State == State::Closing) StartMovement(State::Opening);
+}
 
-    m_State = State::Opening;
+void StageDoor::Close()
+{
+    if (m_State == State::Open || m_State == State::Opening) StartMovement(State::Closing);
+}
+
+void StageDoor::StartMovement(State state)
+{
+    if (!IsActive()) return;
+
+    m_State = state;
     // 煙の発射元は床の継ぎ目に固定し、扉が沈んでも一緒に下げない。
     for (const std::unique_ptr<ParticleEffect>& effect : m_SmokeEffects)
     {
@@ -64,34 +79,36 @@ void StageDoor::Open()
     }
 }
 
-void StageDoor::UpdateOpening(float deltaTime)
+void StageDoor::UpdateMovement(float deltaTime)
 {
-    if (m_State != State::Opening || !IsActive()) return;
+    if (!IsMoving() || !IsActive()) return;
 
-    m_Elapsed = std::min(m_Elapsed + deltaTime, m_Definition.OpenSeconds);
+    const bool isOpening = m_State == State::Opening;
+    m_Elapsed = std::clamp(m_Elapsed + (isOpening ? deltaTime : -deltaTime), 0.0f, m_Definition.OpenSeconds);
     Place(m_Elapsed / m_Definition.OpenSeconds);
-    if (m_Elapsed >= m_Definition.OpenSeconds)
+    if (m_Elapsed == (isOpening ? m_Definition.OpenSeconds : 0.0f))
     {
         for (const std::unique_ptr<ParticleEffect>& effect : m_SmokeEffects)
         {
             effect->Stop();
         }
-        m_State = State::Open;
+        m_State = isOpening ? State::Open : State::Closed;
     }
 }
 
-void StageDoor::FinishOpening()
+void StageDoor::FinishMovement()
 {
-    if (m_State == State::Open) return;
+    if (!IsMoving()) return;
 
     for (const std::unique_ptr<ParticleEffect>& effect : m_SmokeEffects)
     {
         effect->Stop();
         effect->ClearParticles();
     }
-    m_Elapsed = m_Definition.OpenSeconds;
-    Place(1.0f);
-    m_State = State::Open;
+    const bool isOpening = m_State == State::Opening;
+    m_Elapsed = isOpening ? m_Definition.OpenSeconds : 0.0f;
+    Place(isOpening ? 1.0f : 0.0f);
+    m_State = isOpening ? State::Open : State::Closed;
 }
 
 void StageDoor::SetClosedTransform(const Transform& transform)
@@ -107,6 +124,22 @@ void StageDoor::OnTransformParentChanged(const Transform& oldParentWorld, const 
 }
 
 #if defined(_DEBUG)
+void StageDoor::InheritMovement(const StageDoor& previous)
+{
+    const bool isPreviousOpen = previous.m_State == State::Open || previous.m_State == State::Opening;
+    if (isPreviousOpen == previous.m_Definition.StartsOpen) return;
+
+    if (isPreviousOpen)
+    {
+        Open();
+    }
+    else
+    {
+        Close();
+    }
+    FinishMovement();
+}
+
 Transform StageDoor::GetEditedLocalTransform(const Transform& closedTransform) const
 {
     return GetOpeningTransform(closedTransform, m_Elapsed / m_Definition.OpenSeconds);
