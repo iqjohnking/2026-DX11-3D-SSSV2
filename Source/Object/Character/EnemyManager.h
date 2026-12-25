@@ -51,6 +51,8 @@ public:
     /// false にすると全ての敵の行動を中断して AI を止める。後から生成した敵にも同じ状態を適用する。
     void SetCombatEnabled(bool isEnabled);
     bool IsCombatEnabled() const { return m_IsCombatEnabled; }
+    /// 標的に気付いた敵が感嘆符を出す秒数。後から生成した敵にも適用する。設定しなければ感嘆符も待ち時間もない。
+    void SetAlertSeconds(float seconds);
     /// 名前の敵に行動を始めさせる。敵がいないか、今は始められない行動なら false。
     bool Command(const std::string& id, EnemyRobotBase::ActionState state);
 
@@ -66,4 +68,5 @@ private:
     std::vector<Entry> m_Entries;
     DefeatListener m_DefeatListener;
     bool m_IsCombatEnabled = true;
+    float m_AlertSeconds = 0.0f;
 };

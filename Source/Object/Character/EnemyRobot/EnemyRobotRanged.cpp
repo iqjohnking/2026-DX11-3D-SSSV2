@@ -9,14 +9,15 @@ using namespace DirectX::SimpleMath;
 namespace
 {
     constexpr EnemyRobotTraits kTraits{
-        .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx"};
+        .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx",
+        .HasAlertSign = true};
 }
 
 // ===== 準備 =====
 
 EnemyRobotRanged::EnemyRobotRanged(std::weak_ptr<CharacterBase> target, BulletManager& bullets)
     : EnemyRobotBase(kTraits), m_ActionController(*this), m_Shooting(bullets),
-    m_AIController(*this, m_ActionController, m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
+    m_AIController(*this, m_ActionController, GetTargetMemory(), m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
 {
 }
 

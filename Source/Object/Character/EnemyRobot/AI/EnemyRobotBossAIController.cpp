@@ -11,9 +11,9 @@ using namespace DirectX::SimpleMath;
 // ===== 準備 =====
 
 EnemyRobotBossAIController::EnemyRobotBossAIController(const EnemyRobotBoss& character,
-    EnemyRobotActionControllerBase& action, const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
-    std::weak_ptr<CharacterBase> target)
-    : m_Character(character), m_Action(action), m_Target(std::move(target)), m_Shots(character, action, shooting, pattern)
+    EnemyRobotActionControllerBase& action, EnemyTargetMemory& memory, const EnemyRobotShootingSettings& shooting,
+    const BulletPatternSettings& pattern, std::weak_ptr<CharacterBase> target)
+    : m_Character(character), m_Action(action), m_Target(std::move(target)), m_Memory(memory), m_Shots(character, action, shooting, pattern)
 {
 }
 

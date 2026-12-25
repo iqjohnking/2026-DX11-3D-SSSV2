@@ -15,6 +15,7 @@
 #include "Object/Character/EnemyManager.h"
 #include "Object/Character/DoubleJumpCircles.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
+#include "Object/Character/EnemyAlertSign.h"
 #include "Object/Character/OffscreenEnemyIndicator.h"
 #include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/ObjectManager.h"
@@ -228,9 +229,13 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
         std::shared_ptr<OffscreenEnemyIndicator> enemyArrows = std::make_shared<OffscreenEnemyIndicator>(player, game.GetEnemies());
         if (!enemyArrows->Initialize(error)) return false;
 
+        std::shared_ptr<EnemyAlertSign> alertSign = std::make_shared<EnemyAlertSign>(game.GetEnemies());
+        if (!alertSign->Initialize(error)) return false;
+
         game.GetObjectManager().Add(indicator);
         game.GetObjectManager().Add(jumpCircles);
         game.GetObjectManager().Add(enemyArrows);
+        game.GetObjectManager().Add(alertSign);
         game.GetObjectManager().ApplyPendingObjects();
     }
     error.clear();

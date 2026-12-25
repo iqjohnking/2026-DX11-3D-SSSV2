@@ -1770,6 +1770,9 @@
     <ClInclude Include="Source\Object\Character\OffscreenEnemyIndicator.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\EnemyAlertSign.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\GroundIndicatorSettingsLoader.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
@@ -1783,6 +1786,9 @@
       <Filter>Source\Object\Character</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\OffscreenEnemyIndicator.cpp">
+      <Filter>Source\Object\Character</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\EnemyAlertSign.cpp">
       <Filter>Source\Object\Character</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\GroundIndicatorSettingsLoader.cpp">
@@ -2631,6 +2637,9 @@
       <Filter>assets\settings</Filter>
     </None>
     <None Include="assets\settings\offscreen_enemy_indicator.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\enemy_alert_sign.json">
       <Filter>assets\settings</Filter>
     </None>
     <None Include="assets\settings\lucian.json">

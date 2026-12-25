@@ -912,11 +912,13 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\GroundAttackWarning.h" />
     <ClInclude Include="Source\Object\Character\PlayerGroundIndicator.h" />
     <ClInclude Include="Source\Object\Character\OffscreenEnemyIndicator.h" />
+    <ClInclude Include="Source\Object\Character\EnemyAlertSign.h" />
     <ClInclude Include="Source\Object\Character\GroundIndicatorSettingsLoader.h" />
     <ClCompile Include="Source\Object\Character\DoubleJumpCircles.cpp" />
     <ClCompile Include="Source\Object\Character\GroundAttackWarning.cpp" />
     <ClCompile Include="Source\Object\Character\PlayerGroundIndicator.cpp" />
     <ClCompile Include="Source\Object\Character\OffscreenEnemyIndicator.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyAlertSign.cpp" />
     <ClCompile Include="Source\Object\Character\GroundIndicatorSettingsLoader.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -1298,6 +1300,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\settings\attack_warning.json" />
     <None Include="assets\settings\ground_indicator.json" />
     <None Include="assets\settings\offscreen_enemy_indicator.json" />
+    <None Include="assets\settings\enemy_alert_sign.json" />
     <None Include="assets\settings\lucian.json" />
     <None Include="assets\settings\particles.json" />
     <None Include="assets\settings\pause_menu.json" />

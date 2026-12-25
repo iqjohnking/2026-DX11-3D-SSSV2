@@ -12,6 +12,7 @@
 #include "Object/Character/EnemyBase.h"
 #include "Graphics/Material/ModelAppearance.h"
 #include "Object/Character/EnemyRobot/Action/EnemyRobotActionControllerBase.h"
+#include "Object/Character/EnemyRobot/AI/EnemyTargetMemory.h"
 #include "Object/Character/EnemyRobot/Animation/EnemyRobotAnimationController.h"
 #include "Graphics/Animation/SkinningPalette.h"
 #include "Graphics/Particles/ParticleEffect.h"
@@ -33,6 +34,8 @@ struct EnemyRobotTraits
     bool IsFlying = false;
     /// 出手の順番を近戦の組で数える。false なら射撃の組。
     bool IsMelee = false;
+    /// 標的に気付くと頭上に印を出し、近くの仲間と知らせ合う（EnemyAlertSign）。
+    bool HasAlertSign = false;
 };
 
 /// ロボット型の敵の抽象基底。資源・行動・アニメーション・判定・描画を協調する。
@@ -58,10 +61,22 @@ public:
     /// 生成か配置の編集の後、まだ区域の設定を受け取っていなければ false。
     bool IsAreaAssigned() const { return m_IsAreaAssigned; }
     bool IsMelee() const { return m_Traits.IsMelee; }
+    bool HasAlertSign() const { return m_Traits.HasAlertSign; }
+    /// 感嘆符を出す秒数。出している間は行動を始めない。感嘆符を出さない敵では何もしない。
+    void SetAlertSeconds(float seconds)
+    {
+        if (m_Traits.HasAlertSign)
+        {
+            m_TargetMemory.SetAlertSeconds(seconds);
+        }
+    }
     /// 出手中か、出手のために詰めている。順番の数え方に使う。
     virtual bool IsEngaging() const { return false; }
     /// 標的を見ているか、見失った後もまだ追っている。
-    virtual bool IsAwareOfTarget() const { return false; }
+    bool IsAwareOfTarget() const { return m_TargetMemory.HasTarget(); }
+    /// 標的の記憶。AI が毎フレーム書き、仲間への知らせもここへ書く。
+    EnemyTargetMemory& GetTargetMemory() { return m_TargetMemory; }
+    const EnemyTargetMemory& GetTargetMemory() const { return m_TargetMemory; }
     /// 出手の順番が空いているかの問い合わせ先。未設定なら常に空いている。
     void SetTurnQuery(std::function<bool()> query) { m_TurnQuery = std::move(query); }
     bool CanTakeTurn() const { return !m_TurnQuery || m_TurnQuery(); }
@@ -130,6 +145,8 @@ private:
     void FinishDeath();
     CameraInteractionState m_CameraInteraction;
     const EnemyRobotTraits m_Traits;
+    // 派生クラスの AI が構築時から借用する。
+    EnemyTargetMemory m_TargetMemory;
     // Animator が借用する骨格を、再生状態より長く保持する。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;

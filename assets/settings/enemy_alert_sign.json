@@ -1,0 +1,13 @@
+{
+    "formatVersion": 1,
+    "texture": "assets/texture/enemy_alert_sign.png",
+    "width": 0.55,
+    "height": 1.1,
+    "heightAboveHead": 0.15,
+    "squash": { "seconds": 0.06, "widthScale": 1.6, "heightScale": 0.45 },
+    "stretch": { "seconds": 0.1, "widthScale": 0.65, "heightScale": 1.5 },
+    "settleSeconds": 0.12,
+    "holdSeconds": 0.57,
+    "fadeSeconds": 0.15,
+    "allyDistance": 12.0
+}

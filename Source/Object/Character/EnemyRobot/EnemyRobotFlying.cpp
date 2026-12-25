@@ -12,14 +12,15 @@ namespace
 {
     constexpr EnemyRobotTraits kTraits{
         .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_flying.fbx",
-        .IsFlying = true};
+        .IsFlying = true,
+        .HasAlertSign = true};
 }
 
 // ===== 準備 =====
 
 EnemyRobotFlying::EnemyRobotFlying(std::weak_ptr<CharacterBase> target, BulletManager& bullets)
     : EnemyRobotBase(kTraits), m_ActionController(*this), m_Shooting(bullets),
-    m_AIController(*this, m_ActionController, m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
+    m_AIController(*this, m_ActionController, GetTargetMemory(), m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
 {
 }
 

@@ -16,19 +16,19 @@ class EnemyRobotActionControllerBase;
 
 /// 近戦ロボットの AI。標的へ近づき、放電の開始を要求する。見失った後は、最後に見た位置へしばらく歩く。
 /// 順番が来るまでは標的の周りを回り、反撃の距離に入られたら順番を待たずに詰める。
-/// 更新は 出手中 → 感知 → 出手 → 休息 → 走位 の順。出手中は感知もしない。実行可否と動作の実行は行動層が判断する。
+/// 更新は 出手中 → 感知 → 感嘆符の待ち → 出手 → 休息 → 走位 の順。出手中は感知もしない。実行可否と動作の実行は行動層が判断する。
 class EnemyRobotMeleeAIController final
 {
 public:
     using State = EnemyRobotActionState;
-    EnemyRobotMeleeAIController(const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action, std::weak_ptr<CharacterBase> target);
+    /// memory は持ち主が保持し、この AI より長く生存する。
+    EnemyRobotMeleeAIController(const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action,
+        EnemyTargetMemory& memory, std::weak_ptr<CharacterBase> target);
     /// 地形と標的から次の行動を選ぶ。移動・攻撃を実行する行動層の更新より先に呼ぶ。
     void Update(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, float deltaTime);
     void Reset();
     /// 出手のために詰めている。
     bool IsEngaging() const { return m_IsEngaging; }
-    /// 標的を見ているか、見失った後もまだ追っている。
-    bool IsAwareOfTarget() const { return m_Memory.HasTarget(); }
 
 private:
     void UpdateTurn(const EnemyTargetSight& sight, float deltaTime);
@@ -67,6 +67,6 @@ private:
     const EnemyRobotMelee& m_Character;
     EnemyRobotActionControllerBase& m_Action;
     std::weak_ptr<CharacterBase> m_Target;
-    EnemyTargetMemory m_Memory;
+    EnemyTargetMemory& m_Memory;
     EnemyWalkAroundTarget m_WalkAroundTarget;
 };

@@ -197,6 +197,14 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "EnemyAlert": {
+            "files": ["assets/sound/se/lock_on_shift.wav"],
+            "category": "SE",
+            "loop": false,
+            "volume": 1.5,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "JustEvadeWarning": {
             "files": ["assets/sound/se/melee_attack_warning.wav"],
             "category": "SE",

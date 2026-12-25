@@ -258,6 +258,7 @@ void EnemyRobotBase::Update(float deltaTime)
     }
     if (IsDestroyRequested()) return;
 
+    m_TargetMemory.Advance(deltaTime);
     // AI 層が次の行動を選んでから、行動層が実行する。攻撃で動かされている間は、行動層が被弾のまま次の行動を断る。
     if (m_IsCombatEnabled)
     {

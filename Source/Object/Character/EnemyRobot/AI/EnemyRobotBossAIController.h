@@ -20,8 +20,8 @@ class EnemyRobotBossAIController final
 {
 public:
     using State = EnemyRobotActionState;
-    /// shooting と pattern は持ち主が保持し、この AI より長く生存する設定を借用する。
-    EnemyRobotBossAIController(const EnemyRobotBoss& character, EnemyRobotActionControllerBase& action,
+    /// memory・shooting・pattern は持ち主が保持し、この AI より長く生存する。
+    EnemyRobotBossAIController(const EnemyRobotBoss& character, EnemyRobotActionControllerBase& action, EnemyTargetMemory& memory,
         const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern, std::weak_ptr<CharacterBase> target);
 
     void Update(float deltaTime);
@@ -32,8 +32,6 @@ public:
     /// 間隔指定のパターンで、次の波を撃つ時刻になったら一度だけ true。
     bool ConsumeTimedShot() { return m_Shots.ConsumeTimedShot(); }
     bool IsShooting() const { return m_Shots.IsShooting(); }
-    /// 標的を見ているか、見失った後もまだ追っている。
-    bool IsAwareOfTarget() const { return m_Memory.HasTarget(); }
     bool IsDirectionLocked() const { return m_Shots.IsDirectionLocked(); }
     std::shared_ptr<CharacterBase> GetTarget() const { return m_Target.lock(); }
 
@@ -46,7 +44,7 @@ private:
     const EnemyRobotBoss& m_Character;
     EnemyRobotActionControllerBase& m_Action;
     std::weak_ptr<CharacterBase> m_Target;
-    EnemyTargetMemory m_Memory;
+    EnemyTargetMemory& m_Memory;
     EnemyShotSequence m_Shots;
     float m_RestRemaining = 0.0f;
     // 放電を始めてから、その行動を抜けるまで true。抜けたら休みを始める。

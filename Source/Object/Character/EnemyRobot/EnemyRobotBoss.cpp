@@ -21,7 +21,7 @@ namespace
 
 EnemyRobotBoss::EnemyRobotBoss(std::weak_ptr<CharacterBase> target, BulletManager& bullets)
     : EnemyRobotBase(kTraits), m_Shooting(bullets), m_ElectricAttack(*this), m_ActionController(*this, m_ElectricAttack),
-    m_AIController(*this, m_ActionController, m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
+    m_AIController(*this, m_ActionController, GetTargetMemory(), m_Shooting.GetSettings(), m_Shooting.GetPattern(), std::move(target))
 {
 }
 

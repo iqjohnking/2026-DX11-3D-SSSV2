@@ -16,7 +16,6 @@ class EnemyRobotMelee final : public EnemyRobotBase
 public:
     explicit EnemyRobotMelee(std::weak_ptr<CharacterBase> target);
     bool IsEngaging() const override;
-    bool IsAwareOfTarget() const override { return m_AIController.IsAwareOfTarget(); }
 
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttack.GetSettings(); }

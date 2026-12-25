@@ -46,6 +46,7 @@ std::shared_ptr<EnemyRobotBase> EnemyManager::Spawn(const std::string& id, Enemy
     if (!enemy->Initialize(error)) return nullptr;
 
     enemy->SetCombatEnabled(m_IsCombatEnabled);
+    enemy->SetAlertSeconds(m_AlertSeconds);
     // 敵は世界より先に解放されるため、管理者を参照してよい。
     enemy->SetDefeatListener([this, id](std::uint64_t enemyId)
     {
@@ -73,6 +74,15 @@ void EnemyManager::SetCombatEnabled(bool isEnabled)
     for (const Entry& entry : m_Entries)
     {
         entry.Enemy->SetCombatEnabled(isEnabled);
+    }
+}
+
+void EnemyManager::SetAlertSeconds(float seconds)
+{
+    m_AlertSeconds = seconds;
+    for (const Entry& entry : m_Entries)
+    {
+        entry.Enemy->SetAlertSeconds(seconds);
     }
 }
 

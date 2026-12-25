@@ -11,9 +11,9 @@ using namespace DirectX::SimpleMath;
 // ===== 準備 =====
 
 EnemyRobotRangedAIController::EnemyRobotRangedAIController(const EnemyRobotBase& character,
-    EnemyRobotActionControllerBase& action, const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
-    std::weak_ptr<CharacterBase> target)
-    : m_Character(character), m_Action(action), m_Shooting(shooting), m_Target(std::move(target)),
+    EnemyRobotActionControllerBase& action, EnemyTargetMemory& memory, const EnemyRobotShootingSettings& shooting,
+    const BulletPatternSettings& pattern, std::weak_ptr<CharacterBase> target)
+    : m_Character(character), m_Action(action), m_Shooting(shooting), m_Target(std::move(target)), m_Memory(memory),
     m_Shots(character, action, shooting, pattern), m_WalkAroundTarget(character, action)
 {
 }
@@ -26,6 +26,7 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
     m_Action.SetStrafeSpeed(std::nullopt);
     const EnemyTargetSight sight = m_Memory.Look(m_Character, FindEnemyTargetPosition(m_Character, m_Target, EnemyTargetPoint::Feet));
     if (m_Shots.Update(sight, deltaTime)) return;
+    if (WaitForAlertSign(m_Memory, m_Action)) return;
     if (TryAttack(sight)) return;
     UpdateMovement(sight, deltaTime);
 }

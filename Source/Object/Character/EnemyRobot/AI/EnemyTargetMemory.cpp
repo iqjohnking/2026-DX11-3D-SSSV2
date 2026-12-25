@@ -1,5 +1,6 @@
 ﻿#include "Object/Character/EnemyRobot/AI/EnemyTargetMemory.h"
 
+#include "Object/Character/EnemyRobot/Action/EnemyRobotActionControllerBase.h"
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 
 using namespace DirectX::SimpleMath;
@@ -36,7 +37,35 @@ EnemyTargetSight EnemyTargetMemory::Look(const EnemyRobotBase& character, const 
     sight.IsSeen = walk && sight.Distance <= walk->DetectionRange && character.CanEngage(*sight.Position);
     if (sight.IsSeen)
     {
-        Remember(*sight.Position);
+        Remember(*sight.Position, kChaseSeconds);
+        m_HasSeenTarget = true;
     }
     return sight;
+}
+
+void EnemyTargetMemory::Hear(const EnemyTargetMemory& ally)
+{
+    if (!ally.m_Position || (m_Position && m_RemainingSeconds >= ally.m_RemainingSeconds)) return;
+
+    Remember(*ally.m_Position, ally.m_RemainingSeconds);
+}
+
+void EnemyTargetMemory::Remember(const Vector3& position, float remainingSeconds)
+{
+    if (!m_Position)
+    {
+        m_AwareSeconds = 0.0f;
+        m_IsNoticePending = true;
+    }
+    m_Position = position;
+    m_RemainingSeconds = remainingSeconds;
+}
+
+bool WaitForAlertSign(const EnemyTargetMemory& memory, EnemyRobotActionControllerBase& action)
+{
+    if (!memory.IsAlerting()) return false;
+
+    action.SetMoveTarget(memory.GetPosition());
+    action.TryStart(EnemyRobotActionState::Idle);
+    return true;
 }

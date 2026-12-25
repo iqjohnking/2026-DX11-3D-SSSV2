@@ -21,8 +21,8 @@ namespace
 // ===== 準備 =====
 
 EnemyRobotMeleeAIController::EnemyRobotMeleeAIController(
-    const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action, std::weak_ptr<CharacterBase> target)
-    : m_Character(character), m_Action(action), m_Target(std::move(target)), m_WalkAroundTarget(character, action)
+    const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action, EnemyTargetMemory& memory, std::weak_ptr<CharacterBase> target)
+    : m_Character(character), m_Action(action), m_Target(std::move(target)), m_Memory(memory), m_WalkAroundTarget(character, action)
 {
 }
 
@@ -38,6 +38,8 @@ void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, co
     if (UpdateOngoingAttack(current)) return;
 
     const EnemyTargetSight sight = m_Memory.Look(m_Character, FindEnemyTargetPosition(m_Character, m_Target, EnemyTargetPoint::Feet));
+    if (WaitForAlertSign(m_Memory, m_Action)) return;
+
     // 見失った後は、最後に見た位置を行き先にする。
     const std::optional<Vector3> goal = sight.IsSeen ? sight.Position : m_Memory.Chase(deltaTime);
     m_Action.SetMoveTarget(goal);
@@ -317,7 +319,8 @@ bool EnemyRobotMeleeAIController::CanApproach(const Vector3& targetPosition, Sta
     Vector3 toward = targetPosition - m_Character.GetWorldPosition();
     toward.y = 0.0f;
     const float distance = toward.Length();
-    if (distance <= 1.0e-6f || distance > settings->DetectionRange) return false;
+    // 仲間から聞いた位置は探知距離より遠いこともあるので、ここでは距離の上限を調べない。
+    if (distance <= 1.0e-6f) return false;
 
     // 後退は停止距離の内側でも続ける。
     if (moveState == State::WalkBack) return true;
