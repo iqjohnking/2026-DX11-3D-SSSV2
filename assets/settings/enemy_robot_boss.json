@@ -19,7 +19,7 @@
     "tint": [1.0, 0.22, 0.18],
     "restSeconds": 1.2,
     "actionDefaults": {
-        "detectionRange": 20.0,
+        "detectionRange": 50.0,
         "stopDistance": 2.4,
         "maxSpeed": 0.0,
         "turnSpeed": 3.0
