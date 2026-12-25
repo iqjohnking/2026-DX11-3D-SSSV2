@@ -100,6 +100,8 @@ struct EnemyRobotBossSettings
 struct EnemyRobotData
 {
     int MaxHealth = 1;
+    // 標的を見失ってから、最後に見た位置を追い続ける秒数。
+    float ChaseSeconds = 0.0f;
     CharacterMovementComponent::Settings Movement{};
     EnemyRobotBodySettings Body{};
     // モデルの見た目の倍率。判定の大きさは Body で別に決める。

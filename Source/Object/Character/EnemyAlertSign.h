@@ -19,6 +19,8 @@ public:
     void Update(float deltaTime) override;
     void Draw() override;
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldOverlay; }
+    /// 一つで全ての敵の分を描くので、敵の位置では並べられない。地面の表示は必ず感嘆符より奥にあるため、カメラの位置を返して最後に描く。
+    DirectX::SimpleMath::Vector3 GetRenderSortPosition() const override;
 
 private:
     // 変形の一段。seconds をかけて、この幅と高さの倍率へ変わる。
@@ -30,6 +32,9 @@ private:
     };
     struct Settings
     {
+        std::string TexturePath;
+        float Width = 0.0f;
+        float Height = 0.0f;
         float HeightAboveHead = 0.0f;
         // 現れて潰れる → 縦に伸びる → 元の大きさへ戻る → 止まる → 消える、の順。
         Deformation Squash;
@@ -39,9 +44,12 @@ private:
         float FadeSeconds = 0.0f;
         // 仲間に知らせる水平距離。
         float AllyDistance = 0.0f;
+        // 仲間が見失ってからこの秒数までの情報なら、まだ気付いていない敵も気付く。
+        float FreshNewsSeconds = 0.0f;
     };
 
-    // 感嘆符を出し、知らせ合える状態か。
+    static bool LoadSettings(Settings& outSettings, std::string& error);
+    // 感嘆符を出し、知らせ合える状態か。戦闘を止めている間は出さず、再開すると続きから出す。
     static bool CanJoin(const EnemyRobotBase& enemy);
     void TellAllies(const EnemyRobotBase& informer) const;
     float GetTotalSeconds() const;

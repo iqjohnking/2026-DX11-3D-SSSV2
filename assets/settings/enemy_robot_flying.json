@@ -1,6 +1,7 @@
 {
     "formatVersion": 1,
     "maxHealth": 100,
+    "chaseSeconds": 5.0,
     "hoverReturnSpeed": 3.0,
     "hoverHeightAboveGround": 2.0,
     "flightEaseRate": 3.0,

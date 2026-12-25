@@ -37,15 +37,18 @@ EnemyTargetSight EnemyTargetMemory::Look(const EnemyRobotBase& character, const 
     sight.IsSeen = walk && sight.Distance <= walk->DetectionRange && character.CanEngage(*sight.Position);
     if (sight.IsSeen)
     {
-        Remember(*sight.Position, kChaseSeconds);
+        Remember(*sight.Position, m_ChaseSeconds);
         m_HasSeenTarget = true;
     }
     return sight;
 }
 
-void EnemyTargetMemory::Hear(const EnemyTargetMemory& ally)
+void EnemyTargetMemory::Hear(const EnemyTargetMemory& ally, float freshNewsSeconds)
 {
     if (!ally.m_Position || (m_Position && m_RemainingSeconds >= ally.m_RemainingSeconds)) return;
+
+    const float secondsSinceSeen = ally.m_ChaseSeconds - ally.m_RemainingSeconds;
+    if (!m_Position && secondsSinceSeen > ally.m_AlertSeconds + freshNewsSeconds) return;
 
     Remember(*ally.m_Position, ally.m_RemainingSeconds);
 }
@@ -66,6 +69,8 @@ bool WaitForAlertSign(const EnemyTargetMemory& memory, EnemyRobotActionControlle
     if (!memory.IsAlerting()) return false;
 
     action.SetMoveTarget(memory.GetPosition());
+    // 待機の旋回が 0 の近接型も、横歩きの指定がある間は標的を向く。
+    action.SetStrafeSpeed(0.0f);
     action.TryStart(EnemyRobotActionState::Idle);
     return true;
 }

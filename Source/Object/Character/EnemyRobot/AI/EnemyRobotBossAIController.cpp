@@ -50,7 +50,7 @@ void EnemyRobotBossAIController::Update(float deltaTime)
     // 放電・被弾・死亡の間は行動層に任せる。
     if (state == State::ElectricAttack || state == State::Damaged || state == State::Dead) return;
     if (TryAttack(sight)) return;
-    UpdateMovement(sight, deltaTime);
+    UpdateMovement(sight);
 }
 
 // ===== 出手 =====
@@ -73,14 +73,14 @@ bool EnemyRobotBossAIController::TryAttack(const EnemyTargetSight& sight)
 
 // ===== 走位 =====
 
-void EnemyRobotBossAIController::UpdateMovement(const EnemyTargetSight& sight, float deltaTime)
+void EnemyRobotBossAIController::UpdateMovement(const EnemyTargetSight& sight)
 {
     const EnemyRobotActionSettings* walk = m_Character.GetActionSettings().Find(State::Walk);
     std::optional<Vector3> goal = sight.Position;
     if (!sight.IsSeen)
     {
         // 最後に見た位置まで進み、着いたら残り時間はそこで待つ。
-        goal = m_Memory.Chase(deltaTime);
+        goal = m_Memory.Chase();
     }
     m_Action.SetMoveTarget(goal);
     // 休む間はその場で標的を向く。それ以外は停止距離まで寄る。

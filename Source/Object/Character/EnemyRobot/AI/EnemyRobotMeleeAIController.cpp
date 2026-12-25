@@ -41,7 +41,7 @@ void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, co
     if (WaitForAlertSign(m_Memory, m_Action)) return;
 
     // 見失った後は、最後に見た位置を行き先にする。
-    const std::optional<Vector3> goal = sight.IsSeen ? sight.Position : m_Memory.Chase(deltaTime);
+    const std::optional<Vector3> goal = sight.IsSeen ? sight.Position : m_Memory.Chase();
     m_Action.SetMoveTarget(goal);
     UpdateTurn(sight, deltaTime);
     if (!goal)

@@ -135,3 +135,11 @@ void OffscreenEnemyIndicator::Draw()
         DrawQuad(world);
     }
 }
+
+Vector3 OffscreenEnemyIndicator::GetRenderSortPosition() const
+{
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    if (!player) return GetWorldPosition();
+
+    return player->GetWorldPosition();
+}

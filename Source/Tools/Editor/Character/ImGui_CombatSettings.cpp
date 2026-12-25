@@ -185,7 +185,7 @@ namespace
         bool isChanged = false;
         if (fields & kDetection)
         {
-            isChanged |= Float("Detection range", action.DetectionRange, 0.1f, 0.0f, 1000.0f, "%.1f", "標的（主役）に気付く水平距離。これより遠いと追わない。");
+            isChanged |= Float("Detection range", action.DetectionRange, 0.1f, 0.0f, 1000.0f, "%.1f", "標的（主役）に自分で気付く水平距離。\n感嘆符を出す敵は、近くの仲間から知らされると、これより遠い位置へも向かう。");
         }
         if (fields & kSpeed)
         {
@@ -444,13 +444,13 @@ void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
     bool isChanged = DrawBody(data);
 
     ImGui::SeparatorText("Movement");
-    isChanged |= DrawAction("Walk (approach)", data.Actions.Walk, kAllFields, "Used whenever the player is inside the detection range.");
-    isChanged |= DrawAction("Idle (waiting)", data.Actions.Idle, kTurn, "Used when the player is out of range or already at the stop distance.");
+    isChanged |= DrawAction("Walk (approach)", data.Actions.Walk, kAllFields, "Used while chasing the player, or walking to the position it last saw or was told by a nearby ally.");
+    isChanged |= DrawAction("Idle (waiting)", data.Actions.Idle, kTurn, "Used when it has not noticed the player or is already at the stop distance.");
     if (ImGui::TreeNode("Not chosen by the current AI"))
     {
         ImGui::TextWrapped("The AI never starts these by itself. They only run when code requests them, so changing them has no visible effect now.");
-        isChanged |= DrawAction("Run", data.Actions.Run, kAllFields, "A faster approach.");
-        isChanged |= DrawAction("WalkBack", data.Actions.WalkBack, kDetection | kSpeed | kTurn, "Backs away while facing the player.");
+        isChanged |= DrawAction("Run", data.Actions.Run, kStop | kSpeed | kTurn, "A faster approach.");
+        isChanged |= DrawAction("WalkBack", data.Actions.WalkBack, kSpeed | kTurn, "Backs away while facing the player.");
         ImGui::TreePop();
     }
 
@@ -484,14 +484,14 @@ void ImGui_CombatSettings::DrawEnemyRanged(SceneEditor& editor)
     bool isChanged = DrawBody(data);
 
     ImGui::SeparatorText("Movement");
-    isChanged |= DrawAction("Walk (approach)", data.Actions.Walk, kAllFields, "Used when the player is farther than the attack range. Its detection range is also how far the robot notices the player at all.");
+    isChanged |= DrawAction("Walk (approach)", data.Actions.Walk, kAllFields, "Used when the player is farther than the attack range, or walking to the position it last saw or was told by a nearby ally. Its detection range is how far the robot notices the player by itself.");
     isChanged |= DrawAction("WalkBack (retreat)", data.Actions.WalkBack, kSpeed | kTurn, "Used when the player is closer than the retreat distance.");
     isChanged |= DrawAction("Idle (aiming)", data.Actions.Idle, kTurn, "Used inside the attack range while waiting to shoot.");
     isChanged |= DrawAction("Shoot", data.Actions.Shoot, kTurn, "Used during the shooting animation. A slower turn makes the shots easier to sidestep.");
     if (ImGui::TreeNode("Not chosen by the current AI"))
     {
         ImGui::TextWrapped("The AI never starts this by itself, so changing it has no visible effect now.");
-        isChanged |= DrawAction("Run", data.Actions.Run, kAllFields, "A faster approach.");
+        isChanged |= DrawAction("Run", data.Actions.Run, kStop | kSpeed | kTurn, "A faster approach.");
         ImGui::TreePop();
     }
 
@@ -544,7 +544,7 @@ void ImGui_CombatSettings::DrawEnemyFlying(SceneEditor& editor)
     isChanged |= Degrees("Tilt speed (deg/sec)", data.Tilt.AngleSpeed, 1.0f, 0.1f, 3600.0f, "傾きが目標の角度へ近づく速さ。");
 
     ImGui::SeparatorText("Movement");
-    isChanged |= DrawAction("Walk (approach)", data.Actions.Walk, kAllFields, "Used when the player is farther than the attack range. Its detection range is also how far the robot notices the player at all.");
+    isChanged |= DrawAction("Walk (approach)", data.Actions.Walk, kAllFields, "Used when the player is farther than the attack range, or walking to the position it last saw or was told by a nearby ally. Its detection range is how far the robot notices the player by itself.");
     isChanged |= DrawAction("WalkBack (retreat)", data.Actions.WalkBack, kSpeed | kTurn, "Used when the player is closer than the retreat distance. Speed 0 turns retreating off.");
     isChanged |= DrawAction("Idle (aiming)", data.Actions.Idle, kTurn, "Used inside the attack range while waiting to shoot.");
     isChanged |= DrawAction("Shoot", data.Actions.Shoot, kTurn, "Used during the shooting animation.");

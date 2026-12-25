@@ -5,6 +5,7 @@
 #include <exception>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "Audio/SoundManager.h"
 #include "File/JsonData.h"
@@ -40,24 +41,42 @@ EnemyAlertSign::EnemyAlertSign(EnemyManager& enemies)
 
 bool EnemyAlertSign::Initialize(std::string& error)
 {
-    std::string texturePath;
-    float width = 0.0f;
-    float height = 0.0f;
+    if (!LoadSettings(m_Settings, error)) return false;
+
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources)
+    {
+        error = "ResourceManager is unavailable.";
+        return false;
+    }
+    const std::shared_ptr<const Texture> texture = resources->LoadTexture(m_Settings.TexturePath, error, TextureSamplingMode::ColorSRGB);
+    if (!texture || !SpriteBase::Initialize(texture, error)) return false;
+
+    // 下端を固定して伸び縮みさせる。
+    GetSprite().SetSize({m_Settings.Width, m_Settings.Height});
+    GetSprite().SetPivot({0.5f, 1.0f});
+    m_Enemies.SetAlertSeconds(GetTotalSeconds());
+    return true;
+}
+
+bool EnemyAlertSign::LoadSettings(Settings& outSettings, std::string& error)
+{
     try
     {
+        Settings settings;
         const std::string context = "assets/settings/enemy_alert_sign.json";
         const nlohmann::json document = JsonData::LoadAsset("assets/settings/enemy_alert_sign.json");
         JsonData::RequireFormatVersion(document, 1, context);
         JsonData::CheckKeys(document, {"formatVersion", "texture", "width", "height", "heightAboveHead", "squash", "stretch",
-            "settleSeconds", "holdSeconds", "fadeSeconds", "allyDistance"}, true, context);
-        JsonData::Read(document, "texture", texturePath, context);
-        if (texturePath.empty())
+            "settleSeconds", "holdSeconds", "fadeSeconds", "allyDistance", "freshNewsSeconds"}, true, context);
+        JsonData::Read(document, "texture", settings.TexturePath, context);
+        if (settings.TexturePath.empty())
         {
             JsonData::Fail(context + ".texture", "must not be empty.");
         }
-        JsonData::ReadPositive(document, "width", width, context);
-        JsonData::ReadPositive(document, "height", height, context);
-        JsonData::ReadNonNegative(document, "heightAboveHead", m_Settings.HeightAboveHead, context);
+        JsonData::ReadPositive(document, "width", settings.Width, context);
+        JsonData::ReadPositive(document, "height", settings.Height, context);
+        JsonData::ReadNonNegative(document, "heightAboveHead", settings.HeightAboveHead, context);
         const auto readDeformation = [&document, &context](const char* key, Deformation& deformation)
         {
             const nlohmann::json& object = JsonData::Object(document, key, context);
@@ -67,33 +86,21 @@ bool EnemyAlertSign::Initialize(std::string& error)
             JsonData::ReadPositive(object, "widthScale", deformation.WidthScale, objectContext);
             JsonData::ReadPositive(object, "heightScale", deformation.HeightScale, objectContext);
         };
-        readDeformation("squash", m_Settings.Squash);
-        readDeformation("stretch", m_Settings.Stretch);
-        JsonData::ReadPositive(document, "settleSeconds", m_Settings.SettleSeconds, context);
-        JsonData::ReadNonNegative(document, "holdSeconds", m_Settings.HoldSeconds, context);
-        JsonData::ReadPositive(document, "fadeSeconds", m_Settings.FadeSeconds, context);
-        JsonData::ReadNonNegative(document, "allyDistance", m_Settings.AllyDistance, context);
+        readDeformation("squash", settings.Squash);
+        readDeformation("stretch", settings.Stretch);
+        JsonData::ReadPositive(document, "settleSeconds", settings.SettleSeconds, context);
+        JsonData::ReadNonNegative(document, "holdSeconds", settings.HoldSeconds, context);
+        JsonData::ReadPositive(document, "fadeSeconds", settings.FadeSeconds, context);
+        JsonData::ReadNonNegative(document, "allyDistance", settings.AllyDistance, context);
+        JsonData::ReadNonNegative(document, "freshNewsSeconds", settings.FreshNewsSeconds, context);
+        outSettings = settings;
+        return true;
     }
     catch (const std::exception& exception)
     {
         error = exception.what();
         return false;
     }
-
-    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
-    if (!resources)
-    {
-        error = "ResourceManager is unavailable.";
-        return false;
-    }
-    const std::shared_ptr<const Texture> texture = resources->LoadTexture(texturePath, error, TextureSamplingMode::ColorSRGB);
-    if (!texture || !SpriteBase::Initialize(texture, error)) return false;
-
-    // 下端を固定して伸び縮みさせる。
-    GetSprite().SetSize({width, height});
-    GetSprite().SetPivot({0.5f, 1.0f});
-    m_Enemies.SetAlertSeconds(GetTotalSeconds());
-    return true;
 }
 
 // ===== 毎フレーム =====
@@ -135,37 +142,61 @@ void EnemyAlertSign::Draw()
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
 
-    const Matrix& view = renderer->GetViewMatrix();
-    const float totalSeconds = GetTotalSeconds();
+    struct Sign
+    {
+        Vector3 Position;
+        float AwareSeconds = 0.0f;
+    };
+    std::vector<Sign> signs;
     for (const EnemyManager::Entry& entry : m_Enemies.GetEntries())
     {
         const EnemyRobotBase& enemy = *entry.Enemy;
         if (!CanJoin(enemy) || !enemy.GetTargetMemory().IsAlerting()) continue;
 
-        const float seconds = enemy.GetTargetMemory().GetAwareSeconds();
         const BoundingCapsule& capsule = enemy.GetMovement().GetCapsule();
         Vector3 position = enemy.GetWorldPosition();
         position.y = std::max(capsule.StartPoint.y, capsule.EndPoint.y) + capsule.Radius + m_Settings.HeightAboveHead;
+        signs.push_back({position, enemy.GetTargetMemory().GetAwareSeconds()});
+    }
+    // 深度を書かないので、カメラの視線方向で奥から手前へ描く。
+    const Matrix& view = renderer->GetViewMatrix();
+    const Vector3 forward(view._13, view._23, view._33);
+    std::stable_sort(signs.begin(), signs.end(), [&forward](const Sign& left, const Sign& right)
+    {
+        return left.Position.Dot(forward) > right.Position.Dot(forward);
+    });
+
+    const float totalSeconds = GetTotalSeconds();
+    for (const Sign& sign : signs)
+    {
         // 見下ろす視点でも潰れて見えないよう、画面の上下左右に合わせる。共通頂点は下が +Y なので、上方向を反転する。
-        const Vector2 scale = GetScale(seconds);
+        const Vector2 scale = GetScale(sign.AwareSeconds);
         const Vector3 right = Vector3(view._11, view._21, view._31) * scale.x;
         const Vector3 down = Vector3(view._12, view._22, view._32) * -scale.y;
         const Matrix world(
             right.x, right.y, right.z, 0.0f,
             down.x, down.y, down.z, 0.0f,
-            view._13, view._23, view._33, 0.0f,
-            position.x, position.y, position.z, 1.0f);
-        const float opacity = MathUtil::Clamp01((totalSeconds - seconds) / m_Settings.FadeSeconds);
+            forward.x, forward.y, forward.z, 0.0f,
+            sign.Position.x, sign.Position.y, sign.Position.z, 1.0f);
+        const float opacity = MathUtil::Clamp01((totalSeconds - sign.AwareSeconds) / m_Settings.FadeSeconds);
         GetSprite().SetColor({1.0f, 1.0f, 1.0f, opacity});
         DrawQuad(world);
     }
+}
+
+Vector3 EnemyAlertSign::GetRenderSortPosition() const
+{
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    if (!renderer) return GetWorldPosition();
+
+    return renderer->GetCameraPosition();
 }
 
 // ===== 細部 =====
 
 bool EnemyAlertSign::CanJoin(const EnemyRobotBase& enemy)
 {
-    return enemy.HasAlertSign() && enemy.IsActive() && enemy.IsAlive();
+    return enemy.HasAlertSign() && enemy.IsCombatEnabled() && enemy.IsActive() && enemy.IsAlive();
 }
 
 void EnemyAlertSign::TellAllies(const EnemyRobotBase& informer) const
@@ -183,7 +214,7 @@ void EnemyAlertSign::TellAllies(const EnemyRobotBase& informer) const
         const Vector3 offset = ally.GetWorldPosition() - informer.GetWorldPosition();
         if (std::hypot(offset.x, offset.z) <= m_Settings.AllyDistance)
         {
-            ally.GetTargetMemory().Hear(memory);
+            ally.GetTargetMemory().Hear(memory, m_Settings.FreshNewsSeconds);
         }
     }
 }

@@ -20,6 +20,8 @@ public:
     void Update(float deltaTime) override;
     void Draw() override;
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldOverlay; }
+    /// 矢印は主役の周りに並ぶので、主役の位置で並べる。
+    DirectX::SimpleMath::Vector3 GetRenderSortPosition() const override;
 
 private:
     struct Arrow

@@ -23,7 +23,7 @@ void EnemyRobotFlyingAIController::Update(float deltaTime)
 {
     m_Action.SetMoveDirection(std::nullopt);
     m_Action.SetStrafeSpeed(std::nullopt);
-    const EnemyTargetSight sight = m_Memory.Look(m_Character, FindTargetPosition());
+    const EnemyTargetSight sight = m_Memory.Look(m_Character, FindEnemyTargetPosition(m_Character, m_Target, EnemyTargetPoint::Feet));
     if (!sight.IsSeen || m_Action.GetState() == State::Damaged)
     {
         m_Destination.reset();
@@ -66,7 +66,7 @@ void EnemyRobotFlyingAIController::UpdateMovement(const EnemyTargetSight& sight,
     if (!sight.IsSeen)
     {
         // 最後に見た位置まで進み、着いたら残り時間はそこで待つ。
-        const std::optional<Vector3> lastSeen = m_Memory.Chase(deltaTime);
+        const std::optional<Vector3> lastSeen = m_Memory.Chase();
         m_Action.SetMoveTarget(lastSeen);
         bool canWalk = false;
         if (lastSeen && walk && walk->MaxSpeed > 0.0f)
@@ -134,6 +134,6 @@ bool EnemyRobotFlyingAIController::UpdateFlight(const EnemyTargetSight& sight, f
 
 std::optional<Vector3> EnemyRobotFlyingAIController::FindTargetPosition() const
 {
-    // 上下も狙うので、足元ではなく体の中央を使う。
+    // 射撃は上下も狙うので、足元ではなく体の中央を使う。
     return FindEnemyTargetPosition(m_Character, m_Target, EnemyTargetPoint::BodyCenter);
 }

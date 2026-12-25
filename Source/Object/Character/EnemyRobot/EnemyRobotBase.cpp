@@ -69,6 +69,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     m_Body = data.Body;
     m_ModelScale = data.ModelScale;
     m_Waiting = data.Waiting;
+    m_TargetMemory.SetChaseSeconds(data.ChaseSeconds);
     ResetMaxHealth(data.MaxHealth);
     GetMovement().SetLocalBounds({{-m_Body.Radius, 0.0f, -m_Body.Radius}, {m_Body.Radius, m_Body.Height, m_Body.Radius}});
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -258,10 +259,10 @@ void EnemyRobotBase::Update(float deltaTime)
     }
     if (IsDestroyRequested()) return;
 
-    m_TargetMemory.Advance(deltaTime);
     // AI 層が次の行動を選んでから、行動層が実行する。攻撃で動かされている間は、行動層が被弾のまま次の行動を断る。
     if (m_IsCombatEnabled)
     {
+        m_TargetMemory.Advance(deltaTime);
         UpdateAI(deltaTime);
     }
     GetActionController().Update(CollisionSystem::GetInstance()->CollectStageCollision(), deltaTime);

@@ -35,7 +35,7 @@ public:
 
 private:
     bool TryAttack(const EnemyTargetSight& sight);
-    void UpdateMovement(const EnemyTargetSight& sight, float deltaTime);
+    void UpdateMovement(const EnemyTargetSight& sight);
 
     const EnemyRobotBase& m_Character;
     EnemyRobotActionControllerBase& m_Action;

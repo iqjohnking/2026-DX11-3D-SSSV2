@@ -28,7 +28,7 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
     if (m_Shots.Update(sight, deltaTime)) return;
     if (WaitForAlertSign(m_Memory, m_Action)) return;
     if (TryAttack(sight)) return;
-    UpdateMovement(sight, deltaTime);
+    UpdateMovement(sight);
 }
 
 // ===== 出手 =====
@@ -42,13 +42,13 @@ bool EnemyRobotRangedAIController::TryAttack(const EnemyTargetSight& sight)
 
 // ===== 走位 =====
 
-void EnemyRobotRangedAIController::UpdateMovement(const EnemyTargetSight& sight, float deltaTime)
+void EnemyRobotRangedAIController::UpdateMovement(const EnemyTargetSight& sight)
 {
     const EnemyRobotActionSettings* walk = m_Character.GetActionSettings().Find(State::Walk);
     if (!sight.IsSeen)
     {
         // 最後に見た位置まで進み、着いたら残り時間はそこで待つ。
-        const std::optional<Vector3> lastSeen = m_Memory.Chase(deltaTime);
+        const std::optional<Vector3> lastSeen = m_Memory.Chase();
         m_Action.SetMoveTarget(lastSeen);
         bool canWalk = false;
         if (lastSeen && walk && walk->MaxSpeed > 0.0f)

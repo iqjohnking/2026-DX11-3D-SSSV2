@@ -37,7 +37,7 @@ public:
 
 private:
     bool TryAttack(const EnemyTargetSight& sight);
-    void UpdateMovement(const EnemyTargetSight& sight, float deltaTime);
+    void UpdateMovement(const EnemyTargetSight& sight);
     // 一つの技を終えたか中断された後の休みを始める。
     void StartRest();
 

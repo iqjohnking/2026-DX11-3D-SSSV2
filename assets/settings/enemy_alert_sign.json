@@ -9,5 +9,6 @@
     "settleSeconds": 0.12,
     "holdSeconds": 0.57,
     "fadeSeconds": 0.15,
-    "allyDistance": 12.0
+    "allyDistance": 12.0,
+    "freshNewsSeconds": 0.5
 }
