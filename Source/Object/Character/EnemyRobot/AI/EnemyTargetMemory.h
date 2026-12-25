@@ -12,7 +12,7 @@ struct EnemyTargetSight
 {
     /// 生きている敵対の標的の位置。いなければ空。
     std::optional<DirectX::SimpleMath::Vector3> Position;
-    /// 探知距離の中にいる。
+    /// 探知距離の中にいる。まだ気付いていない間は、壁に隠れていない時だけ。
     bool IsSeen = false;
     /// 標的への水平の単位方向と距離。Position が空なら 0。
     DirectX::SimpleMath::Vector3 Direction{};
@@ -33,6 +33,8 @@ public:
     /// どの AI も使う感知。character から標的を見て、見えていれば位置を覚え、標的がいなければ忘れる。
     /// 見つける距離は Walk の detectionRange を使う。標的が自分の区域の外にいても気付く。
     EnemyTargetSight Look(const EnemyRobotBase& character);
+    /// 攻撃を受けた時に呼ぶ。距離や壁に関係なく標的に気付く。
+    void NoticeByHit(const EnemyRobotBase& character);
     /// 仲間が覚えている位置と残り時間を写す。自分の残り時間が同じか長ければ何もしない。
     /// 残り時間も写すので、互いに知らせ合っても追う時間は延びない。
     /// まだ気付いていない敵は、仲間が見失ってから freshNewsSeconds より長く経った情報では気付かない。

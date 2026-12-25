@@ -446,6 +446,11 @@ void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
     m_HitFlashRemaining = m_Body.HitFlashSeconds;
     const Vector3& flashColor = m_Body.HitFlashColor;
     m_Appearance.Parameters.Flash = {flashColor.x, flashColor.y, flashColor.z, 1.0f};
+    // 被弾動作の出ない攻撃でも、撃った相手に気付く。
+    if (isSurvived)
+    {
+        m_TargetMemory.NoticeByHit(*this);
+    }
     if (GetHitReaction(hit.Attack.Strength, GetHitWeight()) == HitReaction::None) return;
 
     // 軌道の上では、吹き飛びの向きを経路の前後どちらかにそろえる。

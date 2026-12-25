@@ -3,10 +3,26 @@
 #include <cmath>
 #include <memory>
 
+#include "Collision/CollisionSystem.h"
 #include "Object/Character/EnemyRobot/Action/EnemyRobotActionControllerBase.h"
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 
 using namespace DirectX::SimpleMath;
+
+namespace
+{
+    // 頭の高さ同士を結ぶ線が、壁や閉じた扉に遮られているか。低い遮蔽物の後ろにいても、頭が見えれば隠れていない。
+    bool IsHiddenByWall(const CharacterBase& character, const CharacterBase& target)
+    {
+        const auto findHead = [](const CharacterBase& owner)
+        {
+            const BoundingCapsule& capsule = owner.GetMovement().GetCapsule();
+            return (capsule.StartPoint.y > capsule.EndPoint.y) ? capsule.StartPoint : capsule.EndPoint;
+        };
+        float hitT = 1.0f;
+        return CollisionSystem::GetInstance()->RaycastStage({findHead(character), findHead(target)}, hitT);
+    }
+}
 
 std::optional<Vector3> FindEnemyTargetPosition(const EnemyRobotBase& character, EnemyTargetPoint point)
 {
@@ -36,13 +52,24 @@ EnemyTargetSight EnemyTargetMemory::Look(const EnemyRobotBase& character)
         sight.Direction = toward / sight.Distance;
     }
     const EnemyRobotActionSettings* walk = character.GetActionSettings().Find(EnemyRobotActionState::Walk);
-    sight.IsSeen = walk && sight.Distance <= walk->DetectionRange;
+    const bool isInRange = walk && sight.Distance <= walk->DetectionRange;
+    // 壁が邪魔をするのは気付く時だけ。気付いた後は、壁の向こうへ回られても探知距離の中なら見失わない。
+    sight.IsSeen = isInRange && (m_Position || !IsHiddenByWall(character, *character.GetTarget()));
     if (sight.IsSeen)
     {
         Remember(*sight.Position, m_ChaseSeconds);
         m_HasSeenTarget = true;
     }
     return sight;
+}
+
+void EnemyTargetMemory::NoticeByHit(const EnemyRobotBase& character)
+{
+    if (const std::optional<Vector3> position = FindEnemyTargetPosition(character, EnemyTargetPoint::Feet))
+    {
+        Remember(*position, m_ChaseSeconds);
+        m_HasSeenTarget = true;
+    }
 }
 
 void EnemyTargetMemory::Hear(const EnemyTargetMemory& ally, float freshNewsSeconds)
