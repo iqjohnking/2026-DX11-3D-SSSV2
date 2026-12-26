@@ -13,24 +13,16 @@ bool LucianCharacter::BeginVictory(const VictoryAnimationSettings& settings)
 {
     if (!IsAlive() || !m_AnimationController.PlayVictory(settings.Name, settings.BlendSeconds, settings.Speed)) return false;
 
-    m_ActionController.CancelActionAndStopMovement();
-    m_ActionEffects.Stop();
+    EndCombatForPresentation();
     if (m_DroneBeam)
     {
         // 倒した一撃の光線と余韻は残し、引き絞りの光だけを消す。
         m_DroneBeam->ClearCharge();
     }
-    m_Drone.StopFiring();
-    m_LockOn.Clear();
-    m_JustEvadeMessageRemainingSeconds = 0.0f;
-    m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
-    m_EvadedAttacks.clear();
-    m_HitInvincibilityRemainingSeconds = 0.0f;
-    m_ActionController.StopSlowMotion();
-    m_AttackColliders.ClearHitTargets();
     SetInputEnabled(false);
     SetGameplayCamera(nullptr);
-    UpdateAttackColliders();
+    // 混合 0 秒の切り替えで前の姿勢が一フレーム残らないよう、姿勢と判定をすぐ作り直す。
+    OnInheritedTransformChanged();
     return true;
 }
 
@@ -52,6 +44,68 @@ void LucianCharacter::UpdateVictory(float deltaTime)
     }
     UpdateAttackColliders();
     UpdateHurtAndEvadeColliders();
+}
+
+bool LucianCharacter::PlaceForPresentation(const Vector3& position, float yawRadians)
+{
+    if (!IsAlive()) return false;
+
+    EndCombatForPresentation();
+    if (m_DroneBeam)
+    {
+        m_DroneBeam->Stop();
+    }
+    if (m_Afterimages)
+    {
+        m_Afterimages->Clear();
+    }
+    m_PresentationHoldRemainingSeconds = 0.0f;
+    GetMovement().StopAllMovement();
+    SetMode(Mode::Combat);
+    if (!m_AnimationController.PlayAnimationImmediately(LucianAnimationState::CombatIdle)) return false;
+
+    Transform transform = GetWorldTransform();
+    transform.SetPosition(position);
+    transform.SetRotation(Vector3(0.0f, yawRadians, 0.0f));
+    if (!SetWorldTransform(transform)) return false;
+
+    // 子機だけが元の場所から飛んでこないようにする。
+    m_Drone.SnapToFollowPosition(position, yawRadians);
+    return true;
+}
+
+bool LucianCharacter::CanPlayPresentationAction(const std::string& name) const
+{
+    const ActionState state = LucianActionTable::FindActionStateByName(name);
+    return state != ActionState::Count && LucianActionTable::GetActionStateEntry(state).IsTransitionTarget;
+}
+
+bool LucianCharacter::PlayPresentationAction(const std::string& name, float holdSeconds)
+{
+    if (!CanPlayPresentationAction(name)) return false;
+
+    // 演出中は操作を止めているので、この開始要求だけを通す。
+    SetGameInputEnabled(true);
+    const ActionResult result = m_ActionController.TryStart(LucianActionTable::FindActionStateByName(name), Vector3::Zero);
+    SetGameInputEnabled(false);
+    if (result != ActionResult::Started) return false;
+
+    m_PresentationHoldRemainingSeconds = holdSeconds;
+    return true;
+}
+
+void LucianCharacter::EndCombatForPresentation()
+{
+    m_ActionController.CancelActionAndStopMovement();
+    m_ActionEffects.Stop();
+    m_Drone.StopFiring();
+    m_LockOn.Clear();
+    m_JustEvadeMessageRemainingSeconds = 0.0f;
+    m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    m_EvadedAttacks.clear();
+    m_HitInvincibilityRemainingSeconds = 0.0f;
+    m_ActionController.StopSlowMotion();
+    m_AttackColliders.ClearHitTargets();
 }
 
 LucianCharacter::ActionResult LucianCharacter::UpdateActionPresentation(const LucianActionController::Input& input,

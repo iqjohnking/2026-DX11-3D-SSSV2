@@ -3,6 +3,7 @@
 #include <cmath>
 #include <filesystem>
 #include <limits>
+#include <map>
 #include <set>
 #include <stdexcept>
 
@@ -664,10 +665,67 @@ namespace
         }
     }
 
+    void RequireEnemy(const SceneDefinition& definition, const std::string& id, const std::string& context)
+    {
+        const SceneObjectDefinition* object = definition.FindObject(id);
+        Require(object && object->IsActive && IsEnemyType(object->Type), context + " must name an active enemy: " + id);
+    }
+
+    // 演出の扉と敵はこのステージのものを指すので、読んでから確かめる。
+    CutsceneDefinition ReadStageCutscene(const SceneDefinition& definition, const std::string& id, const std::string& context)
+    {
+        CutsceneDefinition cutscene;
+        std::string error;
+        const bool isLoaded = CutsceneLoader::Load(id, cutscene, error);
+        Require(isLoaded, context + ": " + error);
+        const std::string cutsceneContext = context + " (" + id + ") ";
+        for (const CutsceneShot& shot : cutscene.Shots)
+        {
+            if (shot.Type == CutsceneShot::Kind::Enemy)
+            {
+                RequireEnemy(definition, shot.EnemyId, cutsceneContext + "enemy shot");
+            }
+        }
+        for (const CutsceneEvent& event : cutscene.Events)
+        {
+            const char* enemyEvent = nullptr;
+            if (event.Type == CutsceneEvent::Kind::OpenDoor || event.Type == CutsceneEvent::Kind::CloseDoor)
+            {
+                const std::string name = (event.Type == CutsceneEvent::Kind::OpenDoor) ? "openDoor" : "closeDoor";
+                RequireDoor(definition, event.Name, cutsceneContext + name);
+            }
+            else if (event.Type == CutsceneEvent::Kind::SummonEnemies)
+            {
+                std::vector<std::string> summonIds;
+                ReadSummonIds(definition, event.Targets, summonIds, cutsceneContext + "summonEnemies");
+            }
+            else if (event.Type == CutsceneEvent::Kind::EnemyAnimation)
+            {
+                enemyEvent = "enemyAnimation";
+            }
+            else if (event.Type == CutsceneEvent::Kind::PlaceCharacter)
+            {
+                enemyEvent = "placeCharacter";
+            }
+            else if (event.Type == CutsceneEvent::Kind::ExplodeEnemies)
+            {
+                enemyEvent = "explodeEnemies";
+            }
+            if (!enemyEvent) continue;
+
+            for (const std::string& enemyId : event.Targets)
+            {
+                RequireEnemy(definition, enemyId, cutsceneContext + enemyEvent);
+            }
+        }
+        return cutscene;
+    }
+
     void ReadStageMechanisms(const Json& document, SceneDefinition& result)
     {
         Require(!document.contains("cutscenes"), "Level.cutscenes moved to assets/cutscene files; reference them with playCutscene.");
-        std::set<std::string> cutsceneIds;
+        // 同じ演出は一度だけ読む。
+        std::map<std::string, CutsceneDefinition> cutscenes;
 
         const Json mechanisms = document.value("mechanisms", Json::array());
         Require(mechanisms.is_array(), "Level.mechanisms must be an array.");
@@ -731,59 +789,26 @@ namespace
                 result.Mechanisms.push_back(std::move(rule));
                 continue;
             }
-            if (type == "victory")
-            {
-                JsonData::CheckKeys(action, {"type"}, true, actionContext);
-                rule.ActionType = StageMechanismDefinition::Action::Victory;
-                result.Mechanisms.push_back(std::move(rule));
-                continue;
-            }
             JsonData::CheckKeys(action, {"type", "targetId"}, true, actionContext);
             JsonData::Read(action, "targetId", rule.TargetId, actionContext);
             if (type == "openDoor")
             {
                 RequireDoor(result, rule.TargetId, actionContext + ".targetId");
             }
-            else if (type == "playCutscene")
+            else if (type == "playCutscene" || type == "victory")
             {
-                // 演出の扉はこのステージの扉を指すので、ここで確かめる。同じ演出は一度だけ読む。
-                if (cutsceneIds.insert(rule.TargetId).second)
+                if (!cutscenes.contains(rule.TargetId))
                 {
-                    CutsceneDefinition cutscene;
-                    std::string error;
-                    Require(CutsceneLoader::Load(rule.TargetId, cutscene, error), actionContext + ".targetId: " + error);
-                    for (const CutsceneShot& shot : cutscene.Shots)
-                    {
-                        if (shot.Type != CutsceneShot::Kind::Enemy) continue;
-
-                        const SceneObjectDefinition* object = result.FindObject(shot.EnemyId);
-                        Require(object && object->IsActive && IsEnemyType(object->Type),
-                            actionContext + ".targetId (" + rule.TargetId + ") enemy shot must name an active enemy: " + shot.EnemyId);
-                    }
-                    for (const CutsceneEvent& event : cutscene.Events)
-                    {
-                        if (event.Type == CutsceneEvent::Kind::OpenDoor || event.Type == CutsceneEvent::Kind::CloseDoor)
-                        {
-                            const std::string name = (event.Type == CutsceneEvent::Kind::OpenDoor) ? "openDoor" : "closeDoor";
-                            RequireDoor(result, event.Name, actionContext + ".targetId (" + rule.TargetId + ") " + name);
-                        }
-                        else if (event.Type == CutsceneEvent::Kind::SummonEnemies)
-                        {
-                            std::vector<std::string> summonIds;
-                            ReadSummonIds(result, event.Targets, summonIds, actionContext + ".targetId (" + rule.TargetId + ") summonEnemies");
-                        }
-                        else if (event.Type == CutsceneEvent::Kind::EnemyAnimation)
-                        {
-                            for (const std::string& id : event.Targets)
-                            {
-                                const SceneObjectDefinition* object = result.FindObject(id);
-                                Require(object && object->IsActive && IsEnemyType(object->Type),
-                                    actionContext + ".targetId (" + rule.TargetId + ") enemyAnimation must name active enemies: " + id);
-                            }
-                        }
-                    }
+                    cutscenes.emplace(rule.TargetId, ReadStageCutscene(result, rule.TargetId, actionContext + ".targetId"));
                 }
                 rule.ActionType = StageMechanismDefinition::Action::PlayCutscene;
+                if (type == "victory")
+                {
+                    // 勝った後は遊びへ戻らないので、演出の最後の状態を残す。
+                    Require(cutscenes.at(rule.TargetId).IsResultKept,
+                        actionContext + ".targetId (" + rule.TargetId + ") must use whenFinished \"keep\".");
+                    rule.ActionType = StageMechanismDefinition::Action::Victory;
+                }
             }
             else
             {

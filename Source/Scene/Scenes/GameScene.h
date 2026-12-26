@@ -32,6 +32,7 @@ public:
     void UpdateUI(float realDeltaTime) override;
     bool IsGameplayActive() const override { return !m_Stage.GetCutsceneSkip().IsFading() && m_Stage.IsGameplayActive(); }
     bool IsWorldRunning() const override { return IsGameplayActive() || m_Stage.IsCutscenePlaying(); }
+    float GetWorldSpeed() const override { return m_Stage.GetWorldSpeed(); }
 #if defined(_DEBUG)
     /// 編集中の演出を試しに再生する。遊び中でなければ false。
     bool PreviewCutscene(const CutsceneDefinition& definition) override { return IsGameplayActive() && m_Stage.PreviewCutscene(definition); }

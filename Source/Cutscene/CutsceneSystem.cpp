@@ -12,6 +12,8 @@
 #include "Camera/CameraManager.h"
 
 #include "Core/Game.h"
+#include "Graphics/Particles/ParticleEffect.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Object/Bullet/BulletManager.h"
 #include "Object/Character/EnemyManager.h"
 #include "Object/Character/PlayableCharacterBase.h"
@@ -37,6 +39,13 @@ namespace
 
 // ===== 準備 =====
 
+CutsceneSystem::CutsceneSystem() = default;
+
+CutsceneSystem::~CutsceneSystem()
+{
+    Stop();
+}
+
 void CutsceneSystem::Initialize(Game& game, const SceneDefinitionApplier& objects, StageMechanismController* mechanisms)
 {
     Stop();
@@ -53,32 +62,7 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
     const std::shared_ptr<PlayableCharacterBase> player = m_Objects ? m_Objects->GetPlayer() : nullptr;
     if (m_IsPlaying || !m_Game || !player || !cameras) return false;
     // 途中で対象が見つからず半分だけ動いた状態を残さないよう、始める前に全部確かめる。
-    for (const CutsceneEvent& event : definition.Events)
-    {
-        const bool isDoorEvent = event.Type == CutsceneEvent::Kind::OpenDoor || event.Type == CutsceneEvent::Kind::CloseDoor;
-        if (isDoorEvent && !(m_Mechanisms && m_Mechanisms->CanMoveDoor(event.Name)))
-        {
-            OutputDebugStringA(("Cutscene door not found: " + definition.Id + " -> " + event.Name + "\n").c_str());
-            return false;
-        }
-        if (event.Type == CutsceneEvent::Kind::SummonEnemies && !(m_Mechanisms && m_Mechanisms->CanSummonEnemies(event.Targets)))
-        {
-            OutputDebugStringA(("Cutscene enemy not found: " + definition.Id + "\n").c_str());
-            return false;
-        }
-        if (event.Type == CutsceneEvent::Kind::EnemyAnimation)
-        {
-            const std::optional<EnemyRobotAnimationState> animation = FindEnemyRobotAnimationState(event.Name);
-            for (const std::string& id : event.Targets)
-            {
-                const std::shared_ptr<EnemyRobotBase> enemy = m_Game->GetEnemies().Find(id);
-                if (animation && enemy && enemy->CanPlayPresentationAnimation(*animation)) continue;
-
-                OutputDebugStringA(("Cutscene enemy animation unavailable: " + definition.Id + " -> " + id + " " + event.Name + "\n").c_str());
-                return false;
-            }
-        }
-    }
+    if (!CanFireEvents(definition, *player)) return false;
 
     for (const CutsceneShot& shot : definition.Shots)
     {
@@ -91,7 +75,7 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
 
     // 前の演出が残した結果（勝利のカメラなど）を片付けてから始める。
     Stop();
-    if (!cameras->BeginCutscene()) return false;
+    if (!LoadEffects(definition) || !cameras->BeginCutscene()) return false;
 
     m_GameplayView = {cameras->GetCamera().GetPosition(), cameras->GetCamera().GetTarget(), cameras->GetCamera().GetFieldOfView(), 0.0f};
     m_PlayerWorld = player->GetWorldMatrix();
@@ -111,6 +95,8 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
     m_NextEvent = 0;
     m_BannerName.clear();
     m_BlurSeconds = 0.0f;
+    m_WorldSpeed = 1.0f;
+    m_IsVictoryShown = false;
     m_Game->GetBullets().Clear();
     m_WasCombatEnabled = m_Game->GetEnemies().IsCombatEnabled();
     m_Game->GetEnemies().SetCombatEnabled(false);
@@ -187,13 +173,28 @@ bool CutsceneSystem::Skip()
             break;
         case CutsceneEvent::Kind::BgmDucking:
         case CutsceneEvent::Kind::ChangeBgm:
+        case CutsceneEvent::Kind::PlaceCharacter:
+        case CutsceneEvent::Kind::ShowVictory:
             if (isPending) FireEvent(event);
+            break;
+        case CutsceneEvent::Kind::ExplodeEnemies:
+            // 飛ばした後に爆発の音と粒子を残さず、消えた結果だけにする。
+            for (const std::string& id : event.Targets)
+            {
+                if (const std::shared_ptr<EnemyRobotBase> enemy = m_Game->GetEnemies().Find(id))
+                {
+                    m_Game->GetEnemies().Remove(*enemy);
+                }
+            }
             break;
         case CutsceneEvent::Kind::PlaySound:
         case CutsceneEvent::Kind::ShowBanner:
         case CutsceneEvent::Kind::CameraShake:
         case CutsceneEvent::Kind::EnemyAnimation:
         case CutsceneEvent::Kind::RadialBlur:
+        case CutsceneEvent::Kind::WorldSpeed:
+        case CutsceneEvent::Kind::PlayerAction:
+        case CutsceneEvent::Kind::PlayEffect:
             break;
         case CutsceneEvent::Kind::SummonEnemies:
             // まだ現れていない敵だけが現れる。
@@ -217,9 +218,98 @@ void CutsceneSystem::Stop()
     m_IsPlaying = false;
     m_Definition.reset();
     m_Sounds.clear();
+    m_Effects.clear();
+    m_IsVictoryShown = false;
 }
 
 // ===== 細部 =====
+
+bool CutsceneSystem::CanFireEvents(const CutsceneDefinition& definition, const PlayableCharacterBase& player) const
+{
+    const auto findEnemy = [this](const std::string& id) { return m_Game->GetEnemies().Find(id); };
+    const auto isExploding = [&definition](const std::string& id)
+    {
+        return std::ranges::any_of(definition.Events, [&id](const CutsceneEvent& event)
+        {
+            return event.Type == CutsceneEvent::Kind::ExplodeEnemies && std::ranges::find(event.Targets, id) != event.Targets.end();
+        });
+    };
+    for (const CutsceneEvent& event : definition.Events)
+    {
+        bool canFire = true;
+        switch (event.Type)
+        {
+        case CutsceneEvent::Kind::OpenDoor:
+        case CutsceneEvent::Kind::CloseDoor:
+            canFire = m_Mechanisms && m_Mechanisms->CanMoveDoor(event.Name);
+            break;
+        case CutsceneEvent::Kind::SummonEnemies:
+            canFire = m_Mechanisms && m_Mechanisms->CanSummonEnemies(event.Targets);
+            break;
+        case CutsceneEvent::Kind::EnemyAnimation:
+        {
+            const std::optional<EnemyRobotAnimationState> animation = FindEnemyRobotAnimationState(event.Name);
+            canFire = animation && std::ranges::all_of(event.Targets, [&](const std::string& id)
+            {
+                const std::shared_ptr<EnemyRobotBase> enemy = findEnemy(id);
+                // 倒れた敵は死亡動作を置き換えられると自分では消えないので、演出が最後に消す。
+                return enemy && enemy->CanPlayPresentationAnimation(*animation) && (enemy->IsAlive() || isExploding(id));
+            });
+            break;
+        }
+        case CutsceneEvent::Kind::PlaceCharacter:
+        case CutsceneEvent::Kind::ExplodeEnemies:
+            canFire = std::ranges::all_of(event.Targets, [&findEnemy](const std::string& id) { return findEnemy(id) != nullptr; });
+            break;
+        case CutsceneEvent::Kind::PlayerVictory:
+            canFire = player.CanBeginVictory({event.Name, event.Value, event.Speed});
+            break;
+        case CutsceneEvent::Kind::PlayerAction:
+            canFire = player.CanPlayPresentationAction(event.Name);
+            break;
+        // 対象を持たないか、読み込みの検査で確かめてある。
+        case CutsceneEvent::Kind::PlaySound:
+        case CutsceneEvent::Kind::BgmDucking:
+        case CutsceneEvent::Kind::ShowBanner:
+        case CutsceneEvent::Kind::CameraShake:
+        case CutsceneEvent::Kind::ChangeBgm:
+        case CutsceneEvent::Kind::RadialBlur:
+        case CutsceneEvent::Kind::WorldSpeed:
+        case CutsceneEvent::Kind::PlayEffect:
+        case CutsceneEvent::Kind::ShowVictory:
+            break;
+        }
+        if (canFire) continue;
+
+        std::string message = "Cutscene event target unavailable: " + definition.Id + " at " + std::to_string(event.Start) + " " + event.Name;
+        for (const std::string& id : event.Targets)
+        {
+            message += " " + id;
+        }
+        OutputDebugStringA((message + "\n").c_str());
+        return false;
+    }
+    return true;
+}
+
+bool CutsceneSystem::LoadEffects(const CutsceneDefinition& definition)
+{
+    for (const CutsceneEvent& event : definition.Events)
+    {
+        if (event.Type != CutsceneEvent::Kind::PlayEffect || m_Effects.contains(event.Name)) continue;
+
+        std::string error;
+        std::unique_ptr<ParticleEffect> effect = ParticleEffectLoader::Create(event.Name, error);
+        if (!effect)
+        {
+            OutputDebugStringA(("Cutscene effect unavailable: " + definition.Id + " -> " + error + "\n").c_str());
+            m_Effects.clear();
+            return false;
+        }
+        m_Effects.emplace(event.Name, std::move(effect));
+    }
+    return true;
+}
 
 CutsceneSystem::View CutsceneSystem::EvaluateCamera(std::size_t count, float time, const Vector3& playerPosition) const
 {
@@ -386,6 +476,52 @@ bool CutsceneSystem::FireEvent(const CutsceneEvent& event)
         std::string error;
         return m_Game->PlayBackgroundMusic(event.Name, error);
     }
+    case CutsceneEvent::Kind::WorldSpeed:
+        m_WorldSpeed = event.Value;
+        return true;
+    case CutsceneEvent::Kind::PlaceCharacter:
+    {
+        const float yaw = DirectX::XMConvertToRadians(event.YawDegrees);
+        if (event.Targets.empty())
+        {
+            const std::shared_ptr<PlayableCharacterBase> player = m_Objects->GetPlayer();
+            return player && player->PlaceForPresentation(event.Position, yaw);
+        }
+        const std::shared_ptr<EnemyRobotBase> enemy = m_Game->GetEnemies().Find(event.Targets.front());
+        return enemy && enemy->PlaceForPresentation(event.Position, yaw);
+    }
+    case CutsceneEvent::Kind::PlayerAction:
+    {
+        const std::shared_ptr<PlayableCharacterBase> player = m_Objects->GetPlayer();
+        return player && player->PlayPresentationAction(event.Name, event.Seconds);
+    }
+    case CutsceneEvent::Kind::PlayEffect:
+    {
+        const auto effect = m_Effects.find(event.Name);
+        if (effect == m_Effects.end()) return false;
+
+        effect->second->EmitAt(event.Position);
+        return true;
+    }
+    case CutsceneEvent::Kind::ExplodeEnemies:
+    {
+        bool isExploded = true;
+        for (const std::string& id : event.Targets)
+        {
+            if (const std::shared_ptr<EnemyRobotBase> enemy = m_Game->GetEnemies().Find(id))
+            {
+                enemy->Explode();
+            }
+            else
+            {
+                isExploded = false;
+            }
+        }
+        return isExploded;
+    }
+    case CutsceneEvent::Kind::ShowVictory:
+        m_IsVictoryShown = true;
+        return true;
     }
     return false;
 }
@@ -393,7 +529,8 @@ bool CutsceneSystem::FireEvent(const CutsceneEvent& event)
 void CutsceneSystem::Finish()
 {
     m_IsPlaying = false;
-    // 結果を残す演出でも、ぼかしは残さない。
+    // 結果を残す演出でも、世界の速さとぼかしは残さない。
+    m_WorldSpeed = 1.0f;
     m_BlurSeconds = 0.0f;
     s_BlurStrength = 0.0f;
     if (m_Definition->IsResultKept) return;
@@ -424,6 +561,7 @@ void CutsceneSystem::Restore()
     m_Music.Stop();
     m_IsMusicClock = false;
     m_OverlayAlpha = 0.0f;
+    m_WorldSpeed = 1.0f;
     m_BlurSeconds = 0.0f;
     s_BlurStrength = 0.0f;
 }

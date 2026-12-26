@@ -427,6 +427,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     }
     // ヒットストップ中に押した操作は、再開した最初の更新だけで使う。
     m_LatchedActions.clear();
+    m_PresentationHoldRemainingSeconds = std::max(0.0f, m_PresentationHoldRemainingSeconds - gameDeltaTime);
 
     // 回避と反撃の無敵が終わった次のフレームから、追加分をゲーム時間で数える。
     if (!isJustEvadingAtFrameStart && !IsJustEvading())

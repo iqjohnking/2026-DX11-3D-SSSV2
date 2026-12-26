@@ -158,7 +158,8 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
 
     const CutsceneSkipController& skip = m_Stage.GetCutsceneSkip();
     GameUIState state;
-    state.IsVictoryVisible = m_Stage.IsVictoryActive();
+    state.IsHudHidden = m_Stage.IsVictoryActive();
+    state.IsVictoryVisible = m_Stage.IsVictoryTextVisible();
     state.IsVictoryConfirmVisible = !skip.IsFading() && m_Stage.IsWaitingForConfirm();
     state.IsGameOverVisible = m_Stage.IsGameOverActive();
     state.IsGameOverRetrySelected = m_IsGameOverRetrySelected;

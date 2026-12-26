@@ -87,7 +87,7 @@ void EnemyRobotActionControllerBase::OnAnimationEvent(const AnimationPlaybackEve
     }
     else if (m_State == State::Dead && event.Name == "DeathRemove")
     {
-        m_Character.FinishDeath();
+        m_Character.Explode();
     }
 }
 

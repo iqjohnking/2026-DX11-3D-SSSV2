@@ -76,6 +76,8 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
         m_GameOverUI.Draw(renderer, icons, texts, scale, state.IsGameOverRetrySelected);
         return;
     }
+    if (state.IsHudHidden) return;
+
     // HUD より奥に見せるため最初に描く。
     if (state.CounterWarningPosition)
     {

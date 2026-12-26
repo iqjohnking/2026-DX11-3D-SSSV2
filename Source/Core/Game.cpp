@@ -871,7 +871,7 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
         worldRealDeltaTime = 1.0f / 60.0f;
     }
 #endif
-    const float gameDeltaTime = worldRealDeltaTime * gameTimeScale;
+    const float gameDeltaTime = worldRealDeltaTime * gameTimeScale * (scene ? scene->GetWorldSpeed() : 1.0f);
     if (scene)
     {
         scene->UpdateUI(realDeltaTime);

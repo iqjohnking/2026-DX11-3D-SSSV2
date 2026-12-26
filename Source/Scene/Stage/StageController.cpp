@@ -19,7 +19,6 @@
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/Character/VictoryAnimationSettings.h"
-#include "Object/Trigger/GoalObject.h"
 #include "Object/ObjectManager.h"
 
 #include "Scene/Definition/SceneDefinitionApplier.h"
@@ -79,7 +78,7 @@ bool StageController::Initialize(Game& game, std::string& error)
     const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier->GetPlayer();
     m_Player = player;
     m_Outcome = Outcome::Playing;
-    if (!LoadVictory(error)) return false;
+    if (!CheckVictoryCutscenes(error)) return false;
 
     m_Definition = {};
 
@@ -149,11 +148,8 @@ void StageController::UpdatePresentation(float realDeltaTime)
     m_Cutscenes.Update(realDeltaTime);
     UpdateOutcome(realDeltaTime);
     m_Mechanisms.UpdateDoors(realDeltaTime);
-    // 演出が開いたロックで次の演出が待っていれば、遊びへ戻さずに続けて再生する。
-    if (m_Outcome == Outcome::Playing)
-    {
-        m_Mechanisms.PlayPendingCutscene(m_Cutscenes);
-    }
+    // 次の演出が待っていれば、遊びへ戻さずに続けて再生する。
+    PlayNextCutscene();
     if (!m_Cutscenes.IsPlaying())
     {
         m_CutsceneSkip.ResetInput();
@@ -168,7 +164,7 @@ void StageController::UpdateGameplay(Game& game)
     if (!game.IsPaused())
 #endif
     {
-        if (CheckOutcome()) return;
+        if (CheckDefeat()) return;
     }
     bool isLightingSnapRequested = false;
 #if defined(_DEBUG)
@@ -183,7 +179,7 @@ void StageController::UpdateGameplay(Game& game)
         {
             m_Mechanisms.UpdateRules(*m_Progress);
         }
-        m_Mechanisms.PlayPendingCutscene(m_Cutscenes);
+        PlayNextCutscene();
     }
 }
 
@@ -197,53 +193,69 @@ void StageController::UpdateCutsceneSkip(const CutsceneSkipSettings& settings, f
 
 // ===== 勝敗 =====
 
-bool StageController::LoadVictory(std::string& error)
+bool StageController::CheckVictoryCutscenes(std::string& error) const
 {
-    if (!CutsceneLoader::Load("victory", m_Victory, error)) return false;
-
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
     if (!player)
     {
         error = "StageController: the stage has no player.";
         return false;
     }
-    for (const CutsceneEvent& event : m_Victory.Events)
+    std::vector<std::string> ids = {StageMechanismController::kGoalVictoryCutscene};
+    for (const StageMechanismDefinition& rule : GetDefinition().Mechanisms)
     {
-        if (event.Type == CutsceneEvent::Kind::PlayerVictory && !player->CanBeginVictory({event.Name, event.Value, event.Speed}))
+        if (rule.ActionType == StageMechanismDefinition::Action::Victory)
         {
-            error = "assets/cutscene/victory.json.events: the player cannot play animation " + event.Name + ".";
-            return false;
+            ids.push_back(rule.TargetId);
+        }
+    }
+    for (const std::string& id : ids)
+    {
+        CutsceneDefinition victory;
+        if (!CutsceneLoader::Load(id, victory, error)) return false;
+
+        for (const CutsceneEvent& event : victory.Events)
+        {
+            if (event.Type == CutsceneEvent::Kind::PlayerVictory && !player->CanBeginVictory({event.Name, event.Value, event.Speed}))
+            {
+                error = "assets/cutscene/" + id + ".json.events: the player cannot play animation " + event.Name + ".";
+                return false;
+            }
         }
     }
     return true;
 }
 
-bool StageController::CheckOutcome()
+bool StageController::CheckDefeat()
 {
-    if (m_Outcome != Outcome::Playing) return false;
-
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    if (player && player->GetHealth() <= 0)
-    {
-        if (!player->IsDeathPresentationFinished()) return false;
+    if (m_Outcome != Outcome::Playing || !player || player->GetHealth() > 0 || !player->IsDeathPresentationFinished()) return false;
 
-        m_Outcome = Outcome::GameOver;
-        return true;
-    }
-    // ゴールに触れるか、勝利の規則（ボス撃破など）が成立したら勝つ。
-    bool isWon = m_Mechanisms.IsVictoryRequested();
-    for (const SceneObjectDefinition& definition : GetDefinition().Objects)
-    {
-        if (isWon) break;
-        if (definition.Type != SceneObjectType::Goal) continue;
-
-        const std::shared_ptr<GoalObject> goal = std::dynamic_pointer_cast<GoalObject>(m_DefinitionApplier->FindObject(definition.Id));
-        isWon = goal && goal->IsPlayerTouching();
-    }
-    if (!isWon || !player || !player->IsAlive() || !m_Cutscenes.Play(m_Victory)) return false;
-
-    m_Outcome = Outcome::Victory;
+    m_Outcome = Outcome::GameOver;
     return true;
+}
+
+void StageController::PlayNextCutscene()
+{
+    if (m_Outcome != Outcome::Playing || m_Cutscenes.IsPlaying()) return;
+
+    m_Mechanisms.PlayPendingCutscene(m_Cutscenes);
+    const std::string& victoryId = m_Mechanisms.GetRequestedVictory();
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    if (m_Cutscenes.IsPlaying() || victoryId.empty() || !player || !player->IsAlive()) return;
+
+    // 始めるたびに読み、編集で保存した内容をすぐ使う。
+    CutsceneDefinition victory;
+    std::string error;
+    if (!CutsceneLoader::Load(victoryId, victory, error))
+    {
+        OutputDebugStringA((error + "\n").c_str());
+        return;
+    }
+    if (m_Cutscenes.Play(victory))
+    {
+        m_Outcome = Outcome::Victory;
+    }
 }
 
 void StageController::UpdateOutcome(float realDeltaTime)

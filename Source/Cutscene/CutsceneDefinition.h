@@ -43,21 +43,43 @@ struct CutsceneFade
 /// 時刻 Start に一度だけ起こす出来事。
 struct CutsceneEvent
 {
-    enum class Kind { OpenDoor, CloseDoor, PlayerVictory, PlaySound, BgmDucking, SummonEnemies, ShowBanner, CameraShake, EnemyAnimation, ChangeBgm, RadialBlur };
+    enum class Kind
+    {
+        OpenDoor, CloseDoor, PlayerVictory, PlaySound, BgmDucking, SummonEnemies, ShowBanner, CameraShake, EnemyAnimation, ChangeBgm, RadialBlur,
+        /// 世界の進む速さを変える。演出の時刻表と構図は実時間のまま。演出が終わると 1 に戻る。
+        WorldSpeed,
+        /// 主役か敵を、決めた場所と向きに立たせる。
+        PlaceCharacter,
+        /// 主役が操作なしで技を出す。
+        PlayerAction,
+        /// 一度きりの粒子を出す。
+        PlayEffect,
+        /// 敵が爆発して消える。
+        ExplodeEnemies,
+        /// 勝利の文字をこの時刻から出す。書かなければ演出が終わってから出る。
+        ShowVictory
+    };
     float Start = 0.0f;
     Kind Type = Kind::OpenDoor;
     /// OpenDoor と CloseDoor は扉の id、PlayerVictory と EnemyAnimation はアニメーション名、PlaySound は音の名前、
-    /// ShowBanner は game_ui.json の字卡名、ChangeBgm は演出後も流し続ける BGM の名前。
+    /// ShowBanner は game_ui.json の字卡名、ChangeBgm は演出後も流し続ける BGM の名前、
+    /// PlayerAction は技の名前、PlayEffect は particles.json のエフェクト名。
     std::string Name;
-    /// PlayerVictory の切り替え秒数、BgmDucking の倍率（0〜1）、CameraShake の振れ幅（度）、RadialBlur の最大の強さ。
+    /// PlayerVictory の切り替え秒数、BgmDucking の倍率（0〜1）、CameraShake の振れ幅（度）、RadialBlur の最大の強さ、
+    /// WorldSpeed の倍率。
     float Value = 0.0f;
     /// PlayerVictory の再生速度。
     float Speed = 1.0f;
-    /// CameraShake と RadialBlur の秒数、CameraShake の往復回数。
+    /// CameraShake と RadialBlur の秒数、PlayerAction のボタンを押し続ける秒数、CameraShake の往復回数。
     float Seconds = 0.0f;
     float Cycles = 0.0f;
-    /// SummonEnemies で現れる敵、EnemyAnimation で動く敵の id。
+    /// SummonEnemies で現れる敵、EnemyAnimation で動く敵、ExplodeEnemies で消える敵の id。
+    /// PlaceCharacter では置く敵を一体だけ書き、空なら主役。
     std::vector<std::string> Targets;
+    /// PlaceCharacter の足元と PlayEffect の発射位置のワールド座標。
+    DirectX::SimpleMath::Vector3 Position{};
+    /// PlaceCharacter の向き（度）。0 で -Z を向く。
+    float YawDegrees = 0.0f;
 
     bool operator==(const CutsceneEvent&) const = default;
 };

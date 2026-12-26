@@ -43,6 +43,8 @@ public:
     virtual bool IsGameplayActive() const { return true; }
     /// 世界（オブジェクト・弾・衝突）を進めるか。演出中は遊びを止めても世界は進める。
     virtual bool IsWorldRunning() const { return IsGameplayActive(); }
+    /// 演出が決める世界の速さ（0 より大きく 1 以下）。オブジェクト・弾・粒子のゲーム時間に掛かり、演出とカメラは実時間のまま。
+    virtual float GetWorldSpeed() const { return 1.0f; }
     /// false の間はポーズメニューを開かない。
     virtual bool CanPause() const { return true; }
     virtual void UpdatePresentation(Game& game, float realDeltaTime) { (void)game; (void)realDeltaTime; }

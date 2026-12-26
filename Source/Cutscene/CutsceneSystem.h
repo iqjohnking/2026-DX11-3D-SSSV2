@@ -3,13 +3,18 @@
 #include <SimpleMath.h>
 #include <cstddef>
 #include <deque>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include "Audio/AudioSource.h"
 #include "Cutscene/CutsceneDefinition.h"
 
+class EnemyRobotBase;
 class Game;
+class ParticleEffect;
+class PlayableCharacterBase;
 class SceneDefinitionApplier;
 class StageMechanismController;
 
@@ -19,20 +24,20 @@ class StageMechanismController;
 class CutsceneSystem final
 {
 public:
-    CutsceneSystem() = default;
+    CutsceneSystem();
     CutsceneSystem(const CutsceneSystem&) = delete;
     CutsceneSystem& operator=(const CutsceneSystem&) = delete;
-    ~CutsceneSystem() { Stop(); }
+    ~CutsceneSystem();
 
     /// 演出が触る世界と配置を借りる。どれも場面が終わるまで生きている。
     /// 扉などの機関は mechanisms を通して動かす。無い場面（標題）では機関の出来事を持つ演出を始めない。
     void Initialize(Game& game, const SceneDefinitionApplier& objects, StageMechanismController* mechanisms = nullptr);
-    /// 再生中なら false。機関の出来事の対象が無ければ何も変えずに false。
+    /// 再生中なら false。扉・敵・技・粒子など、出来事の対象が一つでも無ければ何も変えずに false。
     /// 開始時刻 0 の出来事が失敗した場合は戻してから false。
     bool Play(const CutsceneDefinition& definition);
     /// 実時間で進め、このフレームで最後まで進んだら true。
     bool Update(float realDeltaTime);
-    /// 最後まで進んだ結果にして終える。残る結果（扉・決めポーズ・BGM の下げ）だけ適用し、音は止める。
+    /// 最後まで進んだ結果にして終える。残る結果（扉・立ち位置・消えた敵・決めポーズ・BGM の下げ）だけ適用し、音は止める。
     bool Skip();
     /// 場面切り替えなどで途中でも終わらせ、終了時と同じく通常の状態へ戻す。終了後に残していた結果と音も消す。
     void Stop();
@@ -50,6 +55,10 @@ public:
     std::string_view GetBannerName() const { return m_IsPlaying ? std::string_view(m_BannerName) : std::string_view(); }
     /// 字卡を出してからの秒数。
     float GetBannerElapsed() const { return m_Time - m_BannerStart; }
+    /// 演出が変えている世界の速さ（0 より大きく 1 以下）。再生していなければ 1。
+    float GetWorldSpeed() const { return m_WorldSpeed; }
+    /// 今の演出が勝利の文字を出し始めたか。結果を残す演出では、終わった後も true のまま。
+    bool IsVictoryShown() const { return m_IsVictoryShown; }
     /// 演出が出している放射ぼかしの強さ。0 なら描かない。演出は同時に一つしか流れない。
     static float GetBlurStrength() { return s_BlurStrength; }
 
@@ -66,6 +75,9 @@ private:
     View EvaluateCamera(std::size_t count, float time, const DirectX::SimpleMath::Vector3& playerPosition) const;
     float EvaluateOverlay(std::size_t count, float time) const;
     void Apply(float time);
+    // 出来事の対象がすべて揃っているか。
+    bool CanFireEvents(const CutsceneDefinition& definition, const PlayableCharacterBase& player) const;
+    bool LoadEffects(const CutsceneDefinition& definition);
     bool FireEvent(const CutsceneEvent& event);
     void Finish();
     void Restore();
@@ -94,6 +106,10 @@ private:
     float m_BlurSeconds = 0.0f;
     float m_BlurPeak = 0.0f;
     static inline float s_BlurStrength = 0.0f;
+    float m_WorldSpeed = 1.0f;
+    bool m_IsVictoryShown = false;
+    // この演出が出す粒子。同じ名前は一つを使い回す。
+    std::map<std::string, std::unique_ptr<ParticleEffect>> m_Effects;
     AudioSource m_Music;
     // AudioSource は移動できないので、追加しても位置の変わらない deque に置く。
     std::deque<AudioSource> m_Sounds;

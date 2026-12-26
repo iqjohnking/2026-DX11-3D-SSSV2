@@ -108,6 +108,16 @@ public:
         m_Velocity.z = 0.0f;
         m_SlopeSlideVelocity = Vector3::Zero;
     }
+    /// 吹き飛び・持ち上げ・引き寄せと、残っている速度をすべて止める。演出で置き直すときに使う。
+    void StopAllMovement()
+    {
+        StopLift();
+        StopPull();
+        StopHorizontalMovement();
+        ResetVerticalVelocity();
+        m_KnockbackRemaining = 0.0f;
+        m_IsKnockbackLaunchPending = false;
+    }
 
     // ===== 細部 =====
     bool IsLiftActive() const { return m_LiftElapsedSeconds < m_LiftSeconds; }

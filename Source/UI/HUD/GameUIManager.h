@@ -23,6 +23,8 @@ struct UiTextData;
 /// Draw の間だけ有効な表示値。ActionHints は呼び出し側の配列を借用する。
 struct GameUIState
 {
+    // 体力などの遊び用の表示を出さない。演出の字卡・スキップの案内・勝敗の画面は出す。
+    bool IsHudHidden = false;
     bool IsVictoryVisible = false;
     bool IsVictoryConfirmVisible = false;
     bool IsJustEvadeMessageVisible = false;

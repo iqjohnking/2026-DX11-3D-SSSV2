@@ -17,6 +17,9 @@ class StageProgress;
 class StageMechanismController final
 {
 public:
+    /// ゴールに触れて勝った時の演出。
+    static constexpr const char* kGoalVictoryCutscene = "victory";
+
     StageMechanismController() = default;
     StageMechanismController(const StageMechanismController&) = delete;
     StageMechanismController& operator=(const StageMechanismController&) = delete;
@@ -24,7 +27,7 @@ public:
     void Initialize(const SceneDefinition& definition, const SceneDefinitionApplier& objects);
     /// 再生中の演出がない時に呼ぶ。同じルールの達成状態と待機中の演出 ID を引き継ぐ。
     void Rebuild(const SceneDefinition& definition);
-    /// 撃破進捗を検査する。成立済みのルールは繰り返さない。
+    /// 撃破進捗とゴールへの接触を検査する。成立済みのルールは繰り返さない。
     void UpdateRules(const StageProgress& progress);
     /// 待機中の演出を一件、assets/cutscene から読んで開始する。開始できなければ次の機会に持ち越す。
     void PlayPendingCutscene(CutsceneSystem& cutscenes);
@@ -44,13 +47,16 @@ public:
     bool CanSummonEnemies(const std::vector<std::string>& ids) const;
     /// 隠れている敵を現す。現れた後の動き（落下・浮上）は敵自身が行う。すでに出ている敵と倒された敵は飛ばす。
     void SummonEnemies(const std::vector<std::string>& ids);
-    /// 勝利の規則が成立したら true。勝敗は場面が決める。
-    bool IsVictoryRequested() const { return m_IsVictoryRequested; }
+    /// 勝利の規則が成立するかゴールに触れた時の、勝利演出の ID。まだなら空。勝敗は場面が決める。
+    const std::string& GetRequestedVictory() const { return m_RequestedVictory; }
 
 private:
     std::shared_ptr<StageDoor> FindDoor(const std::string& id) const;
     std::shared_ptr<EnemyBase> FindEnemy(const std::string& id) const;
     bool IsSatisfied(const StageMechanismDefinition& rule, const StageProgress& progress) const;
+    bool IsGoalTouched() const;
+    // 最初に決まった勝ち方の演出を使う。
+    void RequestVictory(const std::string& cutsceneId);
 
     struct RuleState
     {
@@ -60,5 +66,5 @@ private:
     const SceneDefinitionApplier* m_Objects = nullptr;
     std::vector<RuleState> m_Rules;
     std::deque<std::string> m_PendingCutscenes;
-    bool m_IsVictoryRequested = false;
+    std::string m_RequestedVictory;
 };

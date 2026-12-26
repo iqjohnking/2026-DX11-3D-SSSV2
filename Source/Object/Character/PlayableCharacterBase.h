@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <optional>
+#include <string>
 #include <vector>
 #include "Object/Character/CharacterBase.h"
 #include "Camera/GameplayCameraSettings.h"
@@ -72,6 +73,13 @@ public:
     virtual bool IsVictoryFinished() const { return true; }
     /// 勝利の決めポーズを最後の姿勢まで進める。演出を飛ばした時に使う。
     virtual void FinishVictory() {}
+    /// 演出用に、行動と動きを止めてその場所へ立たせる。yawRadians は 0 で -Z を向く。
+    virtual bool PlaceForPresentation(const DirectX::SimpleMath::Vector3& position, float yawRadians)
+    { (void)position; (void)yawRadians; return false; }
+    /// 演出で出せる技か。
+    virtual bool CanPlayPresentationAction(const std::string& name) const { (void)name; return false; }
+    /// 操作を止めたまま技を一つ出し、holdSeconds の間は押し続けたことにする。今は出せなければ false。
+    virtual bool PlayPresentationAction(const std::string& name, float holdSeconds) { (void)name; (void)holdSeconds; return false; }
     /// 場面が死亡後の処理へ進めるときに true。既定では体力が 0 以下になった時点。
     virtual bool IsDeathPresentationFinished() const { return GetHealth() <= 0; }
     /// 区画が切り替わったときに場面が呼ぶ。移動の制約と入力の扱いはキャラクターが決める。

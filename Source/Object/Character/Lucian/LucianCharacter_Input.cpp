@@ -60,7 +60,12 @@ LucianActionController::Input LucianCharacter::ReadActionInput(const InputAction
     if (m_IsActionPresentationActive) return m_PresentationInput;
 
     LucianActionController::Input result;
-    if (!IsInputEnabled() || !input) return result;
+    if (!IsInputEnabled() || !input)
+    {
+        // 演出で出した技は、決めた秒数だけ押し続けたことにする。
+        result.IsHeavyAttackHeld = m_PresentationHoldRemainingSeconds > 0.0f;
+        return result;
+    }
 
     result.Direction = GetMoveDirection(moveInput);
     result.IsDashHeld = input->IsDown(InputAction::Dash);

@@ -24,6 +24,10 @@
     "events": [
         {
             "start": 0.0,
+            "type": "showVictory"
+        },
+        {
+            "start": 0.0,
             "type": "playerVictory",
             "animation": "CombatIdle",
             "blendSeconds": 0.3,

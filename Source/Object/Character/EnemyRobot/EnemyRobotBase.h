@@ -117,8 +117,13 @@ public:
     const EnemyRobotActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
     /// 演出で使える動作か。素材を持ち、繰り返さない動作だけ。
     bool CanPlayPresentationAnimation(EnemyRobotAnimationState state) const;
-    /// 演出用に動作だけを再生する。行動は待機のまま変えず、再生し終えると待機の動作へ戻る。待機中でなければ false。
+    /// 演出用に動作だけを再生する。行動は待機のまま変えず、再生し終えると待機の動作へ戻る。生きていて待機中でなければ false。
+    /// 倒れた敵にも使え、再生し終えた姿勢で止まる。死亡動作を置き換えるので、消すには Explode を呼ぶ。
     bool PlayPresentationAnimation(EnemyRobotAnimationState state);
+    /// 演出用に、動きを止めてその場所へ立たせる。倒れた敵も待機の姿勢に戻す。yawRadians は 0 で -Z を向く。
+    bool PlaceForPresentation(const DirectX::SimpleMath::Vector3& position, float yawRadians);
+    /// 爆発して世界から消える。死亡動作の終わりか、演出が呼ぶ。
+    void Explode();
     /// 足元から体の高さの半分だけ上の位置。
     DirectX::SimpleMath::Vector3 GetBodyCenter() const;
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);
@@ -170,7 +175,6 @@ private:
     EnemyRobotWaitingSettings m_Waiting{};
     friend class EnemyRobotActionControllerBase;
     void UpdateBodyAndHurtColliders();
-    void FinishDeath();
     // 区域の範囲の中で、position に水平に一番近い点。範囲の制限がなければ position のまま。
     DirectX::SimpleMath::Vector3 ClampToAreaBounds(const DirectX::SimpleMath::Vector3& position) const;
     CameraInteractionState m_CameraInteraction;

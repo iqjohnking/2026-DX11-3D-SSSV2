@@ -19,7 +19,7 @@ void StageMechanismController::Initialize(const SceneDefinition& definition, con
     m_Objects = &objects;
     m_Rules.clear();
     m_PendingCutscenes.clear();
-    m_IsVictoryRequested = false;
+    m_RequestedVictory.clear();
     Rebuild(definition);
 }
 
@@ -56,10 +56,14 @@ void StageMechanismController::UpdateRules(const StageProgress& progress)
             SummonEnemies(definition.SummonIds);
             break;
         case StageMechanismDefinition::Action::Victory:
-            m_IsVictoryRequested = true;
+            RequestVictory(definition.TargetId);
             break;
         }
         rule.HasTriggered = true;
+    }
+    if (IsGoalTouched())
+    {
+        RequestVictory(kGoalVictoryCutscene);
     }
 }
 
@@ -145,6 +149,25 @@ bool StageMechanismController::IsSatisfied(const StageMechanismDefinition& rule,
     }
     }
     return false;
+}
+
+bool StageMechanismController::IsGoalTouched() const
+{
+    return std::ranges::any_of(m_Objects->GetAppliedDefinition().Objects, [this](const SceneObjectDefinition& definition)
+    {
+        if (definition.Type != SceneObjectType::Goal) return false;
+
+        const std::shared_ptr<GoalObject> goal = std::dynamic_pointer_cast<GoalObject>(m_Objects->FindObject(definition.Id));
+        return goal && goal->IsPlayerTouching();
+    });
+}
+
+void StageMechanismController::RequestVictory(const std::string& cutsceneId)
+{
+    if (m_RequestedVictory.empty())
+    {
+        m_RequestedVictory = cutsceneId;
+    }
 }
 
 std::shared_ptr<EnemyBase> StageMechanismController::FindEnemy(const std::string& id) const

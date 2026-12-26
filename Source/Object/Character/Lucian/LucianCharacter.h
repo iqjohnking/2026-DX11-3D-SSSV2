@@ -152,6 +152,9 @@ public:
     void UpdateVictory(float deltaTime) override;
     bool IsVictoryFinished() const override { return m_AnimationController.IsFinished(); }
     void FinishVictory() override { m_AnimationController.FinishVictory(); }
+    bool PlaceForPresentation(const Vector3& position, float yawRadians) override;
+    bool CanPlayPresentationAction(const std::string& name) const override;
+    bool PlayPresentationAction(const std::string& name, float holdSeconds) override;
     bool IsDeathPresentationFinished() const override { return GetHealth() <= 0 && m_DeathOpacity <= 0.0f; }
 
     // ===== タイトル演出 =====
@@ -219,6 +222,10 @@ private:
     void UpdateIndependentInput(float deltaTime);
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
     void UpdateLockOn(float realDeltaTime);
+
+    // ===== 演出 =====
+    // 行動・子機の射撃・ロックオン・回避と無敵の残りを終わらせる。画面に残った光線は消さない。
+    void EndCombatForPresentation();
 
     // ===== 装備 =====
     // podAimInput は 2D 区画で子機の向きを決めるスティックの値。入力を受けない更新では 0。
@@ -404,6 +411,10 @@ private:
     float m_DeathOpacity = 0.0f;
     // 倒れた直後の停止が明けて、死亡演出の最初の更新で音と粒子を出す。
     bool m_IsDeathPresentationPending = false;
+
+    // ----- 演出で出した技 -----
+    // 押し続けたことにする残りの秒数（ゲーム時間）。操作できる間は使わない。
+    float m_PresentationHoldRemainingSeconds = 0.0f;
 
     // ----- タイトル演出 -----
     bool m_IsActionPresentationActive = false;

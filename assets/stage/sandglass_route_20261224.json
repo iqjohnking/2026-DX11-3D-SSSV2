@@ -15156,19 +15156,6 @@
             }
         },
         {
-            "id": "boss_defeat_cutscene",
-            "condition": {
-                "type": "defeatEnemies",
-                "enemyIds": [
-                    "boss"
-                ]
-            },
-            "action": {
-                "type": "playCutscene",
-                "targetId": "boss_defeat"
-            }
-        },
-        {
             "id": "boss_defeated",
             "condition": {
                 "type": "defeatEnemies",
@@ -15177,7 +15164,8 @@
                 ]
             },
             "action": {
-                "type": "victory"
+                "type": "victory",
+                "targetId": "boss_defeat"
             }
         }
     ],

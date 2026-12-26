@@ -21,6 +21,7 @@
 #include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Scene/SceneManager.h"
 #include "Scene/SceneBase.h"
+#include "Scene/Stage/StageMechanismController.h"
 #include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
@@ -207,7 +208,7 @@ namespace
     std::string s_CutsceneMessage;
     bool s_IsCutsceneFocusRequested = false;
 
-    // 程式から名前で直接再生する演出。StageController（開場・勝利）と DesertTitleScene が読む。
+    // 程式から名前で直接再生する演出。StageController（開場・ゴールに触れた勝利）と DesertTitleScene が読む。
     constexpr std::array<const char*, 2> kEveryStageCutscenes = {"stage_intro", "victory"};
     constexpr const char* kTitleCutscene = "title";
 
@@ -255,6 +256,12 @@ namespace
         return true;
     }
 
+    // 演出を指す動作か。勝利の規則も、勝った時の演出を指す。
+    bool IsCutsceneAction(StageMechanismDefinition::Action action)
+    {
+        return action == StageMechanismDefinition::Action::PlayCutscene || action == StageMechanismDefinition::Action::Victory;
+    }
+
     // 演出 id ごとの、この関卡で再生する規則。
     using CutsceneRules = std::map<std::string, std::vector<std::string>>;
     CutsceneRules FindCutsceneRules(const SceneEditor& editor)
@@ -263,7 +270,7 @@ namespace
         if (!editor.HasDefinition()) return rules;
         for (const StageMechanismDefinition& rule : editor.GetDefinition().Mechanisms)
         {
-            if (rule.ActionType == StageMechanismDefinition::Action::PlayCutscene) rules[rule.TargetId].push_back(rule.Id);
+            if (IsCutsceneAction(rule.ActionType)) rules[rule.TargetId].push_back(rule.Id);
         }
         return rules;
     }
@@ -414,7 +421,8 @@ namespace
     void DrawEvents(SceneEditor& editor, CutsceneDefinition& cutscene)
     {
         constexpr const char* names[] = {"Open door", "Close door", "Player victory pose", "Play sound", "BGM volume", "Summon enemies", "Show banner",
-            "Camera shake", "Enemy animation", "Change BGM", "Radial blur"};
+            "Camera shake", "Enemy animation", "Change BGM", "Radial blur", "World speed", "Place character", "Player action", "Effect",
+            "Explode enemies", "Victory text"};
         for (std::size_t index = 0; index < cutscene.Events.size(); ++index)
         {
             CutsceneEvent& event = cutscene.Events[index];
@@ -474,6 +482,44 @@ namespace
                 ImGui::DragFloat("Seconds", &event.Seconds, 0.01f, 0.05f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
                 ImGui::TextDisabled("Strongest at the start, then fades out.");
                 break;
+            case CutsceneEvent::Kind::WorldSpeed:
+                ImGui::SliderFloat("Speed", &event.Value, 0.01f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("Characters and effects run at this speed until the next World speed. The camera and start times do not slow down.");
+                break;
+            case CutsceneEvent::Kind::PlaceCharacter:
+                if (ImGui::BeginCombo("Character", event.Targets.empty() ? "Player" : event.Targets.front().c_str()))
+                {
+                    if (ImGui::Selectable("Player", event.Targets.empty())) event.Targets.clear();
+                    for (const SceneObjectDefinition& object : editor.GetDefinition().Objects)
+                    {
+                        const bool isSelected = !event.Targets.empty() && event.Targets.front() == object.Id;
+                        if (IsActiveEnemy(object) && ImGui::Selectable(object.Id.c_str(), isSelected)) event.Targets = {object.Id};
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::DragFloat3("Feet position", &event.Position.x, 0.05f);
+                ImGui::DragFloat("Facing", &event.YawDegrees, 1.0f, -360.0f, 360.0f, "%.0f deg", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("0 faces -Z, 180 faces +Z.");
+                ImGui::TextDisabled("Moves instantly and stands idle. Hide it behind a black screen or a cut.");
+                break;
+            case CutsceneEvent::Kind::PlayerAction:
+                EditName("Action", event.Name);
+                ImGui::SetItemTooltip("Action name in lucian.json, e.g. HeavyAttack. Press Enter to apply.");
+                ImGui::DragFloat("Hold seconds", &event.Seconds, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("How long the button counts as held. HeavyAttack charges while held and dashes when released.");
+                break;
+            case CutsceneEvent::Kind::PlayEffect:
+                EditName("Effect", event.Name);
+                ImGui::SetItemTooltip("Non-looping effect in particles.json. Press Enter to apply.");
+                ImGui::DragFloat3("Position", &event.Position.x, 0.05f);
+                break;
+            case CutsceneEvent::Kind::ExplodeEnemies:
+                EditObjectList(editor.GetDefinition(), IsActiveEnemy, event.Targets);
+                ImGui::TextDisabled("They explode and are gone, also in the preview. Restart the stage to get them back.");
+                break;
+            case CutsceneEvent::Kind::ShowVictory:
+                ImGui::TextDisabled("Shows the victory text from here on. Without it the text waits for the end.");
+                break;
             }
             ImGui::Separator();
             ImGui::PopID();
@@ -526,6 +572,11 @@ namespace
         {
             cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::EnemyAnimation, .Name = "ElectricDischarge", .Targets = {enemy}});
         }
+        ImGui::SameLine();
+        if (ImGui::Button("Add explode enemies"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::ExplodeEnemies, .Targets = {enemy}});
+        }
         ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::Button("Add BGM change"))
@@ -537,10 +588,43 @@ namespace
         {
             cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::RadialBlur, .Value = 0.1f, .Seconds = 0.8f});
         }
+        if (ImGui::Button("Add world speed"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::WorldSpeed, .Value = 0.3f});
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Add place character"))
+        {
+            CutsceneEvent event{.Start = start, .Type = CutsceneEvent::Kind::PlaceCharacter};
+            if (const SceneObjectDefinition* player = editor.GetDefinition().FindObject(editor.GetDefinition().PlayerId))
+            {
+                event.Position = editor.GetDefinition().GetObjectWorldTransform(*player).GetPosition();
+            }
+            cutscene.Events.push_back(event);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Add player action"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::PlayerAction, .Name = "HeavyAttack", .Seconds = 0.8f});
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Add effect"))
+        {
+            CutsceneEvent event{.Start = start, .Type = CutsceneEvent::Kind::PlayEffect, .Name = "RobotElectricDischarge"};
+            Vector3 cameraPosition;
+            GetCurrentView(cameraPosition, event.Position);
+            cutscene.Events.push_back(event);
+        }
+        ImGui::SetItemTooltip("Starts at the point the camera looks at now.");
         ImGui::BeginDisabled(!cutscene.IsResultKept);
         if (ImGui::Button("Add victory pose"))
         {
             cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::PlayerVictory, .Name = "CombatIdle", .Value = 0.3f});
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Add victory text"))
+        {
+            cutscene.Events.push_back({.Start = start, .Type = CutsceneEvent::Kind::ShowVictory});
         }
         ImGui::EndDisabled();
         ImGui::SetItemTooltip("Only for cutscenes that keep their result when finished.");
@@ -601,7 +685,7 @@ namespace
     {
         if (IsEveryStageCutscene(id))
         {
-            ImGui_SettingsBar::Row("Played by", id == "victory" ? "Every stage, when it is won." : "Every stage, when it starts.");
+            ImGui_SettingsBar::Row("Played by", id == "victory" ? "Every stage, when the player touches a goal." : "Every stage, when it starts.");
             return;
         }
         if (id == kTitleCutscene)
@@ -652,7 +736,7 @@ namespace
         {
             SceneBase* scene = SceneManager::GetInstance()->GetCurrentScene();
             s_CutsceneMessage = scene && scene->PreviewCutscene(cutscene) ? std::string{} :
-                "Could not play: needs normal play with the F1 editor camera off.";
+                "Could not play: needs normal play with the F1 editor camera off, and the doors and enemies it uses still in the stage.";
         }
         ImGui::SetItemTooltip("Plays the draft, unsaved changes included. Doors it opens stay open.");
         ImGui::SameLine();
@@ -809,6 +893,8 @@ void ImGui_StageMechanisms::DrawRule(SceneEditor& editor)
         rule->SummonIds.clear();
         if (rule->ActionType == Action::OpenDoor) rule->TargetId = FirstDoor(next);
         if (rule->ActionType == Action::PlayCutscene && !ListCutscenes().empty()) rule->TargetId = ListCutscenes().front();
+        // 勝利に使えるのは最後の状態を残す演出だけなので、必ず使えるゴール用の演出から始める。
+        if (rule->ActionType == Action::Victory) rule->TargetId = StageMechanismController::kGoalVictoryCutscene;
         if (rule->ActionType == Action::SummonEnemies)
         {
             if (const std::string enemy = FirstObject(next, IsSummonedEnemy); !enemy.empty()) rule->SummonIds = {enemy};
@@ -820,19 +906,22 @@ void ImGui_StageMechanisms::DrawRule(SceneEditor& editor)
         ImGui::TextDisabled("Enemies marked \"Wait for summon\":");
         isChanged |= EditObjectList(next, IsSummonedEnemy, rule->SummonIds);
     }
-    else if (rule->ActionType == Action::Victory)
-    {
-        ImGui::TextDisabled("Plays the victory cutscene, same as touching a goal.");
-    }
     else
     {
         isChanged |= SelectTarget("Target", next, rule->ActionType == Action::OpenDoor, rule->TargetId);
     }
-    if (rule->ActionType == Action::PlayCutscene)
+    if (rule->ActionType == Action::Victory)
+    {
+        ImGui::TextDisabled("The stage is won when this cutscene starts. It must keep the last state when finished.");
+    }
+    if (IsCutsceneAction(rule->ActionType))
     {
         ImGui::BeginDisabled(rule->TargetId.empty());
         if (ImGui::Button("Edit cutscene")) OpenCutscene(rule->TargetId);
         ImGui::EndDisabled();
+    }
+    if (rule->ActionType == Action::PlayCutscene)
+    {
         ImGui::SameLine();
         if (ImGui::Button("New cutscene"))
         {

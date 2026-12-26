@@ -63,7 +63,14 @@ public:
     bool IsGameplayActive() const { return m_Outcome == Outcome::Playing && !m_Cutscenes.IsPlaying(); }
     /// 演出中も世界は動かし続ける。敗北・勝利の確認待ちでは止める。
     bool IsWorldRunning() const { return IsGameplayActive() || m_Cutscenes.IsPlaying(); }
+    /// 演出が変えている世界の速さ。演出がなければ 1。
+    float GetWorldSpeed() const { return m_Cutscenes.GetWorldSpeed(); }
     bool IsVictoryActive() const { return m_Outcome == Outcome::Victory || m_Outcome == Outcome::WaitingForConfirm; }
+    /// 勝利の文字を出すか。勝利演出が出し始めるか、演出が終わるまでは false。
+    bool IsVictoryTextVisible() const
+    {
+        return m_Outcome == Outcome::WaitingForConfirm || (m_Outcome == Outcome::Victory && m_Cutscenes.IsVictoryShown());
+    }
     bool IsWaitingForConfirm() const { return m_Outcome == Outcome::WaitingForConfirm; }
     bool IsGameOverActive() const { return m_Outcome == Outcome::GameOver; }
     std::shared_ptr<PlayableCharacterBase> GetPlayer() const;
@@ -78,11 +85,13 @@ private:
     void UpdateGameplay(Game& game);
 
     // ===== 勝敗 =====
-    // 勝利演出を読み、プレイヤーが決めポーズを再生できるか確かめる。
-    bool LoadVictory(std::string& error);
-    // 死亡は勝利より優先し、死亡演出が終わるまでは Goal を判定しない。
-    // 敗北へ進むかゴール接触で勝利演出を始めた場合は true。開始できなければ次の更新で確認し直す。
-    bool CheckOutcome();
+    // この関卡で使う勝利演出をすべて読み、プレイヤーが決めポーズを再生できるか確かめる。
+    bool CheckVictoryCutscenes(std::string& error) const;
+    // 死亡演出が終わって敗北へ進んだら true。
+    bool CheckDefeat();
+    // 待っている演出を始める。もう待ちがなく、勝ちが決まっていれば勝利演出を始める。死亡は勝利より優先する。
+    // 開始できなければ次の更新で試す。
+    void PlayNextCutscene();
     // 勝利演出が終わったら確認待ちへ進み、確認待ちの間は止まった世界の中で決めポーズだけ進める。
     void UpdateOutcome(float realDeltaTime);
 
@@ -113,7 +122,6 @@ private:
     StageAreaController m_AreaController;
     std::optional<AreaRequest> m_AreaRequest;
     Outcome m_Outcome = Outcome::Playing;
-    CutsceneDefinition m_Victory;
     std::shared_ptr<StageProgress> m_Progress;
     StageMechanismController m_Mechanisms;
     // 訓練場で、消えた敵の配置 ID と、消えてからの秒数。

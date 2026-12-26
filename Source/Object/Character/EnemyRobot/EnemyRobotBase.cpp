@@ -171,10 +171,26 @@ bool EnemyRobotBase::CanPlayPresentationAnimation(EnemyRobotAnimationState state
 
 bool EnemyRobotBase::PlayPresentationAnimation(EnemyRobotAnimationState state)
 {
-    if (!IsAlive() || GetActionState() != ActionState::Idle || !CanPlayPresentationAnimation(state)) return false;
+    // 倒れた敵は行動を終えているので、待機中でなくてもよい。
+    const bool isActing = IsAlive() && GetActionState() != ActionState::Idle;
+    if (isActing || !CanPlayPresentationAnimation(state)) return false;
 
     m_Animation.TransitionTo(state, true);
     m_PresentationPlaybackId = m_Animation.GetPlaybackId();
+    return true;
+}
+
+bool EnemyRobotBase::PlaceForPresentation(const Vector3& position, float yawRadians)
+{
+    GetActionController().Interrupt();
+    GetMovement().StopAllMovement();
+    m_MoveSound.Stop();
+    Transform transform = GetWorldTransform();
+    transform.SetPosition(position);
+    transform.SetRotation(Vector3(0.0f, yawRadians, 0.0f));
+    if (!SetWorldTransform(transform)) return false;
+
+    m_Animation.TransitionTo(EnemyRobotAnimationState::Idle);
     return true;
 }
 
@@ -515,7 +531,7 @@ void EnemyRobotBase::UpdateBodyAndHurtColliders()
     }
 }
 
-void EnemyRobotBase::FinishDeath()
+void EnemyRobotBase::Explode()
 {
     if (IsDestroyRequested()) return;
 

@@ -92,7 +92,7 @@ struct StageAreaDefinition
     AreaMovementSettings MovementSettings;
 };
 
-/// 条件（撃破・検査点への到達）を満たしたときに一度だけ、扉を開く・演出を予約する・敵を召喚する。
+/// 条件（撃破・検査点への到達）を満たしたときに一度だけ、扉を開く・演出を予約する・敵を召喚する・勝利にする。
 struct StageMechanismDefinition
 {
     enum class Condition { DefeatCount, DefeatEnemies, ReachCheckpoint };
@@ -105,7 +105,7 @@ struct StageMechanismDefinition
     /// ReachCheckpoint の検査点。
     std::string CheckpointId;
     Action ActionType = Action::OpenDoor;
-    /// OpenDoor の扉、PlayCutscene の演出。
+    /// OpenDoor の扉、PlayCutscene の演出、Victory の勝利演出。
     std::string TargetId;
     /// SummonEnemies で現れる、召喚待ちの敵。
     std::vector<std::string> SummonIds;
