@@ -1245,6 +1245,8 @@ void ScenePlacementTool::UpdateRotationOrScale(SceneEditor& editor, const GizmoD
         }
         ImGui::SetTooltip("x %.3f", factor);
     }
+    // 値が変わらない操作は反映せず、未保存の印を付けない。
+    const bool shouldApply = isReleased && (rotation != Vector3::Zero || scale != Vector3::One);
     std::string error;
     if (area)
     {
@@ -1252,7 +1254,7 @@ void ScenePlacementTool::UpdateRotationOrScale(SceneEditor& editor, const GizmoD
         const Vector3 half = (area->Bounds.Max - area->Bounds.Min) * 0.5f * scale;
         preview.Bounds = {drag.Origin - half, drag.Origin + half};
         drawer.DrawAABB(preview.Bounds, kPreviewColor);
-        if (isReleased)
+        if (shouldApply)
         {
             editor.UpdateArea(preview, error);
         }
@@ -1278,7 +1280,7 @@ void ScenePlacementTool::UpdateRotationOrScale(SceneEditor& editor, const GizmoD
             const Vector3 forward = Vector3::TransformNormal(Vector3::UnitZ, preview.InitialTransform.GetRotationMatrix());
             drawer.DrawLine(position, position + forward * (drag.Length * 0.5f * scale.z), kPreviewColor);
         }
-        if (isReleased)
+        if (shouldApply)
         {
             if (m_Mode == Mode::Scale && drag.Axis >= 0)
             {
