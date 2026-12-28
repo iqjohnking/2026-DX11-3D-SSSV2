@@ -14,6 +14,12 @@
 class EnemyRobotMelee final : public EnemyRobotBase
 {
 public:
+    static constexpr EnemyRobotTraits kTraits{
+        .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee_electric.fbx",
+        .HasElectricDischarge = true,
+        .IsMelee = true,
+        .HasAlertSign = true};
+
     explicit EnemyRobotMelee(std::weak_ptr<CharacterBase> target);
     bool IsEngaging() const override;
 

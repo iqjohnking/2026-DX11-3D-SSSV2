@@ -1,8 +1,7 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 3,
     "skippable": true,
     "durationSeconds": 4.1,
-    "whenFinished": "restore",
     "shots": [
         {
             "start": 0.0,
@@ -30,7 +29,7 @@
         {
             "start": 0.75,
             "type": "openDoor",
-            "doorId": "training_court_gate"
+            "doorId": 14
         }
     ]
 }

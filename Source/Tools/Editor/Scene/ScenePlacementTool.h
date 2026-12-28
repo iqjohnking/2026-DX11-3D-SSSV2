@@ -38,6 +38,8 @@ public:
     const char* GetOperationName() const;
     /// 現在の操作で使う左クリックやドラッグなどの案内。
     const char* GetClickHint() const;
+    /// 上部のメニューで現在の操作を抜ける項目の名前。
+    const char* GetCancelLabel() const;
     static bool IsSelectableCollider(const Collider& collider);
     static std::optional<BoundingBoxOBB> GetModelSelectionBounds(const ObjectBase& object);
     bool IsAreaSelectionEnabled() const { return m_IsAreaSelectionEnabled; }
@@ -61,7 +63,7 @@ private:
     void UpdateSelection(SceneEditor& editor, const SceneDefinitionApplier& objects, const Camera& camera,
         const GizmoDrawer& drawer, const SceneViewportPointer* pointer, const InputActions& input, float width, float height);
     void UpdateObjectDrag(SceneEditor& editor, const Camera& camera, const GizmoDrawer& drawer, const SceneViewportPointer& pointer, bool isReleased);
-    DirectX::SimpleMath::Vector3 SnapPosition(DirectX::SimpleMath::Vector3 position) const;
+    DirectX::SimpleMath::Vector3 SnapPosition(DirectX::SimpleMath::Vector3 position, bool isSnapXZ, bool isSnapY) const;
     Operation m_Operation = Operation::Select;
     SceneObjectDefinition m_Template;
     std::optional<ObjectDrag> m_ObjectDrag;
@@ -70,6 +72,7 @@ private:
     float m_GridSpacing = 1.0f;
     float m_BaseHeight = 0.0f;
     bool m_IsAreaSelectionEnabled = false;
-    bool m_IsSnapEnabled = true;
+    bool m_IsSnapXZ = true;
+    bool m_IsSnapY = false;
     bool m_IsGridVisible = true;
 };

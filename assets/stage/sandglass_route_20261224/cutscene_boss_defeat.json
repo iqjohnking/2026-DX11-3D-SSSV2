@@ -1,0 +1,507 @@
+{
+    "formatVersion": 3,
+    "skippable": true,
+    "durationSeconds": 14.6,
+    "shots": [
+        {
+            "start": 2.3,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                3.7,
+                0.32,
+                10.4
+            ],
+            "target": [
+                -0.45,
+                1.32,
+                6.0
+            ],
+            "fovDegrees": 38.0,
+            "rollDegrees": -4.0,
+            "markerId": 275
+        },
+        {
+            "start": 2.7,
+            "blendSeconds": 1.35,
+            "type": "view",
+            "position": [
+                3.2,
+                0.4,
+                9.9
+            ],
+            "target": [
+                -0.4,
+                1.3,
+                6.1
+            ],
+            "fovDegrees": 36.0,
+            "rollDegrees": -4.0,
+            "markerId": 275
+        },
+        {
+            "start": 4.05,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                6.6,
+                0.42,
+                -0.6
+            ],
+            "target": [
+                0.0,
+                1.3,
+                0.5
+            ],
+            "fovDegrees": 46.0,
+            "rollDegrees": 6.0,
+            "markerId": 275
+        },
+        {
+            "start": 5.4,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                1.2,
+                0.38,
+                -10.7
+            ],
+            "target": [
+                0.15,
+                1.5,
+                -1.5
+            ],
+            "fovDegrees": 18.5,
+            "markerId": 275
+        },
+        {
+            "start": 5.45,
+            "blendSeconds": 1.95,
+            "type": "view",
+            "position": [
+                1.1,
+                0.38,
+                -10.1
+            ],
+            "target": [
+                0.15,
+                1.5,
+                -1.5
+            ],
+            "fovDegrees": 18.5,
+            "markerId": 275
+        },
+        {
+            "start": 7.4,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                1.75,
+                0.28,
+                5.4
+            ],
+            "target": [
+                -0.35,
+                1.8,
+                0.7
+            ],
+            "fovDegrees": 58.0,
+            "rollDegrees": 8.0,
+            "markerId": 275
+        },
+        {
+            "start": 7.45,
+            "blendSeconds": 1.05,
+            "type": "view",
+            "position": [
+                1.75,
+                0.28,
+                5.4
+            ],
+            "target": [
+                -0.35,
+                1.4,
+                0.7
+            ],
+            "fovDegrees": 58.0,
+            "rollDegrees": 8.0,
+            "markerId": 275
+        },
+        {
+            "start": 8.5,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                -3.4,
+                7.6,
+                9.6
+            ],
+            "target": [
+                -0.15,
+                0.3,
+                1.85
+            ],
+            "fovDegrees": 39.0,
+            "rollDegrees": 6.0,
+            "markerId": 275
+        },
+        {
+            "start": 10.1,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                0.48,
+                0.5,
+                -10.3
+            ],
+            "target": [
+                0.0,
+                1.42,
+                -1.5
+            ],
+            "fovDegrees": 20.0,
+            "markerId": 275
+        },
+        {
+            "start": 12.0,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                -1.65,
+                0.4,
+                -6.6
+            ],
+            "target": [
+                0.15,
+                1.0,
+                -2.9
+            ],
+            "fovDegrees": 32.0,
+            "rollDegrees": -4.0,
+            "markerId": 275
+        },
+        {
+            "start": 12.05,
+            "blendSeconds": 2.05,
+            "type": "view",
+            "position": [
+                -1.35,
+                0.36,
+                -5.6
+            ],
+            "target": [
+                0.24,
+                1.13,
+                -2.9
+            ],
+            "fovDegrees": 30.5,
+            "rollDegrees": -4.0,
+            "markerId": 275
+        }
+    ],
+    "fades": [
+        {
+            "start": 0.9,
+            "seconds": 1.3,
+            "alpha": 1.0
+        },
+        {
+            "start": 2.7,
+            "seconds": 0.5,
+            "alpha": 0.0
+        }
+    ],
+    "events": [
+        {
+            "start": 0.0,
+            "type": "worldSpeed",
+            "multiplier": 0.15
+        },
+        {
+            "start": 0.0,
+            "type": "enemyAnimation",
+            "animation": "Damage",
+            "enemyIds": [
+                65
+            ]
+        },
+        {
+            "start": 0.0,
+            "type": "bgmDucking",
+            "multiplier": 0.15
+        },
+        {
+            "start": 2.3,
+            "type": "worldSpeed",
+            "multiplier": 1.0
+        },
+        {
+            "start": 2.3,
+            "type": "placeCharacter",
+            "position": [
+                0.0,
+                0.0,
+                8.5
+            ],
+            "yawDegrees": 0.0,
+            "markerId": 275
+        },
+        {
+            "start": 2.3,
+            "type": "placeCharacter",
+            "position": [
+                0.0,
+                0.0,
+                3.3
+            ],
+            "yawDegrees": 180.0,
+            "enemyId": 65,
+            "markerId": 275
+        },
+        {
+            "start": 2.45,
+            "type": "playerAction",
+            "action": "HeavyAttack",
+            "holdSeconds": 1.65
+        },
+        {
+            "start": 4.05,
+            "type": "placeCharacter",
+            "position": [
+                0.0,
+                0.0,
+                1.3
+            ],
+            "yawDegrees": 180.0,
+            "enemyId": 65,
+            "markerId": 275
+        },
+        {
+            "start": 4.55,
+            "type": "playEffect",
+            "effect": "DroneBeamHit",
+            "position": [
+                0.35,
+                1.6,
+                1.0
+            ],
+            "markerId": 275
+        },
+        {
+            "start": 4.55,
+            "type": "playEffect",
+            "effect": "SwordKillHit",
+            "position": [
+                0.35,
+                1.6,
+                1.0
+            ],
+            "markerId": 275
+        },
+        {
+            "start": 4.55,
+            "type": "playSound",
+            "sound": "MeleeHitHeavy"
+        },
+        {
+            "start": 4.55,
+            "type": "cameraShake",
+            "amplitudeDegrees": 2.0,
+            "seconds": 0.35,
+            "cycles": 4.0
+        },
+        {
+            "start": 4.55,
+            "type": "radialBlur",
+            "strength": 0.12,
+            "seconds": 0.4
+        },
+        {
+            "start": 4.55,
+            "type": "worldSpeed",
+            "multiplier": 0.25
+        },
+        {
+            "start": 4.9,
+            "type": "worldSpeed",
+            "multiplier": 1.0
+        },
+        {
+            "start": 5.4,
+            "type": "placeCharacter",
+            "position": [
+                0.0,
+                0.0,
+                -3.1
+            ],
+            "yawDegrees": 0.0,
+            "markerId": 275
+        },
+        {
+            "start": 5.4,
+            "type": "playerVictory",
+            "animation": "AttackBRecovery",
+            "blendSeconds": 0.0,
+            "speed": 0.05
+        },
+        {
+            "start": 5.4,
+            "type": "worldSpeed",
+            "multiplier": 0.1
+        },
+        {
+            "start": 7.4,
+            "type": "worldSpeed",
+            "multiplier": 0.245
+        },
+        {
+            "start": 7.4,
+            "type": "enemyAnimation",
+            "animation": "Death",
+            "enemyIds": [
+                65
+            ]
+        },
+        {
+            "start": 7.4,
+            "type": "playEffect",
+            "effect": "RobotElectricDischarge",
+            "position": [
+                0.0,
+                0.6,
+                1.6
+            ],
+            "markerId": 275
+        },
+        {
+            "start": 7.4,
+            "type": "playSound",
+            "sound": "RobotElectricDischarge"
+        },
+        {
+            "start": 7.4,
+            "type": "cameraShake",
+            "amplitudeDegrees": 0.6,
+            "seconds": 0.9,
+            "cycles": 9.0
+        },
+        {
+            "start": 7.95,
+            "type": "playEffect",
+            "effect": "RobotElectricDischarge",
+            "position": [
+                0.0,
+                0.4,
+                1.9
+            ],
+            "markerId": 275
+        },
+        {
+            "start": 8.5,
+            "type": "worldSpeed",
+            "multiplier": 0.55
+        },
+        {
+            "start": 9.1,
+            "type": "worldSpeed",
+            "multiplier": 1.0
+        },
+        {
+            "start": 9.1,
+            "type": "playEffect",
+            "effect": "LucianLandingSandDust",
+            "position": [
+                -1.35,
+                0.0,
+                2.6
+            ],
+            "markerId": 275
+        },
+        {
+            "start": 9.1,
+            "type": "playEffect",
+            "effect": "LucianLandingSandDust",
+            "position": [
+                1.35,
+                0.0,
+                2.8
+            ],
+            "markerId": 275
+        },
+        {
+            "start": 9.1,
+            "type": "playEffect",
+            "effect": "LucianLandingSandDust",
+            "position": [
+                -0.85,
+                0.0,
+                4.6
+            ],
+            "markerId": 275
+        },
+        {
+            "start": 9.1,
+            "type": "playEffect",
+            "effect": "LucianLandingSandDust",
+            "position": [
+                0.95,
+                0.0,
+                4.8
+            ],
+            "markerId": 275
+        },
+        {
+            "start": 9.1,
+            "type": "playSound",
+            "sound": "AirHeavyLand"
+        },
+        {
+            "start": 9.1,
+            "type": "cameraShake",
+            "amplitudeDegrees": 2.5,
+            "seconds": 0.6,
+            "cycles": 6.0
+        },
+        {
+            "start": 10.4,
+            "type": "explodeEnemies",
+            "enemyIds": [
+                65
+            ]
+        },
+        {
+            "start": 10.4,
+            "type": "cameraShake",
+            "amplitudeDegrees": 1.4,
+            "seconds": 1.0,
+            "cycles": 8.0
+        },
+        {
+            "start": 10.4,
+            "type": "radialBlur",
+            "strength": 0.1,
+            "seconds": 0.7
+        },
+        {
+            "start": 12.0,
+            "type": "playerVictory",
+            "animation": "AttackBRecovery",
+            "blendSeconds": 0.0,
+            "speed": 0.6
+        },
+        {
+            "start": 14.2,
+            "type": "bgmDucking",
+            "multiplier": 0.35
+        },
+        {
+            "start": 14.2,
+            "type": "playSound",
+            "sound": "JustEvade"
+        },
+        {
+            "start": 14.2,
+            "type": "showVictory"
+        }
+    ]
+}

@@ -9,6 +9,8 @@
 #include "Scene/Scenes/GameScene.h"
 
 #include "Tools/Editor/ImGui_GameSettings.h"
+#include "Tools/Editor/Scene/ImGui_SceneEditor.h"
+#include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 
@@ -56,12 +58,12 @@ namespace
     }
 }
 
-void ImGui_CameraDebug::Draw(CameraManager* manager, SceneBase* scene)
+void ImGui_CameraDebug::Draw(CameraManager* manager, SceneBase* scene, SceneEditor& editor)
 {
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Camera);
     if (!isOpen) return;
 
-    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Camera), &isOpen))
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Camera), &isOpen, ImGuiWindowFlags_HorizontalScrollbar))
     {
         if (!manager)
         {
@@ -80,16 +82,19 @@ void ImGui_CameraDebug::Draw(CameraManager* manager, SceneBase* scene)
                 const StageAreaDefinition* area = gameScene->GetCurrentArea();
                 const std::string& cameraId = (area && !area->CameraProfileId.empty()) ? area->CameraProfileId : gameScene->GetDefinition().DefaultCameraProfileId;
                 ImGui::Text("Camera profile: %s", cameraId.c_str());
+                ImGui::BeginDisabled(!editor.HasDefinition() || !editor.GetDefinition().CameraProfiles.contains(cameraId));
                 if (ImGui::Button("Edit this camera profile"))
                 {
-                    ImGui_GameSettings::FocusAreaCamera(cameraId);
+                    editor.Select(EditorSelection::Kind::CameraProfile, cameraId);
+                    ImGui_SceneEditor::FocusInspector();
                 }
+                ImGui::EndDisabled();
             }
             if (ImGui::Button("Edit hit shake"))
             {
                 ImGui_GameSettings::Open(ImGui_GameSettings::Page::HitCameraShake);
             }
-            ImGui::SameLine();
+            ImGui_SettingsBar::SameLineIfFits("Edit occlusion fade");
             if (ImGui::Button("Edit occlusion fade"))
             {
                 ImGui_GameSettings::Open(ImGui_GameSettings::Page::CameraOcclusion);

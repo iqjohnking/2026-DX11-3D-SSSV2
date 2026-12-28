@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include "Audio/AudioSource.h"
 #include "Cutscene/CutsceneDefinition.h"
 
@@ -19,7 +20,7 @@ class SceneDefinitionApplier;
 class StageMechanismController;
 
 /// 一度に一本の演出を時間軸どおりに再生する。再生中も世界は動き続け、プレイヤーの操作と敵の行動だけを止める。
-/// 開始時に弾を消して戦闘を止め、終了時（whenFinished が restore）に BGM・戦闘を演出前へ戻す。
+/// 開始時に弾を消して戦闘を止め、通常演出の終了時に BGM・戦闘を演出前へ戻す。
 /// カメラは演出前の位置へは戻さず、最後の注視点と主役が一緒に映る通常の追従へ渡す（CameraManager::EndCutscene）。
 class CutsceneSystem final
 {
@@ -34,7 +35,8 @@ public:
     void Initialize(Game& game, const SceneDefinitionApplier& objects, StageMechanismController* mechanisms = nullptr);
     /// 再生中なら false。扉・敵・技・粒子など、出来事の対象が一つでも無ければ何も変えずに false。
     /// 開始時刻 0 の出来事が失敗した場合は戻してから false。
-    bool Play(const CutsceneDefinition& definition);
+    bool Play(const CutsceneDefinition& definition, bool isVictory = false);
+    void ApplyRequiredEvents(const CutsceneDefinition& definition);
     /// 実時間で進め、このフレームで最後まで進んだら true。
     bool Update(float realDeltaTime);
     /// 最後まで進んだ結果にして終える。残る結果（扉・立ち位置・消えた敵・決めポーズ・BGM の下げ）だけ適用し、音は止める。
@@ -44,6 +46,9 @@ public:
     /// スキップ前の暗転中、残りの割合（1→0）で演出の音を小さくする。
     void SetSkipFade(float remaining);
 
+#if defined(_DEBUG)
+    std::string TakePlaybackError() { return std::exchange(m_PlaybackError, {}); }
+#endif
     bool IsPlaying() const { return m_IsPlaying; }
     bool CanSkip() const { return m_IsPlaying && m_Definition->IsSkippable; }
     /// 演出の覆い（0〜1）。UI が暗転と重ねて描く。
@@ -75,10 +80,17 @@ private:
     View EvaluateCamera(std::size_t count, float time, const DirectX::SimpleMath::Vector3& playerPosition) const;
     float EvaluateOverlay(std::size_t count, float time) const;
     void Apply(float time);
+    bool ResolveLanding(float realDeltaTime, bool isSkipping);
     // 出来事の対象がすべて揃っているか。
-    bool CanFireEvents(const CutsceneDefinition& definition, const PlayableCharacterBase& player) const;
+    bool CanFireEvents(const CutsceneDefinition& definition, const PlayableCharacterBase& player);
+    void ReportPlaybackError(std::string message);
+    void ReportEventFailure(const CutsceneDefinition& definition, const CutsceneEvent& event);
+#if defined(_DEBUG)
+    std::string m_PlaybackError;
+#endif
     bool LoadEffects(const CutsceneDefinition& definition);
     bool FireEvent(const CutsceneEvent& event);
+    void ApplyFinalPoses(const CutsceneDefinition& definition);
     void Finish();
     void Restore();
 
@@ -87,6 +99,8 @@ private:
     StageMechanismController* m_Mechanisms = nullptr;
     std::optional<CutsceneDefinition> m_Definition;
     bool m_IsPlaying = false;
+    bool m_IsVictory = false;
+    float m_LandingWaitSeconds = 0.0f;
     float m_Time = 0.0f;
     std::size_t m_NextEvent = 0;
     View m_GameplayView{};

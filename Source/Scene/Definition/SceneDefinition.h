@@ -1,10 +1,12 @@
 ﻿#pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
 #include <vector>
+#include "Cutscene/CutsceneDefinition.h"
 #include "Scene/Stage/Area/AreaSettings.h"
 #include "Scene/Stage/StageWeather.h"
 #include "Camera/AreaCameraSettings.h"
@@ -29,6 +31,11 @@ struct SceneObjectAppearanceSettings
 /// ステージに作るオブジェクトの種類、初期配置、寸法、外観を保持する。
 struct SceneObjectDefinition
 {
+#if defined(_DEBUG)
+    std::string Name;
+    std::uint64_t FolderId = 0;
+    std::string Label() const { return Name + "  #" + Id; }
+#endif
     std::string Id;
     SceneObjectType Type = SceneObjectType::StageGround;
     std::string ParentId;
@@ -159,8 +166,35 @@ struct StageVisualEffectsSettings
 /// ゲームとエディターで共用する、関卡の初期配置、区画、演出、見た目の設定。
 struct SceneDefinition
 {
+    struct Marker
+    {
+        std::string Name;
+        DirectX::SimpleMath::Vector3 Position{};
+        float YawDegrees = 0.0f;
+
+        DirectX::SimpleMath::Matrix World() const
+        {
+            using DirectX::SimpleMath::Matrix;
+            return Matrix::CreateRotationY(DirectX::XMConvertToRadians(YawDegrees)) * Matrix::CreateTranslation(Position);
+        }
+    };
+    std::map<std::string, Marker> Markers;
     std::string Name;
     std::string PlayerId;
+    std::uint64_t NextObjectId = 1;
+    // 演出の参照元。ファイル内には保存しない。
+    std::string StagePath;
+    // 起動時に座標と対象を確認済みの演出。ステージの JSON には書き戻さない。
+    std::map<std::string, CutsceneDefinition> PreparedCutscenes;
+#if defined(_DEBUG)
+    struct Folder
+    {
+        std::string Name;
+        std::uint64_t ParentId = 0;
+    };
+    std::map<std::uint64_t, Folder> Folders;
+    std::uint64_t NextFolderId = 1;
+#endif
     std::string SkyboxTexture;
     StageVisualEffectsSettings VisualEffects;
     DayNightSettings DayNight;

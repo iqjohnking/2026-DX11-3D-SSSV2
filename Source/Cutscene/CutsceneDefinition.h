@@ -27,6 +27,8 @@ struct CutsceneShot
     /// Gameplay だけが使う。true なら前の構図の向きを引き継がず、主役の周りを回って背後へ戻す。
     bool IsBehindPlayer = false;
 
+    std::string MarkerId;
+
     bool operator==(const CutsceneShot&) const = default;
 };
 
@@ -81,19 +83,52 @@ struct CutsceneEvent
     /// PlaceCharacter の向き（度）。0 で -Z を向く。
     float YawDegrees = 0.0f;
 
+    std::string MarkerId;
+
+    const char* GetTypeName() const
+    {
+        static constexpr const char* kEventNames[] = {"Open door", "Close door", "Player victory pose", "Play sound", "BGM volume", "Summon enemies", "Show banner",
+            "Camera shake", "Enemy animation", "Change BGM", "Radial blur", "World speed", "Place character", "Player action", "Effect",
+            "Explode enemies", "Victory text"};
+        return kEventNames[static_cast<int>(Type)];
+    }
+
     bool operator==(const CutsceneEvent&) const = default;
 };
 
-/// assets/cutscene/<Id>.json の一本の演出。各列は Start の順に並ぶ。
+/// ステージの cutscene_<Id>.json の一本の演出。各列は Start の順に並ぶ。
 struct CutsceneDefinition
 {
+    struct Pose
+    {
+        std::string MarkerId;
+        DirectX::SimpleMath::Vector3 Position{};
+        float YawDegrees = 0.0f;
+        bool operator==(const Pose&) const = default;
+    };
+    struct FinalPose
+    {
+        std::string EnemyId;
+        Pose Transform;
+        bool operator==(const FinalPose&) const = default;
+    };
+    std::vector<FinalPose> FinalPoses;
+    // 着地と終了の位置が違う場合だけ、着地用の予備位置を持つ。
+    struct Landing
+    {
+        float Start = 0.0f;
+        float Resume = 0.0f;
+        float TimeoutSeconds = 0.0f;
+        std::string EnemyId;
+        std::optional<Pose> Fallback;
+        bool operator==(const Landing&) const = default;
+    };
+    std::optional<Landing> WaitForLanding;
     std::string Id;
     bool IsSkippable = true;
     float DurationSeconds = 1.0f;
     /// 空でなければ再生する BGM。演出の時計はこの曲の再生位置になる。空なら実時間。
     std::string Music;
-    /// true なら終わった後もカメラ・BGM の下げ・戦闘停止を残す（勝利用）。false なら演出前へ戻す。
-    bool IsResultKept = false;
     std::vector<CutsceneShot> Shots;
     std::vector<CutsceneFade> Fades;
     std::vector<CutsceneEvent> Events;

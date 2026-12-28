@@ -243,6 +243,7 @@ ImGui_ToolLayout::BarRequests DebugManager::DrawToolLayout(const ImGui_ToolLayou
         ImGui_SceneSwitcher::DrawMenu();
         ImGui_Gizmos::DrawMenu(*this);
     });
+    ImGui_SceneSwitcher::DrawNextSceneConfirm();
     if (requests.IsToolsToggled)
     {
         ToggleVisible();
@@ -278,7 +279,7 @@ void DebugManager::DrawContent(
         {
             cameras = CameraManager::GetInstance();
         }
-        ImGui_CameraDebug::Draw(cameras.get(), scene);
+        ImGui_CameraDebug::Draw(cameras.get(), scene, editor);
         ImGui_LightingDebug::Draw(scene, editor);
         const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
         if (cameras && renderer)

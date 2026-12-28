@@ -19,6 +19,7 @@
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Tools/Editor/Rendering/ParticleEffectReferences.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/ImGui_ConfirmDialog.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 #include "Tools/ImGui_Tooltip.h"
@@ -46,6 +47,7 @@ namespace
     std::string s_RenameNotice;
     bool s_IsFocusRequested = false;
     ImGuiTextFilter s_Filter;
+    bool s_HasMatch = true;
     Vector3 s_PreviewOffset{0.0f, 1.0f, 0.0f};
     // 最後に試し再生した発射元。作り直すと前の発射は止まり、出た粒子は寿命まで残る。
     std::unique_ptr<ParticleEffect> s_PreviewEffect;
@@ -746,15 +748,16 @@ namespace
 
     void DrawNamePopup()
     {
-        constexpr const char* kPopup = "Name###ParticleName";
+        constexpr std::array<const char*, 4> kTitles = {"New effect###ParticleName", "Rename effect###ParticleName",
+            "Copy emitter###ParticleName", "New blank emitter###ParticleName"};
+        constexpr std::array<const char*, 4> kConfirmLabels = {"Create", "Rename", "Copy", "Create"};
+        const std::size_t actionIndex = static_cast<std::size_t>(s_NameRequest.Action);
         if (std::exchange(s_NameRequest.IsOpenRequested, false))
         {
-            ImGui::OpenPopup(kPopup);
+            ImGui::OpenPopup(kTitles[actionIndex]);
         }
-        if (!ImGui::BeginPopupModal(kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+        if (!ImGui_ConfirmDialog::Begin(kTitles[actionIndex])) return;
 
-        constexpr std::array<const char*, 4> kTitles = {"New effect", "Rename effect", "Copy emitter", "New blank emitter"};
-        ImGui::TextUnformatted(kTitles[static_cast<int>(s_NameRequest.Action)]);
         if (s_NameRequest.Action == NameAction::RenameEffect)
         {
             ImGui::TextDisabled("References in lucian.json and stage files are updated when you Save.");
@@ -763,18 +766,12 @@ namespace
         {
             ImGui::SetKeyboardFocusHere();
         }
-        const bool isEntered = ImGui::InputText("Name", s_NameRequest.Buffer.data(), s_NameRequest.Buffer.size(),
-            ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::InputText("Name", s_NameRequest.Buffer.data(), s_NameRequest.Buffer.size());
         if (!s_NameRequest.Error.empty())
         {
             ImGui::TextColored(kErrorColor, "%s", s_NameRequest.Error.c_str());
         }
-        if ((ImGui::Button("OK") || isEntered) && ApplyNameRequest())
-        {
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        if (ImGui_ConfirmDialog::DrawButtons(kConfirmLabels[actionIndex]) == ImGui_ConfirmDialog::Result::Confirmed && ApplyNameRequest())
         {
             ImGui::CloseCurrentPopup();
         }
@@ -788,7 +785,7 @@ namespace
         {
             ImGui::OpenPopup(kPopup);
         }
-        if (!ImGui::BeginPopupModal(kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+        if (!ImGui_ConfirmDialog::Begin(kPopup)) return;
 
         ImGui::Text("Delete \"%s\"?", s_EffectName.c_str());
         if (s_DeleteReferences.empty())
@@ -804,7 +801,7 @@ namespace
             }
         }
         ImGui::TextDisabled("Its emitters stay in the file and show under Unused emitters.");
-        if (ImGui::Button("Delete"))
+        if (ImGui_ConfirmDialog::DrawButtons("Delete") == ImGui_ConfirmDialog::Result::Confirmed)
         {
             s_Draft.Effects.erase(s_EffectName);
             // 未保存の改名は取り消す。参照はファイル上の名前のまま残る。
@@ -812,11 +809,6 @@ namespace
             s_EffectName.clear();
             s_EmitterName.clear();
             s_IsModified = true;
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
-        {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
@@ -831,12 +823,12 @@ namespace
         }
         ImGui_Tooltip::Show("空のエフェクトを作ります。右の Add emitter で発射元を加えます。",
             "保存後は lucian.json の Effect:名前 や hitEffect などに名前を書けば使えます。");
-        s_Filter.Draw("Search", -1.0f);
         ImGui::Separator();
         for (const auto& [name, effect] : s_Draft.Effects)
         {
             (void)effect;
             if (!s_Filter.PassFilter(name.c_str())) continue;
+            s_HasMatch = true;
 
             const char* codeUser = ParticleEffectReferences::FindCodeUser(name);
             const std::string label = name + (codeUser ? "  [code]" : "");
@@ -850,6 +842,7 @@ namespace
                 ImGui::SetItemTooltip("Called by name from %s. It cannot be renamed or deleted.", codeUser);
             }
         }
+
 
         // どのエフェクトにも入っていない発射元。自動では消さない。
         std::vector<std::string> unused;
@@ -1122,11 +1115,6 @@ namespace
 
 // ===== 外部からの要求 =====
 
-bool ImGui_ParticleEffects::Save(std::string& message)
-{
-    return SaveDraft(message);
-}
-
 void ImGui_ParticleEffects::Open()
 {
     ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::ParticleEffects) = true;
@@ -1150,7 +1138,7 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
     {
         ImGui::SetNextWindowDockID(settings->DockId, ImGuiCond_FirstUseEver);
     }
-    if (!ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::ParticleEffects), &isOpen))
+    if (!ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::ParticleEffects), &isOpen, ImGuiWindowFlags_HorizontalScrollbar))
     {
         ImGui::End();
         return;
@@ -1175,7 +1163,7 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
     {
         editor.SetMessage(message);
     }
-    ImGui::TextDisabled("Emitter values apply immediately. Effect changes apply after Save.");
+    ImGui::TextWrapped("Emitter values apply immediately. Effect changes apply after Save.");
     ImGui_Tooltip::Show("発射元の数値は、同じ発射元で作った世界の発射元にすぐ反映されます。",
         "エフェクトの追加・改名・削除と発射元の増減は、Save で particles.json に書いたあと、作り直した発生元から使われます。");
     if (!s_RenameNotice.empty())
@@ -1193,16 +1181,32 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
         return;
     }
 
-    if (ImGui::BeginChild("Effects", ImVec2(230.0f, 0.0f), ImGuiChildFlags_Border | ImGuiChildFlags_ResizeX))
+    ImGui_SettingsBar::Search(s_Filter, "Search effects...", s_HasMatch, "No matching effects.");
+    const bool isStacked = ImGui::GetContentRegionAvail().x < 540.0f;
+    const float listHeight = std::clamp(ImGui::GetContentRegionAvail().y * 0.36f, 80.0f, 180.0f);
+    if (!isStacked)
     {
+        ImGui::SetNextWindowSizeConstraints(ImVec2(150.0f, 0.0f), ImVec2(ImGui::GetContentRegionAvail().x - 280.0f, FLT_MAX));
+    }
+    const bool isListVisible = isStacked
+        ? ImGui::BeginChild("EffectsCompact", ImVec2(0.0f, listHeight), ImGuiChildFlags_Border, ImGuiWindowFlags_HorizontalScrollbar)
+        : ImGui::BeginChild("Effects", ImVec2(230.0f, 0.0f), ImGuiChildFlags_Border | ImGuiChildFlags_ResizeX, ImGuiWindowFlags_HorizontalScrollbar);
+    if (isListVisible)
+    {
+        s_HasMatch = false;
         DrawEffectList();
     }
     ImGui::EndChild();
-    ImGui::SameLine();
-    if (ImGui::BeginChild("Effect"))
+    if (!isStacked)
+    {
+        ImGui::SameLine();
+    }
+    if (ImGui::BeginChild("Effect", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
     {
         const std::shared_ptr<PlayableCharacterBase> player = game.GetSceneDefinitionApplier().GetPlayer();
+        ImGui_SettingsBar::PushFieldWidth();
         DrawEffect(editor, player.get());
+        ImGui::PopItemWidth();
     }
     ImGui::EndChild();
     DrawNamePopup();

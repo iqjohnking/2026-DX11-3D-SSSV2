@@ -9,6 +9,7 @@
 /// ファイルの読み書き、形式の版、音や粒子の存在確認は LucianDataLoader が行う。
 namespace LucianActionSettingsLoader
 {
+    std::vector<LucianTransitionRule> ReadFreeTransitions(const nlohmann::json& document, const std::string& context);
     /// legacyCounter は旧形式（版 10）の根にあった justEvadeAttack。新形式では null。
     LucianActionSettingsSet Read(const nlohmann::json& document, const nlohmann::json& legacyCounter, bool isAirCounterRequired,
         const std::string& context);

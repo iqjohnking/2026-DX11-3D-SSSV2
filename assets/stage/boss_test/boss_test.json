@@ -1,10 +1,13 @@
 {
-    "formatVersion": 2,
+    "formatVersion": 3,
+    "nextObjectId": 276,
+    "markers": [{"id": 275, "name": "Boss arena", "position": [10.25, 11.7, 57.0], "yawDegrees": 0.0}],
     "name": "Boss Test - Citadel Gate",
-    "playerId": "player",
+    "playerId": 54,
     "objects": [
         {
-            "id": "ground",
+            "id": 1,
+            "name": "ground",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -75,7 +78,8 @@
             }
         },
         {
-            "id": "ground_x_negative_z_positive",
+            "id": 2,
+            "name": "ground_x_negative_z_positive",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -146,7 +150,8 @@
             }
         },
         {
-            "id": "ground_x_center_z_positive",
+            "id": 3,
+            "name": "ground_x_center_z_positive",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -217,7 +222,8 @@
             }
         },
         {
-            "id": "ground_x_positive_z_positive",
+            "id": 4,
+            "name": "ground_x_positive_z_positive",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -288,7 +294,8 @@
             }
         },
         {
-            "id": "ground_x_negative_z_center",
+            "id": 5,
+            "name": "ground_x_negative_z_center",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -359,7 +366,8 @@
             }
         },
         {
-            "id": "ground_x_positive_z_center",
+            "id": 6,
+            "name": "ground_x_positive_z_center",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -430,7 +438,8 @@
             }
         },
         {
-            "id": "ground_x_negative_z_negative",
+            "id": 7,
+            "name": "ground_x_negative_z_negative",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -501,7 +510,8 @@
             }
         },
         {
-            "id": "ground_x_center_z_negative",
+            "id": 8,
+            "name": "ground_x_center_z_negative",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -572,7 +582,8 @@
             }
         },
         {
-            "id": "ground_x_positive_z_negative",
+            "id": 9,
+            "name": "ground_x_positive_z_negative",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -643,7 +654,8 @@
             }
         },
         {
-            "id": "training_court",
+            "id": 10,
+            "name": "training_court",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -693,7 +705,8 @@
             }
         },
         {
-            "id": "training_court_south_ramp",
+            "id": 11,
+            "name": "training_court_south_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -746,7 +759,8 @@
             }
         },
         {
-            "id": "training_court_east_ramp",
+            "id": 12,
+            "name": "training_court_east_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -799,7 +813,8 @@
             }
         },
         {
-            "id": "training_court_west_ramp",
+            "id": 13,
+            "name": "training_court_west_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -852,7 +867,8 @@
             }
         },
         {
-            "id": "training_court_gate",
+            "id": 14,
+            "name": "training_court_gate",
             "type": "StageDoor",
             "active": true,
             "transform": {
@@ -934,7 +950,8 @@
             }
         },
         {
-            "id": "forward_run",
+            "id": 15,
+            "name": "forward_run",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -984,7 +1001,8 @@
             }
         },
         {
-            "id": "run_left_wall",
+            "id": 16,
+            "name": "run_left_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1034,7 +1052,8 @@
             }
         },
         {
-            "id": "run_right_wall",
+            "id": 17,
+            "name": "run_right_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1084,7 +1103,8 @@
             }
         },
         {
-            "id": "north_end_wall",
+            "id": 18,
+            "name": "north_end_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1134,7 +1154,8 @@
             }
         },
         {
-            "id": "first_turn",
+            "id": 19,
+            "name": "first_turn",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1184,7 +1205,8 @@
             }
         },
         {
-            "id": "east_corner_landing",
+            "id": 20,
+            "name": "east_corner_landing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1234,7 +1256,8 @@
             }
         },
         {
-            "id": "corner_south_barrier",
+            "id": 21,
+            "name": "corner_south_barrier",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1270,7 +1293,8 @@
             }
         },
         {
-            "id": "corner_east_barrier",
+            "id": 22,
+            "name": "corner_east_barrier",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1306,7 +1330,8 @@
             }
         },
         {
-            "id": "north_recovery",
+            "id": 23,
+            "name": "north_recovery",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1356,7 +1381,8 @@
             }
         },
         {
-            "id": "north_exit_landing",
+            "id": 24,
+            "name": "north_exit_landing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1406,7 +1432,8 @@
             }
         },
         {
-            "id": "north_exit_skirt",
+            "id": 25,
+            "name": "north_exit_skirt",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1456,7 +1483,8 @@
             }
         },
         {
-            "id": "arena_west_wall",
+            "id": 26,
+            "name": "arena_west_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1506,7 +1534,8 @@
             }
         },
         {
-            "id": "arena_east_wall",
+            "id": 27,
+            "name": "arena_east_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1556,7 +1585,8 @@
             }
         },
         {
-            "id": "arena_north_wall_west",
+            "id": 28,
+            "name": "arena_north_wall_west",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1606,7 +1636,8 @@
             }
         },
         {
-            "id": "arena_north_wall_east",
+            "id": 29,
+            "name": "arena_north_wall_east",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1656,7 +1687,8 @@
             }
         },
         {
-            "id": "shockwave_court_gate",
+            "id": 30,
+            "name": "shockwave_court_gate",
             "type": "StageDoor",
             "active": true,
             "transform": {
@@ -1738,7 +1770,8 @@
             }
         },
         {
-            "id": "boss_court_gate",
+            "id": 31,
+            "name": "boss_court_gate",
             "type": "StageDoor",
             "active": true,
             "transform": {
@@ -1805,7 +1838,8 @@
             }
         },
         {
-            "id": "service_entrance",
+            "id": 32,
+            "name": "service_entrance",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1855,7 +1889,8 @@
             }
         },
         {
-            "id": "tower_core",
+            "id": 33,
+            "name": "tower_core",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1905,7 +1940,8 @@
             }
         },
         {
-            "id": "west_service_ramp",
+            "id": 34,
+            "name": "west_service_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -1966,7 +2002,8 @@
             }
         },
         {
-            "id": "northwest_landing",
+            "id": 35,
+            "name": "northwest_landing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2016,7 +2053,8 @@
             }
         },
         {
-            "id": "north_service_ramp",
+            "id": 36,
+            "name": "north_service_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -2077,7 +2115,8 @@
             }
         },
         {
-            "id": "northeast_landing",
+            "id": 37,
+            "name": "northeast_landing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2127,7 +2166,8 @@
             }
         },
         {
-            "id": "east_service_ramp",
+            "id": 38,
+            "name": "east_service_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -2188,7 +2228,8 @@
             }
         },
         {
-            "id": "upper_service_exit",
+            "id": 39,
+            "name": "upper_service_exit",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2238,7 +2279,8 @@
             }
         },
         {
-            "id": "arena_bridge",
+            "id": 40,
+            "name": "arena_bridge",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2288,7 +2330,8 @@
             }
         },
         {
-            "id": "boss_arena",
+            "id": 41,
+            "name": "boss_arena",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2338,7 +2381,8 @@
             }
         },
         {
-            "id": "boss_back_wall",
+            "id": 42,
+            "name": "boss_back_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2388,7 +2432,8 @@
             }
         },
         {
-            "id": "boss_north_wall",
+            "id": 43,
+            "name": "boss_north_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2438,7 +2483,8 @@
             }
         },
         {
-            "id": "boss_south_wall",
+            "id": 44,
+            "name": "boss_south_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2488,7 +2534,8 @@
             }
         },
         {
-            "id": "boss_entry_south_wall",
+            "id": 45,
+            "name": "boss_entry_south_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2538,7 +2585,8 @@
             }
         },
         {
-            "id": "boss_entry_north_wall",
+            "id": 46,
+            "name": "boss_entry_north_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2588,7 +2636,8 @@
             }
         },
         {
-            "id": "east_corner_approach",
+            "id": 47,
+            "name": "east_corner_approach",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2638,7 +2687,8 @@
             }
         },
         {
-            "id": "north_corner_departure",
+            "id": 48,
+            "name": "north_corner_departure",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2688,7 +2738,8 @@
             }
         },
         {
-            "id": "north_corner_departure_south",
+            "id": 49,
+            "name": "north_corner_departure_south",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2738,7 +2789,8 @@
             }
         },
         {
-            "id": "west_funnel_south_barrier",
+            "id": 50,
+            "name": "west_funnel_south_barrier",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2774,7 +2826,8 @@
             }
         },
         {
-            "id": "west_funnel_north_barrier",
+            "id": 51,
+            "name": "west_funnel_north_barrier",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2810,7 +2863,8 @@
             }
         },
         {
-            "id": "north_funnel_north_barrier",
+            "id": 52,
+            "name": "north_funnel_north_barrier",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2846,7 +2900,8 @@
             }
         },
         {
-            "id": "north_funnel_east_barrier",
+            "id": 53,
+            "name": "north_funnel_east_barrier",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2882,7 +2937,8 @@
             }
         },
         {
-            "id": "player",
+            "id": 54,
+            "name": "player",
             "type": "Lucian",
             "active": true,
             "transform": {
@@ -2917,7 +2973,8 @@
             }
         },
         {
-            "id": "boss_entrance_checkpoint",
+            "id": 55,
+            "name": "boss_entrance_checkpoint",
             "type": "Checkpoint",
             "active": true,
             "transform": {
@@ -2952,7 +3009,8 @@
             }
         },
         {
-            "id": "object_1",
+            "id": 56,
+            "name": "object_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3002,7 +3060,8 @@
             }
         },
         {
-            "id": "object_2",
+            "id": 57,
+            "name": "object_2",
             "type": "EnemyRobot",
             "active": true,
             "transform": {
@@ -3037,7 +3096,8 @@
             }
         },
         {
-            "id": "object_3",
+            "id": 58,
+            "name": "object_3",
             "type": "EnemyRobot",
             "active": true,
             "transform": {
@@ -3072,7 +3132,8 @@
             }
         },
         {
-            "id": "object_4",
+            "id": 59,
+            "name": "object_4",
             "type": "EnemyRobotRanged",
             "active": true,
             "transform": {
@@ -3107,7 +3168,8 @@
             }
         },
         {
-            "id": "object_5",
+            "id": 60,
+            "name": "object_5",
             "type": "EnemyRobotRanged",
             "active": true,
             "transform": {
@@ -3142,7 +3204,8 @@
             }
         },
         {
-            "id": "object_6",
+            "id": 61,
+            "name": "object_6",
             "type": "EnemyRobotRanged",
             "active": true,
             "transform": {
@@ -3177,7 +3240,8 @@
             }
         },
         {
-            "id": "object_7",
+            "id": 62,
+            "name": "object_7",
             "type": "EnemyRobotRanged",
             "active": true,
             "transform": {
@@ -3212,7 +3276,8 @@
             }
         },
         {
-            "id": "object_8",
+            "id": 63,
+            "name": "object_8",
             "type": "EnemyRobot",
             "active": true,
             "transform": {
@@ -3247,7 +3312,8 @@
             }
         },
         {
-            "id": "object_9",
+            "id": 64,
+            "name": "object_9",
             "type": "EnemyRobot",
             "active": true,
             "transform": {
@@ -3282,7 +3348,8 @@
             }
         },
         {
-            "id": "boss",
+            "id": 65,
+            "name": "boss",
             "type": "EnemyRobotBoss",
             "active": true,
             "transform": {
@@ -3318,7 +3385,8 @@
             }
         },
         {
-            "id": "object_14",
+            "id": 66,
+            "name": "object_14",
             "type": "EnemyRobot",
             "active": true,
             "transform": {
@@ -3353,7 +3421,8 @@
             }
         },
         {
-            "id": "object_15",
+            "id": 67,
+            "name": "object_15",
             "type": "EnemyRobotRanged",
             "active": true,
             "transform": {
@@ -3388,7 +3457,8 @@
             }
         },
         {
-            "id": "object_17",
+            "id": 68,
+            "name": "object_17",
             "type": "EnemyRobot",
             "active": true,
             "transform": {
@@ -3423,7 +3493,8 @@
             }
         },
         {
-            "id": "object_19",
+            "id": 69,
+            "name": "object_19",
             "type": "EnemyRobotRanged",
             "active": true,
             "transform": {
@@ -3458,7 +3529,8 @@
             }
         },
         {
-            "id": "object_21",
+            "id": 70,
+            "name": "object_21",
             "type": "EnemyRobotFlying",
             "active": true,
             "transform": {
@@ -3493,7 +3565,8 @@
             }
         },
         {
-            "id": "object_22",
+            "id": 71,
+            "name": "object_22",
             "type": "EnemyRobotFlying",
             "active": true,
             "transform": {
@@ -3528,7 +3601,8 @@
             }
         },
         {
-            "id": "object_12",
+            "id": 72,
+            "name": "object_12",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3564,7 +3638,8 @@
             }
         },
         {
-            "id": "object_13",
+            "id": 73,
+            "name": "object_13",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3622,7 +3697,8 @@
             }
         },
         {
-            "id": "object_11",
+            "id": 74,
+            "name": "object_11",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3659,7 +3735,8 @@
             }
         },
         {
-            "id": "object_16",
+            "id": 75,
+            "name": "object_16",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3696,7 +3773,8 @@
             }
         },
         {
-            "id": "west_beacon",
+            "id": 76,
+            "name": "west_beacon",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3732,7 +3810,8 @@
             }
         },
         {
-            "id": "western_terminal",
+            "id": 77,
+            "name": "western_terminal",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3768,7 +3847,8 @@
             }
         },
         {
-            "id": "buried_transit_hall",
+            "id": 78,
+            "name": "buried_transit_hall",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3804,7 +3884,8 @@
             }
         },
         {
-            "id": "fallen_watchtower",
+            "id": 79,
+            "name": "fallen_watchtower",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3840,7 +3921,8 @@
             }
         },
         {
-            "id": "south_signal_house",
+            "id": 80,
+            "name": "south_signal_house",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3876,7 +3958,8 @@
             }
         },
         {
-            "id": "checkpoint_annex",
+            "id": 81,
+            "name": "checkpoint_annex",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3912,7 +3995,8 @@
             }
         },
         {
-            "id": "approach_mast",
+            "id": 82,
+            "name": "approach_mast",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3962,7 +4046,8 @@
             }
         },
         {
-            "id": "approach_mast_stub",
+            "id": 83,
+            "name": "approach_mast_stub",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4012,7 +4097,8 @@
             }
         },
         {
-            "id": "approach_broken_span",
+            "id": 84,
+            "name": "approach_broken_span",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4062,7 +4148,8 @@
             }
         },
         {
-            "id": "approach_sunken_span",
+            "id": 85,
+            "name": "approach_sunken_span",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4112,7 +4199,8 @@
             }
         },
         {
-            "id": "approach_sunken_span_north",
+            "id": 86,
+            "name": "approach_sunken_span_north",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4162,7 +4250,8 @@
             }
         },
         {
-            "id": "checkpoint_west_housing",
+            "id": 87,
+            "name": "checkpoint_west_housing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4212,7 +4301,8 @@
             }
         },
         {
-            "id": "checkpoint_east_housing",
+            "id": 88,
+            "name": "checkpoint_east_housing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4262,7 +4352,8 @@
             }
         },
         {
-            "id": "checkpoint_lintel",
+            "id": 89,
+            "name": "checkpoint_lintel",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4320,7 +4411,8 @@
             }
         },
         {
-            "id": "west_concourse",
+            "id": 90,
+            "name": "west_concourse",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4356,7 +4448,8 @@
             }
         },
         {
-            "id": "east_concourse",
+            "id": 91,
+            "name": "east_concourse",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4392,7 +4485,8 @@
             }
         },
         {
-            "id": "run_broken_overpass",
+            "id": 92,
+            "name": "run_broken_overpass",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4442,7 +4536,8 @@
             }
         },
         {
-            "id": "run_overpass_support",
+            "id": 93,
+            "name": "run_overpass_support",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4492,7 +4587,8 @@
             }
         },
         {
-            "id": "rail_depot",
+            "id": 94,
+            "name": "rail_depot",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4528,7 +4624,8 @@
             }
         },
         {
-            "id": "rail_exchange",
+            "id": 95,
+            "name": "rail_exchange",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4564,7 +4661,8 @@
             }
         },
         {
-            "id": "rail_substation",
+            "id": 96,
+            "name": "rail_substation",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4600,7 +4698,8 @@
             }
         },
         {
-            "id": "east_signal_tower",
+            "id": 97,
+            "name": "east_signal_tower",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4636,7 +4735,8 @@
             }
         },
         {
-            "id": "east_terminal",
+            "id": 98,
+            "name": "east_terminal",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4672,7 +4772,8 @@
             }
         },
         {
-            "id": "east_sunken_district",
+            "id": 99,
+            "name": "east_sunken_district",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4708,7 +4809,8 @@
             }
         },
         {
-            "id": "viaduct_west",
+            "id": 100,
+            "name": "viaduct_west",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4758,7 +4860,8 @@
             }
         },
         {
-            "id": "viaduct_centre",
+            "id": 101,
+            "name": "viaduct_centre",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4808,7 +4911,8 @@
             }
         },
         {
-            "id": "viaduct_fracture",
+            "id": 102,
+            "name": "viaduct_fracture",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4858,7 +4962,8 @@
             }
         },
         {
-            "id": "viaduct_east",
+            "id": 103,
+            "name": "viaduct_east",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4908,7 +5013,8 @@
             }
         },
         {
-            "id": "viaduct_west_deck",
+            "id": 104,
+            "name": "viaduct_west_deck",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4958,7 +5064,8 @@
             }
         },
         {
-            "id": "viaduct_broken_deck",
+            "id": 105,
+            "name": "viaduct_broken_deck",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5016,7 +5123,8 @@
             }
         },
         {
-            "id": "court_south_baffle",
+            "id": 106,
+            "name": "court_south_baffle",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5066,7 +5174,8 @@
             }
         },
         {
-            "id": "court_north_baffle",
+            "id": 107,
+            "name": "court_north_baffle",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5116,7 +5225,8 @@
             }
         },
         {
-            "id": "service_gate_drive",
+            "id": 108,
+            "name": "service_gate_drive",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5166,7 +5276,8 @@
             }
         },
         {
-            "id": "service_gate_drive_top",
+            "id": 109,
+            "name": "service_gate_drive_top",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5216,7 +5327,8 @@
             }
         },
         {
-            "id": "service_gate_drive_court",
+            "id": 110,
+            "name": "service_gate_drive_court",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5266,7 +5378,8 @@
             }
         },
         {
-            "id": "service_gate_counterweight",
+            "id": 111,
+            "name": "service_gate_counterweight",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5324,7 +5437,8 @@
             }
         },
         {
-            "id": "service_gate_counterweight_court",
+            "id": 112,
+            "name": "service_gate_counterweight_court",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5382,7 +5496,8 @@
             }
         },
         {
-            "id": "tower_west_bank",
+            "id": 113,
+            "name": "tower_west_bank",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -5418,7 +5533,8 @@
             }
         },
         {
-            "id": "tower_outer_stack",
+            "id": 114,
+            "name": "tower_outer_stack",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -5454,7 +5570,8 @@
             }
         },
         {
-            "id": "tower_crown",
+            "id": 115,
+            "name": "tower_crown",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5504,7 +5621,8 @@
             }
         },
         {
-            "id": "tower_antenna",
+            "id": 116,
+            "name": "tower_antenna",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5554,7 +5672,8 @@
             }
         },
         {
-            "id": "tower_broken_antenna",
+            "id": 117,
+            "name": "tower_broken_antenna",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5604,7 +5723,8 @@
             }
         },
         {
-            "id": "bridge_west_pylon",
+            "id": 118,
+            "name": "bridge_west_pylon",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5662,7 +5782,8 @@
             }
         },
         {
-            "id": "bridge_west_pylon_top",
+            "id": 119,
+            "name": "bridge_west_pylon_top",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5720,7 +5841,8 @@
             }
         },
         {
-            "id": "bridge_east_pylon",
+            "id": 120,
+            "name": "bridge_east_pylon",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5778,7 +5900,8 @@
             }
         },
         {
-            "id": "bridge_east_pylon_top",
+            "id": 121,
+            "name": "bridge_east_pylon_top",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -5836,7 +5959,8 @@
             }
         },
         {
-            "id": "citadel_spire",
+            "id": 122,
+            "name": "citadel_spire",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -5872,7 +5996,8 @@
             }
         },
         {
-            "id": "citadel_west",
+            "id": 123,
+            "name": "citadel_west",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -5908,7 +6033,8 @@
             }
         },
         {
-            "id": "citadel_east",
+            "id": 124,
+            "name": "citadel_east",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -5944,7 +6070,8 @@
             }
         },
         {
-            "id": "citadel_generator",
+            "id": 125,
+            "name": "citadel_generator",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -5980,7 +6107,8 @@
             }
         },
         {
-            "id": "run_east_span",
+            "id": 126,
+            "name": "run_east_span",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6030,7 +6158,8 @@
             }
         },
         {
-            "id": "corner_power_hall",
+            "id": 127,
+            "name": "corner_power_hall",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -6066,7 +6195,8 @@
             }
         },
         {
-            "id": "skyway_span_1",
+            "id": 128,
+            "name": "skyway_span_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6116,7 +6246,8 @@
             }
         },
         {
-            "id": "skyway_rib_1",
+            "id": 129,
+            "name": "skyway_rib_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6174,7 +6305,8 @@
             }
         },
         {
-            "id": "skyway_rib_1_west",
+            "id": 130,
+            "name": "skyway_rib_1_west",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6232,7 +6364,8 @@
             }
         },
         {
-            "id": "skyway_span_2",
+            "id": 131,
+            "name": "skyway_span_2",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6282,7 +6415,8 @@
             }
         },
         {
-            "id": "skyway_rib_2",
+            "id": 132,
+            "name": "skyway_rib_2",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6340,7 +6474,8 @@
             }
         },
         {
-            "id": "skyway_span_3",
+            "id": 133,
+            "name": "skyway_span_3",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6390,7 +6525,8 @@
             }
         },
         {
-            "id": "skyway_rib_3",
+            "id": 134,
+            "name": "skyway_rib_3",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6448,7 +6584,8 @@
             }
         },
         {
-            "id": "skyway_span_4",
+            "id": 135,
+            "name": "skyway_span_4",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6498,7 +6635,8 @@
             }
         },
         {
-            "id": "skyway_rib_4",
+            "id": 136,
+            "name": "skyway_rib_4",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6556,7 +6694,8 @@
             }
         },
         {
-            "id": "skyway_span_5",
+            "id": 137,
+            "name": "skyway_span_5",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6606,7 +6745,8 @@
             }
         },
         {
-            "id": "skyway_rib_5",
+            "id": 138,
+            "name": "skyway_rib_5",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6664,7 +6804,8 @@
             }
         },
         {
-            "id": "skyway_span_6",
+            "id": 139,
+            "name": "skyway_span_6",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6714,7 +6855,8 @@
             }
         },
         {
-            "id": "skyway_rib_6",
+            "id": 140,
+            "name": "skyway_rib_6",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6772,7 +6914,8 @@
             }
         },
         {
-            "id": "skyway_pier_1",
+            "id": 141,
+            "name": "skyway_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6822,7 +6965,8 @@
             }
         },
         {
-            "id": "skyway_pier_2",
+            "id": 142,
+            "name": "skyway_pier_2",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6872,7 +7016,8 @@
             }
         },
         {
-            "id": "skyway_pier_3",
+            "id": 143,
+            "name": "skyway_pier_3",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6922,7 +7067,8 @@
             }
         },
         {
-            "id": "skyway_pier_4",
+            "id": 144,
+            "name": "skyway_pier_4",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -6972,7 +7118,8 @@
             }
         },
         {
-            "id": "skyway_pier_5",
+            "id": 145,
+            "name": "skyway_pier_5",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7022,7 +7169,8 @@
             }
         },
         {
-            "id": "skyway_pier_6",
+            "id": 146,
+            "name": "skyway_pier_6",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7072,7 +7220,8 @@
             }
         },
         {
-            "id": "skyway_pier_7",
+            "id": 147,
+            "name": "skyway_pier_7",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7122,7 +7271,8 @@
             }
         },
         {
-            "id": "skyway_catch",
+            "id": 148,
+            "name": "skyway_catch",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7180,7 +7330,8 @@
             }
         },
         {
-            "id": "skyway_recovery",
+            "id": 149,
+            "name": "skyway_recovery",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -7241,7 +7392,8 @@
             }
         },
         {
-            "id": "skyway_descent",
+            "id": 150,
+            "name": "skyway_descent",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -7302,7 +7454,8 @@
             }
         },
         {
-            "id": "north_exit_ramp",
+            "id": 151,
+            "name": "north_exit_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -7363,7 +7516,8 @@
             }
         },
         {
-            "id": "court_conduit_36_-6",
+            "id": 152,
+            "name": "court_conduit_36_-6",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7413,7 +7567,8 @@
             }
         },
         {
-            "id": "court_conduit_36_25",
+            "id": 153,
+            "name": "court_conduit_36_25",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7463,7 +7618,8 @@
             }
         },
         {
-            "id": "court_conduit_54_-6",
+            "id": 154,
+            "name": "court_conduit_54_-6",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7513,7 +7669,8 @@
             }
         },
         {
-            "id": "court_conduit_54_25",
+            "id": 155,
+            "name": "court_conduit_54_25",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7563,7 +7720,8 @@
             }
         },
         {
-            "id": "shockwave_arena",
+            "id": 156,
+            "name": "shockwave_arena",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7613,7 +7771,8 @@
             }
         },
         {
-            "id": "court_west",
+            "id": 157,
+            "name": "court_west",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7671,7 +7830,8 @@
             }
         },
         {
-            "id": "court_east",
+            "id": 158,
+            "name": "court_east",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7729,7 +7889,8 @@
             }
         },
         {
-            "id": "court_south",
+            "id": 159,
+            "name": "court_south",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7787,7 +7948,8 @@
             }
         },
         {
-            "id": "court_north",
+            "id": 160,
+            "name": "court_north",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7845,7 +8007,8 @@
             }
         },
         {
-            "id": "service_elbow",
+            "id": 161,
+            "name": "service_elbow",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7895,7 +8058,8 @@
             }
         },
         {
-            "id": "service_gallery",
+            "id": 162,
+            "name": "service_gallery",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -7945,7 +8109,8 @@
             }
         },
         {
-            "id": "bridge_keel",
+            "id": 163,
+            "name": "bridge_keel",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8003,7 +8168,8 @@
             }
         },
         {
-            "id": "bridge_foot_0",
+            "id": 164,
+            "name": "bridge_foot_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8053,7 +8219,8 @@
             }
         },
         {
-            "id": "bridge_foot_1",
+            "id": 165,
+            "name": "bridge_foot_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8103,7 +8270,8 @@
             }
         },
         {
-            "id": "bridge_foot_2",
+            "id": 166,
+            "name": "bridge_foot_2",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8153,7 +8321,8 @@
             }
         },
         {
-            "id": "bridge_west_post",
+            "id": 167,
+            "name": "bridge_west_post",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8203,7 +8372,8 @@
             }
         },
         {
-            "id": "bridge_west_rail",
+            "id": 168,
+            "name": "bridge_west_rail",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8261,7 +8431,8 @@
             }
         },
         {
-            "id": "bridge_east_post",
+            "id": 169,
+            "name": "bridge_east_post",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8311,7 +8482,8 @@
             }
         },
         {
-            "id": "bridge_east_rail",
+            "id": 170,
+            "name": "bridge_east_rail",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8369,7 +8541,8 @@
             }
         },
         {
-            "id": "citadel_west_buttress",
+            "id": 171,
+            "name": "citadel_west_buttress",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8419,7 +8592,8 @@
             }
         },
         {
-            "id": "citadel_west_buttress_front",
+            "id": 172,
+            "name": "citadel_west_buttress_front",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8469,7 +8643,8 @@
             }
         },
         {
-            "id": "citadel_west_cap",
+            "id": 173,
+            "name": "citadel_west_cap",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8527,7 +8702,8 @@
             }
         },
         {
-            "id": "citadel_east_buttress",
+            "id": 174,
+            "name": "citadel_east_buttress",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8577,7 +8753,8 @@
             }
         },
         {
-            "id": "citadel_east_buttress_front",
+            "id": 175,
+            "name": "citadel_east_buttress_front",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8627,7 +8804,8 @@
             }
         },
         {
-            "id": "citadel_east_cap",
+            "id": 176,
+            "name": "citadel_east_cap",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8685,7 +8863,8 @@
             }
         },
         {
-            "id": "court_conduit_36_-6_band",
+            "id": 177,
+            "name": "court_conduit_36_-6_band",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8743,7 +8922,8 @@
             }
         },
         {
-            "id": "court_conduit_36_25_band",
+            "id": 178,
+            "name": "court_conduit_36_25_band",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8801,7 +8981,8 @@
             }
         },
         {
-            "id": "court_conduit_54_-6_band",
+            "id": 179,
+            "name": "court_conduit_54_-6_band",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8859,7 +9040,8 @@
             }
         },
         {
-            "id": "court_conduit_54_25_band",
+            "id": 180,
+            "name": "court_conduit_54_25_band",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8917,7 +9099,8 @@
             }
         },
         {
-            "id": "approach_threshold_west",
+            "id": 181,
+            "name": "approach_threshold_west",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -8967,7 +9150,8 @@
             }
         },
         {
-            "id": "approach_threshold_east",
+            "id": 182,
+            "name": "approach_threshold_east",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9017,7 +9201,8 @@
             }
         },
         {
-            "id": "skyway_joint_1",
+            "id": 183,
+            "name": "skyway_joint_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9075,7 +9260,8 @@
             }
         },
         {
-            "id": "skyway_joint_2",
+            "id": 184,
+            "name": "skyway_joint_2",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9133,7 +9319,8 @@
             }
         },
         {
-            "id": "skyway_joint_3",
+            "id": 185,
+            "name": "skyway_joint_3",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9191,7 +9378,8 @@
             }
         },
         {
-            "id": "skyway_joint_4",
+            "id": 186,
+            "name": "skyway_joint_4",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9249,7 +9437,8 @@
             }
         },
         {
-            "id": "skyway_joint_5",
+            "id": 187,
+            "name": "skyway_joint_5",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9307,7 +9496,8 @@
             }
         },
         {
-            "id": "skyway_joint_6",
+            "id": 188,
+            "name": "skyway_joint_6",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9365,7 +9555,8 @@
             }
         },
         {
-            "id": "skyway_joint_7",
+            "id": 189,
+            "name": "skyway_joint_7",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9423,7 +9614,8 @@
             }
         },
         {
-            "id": "station_foundation_01",
+            "id": 190,
+            "name": "station_foundation_01",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9481,7 +9673,8 @@
             }
         },
         {
-            "id": "station_foundation_01_cornice",
+            "id": 191,
+            "name": "station_foundation_01_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9539,7 +9732,8 @@
             }
         },
         {
-            "id": "station_foundation_01_pier_0",
+            "id": 192,
+            "name": "station_foundation_01_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9597,7 +9791,8 @@
             }
         },
         {
-            "id": "station_foundation_01_pier_1",
+            "id": 193,
+            "name": "station_foundation_01_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9655,7 +9850,8 @@
             }
         },
         {
-            "id": "station_foundation_02",
+            "id": 194,
+            "name": "station_foundation_02",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9713,7 +9909,8 @@
             }
         },
         {
-            "id": "station_foundation_02_cornice",
+            "id": 195,
+            "name": "station_foundation_02_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9771,7 +9968,8 @@
             }
         },
         {
-            "id": "station_foundation_02_pier_0",
+            "id": 196,
+            "name": "station_foundation_02_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9829,7 +10027,8 @@
             }
         },
         {
-            "id": "station_foundation_02_pier_1",
+            "id": 197,
+            "name": "station_foundation_02_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9887,7 +10086,8 @@
             }
         },
         {
-            "id": "station_foundation_03",
+            "id": 198,
+            "name": "station_foundation_03",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -9945,7 +10145,8 @@
             }
         },
         {
-            "id": "station_foundation_03_cornice",
+            "id": 199,
+            "name": "station_foundation_03_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10003,7 +10204,8 @@
             }
         },
         {
-            "id": "station_foundation_03_pier_0",
+            "id": 200,
+            "name": "station_foundation_03_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10061,7 +10263,8 @@
             }
         },
         {
-            "id": "station_foundation_03_pier_1",
+            "id": 201,
+            "name": "station_foundation_03_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10119,7 +10322,8 @@
             }
         },
         {
-            "id": "station_foundation_04",
+            "id": 202,
+            "name": "station_foundation_04",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10177,7 +10381,8 @@
             }
         },
         {
-            "id": "station_foundation_04_cornice",
+            "id": 203,
+            "name": "station_foundation_04_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10235,7 +10440,8 @@
             }
         },
         {
-            "id": "station_foundation_04_pier_0",
+            "id": 204,
+            "name": "station_foundation_04_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10293,7 +10499,8 @@
             }
         },
         {
-            "id": "station_foundation_04_pier_1",
+            "id": 205,
+            "name": "station_foundation_04_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10351,7 +10558,8 @@
             }
         },
         {
-            "id": "station_foundation_05",
+            "id": 206,
+            "name": "station_foundation_05",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10409,7 +10617,8 @@
             }
         },
         {
-            "id": "station_foundation_05_cornice",
+            "id": 207,
+            "name": "station_foundation_05_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10467,7 +10676,8 @@
             }
         },
         {
-            "id": "station_foundation_05_pier_0",
+            "id": 208,
+            "name": "station_foundation_05_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10525,7 +10735,8 @@
             }
         },
         {
-            "id": "station_foundation_05_pier_1",
+            "id": 209,
+            "name": "station_foundation_05_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10583,7 +10794,8 @@
             }
         },
         {
-            "id": "station_foundation_06",
+            "id": 210,
+            "name": "station_foundation_06",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10641,7 +10853,8 @@
             }
         },
         {
-            "id": "station_foundation_06_base",
+            "id": 211,
+            "name": "station_foundation_06_base",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10699,7 +10912,8 @@
             }
         },
         {
-            "id": "station_foundation_07",
+            "id": 212,
+            "name": "station_foundation_07",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10757,7 +10971,8 @@
             }
         },
         {
-            "id": "station_foundation_07_base",
+            "id": 213,
+            "name": "station_foundation_07_base",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10815,7 +11030,8 @@
             }
         },
         {
-            "id": "station_foundation_08",
+            "id": 214,
+            "name": "station_foundation_08",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10873,7 +11089,8 @@
             }
         },
         {
-            "id": "station_foundation_08_cornice",
+            "id": 215,
+            "name": "station_foundation_08_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10931,7 +11148,8 @@
             }
         },
         {
-            "id": "station_foundation_08_pier_0",
+            "id": 216,
+            "name": "station_foundation_08_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -10989,7 +11207,8 @@
             }
         },
         {
-            "id": "station_foundation_08_pier_1",
+            "id": 217,
+            "name": "station_foundation_08_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11047,7 +11266,8 @@
             }
         },
         {
-            "id": "station_foundation_09",
+            "id": 218,
+            "name": "station_foundation_09",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11105,7 +11325,8 @@
             }
         },
         {
-            "id": "station_foundation_09_cornice",
+            "id": 219,
+            "name": "station_foundation_09_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11163,7 +11384,8 @@
             }
         },
         {
-            "id": "station_foundation_09_pier_0",
+            "id": 220,
+            "name": "station_foundation_09_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11221,7 +11443,8 @@
             }
         },
         {
-            "id": "station_foundation_09_pier_1",
+            "id": 221,
+            "name": "station_foundation_09_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11279,7 +11502,8 @@
             }
         },
         {
-            "id": "station_foundation_10",
+            "id": 222,
+            "name": "station_foundation_10",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11337,7 +11561,8 @@
             }
         },
         {
-            "id": "station_foundation_10_cornice",
+            "id": 223,
+            "name": "station_foundation_10_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11395,7 +11620,8 @@
             }
         },
         {
-            "id": "station_foundation_10_pier_0",
+            "id": 224,
+            "name": "station_foundation_10_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11453,7 +11679,8 @@
             }
         },
         {
-            "id": "station_foundation_10_pier_1",
+            "id": 225,
+            "name": "station_foundation_10_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11511,7 +11738,8 @@
             }
         },
         {
-            "id": "station_foundation_11",
+            "id": 226,
+            "name": "station_foundation_11",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11569,7 +11797,8 @@
             }
         },
         {
-            "id": "station_foundation_11_cornice",
+            "id": 227,
+            "name": "station_foundation_11_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11627,7 +11856,8 @@
             }
         },
         {
-            "id": "station_foundation_11_pier_0",
+            "id": 228,
+            "name": "station_foundation_11_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11685,7 +11915,8 @@
             }
         },
         {
-            "id": "station_foundation_11_pier_1",
+            "id": 229,
+            "name": "station_foundation_11_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11743,7 +11974,8 @@
             }
         },
         {
-            "id": "station_foundation_12",
+            "id": 230,
+            "name": "station_foundation_12",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11801,7 +12033,8 @@
             }
         },
         {
-            "id": "station_foundation_12_cornice",
+            "id": 231,
+            "name": "station_foundation_12_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11859,7 +12092,8 @@
             }
         },
         {
-            "id": "station_foundation_12_pier_0",
+            "id": 232,
+            "name": "station_foundation_12_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11917,7 +12151,8 @@
             }
         },
         {
-            "id": "station_foundation_12_pier_1",
+            "id": 233,
+            "name": "station_foundation_12_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -11975,7 +12210,8 @@
             }
         },
         {
-            "id": "station_foundation_13",
+            "id": 234,
+            "name": "station_foundation_13",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12033,7 +12269,8 @@
             }
         },
         {
-            "id": "station_foundation_13_cornice",
+            "id": 235,
+            "name": "station_foundation_13_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12091,7 +12328,8 @@
             }
         },
         {
-            "id": "station_foundation_13_pier_0",
+            "id": 236,
+            "name": "station_foundation_13_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12149,7 +12387,8 @@
             }
         },
         {
-            "id": "station_foundation_13_pier_1",
+            "id": 237,
+            "name": "station_foundation_13_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12207,7 +12446,8 @@
             }
         },
         {
-            "id": "station_foundation_14",
+            "id": 238,
+            "name": "station_foundation_14",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12265,7 +12505,8 @@
             }
         },
         {
-            "id": "station_foundation_14_cornice",
+            "id": 239,
+            "name": "station_foundation_14_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12323,7 +12564,8 @@
             }
         },
         {
-            "id": "station_foundation_14_pier_0",
+            "id": 240,
+            "name": "station_foundation_14_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12381,7 +12623,8 @@
             }
         },
         {
-            "id": "station_foundation_14_pier_1",
+            "id": 241,
+            "name": "station_foundation_14_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12439,7 +12682,8 @@
             }
         },
         {
-            "id": "station_foundation_15",
+            "id": 242,
+            "name": "station_foundation_15",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12497,7 +12741,8 @@
             }
         },
         {
-            "id": "station_foundation_15_upper",
+            "id": 243,
+            "name": "station_foundation_15_upper",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12555,7 +12800,8 @@
             }
         },
         {
-            "id": "station_foundation_15_cornice",
+            "id": 244,
+            "name": "station_foundation_15_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12613,7 +12859,8 @@
             }
         },
         {
-            "id": "station_foundation_15_pier_0",
+            "id": 245,
+            "name": "station_foundation_15_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12671,7 +12918,8 @@
             }
         },
         {
-            "id": "station_foundation_15_pier_1",
+            "id": 246,
+            "name": "station_foundation_15_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12729,7 +12977,8 @@
             }
         },
         {
-            "id": "station_foundation_16",
+            "id": 247,
+            "name": "station_foundation_16",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12787,7 +13036,8 @@
             }
         },
         {
-            "id": "station_foundation_16_cornice",
+            "id": 248,
+            "name": "station_foundation_16_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12845,7 +13095,8 @@
             }
         },
         {
-            "id": "station_foundation_16_pier_0",
+            "id": 249,
+            "name": "station_foundation_16_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12903,7 +13154,8 @@
             }
         },
         {
-            "id": "station_foundation_16_pier_1",
+            "id": 250,
+            "name": "station_foundation_16_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -12961,7 +13213,8 @@
             }
         },
         {
-            "id": "station_foundation_17",
+            "id": 251,
+            "name": "station_foundation_17",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13019,7 +13272,8 @@
             }
         },
         {
-            "id": "station_foundation_17_upper",
+            "id": 252,
+            "name": "station_foundation_17_upper",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13077,7 +13331,8 @@
             }
         },
         {
-            "id": "station_foundation_17_cornice",
+            "id": 253,
+            "name": "station_foundation_17_cornice",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13135,7 +13390,8 @@
             }
         },
         {
-            "id": "station_foundation_17_pier_0",
+            "id": 254,
+            "name": "station_foundation_17_pier_0",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13193,7 +13449,8 @@
             }
         },
         {
-            "id": "station_foundation_17_pier_1",
+            "id": 255,
+            "name": "station_foundation_17_pier_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13251,7 +13508,8 @@
             }
         },
         {
-            "id": "station_east_annex",
+            "id": 256,
+            "name": "station_east_annex",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -13287,7 +13545,8 @@
             }
         },
         {
-            "id": "station_east_terminal",
+            "id": 257,
+            "name": "station_east_terminal",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -13323,7 +13582,8 @@
             }
         },
         {
-            "id": "station_west_hall",
+            "id": 258,
+            "name": "station_west_hall",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -13359,7 +13619,8 @@
             }
         },
         {
-            "id": "buried_loading_dock",
+            "id": 259,
+            "name": "buried_loading_dock",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13417,7 +13678,8 @@
             }
         },
         {
-            "id": "broken_loading_step",
+            "id": 260,
+            "name": "broken_loading_step",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13475,7 +13737,8 @@
             }
         },
         {
-            "id": "depot_south_shop",
+            "id": 261,
+            "name": "depot_south_shop",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -13511,7 +13774,8 @@
             }
         },
         {
-            "id": "depot_loading_hall",
+            "id": 262,
+            "name": "depot_loading_hall",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -13547,7 +13811,8 @@
             }
         },
         {
-            "id": "depot_east_shop",
+            "id": 263,
+            "name": "depot_east_shop",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -13583,7 +13848,8 @@
             }
         },
         {
-            "id": "depot_shutter",
+            "id": 264,
+            "name": "depot_shutter",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -13619,7 +13885,8 @@
             }
         },
         {
-            "id": "depot_base_west_terminal",
+            "id": 265,
+            "name": "depot_base_west_terminal",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13677,7 +13944,8 @@
             }
         },
         {
-            "id": "depot_base_west_terminal_north",
+            "id": 266,
+            "name": "depot_base_west_terminal_north",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13735,7 +14003,8 @@
             }
         },
         {
-            "id": "depot_base_east_terminal",
+            "id": 267,
+            "name": "depot_base_east_terminal",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13793,7 +14062,8 @@
             }
         },
         {
-            "id": "depot_base_east_signal",
+            "id": 268,
+            "name": "depot_base_east_signal",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13851,7 +14121,8 @@
             }
         },
         {
-            "id": "depot_base_east_signal_inner",
+            "id": 269,
+            "name": "depot_base_east_signal_inner",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13909,7 +14180,8 @@
             }
         },
         {
-            "id": "depot_base_west_beacon",
+            "id": 270,
+            "name": "depot_base_west_beacon",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -13967,7 +14239,8 @@
             }
         },
         {
-            "id": "depot_base_west_beacon_north",
+            "id": 271,
+            "name": "depot_base_west_beacon_north",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -14025,7 +14298,8 @@
             }
         },
         {
-            "id": "depot_base_west_hall",
+            "id": 272,
+            "name": "depot_base_west_hall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -14083,7 +14357,8 @@
             }
         },
         {
-            "id": "depot_base_west_hall_north",
+            "id": 273,
+            "name": "depot_base_west_hall_north",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -14141,7 +14416,8 @@
             }
         },
         {
-            "id": "depot_base_west_hall_court",
+            "id": 274,
+            "name": "depot_base_west_hall_court",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -15119,8 +15395,8 @@
             "condition": {
                 "type": "defeatEnemies",
                 "enemyIds": [
-                    "object_2",
-                    "object_3"
+                    57,
+                    58
                 ]
             },
             "action": {
@@ -15133,10 +15409,10 @@
             "condition": {
                 "type": "defeatEnemies",
                 "enemyIds": [
-                    "object_6",
-                    "object_7",
-                    "object_8",
-                    "object_9"
+                    61,
+                    62,
+                    63,
+                    64
                 ]
             },
             "action": {
@@ -15148,7 +15424,7 @@
             "id": "boss_entrance",
             "condition": {
                 "type": "reachCheckpoint",
-                "checkpointId": "boss_entrance_checkpoint"
+                "checkpointId": 55
             },
             "action": {
                 "type": "playCutscene",
@@ -15160,7 +15436,7 @@
             "condition": {
                 "type": "defeatEnemies",
                 "enemyIds": [
-                    "boss"
+                    65
                 ]
             },
             "action": {

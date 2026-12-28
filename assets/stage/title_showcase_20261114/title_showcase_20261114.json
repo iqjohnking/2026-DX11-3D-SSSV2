@@ -86,7 +86,8 @@
             0.0
         ]
     },
-    "formatVersion": 2,
+    "formatVersion": 3,
+    "nextObjectId": 3,
     "dayNight": {
         "startDegrees": 35.0,
         "nightDegrees": 30.0
@@ -205,7 +206,8 @@
     "objects": [
         {
             "active": true,
-            "id": "ground",
+            "id": 1,
+            "name": "ground",
             "cameraInteraction": {
                 "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
@@ -248,7 +250,8 @@
         },
         {
             "active": true,
-            "id": "player",
+            "id": 2,
+            "name": "player",
             "cameraInteraction": {
                 "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
@@ -282,6 +285,6 @@
             "type": "Lucian"
         }
     ],
-    "playerId": "player",
+    "playerId": 2,
     "stageAreas": []
 }

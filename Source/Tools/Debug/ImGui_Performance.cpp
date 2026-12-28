@@ -17,7 +17,7 @@ void ImGui_Performance::Draw(
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Performance);
     if (!isOpen) return;
 
-    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Performance), &isOpen))
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Performance), &isOpen, ImGuiWindowFlags_HorizontalScrollbar))
     {
         ImGui::Text("FPS: %.1f", fps);
         ImGui::Text("Frame: %.3f ms", performance.FrameSeconds * 1000.0f);

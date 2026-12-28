@@ -21,6 +21,7 @@
 #if defined(_DEBUG)
 #include "Collision/HitInfo.h"
 #include "Tools/Debug/DebugManager.h"
+#include "Tools/Debug/ImGui_SceneSwitcher.h"
 #include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/Editor/Scene/ScenePlacementTool.h"
@@ -644,7 +645,7 @@ void Game::UpdateInput(float realDeltaTime)
     m_InputActions->Update(
         *m_InputManager,
         realDeltaTime,
-        m_DebugManager->IsKeyboardInputCaptured(),
+        m_DebugManager->IsKeyboardInputCaptured() || ImGui_SceneSwitcher::IsNextSceneConfirmOpen(),
         m_DebugManager->IsMouseInputCaptured());
 #else
     m_InputActions->Update(*m_InputManager, realDeltaTime);
@@ -730,7 +731,15 @@ void Game::UpdateSceneEditor(const SceneBase* scene, bool isLoading, bool isGame
 {
     if (!isLoading && (isGameplayActive || (scene && (scene->GetName() == SceneName::Title || scene->GetName() == SceneName::ShowcaseTitle))) && m_InputActions->IsPressed(InputAction::NextScene))
     {
-        m_SceneManager->ChangeToNextScene();
+        // 編集中は F5・F6 との押し間違いで場面を失わないよう、確認してから進む。
+        if (m_SceneEditor.IsEnabled())
+        {
+            ImGui_SceneSwitcher::RequestNextSceneConfirm();
+        }
+        else
+        {
+            m_SceneManager->ChangeToNextScene();
+        }
     }
 
     // 編集操作はオブジェクトの走査前に反映する。遊びの位置は編集稿へ書き戻さない。
@@ -748,6 +757,10 @@ bool Game::UpdatePauseMenu(float realDeltaTime)
     const SceneBase* scene = m_SceneManager->GetCurrentScene();
     if (!m_PauseMenu->IsOpen())
     {
+#if defined(_DEBUG)
+        // F1 の編集中、Esc は編集操作の取消だけに使う。
+        if (m_SceneEditor.IsEnabled()) return false;
+#endif
         if (!scene || scene->GetName() != SceneName::GAME || !scene->CanPause() || !m_InputActions->IsPressed(InputAction::Pause)) return false;
 
         m_PauseMenu->Open(ShadowMapPass::ToPlayerQuality(m_ShadowMapPass.GetSettings()));
@@ -966,14 +979,17 @@ void Game::DrawToolLayout(ControlMode controlMode)
     // 更新済みの状態で、このフレームの開発用 UI を準備する。
     ScenePlacementTool& placementTool = m_SceneEditor.GetPlacementTool();
     ImGui_ToolLayout::EditorStatus editorStatus;
+    const auto* scene = m_SceneManager->GetCurrentScene();
     editorStatus.IsAvailable = (controlMode == ControlMode::Gameplay || controlMode == ControlMode::Presentation ||
-        controlMode == ControlMode::Editor) && IsStageEditable(m_SceneManager->GetCurrentScene());
+        controlMode == ControlMode::Editor) && IsStageEditable(scene);
+    editorStatus.IsWaitingForEditorCamera = scene && scene->IsWaitingForEditorCamera();
     editorStatus.IsEnabled = m_SceneEditor.IsEnabled();
     editorStatus.IsSimulating = m_SceneEditor.IsSimulationEnabled();
     editorStatus.CanCancelOperation = placementTool.IsPlacingOrMoving();
     editorStatus.IsAreaSelectionEnabled = placementTool.IsAreaSelectionEnabled();
     editorStatus.Operation = placementTool.GetOperationName();
     editorStatus.ClickHint = placementTool.GetClickHint();
+    editorStatus.CancelLabel = placementTool.GetCancelLabel();
     const ImGui_ToolLayout::BarRequests barRequests = m_DebugManager->DrawToolLayout(editorStatus);
     if (barRequests.IsEditorToggled)
     {

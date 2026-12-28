@@ -15,9 +15,10 @@ namespace
     constexpr std::array<const char*, static_cast<size_t>(Panel::Count)> kNames = {
         "Scene Contents (F3)", "Inspector (F3)", "Runtime Camera (F3)", "Runtime Lighting (F3)",
         "Performance (F3)", "Action Editor (F3)###Animation Transitions (F3)", "Depth Buffer (F3)", "UI (F3)",
-        "Settings (F3)###Game Settings (F3)", "Particle Effects (F3)", "Movement Debug (temporary)", "Cutscene Editor (F3)", "Runtime Environment (F3)"
+        "Game Settings (F3)###Game Settings (F3)", "Particle Effects (F3)", "Movement Debug (temporary)", "Cutscene Editor (F3)", "Runtime Environment (F3)",
+        "Player Preferences (ESC)", "Editor Preferences (F1)", "Enemy Combat (F3)"
     };
-    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false, false, false, false, true, false, true};
+    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false, false, false, false, true, false, true, false, false, false};
     std::array<bool, kNames.size()> s_Open = kDefaultOpen;
     // F3 が閉じている間に選んだ配置の初期化。次に F3 を開いたときに行う。
     bool s_IsLayoutResetPending = false;
@@ -38,22 +39,32 @@ namespace
     {
         if (!ImGui::BeginMenu("Windows")) return;
 
-        ImGui::TextDisabled("Editors");
-        for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Cutscenes, Panel::GameSettings, Panel::ParticleEffects, Panel::Animation, Panel::UI})
+        ImGui::TextDisabled("Stage");
+        for (Panel panel : {Panel::Stage, Panel::Inspector})
+        {
+            PanelMenuItem(panel, isToolsVisible, requests);
+        }
+        ImGui::TextDisabled("Game");
+        for (Panel panel : {Panel::GameSettings, Panel::Animation, Panel::ParticleEffects, Panel::Cutscenes, Panel::UI})
         {
             PanelMenuItem(panel, isToolsVisible, requests);
         }
         ImGui::Separator();
-        ImGui::TextDisabled("Runtime inspection");
-        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Environment, Panel::Performance, Panel::Depth, Panel::MovementDebug})
-        {
-            PanelMenuItem(panel, isToolsVisible, requests);
-        }
-        ImGui::Separator();
+        ImGui::TextDisabled("Player preferences");
+        PanelMenuItem(Panel::PlayerPreferences, isToolsVisible, requests);
+        ImGui::TextDisabled("Editor preferences");
+        PanelMenuItem(Panel::EditorPreferences, isToolsVisible, requests);
         if (ImGui::MenuItem("Reset layout"))
         {
             s_IsLayoutResetPending = true;
             requests.IsToolsToggled |= !isToolsVisible;
+        }
+        ImGui::Separator();
+        ImGui::TextDisabled("Debug");
+        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Environment, Panel::EnemyCombat,
+            Panel::Performance, Panel::Depth, Panel::MovementDebug})
+        {
+            PanelMenuItem(panel, isToolsVisible, requests);
         }
         ImGui::EndMenu();
     }
@@ -78,12 +89,19 @@ namespace
             {
                 ImGui::SetTooltip("%s\nRMB drag / IJKL / right stick: look", editor.ClickHint);
             }
-            ImGui::Text("%s | %s", editor.IsSimulating ? "SIMULATING" : "PAUSED", editor.Operation);
+            if (editor.IsWaitingForEditorCamera)
+            {
+                ImGui::TextUnformatted("PAUSED | F1 to play cutscene");
+            }
+            else
+            {
+                ImGui::Text("%s | %s", editor.IsSimulating ? "SIMULATING" : "PAUSED", editor.Operation);
+            }
             // ポーズ中は編集中の操作を残し、再開後に続けられるようにする。
             ImGui::BeginDisabled(!editor.IsAvailable);
             if (editor.CanCancelOperation)
             {
-                requests.IsOperationCancelled = ImGui::MenuItem("Cancel###CancelOperation");
+                requests.IsOperationCancelled = ImGui::MenuItem((std::string(editor.CancelLabel) + "###CancelOperation").c_str());
             }
             else
             {
@@ -123,7 +141,9 @@ namespace
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Cutscenes), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Animation), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::UI), right);
-        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Environment, Panel::Performance})
+        ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::PlayerPreferences), right);
+        ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::EditorPreferences), right);
+        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Environment, Panel::Performance, Panel::EnemyCombat})
         {
             ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(panel), bottom);
         }
@@ -225,6 +245,7 @@ void ImGui_ToolLayout::Load(const nlohmann::json& settings)
         }
         // 表示名を変えても以前の Animation ウィンドウの開閉状態を引き継ぐ。
         open[static_cast<size_t>(Panel::Animation)] = windows.value("Animation Transitions (F3)", false);
+        open[static_cast<size_t>(Panel::GameSettings)] = windows.value("Settings (F3)###Game Settings (F3)", windows.value("Game Settings (F3)", false));
         for (size_t index = 0; index < kNames.size(); ++index)
         {
             open[index] = windows.value(kNames[index], open[index]);

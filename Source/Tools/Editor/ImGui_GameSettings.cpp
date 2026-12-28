@@ -36,12 +36,11 @@
 #include "Tools/Editor/Rendering/ImGui_ModelAppearance.h"
 #include "Tools/Debug/ImGui_CameraDebug.h"
 #include "Tools/Editor/Rendering/ImGui_ParticleEffects.h"
-#include "Tools/Editor/Scene/ImGui_StageMechanisms.h"
 #include "Tools/Editor/Rendering/ImGui_PostProcessSettings.h"
 #include "Tools/Editor/Rendering/ImGui_ShadowSettings.h"
-#include "Tools/Editor/Scene/ImGui_AreaSettings.h"
 #include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/ImGui_ConfirmDialog.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 
@@ -59,6 +58,7 @@ namespace
     Page s_Page = Page::None;
     bool s_IsFocusRequested = false;
     ImGuiTextFilter s_Filter;
+    bool s_HasMatch = true;
 
     // Rendering 頁で開いて見せる外輪郭の種類。Types の添字、剣とドローンはその後ろ。無指定は -1。
     constexpr int kOutlineSword = static_cast<int>(kSceneObjectTypeCount);
@@ -74,9 +74,6 @@ namespace
     bool s_IsSwordKillModified = false;
     bool s_IsJustEvadeModified = false;
     bool s_IsFootprintsModified = false;
-    // 区域の鏡頭の頁で選んでいる profile。
-    std::string s_AreaCamera;
-
     // 再生中の関卡の主役。殘影・剣の軌跡・副次モーションは主役の現在値を直接編集する。
     LucianCharacter* FindPlayer(Game& game)
     {
@@ -131,9 +128,6 @@ namespace
     // 精密回避の波紋とスロー中の放射ぼかし。スローの長さと速さは主役の設定が持つ。
     void DrawJustEvadeFeedback(SceneEditor& editor, Game& game)
     {
-        ImGui::SeparatorText("Detection & slow motion");
-        ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::JustEvade);
-        ImGui::Spacing();
         ImGui::SeparatorText("Screen");
         std::string message;
         const BarAction action = ImGui_SettingsBar::Draw("JustEvade", "Just evade screen effects", JustEvadeFeedbackSettingsLoader::kPath, ImGui_SettingsBar::kLive, s_IsJustEvadeModified);
@@ -433,76 +427,6 @@ namespace
         }
     }
 
-    // 区域の鏡頭（関卡ファイル）。関卡の区域が使う profile を選んで編集する。保存は関卡ファイルの保存。
-    void DrawAreaCameras(SceneEditor& editor)
-    {
-        if (!editor.HasDefinition())
-        {
-            ImGui::TextDisabled("Open a stage from Scene Contents to edit its area cameras.");
-            return;
-        }
-        ImGui::BeginDisabled(editor.GetSourcePath().empty() || !editor.IsModified());
-        if (ImGui::Button("Save stage"))
-        {
-            editor.RequestSave(editor.GetSourcePath());
-        }
-        ImGui::EndDisabled();
-        ImGui::SetItemTooltip("Saves the whole stage file (objects, areas, cameras, lighting). A new stage is saved with Save as in Scene Contents.");
-        ImGui::SameLine();
-        if (editor.IsModified()) ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "* Unsaved");
-        else ImGui::TextDisabled("Saved");
-        ImGui_SettingsBar::DrawInfo(editor.GetSourcePath().empty() ? "New stage (use Save as in Scene Contents)" : editor.GetSourcePath().c_str(),
-            "This stage", "Live. Save stage writes the stage file.");
-        ImGui::TextWrapped("The normal camera in each part of the stage: mode, field of view, angle, distance and turning. "
-            "Each area picks one of these on its Area page; areas without a choice use the stage default. The lock-on camera is separate.");
-
-        SceneDefinition definition = editor.GetDefinition();
-        if (definition.CameraProfiles.empty())
-        {
-            ImGui::TextDisabled("This stage has no camera profiles.");
-            return;
-        }
-        if (!definition.CameraProfiles.contains(s_AreaCamera))
-        {
-            s_AreaCamera = definition.CameraProfiles.contains(definition.DefaultCameraProfileId)
-                ? definition.DefaultCameraProfileId : definition.CameraProfiles.begin()->first;
-        }
-        ImGui::SeparatorText("Cameras");
-        for (const auto& [id, settings] : definition.CameraProfiles)
-        {
-            (void)settings;
-            std::string users;
-            for (const StageAreaDefinition& area : definition.StageAreas)
-            {
-                const std::string& used = area.CameraProfileId.empty() ? definition.DefaultCameraProfileId : area.CameraProfileId;
-                if (used == id) users += (users.empty() ? "" : ", ") + area.Id;
-            }
-            const std::string label = id + (id == definition.DefaultCameraProfileId ? "  (stage default)" : "") + "###" + id;
-            if (ImGui::Selectable(label.c_str(), id == s_AreaCamera))
-            {
-                s_AreaCamera = id;
-            }
-            ImGui::SetItemTooltip("Used by areas: %s", users.empty() ? "(none)" : users.c_str());
-        }
-
-        ImGui::SeparatorText(("Camera: " + s_AreaCamera).c_str());
-        AreaCameraSettings& camera = definition.CameraProfiles.at(s_AreaCamera);
-        ImGui::PushID(s_AreaCamera.c_str());
-        bool isChanged = ImGui_AreaSettings::DrawCamera(camera);
-        if (ImGui::Button("Reset camera settings"))
-        {
-            camera = AreaCameraSettings{};
-            isChanged = true;
-        }
-        ImGui::PopID();
-        if (isChanged)
-        {
-            std::string error;
-            editor.SetDefinition(definition, true, error);
-            editor.SetMessage(error);
-        }
-    }
-
     bool DrawOutlineNode(const char* label, OutlineSettings& outline, int index)
     {
         const bool isFocused = s_OutlineFocus == index;
@@ -702,65 +626,274 @@ namespace
         DrawFootprintTextures(game.GetFootprintMap());
     }
 
-    bool DrawDisplayChoice(const char* label, const char* current, int& value, int maximum)
+    // ESC と同じ表示名と選択肢を使う。
+    std::string PreferenceText(const UiTextData& texts, UiTextId id)
     {
-        ImGui::PushID(label);
-        ImGui::TextUnformatted(label);
-        ImGui::SameLine();
-        ImGui::BeginDisabled(value <= 0);
-        const bool isPreviousPressed = ImGui::ArrowButton("previous", ImGuiDir_Left);
-        const bool isPreviousFocused = ImGui::IsItemFocused();
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::TextUnformatted(current);
-        ImGui::SameLine();
-        ImGui::BeginDisabled(value >= maximum);
-        const bool isNextPressed = ImGui::ArrowButton("next", ImGuiDir_Right);
-        const bool isNextFocused = ImGui::IsItemFocused();
-        ImGui::EndDisabled();
-        const bool isFocused = isPreviousFocused || isNextFocused;
-        const bool isLeft = isPreviousPressed || (isFocused && ImGui::IsKeyPressed(ImGuiKey_LeftArrow));
-        const bool isRight = isNextPressed || (isFocused && ImGui::IsKeyPressed(ImGuiKey_RightArrow));
-        ImGui::PopID();
-        if (isLeft && value > 0)
-        {
-            --value;
-            return true;
-        }
-        if (isRight && value < maximum)
-        {
-            ++value;
-            return true;
-        }
-        return false;
+        const std::wstring& text = texts.GetText(id);
+        const int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
+        if (size <= 1) return {};
+        std::string result(size, ' ');
+        WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, result.data(), size, nullptr, nullptr);
+        result.pop_back();
+        return result;
     }
 
-    // この PC の表示設定。遊戯の一時停止メニューと同じ値で、変えるとすぐ反映・保存される。
-    void DrawLocalDisplay(Game& game)
+    bool DrawBindings(ControlBindingsData& controls, std::string& message)
     {
-        ImGui_SettingsBar::DrawInfo("config/player_preferences.json", "This PC only (same as the pause menu)", ImGui_SettingsBar::kSavedImmediately);
+        bool isChanged = false;
+        static int s_Device = 0;
+        ImGui::TextUnformatted("Input device");
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::Combo("##Device", &s_Device, "Keyboard\0Mouse\0Gamepad\0");
+        const BindingDevice device = static_cast<BindingDevice>(s_Device);
+        ImGui::TextWrapped("Choosing an assigned button swaps the two bindings.");
+        for (const auto& info : ControlBindings::GetActions())
+        {
+            if (info.IsUnimplemented || !ControlBindings::IsEditable(info.Action, device)) continue;
+            ImGui::PushID(info.Key);
+            ImGui::Text("%s%s", info.Key, device == BindingDevice::Gamepad && info.IsGamepadCombo ? " (combo)" : "");
+            const auto value = controls.Get(info.Action, device);
+            const char* name = ControlBindings::FindName(device, value);
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::BeginCombo("##Binding", name ? name : "Unassigned"))
+            {
+                for (const auto& input : ControlBindings::GetInputs(device))
+                {
+                    if (ControlBindings::IsReserved(controls, info.Action, device, input.Value)) continue;
+                    if (ImGui::Selectable(input.Name, value == input.Value))
+                    {
+                        RebindableAction swapped = info.Action;
+                        const auto result = ControlBindings::Assign(controls, info.Action, device, input.Value, swapped);
+                        if (result == ControlBindings::AssignResult::Reserved)
+                        {
+                            message = "This combination is reserved.";
+                        }
+                        else if (result != ControlBindings::AssignResult::Unchanged)
+                        {
+                            isChanged = true;
+                            message.clear();
+                            if (result == ControlBindings::AssignResult::Swapped)
+                            {
+                                message = std::string("Swapped with ") + ControlBindings::GetAction(swapped).Key;
+                            }
+                        }
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            if (ImGui::SmallButton("Reset action..."))
+            {
+                ImGui::OpenPopup("Reset action?");
+            }
+            if (ImGui_ConfirmDialog::Begin("Reset action?"))
+            {
+                ImGui::TextUnformatted("Restore this action's default keys on all devices?");
+                if (ImGui_ConfirmDialog::DrawButtons("Reset") == ImGui_ConfirmDialog::Result::Confirmed)
+                {
+                    message.clear();
+                    for (int column = 0; column < static_cast<int>(BindingDevice::Count); ++column)
+                    {
+                        const BindingDevice target = static_cast<BindingDevice>(column);
+                        if (!ControlBindings::IsEditable(info.Action, target)) continue;
+                        const std::uint32_t original = info.Defaults[column];
+                        RebindableAction swapped = info.Action;
+                        if (original == 0)
+                        {
+                            controls.Set(info.Action, target, 0);
+                        }
+                        else if (ControlBindings::Assign(controls, info.Action, target, original, swapped) == ControlBindings::AssignResult::Reserved)
+                        {
+                            message = "A reserved combination prevented a full reset.";
+                        }
+                    }
+                    isChanged = true;
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndPopup();
+            }
+            ImGui::PopID();
+        }
+        return isChanged;
+    }
+
+    void DrawPreferences(Game& game, PreferencePage page)
+    {
         PlayerPreferencesController& preferences = game.GetPreferences();
-        PlayerPreferencesData display = preferences.GetCurrent();
-        const char* modes[] = {"Windowed", "Borderless"};
-        bool isDisplayChanged = DrawDisplayChoice("Window mode", modes[display.WindowMode], display.WindowMode, 1);
-        char resolutionLabel[16]{};
-        std::snprintf(resolutionLabel, sizeof(resolutionLabel), "%dp", PlayerPreferences::kResolutionHeights[display.Resolution]);
-        isDisplayChanged |= DrawDisplayChoice("Resolution", resolutionLabel, display.Resolution, preferences.GetMaxResolution());
-        if (isDisplayChanged)
+        const UiTextData& texts = game.GetUiTexts();
+        const PlayerPreferencesData& current = preferences.GetCurrent();
+        PlayerPreferencesData next = current;
+        static std::string s_Message;
+        static PreferencePage s_LastPage = page;
+        if (s_LastPage != page)
         {
-            preferences.RequestDisplaySettings(display);
+            s_Message.clear();
+            s_LastPage = page;
         }
-        if (const std::optional<UiTextId> message = preferences.GetDisplaySettingsMessage())
+        ImGui::TextWrapped("This PC only. Changes apply and save automatically to %s.", PlayerPreferences::kPath);
+        if (preferences.HasPendingDisplaySettings()) return;
+        if (preferences.HasUnsavedChanges() && ImGui::Button("Retry saving preferences"))
         {
-            ImGui::TextUnformatted(*message == UiTextId::PauseMessageDisplayRestoreFailed
-                ? "The display settings could not be restored."
-                : "The display settings could not be applied.");
+            preferences.SaveIfDirty();
         }
-        int frameLimit = display.FrameLimit;
-        const char* frameLimits[] = {"30 FPS", "60 FPS", "Unlimited"};
-        if (DrawDisplayChoice("Frame rate limit", frameLimits[frameLimit], frameLimit, 2))
+        const auto displayMessage = preferences.GetDisplaySettingsMessage();
+        if (page == PreferencePage::Display && displayMessage)
         {
-            preferences.SetFrameLimit(frameLimit);
+            ImGui::TextWrapped("%s", PreferenceText(texts, *displayMessage).c_str());
+        }
+        if (!s_Message.empty())
+        {
+            ImGui::TextWrapped("%s", s_Message.c_str());
+        }
+        bool isChanged = false;
+        const PlayerPreferencesData defaults;
+        if (ImGui::Button("Reset this page..."))
+        {
+            ImGui::OpenPopup("Reset this page?");
+        }
+        if (ImGui_ConfirmDialog::Begin("Reset this page?"))
+        {
+            ImGui::TextUnformatted("Restore every setting on this page to its default?");
+            if (ImGui_ConfirmDialog::DrawButtons("Reset") == ImGui_ConfirmDialog::Result::Confirmed)
+            {
+                s_Message.clear();
+                if (page == PreferencePage::Controls)
+                {
+                    next.Controls = defaults.Controls;
+                }
+                for (const PreferenceBinding& binding : PlayerPreferences::GetBindings())
+                {
+                    if (binding.Page != page) continue;
+                    PlayerPreferences::SetValue(next, binding, PlayerPreferences::GetValue(defaults, binding));
+                }
+                isChanged = true;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+        if (page == PreferencePage::Controls)
+        {
+            isChanged |= DrawBindings(next.Controls, s_Message);
+        }
+        for (const PreferenceOption& option : preferences.GetOptions())
+        {
+            if (!option.Binding || option.Binding->Page != page) continue;
+            const PreferenceBinding& binding = *option.Binding;
+            ImGui::PushID(binding.Key);
+            ImGui::TextWrapped("%s", PreferenceText(texts, binding.LabelId).c_str());
+            if (binding.Toggle)
+            {
+                bool& enabled = next.*binding.Toggle;
+                isChanged |= ImGui::Checkbox(enabled ? "On###Value" : "Off###Value", &enabled);
+            }
+            else if (binding.Slider)
+            {
+                const int steps = static_cast<int>(std::lround((option.Maximum - option.Minimum) / option.Step));
+                int step = static_cast<int>(std::lround((next.*binding.Slider - option.Minimum) / option.Step));
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::SliderInt("##Value", &step, 0, steps, "", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_NoInput))
+                {
+                    next.*binding.Slider = std::clamp(option.Minimum + step * option.Step, option.Minimum, option.Maximum);
+                    isChanged = true;
+                }
+                ImGui::Text("%.0f%%", next.*binding.Slider * 100.0f);
+            }
+            else if (binding.Choice)
+            {
+                int& value = next.*binding.Choice;
+                const std::string label = value < 0 ? "Stage default" : PreferenceText(texts, binding.Choices[value]);
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::BeginCombo("##Value", label.c_str()))
+                {
+                    int maximum = static_cast<int>(option.Maximum);
+                    if (binding.Choice == &PlayerPreferencesData::Resolution)
+                    {
+                        maximum = preferences.GetMaxResolution();
+                    }
+                    const int minimum = static_cast<int>(option.Minimum);
+                    for (int i = minimum; i <= maximum; ++i)
+                    {
+                        const std::string choice = PreferenceText(texts, binding.Choices[i]);
+                        if (ImGui::Selectable(choice.c_str(), i == value))
+                        {
+                            value = i;
+                            isChanged = true;
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+            }
+            if (ImGui::SmallButton("Reset"))
+            {
+                PlayerPreferences::SetValue(next, binding, PlayerPreferences::GetValue(defaults, binding));
+                isChanged = true;
+            }
+            ImGui::PopID();
+        }
+        if (!isChanged) return;
+        std::string error;
+        if (page != PreferencePage::Controls)
+        {
+            s_Message.clear();
+        }
+        if (!PlayerPreferences::Validate(next, preferences.GetOptions(), error))
+        {
+            s_Message = error;
+            return;
+        }
+        if (next.WindowMode != current.WindowMode || next.Resolution != current.Resolution)
+        {
+            preferences.RequestDisplaySettings(next);
+        }
+        else if (preferences.Change(next))
+        {
+            preferences.SaveIfDirty();
+        }
+        else
+        {
+            s_Message = "Could not apply player preferences.";
+        }
+    }
+
+    // プレイヤーの設定と開発用カメラは、ゲーム設定の一括保存に含めない。
+    void DrawPreferenceWindows(Game& game)
+    {
+        using Panel = ImGui_ToolLayout::Panel;
+        bool& isPlayerOpen = ImGui_ToolLayout::GetOpenState(Panel::PlayerPreferences);
+        if (isPlayerOpen)
+        {
+            ImGui::SetNextWindowSize(ImVec2(380.0f, 500.0f), ImGuiCond_FirstUseEver);
+            if (ImGui::Begin(ImGui_ToolLayout::GetName(Panel::PlayerPreferences), &isPlayerOpen, ImGuiWindowFlags_HorizontalScrollbar))
+            {
+                static PreferencePage s_PageChoice = PreferencePage::Camera;
+                constexpr const char* kLabels[] = {"Camera controls", "Audio", "Display", "Controls"};
+                static_assert(std::size(kLabels) == static_cast<size_t>(PreferencePage::Count));
+                int page = static_cast<int>(s_PageChoice);
+                ImGui::TextUnformatted("Player preferences (ESC)");
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::Combo("##PreferencePage", &page, kLabels, IM_ARRAYSIZE(kLabels)))
+                {
+                    s_PageChoice = static_cast<PreferencePage>(page);
+                }
+                if (ImGui::BeginChild(kLabels[page], ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
+                {
+                    DrawPreferences(game, s_PageChoice);
+                }
+                ImGui::EndChild();
+            }
+            ImGui::End();
+        }
+
+        bool& isEditorOpen = ImGui_ToolLayout::GetOpenState(Panel::EditorPreferences);
+        if (isEditorOpen)
+        {
+            ImGui::SetNextWindowSize(ImVec2(380.0f, 360.0f), ImGuiCond_FirstUseEver);
+            if (ImGui::Begin(ImGui_ToolLayout::GetName(Panel::EditorPreferences), &isEditorOpen, ImGuiWindowFlags_HorizontalScrollbar))
+            {
+                ImGui_SettingsBar::PushFieldWidth();
+                ImGui_CameraDebug::DrawEditorCamera();
+                ImGui::PopItemWidth();
+            }
+            ImGui::End();
         }
     }
 
@@ -787,6 +920,7 @@ namespace
     void PageItem(Page page, const char* label, const char* keywords, bool isModified = false)
     {
         if (!s_Filter.PassFilter(label) && !s_Filter.PassFilter(keywords)) return;
+        s_HasMatch = true;
 
         // 未保存の印で ID が変わらないよう、### 以降を ID にする。
         const std::string text = std::string(label) + (isModified ? " *" : "") + "###" + label;
@@ -800,6 +934,7 @@ namespace
     bool LinkItem(const char* label, const char* keywords, const char* tooltip, bool isModified = false)
     {
         if (!s_Filter.PassFilter(label) && !s_Filter.PassFilter(keywords)) return false;
+        s_HasMatch = true;
 
         const std::string text = std::string(label) + (isModified ? " *" : "") + "###" + label;
         const bool isPressed = ImGui::Selectable(text.c_str());
@@ -809,43 +944,60 @@ namespace
 
     void DrawPageList(SceneEditor& editor)
     {
-        s_Filter.Draw("Search", -1.0f);
-        ImGui::SetItemTooltip("Filters by name and by the settings each page contains (e.g. shadow, outline, drone).");
         if (Category("Player"))
         {
+            PageItem(Page::JustEvade, "Just evade", "lucian dodge evade slow motion detection radius time scale",
+                ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::LucianFootsteps, "Footsteps & foot IK", "lucian foot contact effect landing dash dust ik sole pelvis",
                 ImGui_LucianSettings::IsCombatModified());
-            PageItem(Page::LucianAppearance, "Appearance", "lucian look face sdf shadow dither fade drone bullet camera outline",
-                editor.IsLucianModified() || editor.IsDroneBulletCameraModified());
+            PageItem(Page::LucianAppearance, "Appearance", "lucian look face sdf shadow dither fade outline",
+                editor.IsLucianModified());
             PageItem(Page::SwordTrail, "Sword trail", "sword trail refraction distortion brightness", ImGui_LucianSettings::IsSwordTrailModified());
             PageItem(Page::SecondaryMotion, "Secondary motion", "run lean drone hover hang sway ear spring skirt cloth",
                 ImGui_LucianSettings::IsSecondaryMotionModified());
-            if (LinkItem("Actions & animations -> Action Editor", "action animation transition blend event attack combo camera shot face expression wink",
-                "Opens the Action Editor window (actions, animations, blends, camera shots, expressions).",
-                editor.GetCharacterSettingsEditor().IsActionSettingsModified || editor.GetCharacterSettingsEditor().IsAnimationDefinitionsModified ||
-                editor.IsAnimationModified()))
+            if (LinkItem("Actions -> Editor", "lucian action editor attack combo event camera shot face expression wink",
+                "Open Action Editor > Actions.", editor.GetCharacterSettingsEditor().IsActionSettingsModified))
             {
-                ImGui_LucianAnimationEditor::Open();
+                ImGui_LucianAnimationEditor::Open(ImGui_LucianAnimationEditor::Tab::Actions);
             }
+            if (LinkItem("Animations -> Editor", "lucian action editor clip loop foot ik",
+                "Open Action Editor > Animations.", editor.GetCharacterSettingsEditor().IsAnimationDefinitionsModified))
+            {
+                ImGui_LucianAnimationEditor::Open(ImGui_LucianAnimationEditor::Tab::Animations);
+            }
+            if (LinkItem("Blends -> Editor", "lucian action editor animation transition pair ratio",
+                "Open Action Editor > Blends.", editor.IsAnimationModified()))
+            {
+                ImGui_LucianAnimationEditor::Open(ImGui_LucianAnimationEditor::Tab::Blends);
+            }
+            ImGui::TreePop();
+        }
+        if (Category("Drone"))
+        {
+            PageItem(Page::Drone, "Bullet distance fade", "drone bullet camera fade dither", editor.IsDroneBulletCameraModified());
             ImGui::TreePop();
         }
         if (Category("Enemies"))
         {
             PageItem(Page::EnemyMelee, "Melee robot",
-                "enemy robot melee health body walk speed detection range stop distance electric attack discharge charge damage knockback",
+                "return home arrival progress stuck chase enemy robot melee health body walk speed detection range stop distance electric attack discharge charge damage knockback",
                 ImGui_CombatSettings::IsEnemyMeleeModified());
             PageItem(Page::EnemyRanged, "Ranged robot",
-                "enemy robot ranged health body walk retreat speed detection range shooting attack range cooldown aim muzzle pattern damage",
+                "return home arrival progress stuck chase enemy robot ranged health body walk retreat speed detection range shooting attack range cooldown aim muzzle pattern damage",
                 ImGui_CombatSettings::IsEnemyRangedModified());
             PageItem(Page::EnemyFlying, "Flying robot",
-                "enemy robot flying drone hover height tilt health body shooting attack range retreat cooldown pattern damage",
+                "return home arrival progress stuck chase enemy robot flying drone hover height tilt health body shooting attack range retreat cooldown pattern damage",
                 ImGui_CombatSettings::IsEnemyFlyingModified());
             PageItem(Page::EnemyBoss, "Boss",
-                "enemy robot boss health body model scale size stagger rest electric attack discharge shooting pattern damage",
+                "return home arrival progress stuck chase enemy robot boss health body model scale size stagger rest electric attack discharge shooting pattern damage",
                 ImGui_CombatSettings::IsEnemyBossModified());
             PageItem(Page::EnemyAnimations, "Enemy animations (all robots)",
                 "enemy robot animation clip file loop playback speed blend event shoot damage death",
                 ImGui_CombatSettings::IsEnemyAnimationsModified());
+            ImGui::TreePop();
+        }
+        if (Category("Combat"))
+        {
             PageItem(Page::Bullets, "Bullets (patterns / styles)",
                 "bullet pattern style count spread waves aim speed lifetime radius color rim noise highlight blend additive hit effect",
                 ImGui_CombatSettings::IsBulletsModified());
@@ -861,14 +1013,12 @@ namespace
             PageItem(Page::PlayerHit, "Player hit & defeat", "player hit glitch tear color split hud shake invincible death defeated freeze dolly zoom",
                 s_IsPlayerHitModified || ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::SwordKill, "Sword kill", "sword kill radial blur swing shake", s_IsSwordKillModified);
-            PageItem(Page::JustEvade, "Just evade", "just evade ripple radial blur slow motion time scale detection afterimage clone",
-                s_IsJustEvadeModified || ImGui_LucianSettings::IsCombatModified() || ImGui_LucianSettings::IsAfterimageModified());
+            PageItem(Page::JustEvadeEffects, "Just evade effects", "just evade ripple radial blur clone afterimage",
+                s_IsJustEvadeModified || ImGui_LucianSettings::IsAfterimageModified());
             ImGui::TreePop();
         }
         if (Category("Camera"))
         {
-            PageItem(Page::AreaCameras, "Area cameras (this stage)",
-                "camera area profile fov yaw pitch arm length orbit input look ahead spring stage", editor.IsModified());
             PageItem(Page::LockOnCamera, "Lock-on camera", "lock on target framing arm acquire release distance assist look up drone",
                 ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::CameraAutoTurn, "Auto turn", "camera auto turn rotate follow behind move direction speed delay yaw",
@@ -877,34 +1027,34 @@ namespace
                 "camera occlusion fade opacity transparent wall block see through", s_IsGameplayCameraModified);
             ImGui::TreePop();
         }
-        if (Category("Visuals"))
+        if (Category("Rendering"))
         {
             PageItem(Page::Rendering, "Shadows & post-processing",
                 "rendering shadow csm bloom tone mapping exposure color grading contrast saturation fxaa anti aliasing",
                 editor.IsRenderingModified() || editor.IsOutlineModified());
             PageItem(Page::Outlines, "Object outlines", "outline edge line width color sword drone",
                 editor.IsRenderingModified() || editor.IsOutlineModified());
-            if (LinkItem("Particle effects -> Particle Effects",
+            if (LinkItem("Particles -> Editor",
                 "particle effect vfx emitter lifetime scale color fade velocity drag texture atlas mesh reload preview play dash shock spark fire smoke electric explosion new rename",
                 "Opens the Particle Effects window (create effects, add or remove emitters, tune values).",
                 ImGui_ParticleEffects::IsModified()))
             {
                 ImGui_ParticleEffects::Open();
             }
+            if (LinkItem("Combat HUD -> UI", "health bar hp gauge combo layout color opacity game ui",
+                "Open the combat HUD during gameplay. It saves separately."))
+            {
+                constexpr auto kPanel = ImGui_ToolLayout::Panel::UI;
+                ImGui_ToolLayout::GetOpenState(kPanel) = true;
+                ImGui::SetWindowFocus(ImGui_ToolLayout::GetName(kPanel));
+            }
             PageItem(Page::Footprints, "Sand footprints", "footprint sand trail track dent depth rim darken", s_IsFootprintsModified);
             PageItem(Page::SceneTransition, "Scene transitions", "scene change fade black transition loading enter leave stage title result", s_IsTransitionModified);
             ImGui::TreePop();
         }
-        // ゲームのデータではなく、この PC の設定。
-        if (Category("This PC"))
-        {
-            PageItem(Page::LocalDisplay, "Local display", "window mode borderless resolution frame rate fps limit display");
-            PageItem(Page::EditorCamera, "Editor camera (F1)", "free camera f1 move speed mouse sensitivity pitch invert position yaw");
-            ImGui::TreePop();
-        }
     }
 
-    // ----- 全部保存 -----
+    // ----- ゲーム設定の一括保存 -----
     template <typename Save>
     ImGui_GameSettings::UnsavedItem FlagItem(const char* label, bool& flag, Save save)
     {
@@ -978,20 +1128,6 @@ namespace
         }
         if (s_IsFootprintsModified) items.push_back(FlagItem("Sand footprints", s_IsFootprintsModified,
             [&game](std::string& m) { return FootprintSettingsLoader::SaveLook(game.GetFootprintSettings(), m); }));
-        if (ImGui_ParticleEffects::IsModified())
-        {
-            items.push_back({"Particle effects", [](std::string& m) { return ImGui_ParticleEffects::Save(m); }});
-        }
-        ImGui_StageMechanisms::AddUnsaved(items);
-        // 区域の鏡頭は関卡ファイルに入る。新しい関卡は名前を決める必要があるので、ここでは保存しない。
-        if (editor.HasDefinition() && editor.IsModified() && !editor.GetSourcePath().empty())
-        {
-            items.push_back({"This stage (areas, cameras, objects)", [&editor](std::string&)
-            {
-                editor.RequestSave(editor.GetSourcePath());
-                return true;
-            }});
-        }
         return items;
     }
 
@@ -1000,7 +1136,7 @@ namespace
         std::vector<ImGui_GameSettings::UnsavedItem> items = CollectUnsaved(editor, game);
         if (items.empty())
         {
-            ImGui::TextDisabled("All settings saved.");
+            ImGui::TextDisabled("No pending game settings.");
             return;
         }
         std::string names;
@@ -1008,7 +1144,7 @@ namespace
         {
             names += (names.empty() ? "" : ", ") + item.Label;
         }
-        if (ImGui::Button("Save all"))
+        if (ImGui::Button("Save game settings"))
         {
             std::string failures;
             for (ImGui_GameSettings::UnsavedItem& item : items)
@@ -1020,13 +1156,12 @@ namespace
                 }
             }
             editor.SetMessage(failures.empty()
-                ? "Saved all settings. Running enemies use the new values after the stage restarts."
+                ? "Saved listed game settings. Restart the stage for enemy settings."
                 : "Some settings were not saved:\n" + failures);
         }
-        ImGui::SetItemTooltip("Saves every page listed here. The Action Editor saves on its own.");
-        ImGui::SameLine();
+        ImGui::SetItemTooltip("Only the shared settings listed here. Stage, cutscenes, particles, actions and HUD save separately.");
+        ImGui_SettingsBar::SameLineIfFits("Unsaved (00):");
         ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "Unsaved (%d):", static_cast<int>(items.size()));
-        ImGui::SameLine();
         ImGui::TextWrapped("%s", names.c_str());
     }
 
@@ -1034,7 +1169,7 @@ namespace
     {
         switch (s_Page)
         {
-        case Page::None: ImGui::TextDisabled("Choose a page on the left."); break;
+        case Page::None: ImGui::TextDisabled("Choose a game settings page."); break;
         case Page::LucianFootsteps: ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::Footsteps); break;
         case Page::LucianAppearance: ImGui_LucianSettings::DrawAppearance(editor); break;
         case Page::SwordTrail: WithPlayer(game, [](LucianCharacter& player) { ImGui_LucianSettings::DrawSwordTrail(player); }); break;
@@ -1050,8 +1185,9 @@ namespace
         case Page::HitVibration: DrawHitVibration(editor); break;
         case Page::PlayerHit: DrawPlayerHitFeedback(editor, game); break;
         case Page::SwordKill: DrawSwordKillFeedback(editor); break;
-        case Page::JustEvade: DrawJustEvadeFeedback(editor, game); break;
-        case Page::AreaCameras: DrawAreaCameras(editor); break;
+        case Page::JustEvade: ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::JustEvade); break;
+        case Page::JustEvadeEffects: DrawJustEvadeFeedback(editor, game); break;
+        case Page::Drone: ImGui_LucianSettings::DrawDrone(editor); break;
         case Page::LockOnCamera: ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::LockOn); break;
         case Page::CameraAutoTurn: DrawGameplayCamera(editor, game, Page::CameraAutoTurn); break;
         case Page::CameraOcclusion: DrawGameplayCamera(editor, game, Page::CameraOcclusion); break;
@@ -1059,8 +1195,6 @@ namespace
         case Page::Outlines: DrawRendering(editor, game, true); break;
         case Page::Footprints: DrawFootprints(editor, game); break;
         case Page::SceneTransition: DrawSceneTransition(editor); break;
-        case Page::LocalDisplay: DrawLocalDisplay(game); break;
-        case Page::EditorCamera: ImGui_CameraDebug::DrawEditorCamera(); break;
         }
     }
 }
@@ -1073,6 +1207,7 @@ void ImGui_GameSettings::Open(Page page)
     s_IsFocusRequested = true;
     if (page != Page::None)
     {
+        s_Filter.Clear();
         s_Page = page;
     }
 }
@@ -1083,16 +1218,11 @@ void ImGui_GameSettings::FocusOutline(SceneObjectType type)
     Open(Page::Outlines);
 }
 
-void ImGui_GameSettings::FocusAreaCamera(const std::string& profileId)
-{
-    s_AreaCamera = profileId;
-    Open(Page::AreaCameras);
-}
-
 // ===== 毎フレーム =====
 
 void ImGui_GameSettings::Draw(SceneEditor& editor, Game& game)
 {
+    DrawPreferenceWindows(game);
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::GameSettings);
     if (!isOpen) return;
 
@@ -1106,28 +1236,56 @@ void ImGui_GameSettings::Draw(SceneEditor& editor, Game& game)
     {
         ImGui::SetNextWindowDockID(inspector->DockId, ImGuiCond_FirstUseEver);
     }
-    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::GameSettings), &isOpen))
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::GameSettings), &isOpen, ImGuiWindowFlags_HorizontalScrollbar))
     {
+        ImGui::TextUnformatted("Shared across stages");
+        if (editor.HasDefinition())
+        {
+            ImGui_SettingsBar::SameLineIfFits("Back to Inspector");
+            if (ImGui::SmallButton("Back to Inspector"))
+            {
+                ImGui_SceneEditor::FocusInspector();
+            }
+            ImGui::SetItemTooltip("Show the current stage selection. Unsaved changes stay in their own windows.");
+        }
         DrawUnsavedBar(editor, game);
         ImGui::Separator();
-        if (ImGui::BeginChild("Pages", ImVec2(230.0f, 0.0f), ImGuiChildFlags_Border | ImGuiChildFlags_ResizeX))
+        ImGui_SettingsBar::Search(s_Filter, "Search settings...", s_HasMatch, "No matching settings.");
+        ImGui::SetItemTooltip("Filters by name and by the settings each page contains (e.g. shadow, outline, drone).");
+        const bool isStacked = ImGui::GetContentRegionAvail().x < 540.0f;
+        const float listHeight = std::clamp(ImGui::GetContentRegionAvail().y * 0.36f, 80.0f, 180.0f);
+        if (!isStacked)
         {
+            ImGui::SetNextWindowSizeConstraints(ImVec2(150.0f, 0.0f), ImVec2(ImGui::GetContentRegionAvail().x - 280.0f, FLT_MAX));
+        }
+        const bool isListVisible = isStacked
+            ? ImGui::BeginChild("PagesCompact", ImVec2(0.0f, listHeight), ImGuiChildFlags_Border, ImGuiWindowFlags_HorizontalScrollbar)
+            : ImGui::BeginChild("Pages", ImVec2(230.0f, 0.0f), ImGuiChildFlags_Border | ImGuiChildFlags_ResizeX, ImGuiWindowFlags_HorizontalScrollbar);
+        if (isListVisible)
+        {
+            s_HasMatch = false;
             DrawPageList(editor);
         }
         ImGui::EndChild();
-        ImGui::SameLine();
-        if (ImGui::BeginChild("Page"))
+        if (!isStacked)
         {
-            ImGui::PushItemWidth(-150.0f);
-            DrawPage(editor, game);
+            ImGui::SameLine();
+        }
+        // 別の頁でスクロールした位置を引き継がない。
+        ImGui::PushID(static_cast<int>(s_Page));
+        if (ImGui::BeginChild("Page", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
+        {
+            ImGui_SettingsBar::PushFieldWidth();
             if (!editor.GetMessage().empty())
             {
                 ImGui::Separator();
                 ImGui::TextWrapped("%s", editor.GetMessage().c_str());
             }
+            DrawPage(editor, game);
             ImGui::PopItemWidth();
         }
         ImGui::EndChild();
+        ImGui::PopID();
     }
     ImGui::End();
 }

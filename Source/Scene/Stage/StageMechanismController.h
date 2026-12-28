@@ -29,8 +29,11 @@ public:
     void Rebuild(const SceneDefinition& definition);
     /// 撃破進捗とゴールへの接触を検査する。成立済みのルールは繰り返さない。
     void UpdateRules(const StageProgress& progress);
-    /// 待機中の演出を一件、assets/cutscene から読んで開始する。開始できなければ次の機会に持ち越す。
+    /// 待機中の演出を同じ関卡から読み、失敗した要求は繰り返さない。
     void PlayPendingCutscene(CutsceneSystem& cutscenes);
+#if defined(_DEBUG)
+    bool HasPendingCutscene() const { return !m_PendingCutscenes.empty() || !m_RequestedVictory.empty(); }
+#endif
 
     /// id が有効な扉を指していれば true。演出は始める前にこれで確かめる。
     bool CanMoveDoor(const std::string& id) const { return FindDoor(id) != nullptr; }
@@ -56,7 +59,7 @@ private:
     bool IsSatisfied(const StageMechanismDefinition& rule, const StageProgress& progress) const;
     bool IsGoalTouched() const;
     // 最初に決まった勝ち方の演出を使う。
-    void RequestVictory(const std::string& cutsceneId);
+    void RequestVictory(const std::string& request);
 
     struct RuleState
     {

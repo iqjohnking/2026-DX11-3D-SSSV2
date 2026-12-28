@@ -232,6 +232,23 @@ namespace LucianActionTable
         return kActionStates[static_cast<std::size_t>(actionState)];
     }
 
+    // 演出は方向入力や回避成功通知を送らない。接地など再生時の条件は TryStart で判定する。
+    inline bool CanPlayPresentationAction(const std::vector<LucianTransitionRule>& rules, std::string_view name)
+    {
+        const auto state = FindActionStateByName(name);
+        if (state == LucianActionState::Count || !GetActionStateEntry(state).IsTransitionTarget) return false;
+        if (state == LucianActionState::AirAttackB || state == LucianActionState::AirAttackC) return false;
+        for (const auto& rule : rules)
+        {
+            if (rule.Target != state || rule.HasDirection.value_or(false)) continue;
+            // 演出の長押しは強攻撃だけ。ジャンプを押し続ける DroneHold などは開始できない。
+            if (rule.Input == LucianTransitionInput::JumpHeld || rule.Input == LucianTransitionInput::LightAttackHeld) continue;
+            if (rule.Input == LucianTransitionInput::Move || rule.Input == LucianTransitionInput::JustEvadeSucceeded) continue;
+            return true;
+        }
+        return false;
+    }
+
     constexpr const AnimationEntry& GetAnimationEntry(LucianAnimationState animationState)
     {
         return kAnimations[static_cast<std::size_t>(animationState)];

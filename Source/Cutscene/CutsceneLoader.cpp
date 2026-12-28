@@ -1,6 +1,14 @@
 ﻿#include "Cutscene/CutsceneLoader.h"
 
+#include "Scene/Definition/SceneDefinition.h"
 #include <algorithm>
+#include <filesystem>
+#include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
+#include "Object/Character/EnemyRobot/EnemyRobotBoss.h"
+#include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
+#include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
+#include "Object/Character/EnemyRobot/EnemyRobotFlying.h"
+
 #include <cmath>
 #include <optional>
 #include <set>
@@ -11,6 +19,8 @@
 #include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
+#include "Object/Character/Lucian/Action/LucianActionSettingsLoader.h"
+#include "Object/Character/Lucian/Data/LucianDataLoader.h"
 #include "UI/HUD/GameUISettingsLoader.h"
 
 #include "File/AssetPath.h"
@@ -37,18 +47,70 @@ namespace
         return view.LengthSquared() > 1.0e-6f && view.Cross(Vector3::Up).LengthSquared() > 1.0e-6f;
     }
 
+    std::string ReadId(const nlohmann::json& value, const std::string& context)
+    {
+        if (!value.is_number_unsigned() || value == 0)
+        {
+            JsonData::Fail(context, "expected a positive object ID.");
+        }
+        return std::to_string(value.get<std::uint64_t>());
+    }
+
     std::vector<std::string> ReadEnemyIds(const nlohmann::json& value, const std::string& context)
     {
-        const nlohmann::json& enemies = value.at("enemyIds");
-        if (!enemies.is_array()) JsonData::Fail(context + ".enemyIds", "must be an array of enemy ids.");
-
-        std::vector<std::string> ids;
-        for (const nlohmann::json& enemy : enemies)
+        const auto& enemies = value.at("enemyIds");
+        if (!enemies.is_array())
         {
-            if (!enemy.is_string()) JsonData::Fail(context + ".enemyIds", "must be an array of enemy ids.");
-            ids.push_back(enemy.get<std::string>());
+            JsonData::Fail(context + ".enemyIds", "expected an array.");
+        }
+        std::vector<std::string> ids;
+        for (const auto& enemy : enemies)
+        {
+            ids.push_back(ReadId(enemy, context + ".enemyIds"));
         }
         return ids;
+    }
+
+    CutsceneDefinition::Pose ReadPose(const nlohmann::json& value, const std::string& context)
+    {
+        CutsceneDefinition::Pose pose;
+        if (value.contains("markerId"))
+        {
+            pose.MarkerId = ReadId(value.at("markerId"), context + ".markerId");
+        }
+        if (!value.contains("position") || !value.contains("yawDegrees"))
+        {
+            JsonData::Fail(context, "position and yawDegrees required.");
+        }
+        JsonData::Read(value, "position", pose.Position, context);
+        JsonData::Read(value, "yawDegrees", pose.YawDegrees, context);
+        return pose;
+    }
+
+#if defined(_DEBUG)
+    nlohmann::ordered_json WritePose(const CutsceneDefinition::Pose& pose)
+    {
+        nlohmann::ordered_json value = {{"position", JsonData::Numbers(pose.Position)}, {"yawDegrees", JsonData::Number(pose.YawDegrees)}};
+        if (!pose.MarkerId.empty())
+        {
+            value["markerId"] = std::stoull(pose.MarkerId);
+        }
+        return value;
+    }
+
+    void WriteTargets(nlohmann::ordered_json& value, const std::vector<std::string>& targets)
+    {
+        for (const std::string& id : targets)
+        {
+            value["enemyIds"].push_back(std::stoull(id));
+        }
+    }
+#endif
+
+    std::vector<LucianTransitionRule> LoadPlayerTransitions()
+    {
+        const auto document = JsonData::LoadAsset(LucianDataLoader::kCharacterPath);
+        return LucianActionSettingsLoader::ReadFreeTransitions(document, LucianDataLoader::kCharacterPath);
     }
 
     // 読み込みと保存の両方が通す規則。並びは Start の順にそろえてから確かめる。
@@ -57,6 +119,39 @@ namespace
         if (!std::isfinite(definition.DurationSeconds) || definition.DurationSeconds <= 0.0f)
         {
             JsonData::Fail(path + ".durationSeconds", "must be positive.");
+        }
+        for (const CutsceneEvent& event : definition.Events)
+        {
+            for (const auto& id : event.Targets)
+            {
+                if (id.empty() || std::ranges::count(event.Targets, id) > 1)
+                {
+                    JsonData::Fail(path + ".enemyIds", "invalid or duplicate target: " + id);
+                }
+            }
+        }
+        const auto checkPose = [&](const CutsceneDefinition::Pose& pose)
+        {
+            if (!IsFinite(pose.Position) || !std::isfinite(pose.YawDegrees))
+            {
+                JsonData::Fail(path, "invalid position or yawDegrees.");
+            }
+        };
+        std::set<std::string> finalIds;
+        for (const auto& pose : definition.FinalPoses)
+        {
+            if (!finalIds.insert(pose.EnemyId).second)
+            {
+                JsonData::Fail(path + ".finalPoses", "duplicate actor.");
+            }
+            checkPose(pose.Transform);
+            for (const auto& event : definition.Events)
+            {
+                if (event.Type == CutsceneEvent::Kind::ExplodeEnemies && std::ranges::find(event.Targets, pose.EnemyId) != event.Targets.end())
+                {
+                    JsonData::Fail(path + ".finalPoses", "cannot place an exploded enemy.");
+                }
+            }
         }
         SortByStart(definition);
         const auto checkStart = [&definition](float start, const std::string& context)
@@ -67,6 +162,35 @@ namespace
             }
         };
 
+        if (definition.WaitForLanding)
+        {
+            const auto& wait = *definition.WaitForLanding;
+            const std::string context = path + ".waitForLanding";
+            if (wait.Fallback)
+            {
+                checkPose(*wait.Fallback);
+            }
+            if (!wait.Fallback && !finalIds.contains(wait.EnemyId))
+            {
+                JsonData::Fail(context, "set a final pose or fallback.");
+            }
+            checkStart(wait.Start, context);
+            checkStart(wait.Resume, context);
+            if (wait.Resume <= wait.Start || !std::isfinite(wait.TimeoutSeconds) || wait.TimeoutSeconds <= 0.0f)
+            {
+                JsonData::Fail(context, "resume must follow start and timeoutSeconds must be positive.");
+            }
+            if (!definition.Music.empty())
+            {
+                JsonData::Fail(context, "cannot pause a music clock.");
+            }
+            const auto inGap = [&](const auto& item) { return item.Start > wait.Start && item.Start < wait.Resume; };
+            if (std::ranges::any_of(definition.Events, inGap) || std::ranges::any_of(definition.Shots, inGap) ||
+                std::ranges::any_of(definition.Fades, inGap))
+            {
+                JsonData::Fail(context, "move cues inside the wait to start or resume.");
+            }
+        }
         std::vector<SoundDefinition> sounds;
         std::string error;
         if (!SoundDefinitionsLoader::Load(sounds, error)) JsonData::Fail(path, error);
@@ -116,6 +240,7 @@ namespace
         }
         // 字卡を使う演出だけが HUD の設定を読む。
         std::optional<GameUISettings> uiSettings;
+        std::optional<std::vector<LucianTransitionRule>> freeTransitions;
         // 同じエフェクトは一度だけ読んで確かめる。
         std::set<std::string> checkedEffects;
         for (std::size_t index = 0; index < definition.Events.size(); ++index)
@@ -130,11 +255,12 @@ namespace
                 if (event.Name.empty()) JsonData::Fail(context + ".doorId", "must not be empty.");
                 break;
             case CutsceneEvent::Kind::PlayerVictory:
-                if (event.Name.empty()) JsonData::Fail(context + ".animation", "must not be empty.");
+                if (!std::ranges::any_of(LucianActionTable::kAnimations, [&](const auto& row) { return event.Name == row.Name; }))
+                {
+                    JsonData::Fail(context + ".animation", "unknown player animation " + event.Name);
+                }
                 if (!(event.Value >= 0.0f)) JsonData::Fail(context + ".blendSeconds", "must not be negative.");
                 if (!(event.Speed > 0.0f)) JsonData::Fail(context + ".speed", "must be positive.");
-                // 決めポーズは操作を止めたままにするので、演出前へ戻す演出では使えない。
-                if (!definition.IsResultKept) JsonData::Fail(context, "playerVictory requires whenFinished \"keep\".");
                 break;
             case CutsceneEvent::Kind::PlaySound:
             {
@@ -199,10 +325,13 @@ namespace
                 break;
             case CutsceneEvent::Kind::PlayerAction:
             {
-                const LucianActionState action = LucianActionTable::FindActionStateByName(event.Name);
-                if (action == LucianActionState::Count || !LucianActionTable::GetActionStateEntry(action).IsTransitionTarget)
+                if (!freeTransitions)
                 {
-                    JsonData::Fail(context + ".action", "must name an action that the player can start.");
+                    freeTransitions = LoadPlayerTransitions();
+                }
+                if (!LucianActionTable::CanPlayPresentationAction(*freeTransitions, event.Name))
+                {
+                    JsonData::Fail(context + ".action", "cannot start this action from a cutscene: " + event.Name + ".");
                 }
                 if (!(event.Seconds >= 0.0f && std::isfinite(event.Seconds))) JsonData::Fail(context + ".holdSeconds", "must not be negative.");
                 break;
@@ -220,39 +349,254 @@ namespace
                 if (event.Targets.empty()) JsonData::Fail(context + ".enemyIds", "must not be empty.");
                 break;
             case CutsceneEvent::Kind::ShowVictory:
-                if (!definition.IsResultKept) JsonData::Fail(context, "showVictory requires whenFinished \"keep\".");
                 break;
             }
         }
     }
 
-    std::string MakePath(const std::string& id)
+    const EnemyRobotTraits* Traits(SceneObjectType type)
     {
-        return "assets/cutscene/" + id + ".json";
+        switch (type)
+        {
+        case SceneObjectType::EnemyRobot: return &EnemyRobotMelee::kTraits;
+        case SceneObjectType::EnemyRobotRanged: return &EnemyRobotRanged::kTraits;
+        case SceneObjectType::EnemyRobotFlying: return &EnemyRobotFlying::kTraits;
+        case SceneObjectType::EnemyRobotBoss: return &EnemyRobotBoss::kTraits;
+        default: return nullptr;
+        }
     }
 }
 
-// ===== 読み込み =====
-
-bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefinition, std::string& error)
+bool CutsceneLoader::IsVictory(const SceneDefinition& stage, const CutsceneDefinition& definition)
 {
-    const std::string path = MakePath(id);
+    if (definition.Id == "stage_intro" || definition.Id == "title") return false;
+    bool isVictory = definition.Id == "victory";
+    for (const auto& rule : stage.Mechanisms)
+    {
+        if (rule.TargetId != definition.Id) continue;
+        if (rule.ActionType == StageMechanismDefinition::Action::PlayCutscene) return false;
+        if (rule.ActionType == StageMechanismDefinition::Action::Victory)
+        {
+            isVictory = true;
+        }
+    }
+    if (isVictory) return true;
+    // 未配置の草稿でも勝利イベントを試せるようにする。
+    for (const auto& event : definition.Events)
+    {
+        if (event.Type == CutsceneEvent::Kind::ShowVictory || event.Type == CutsceneEvent::Kind::PlayerVictory) return true;
+    }
+    return false;
+}
+
+bool CutsceneLoader::CanLand(const SceneObjectDefinition& object)
+{
+    const auto* traits = Traits(object.Type);
+    return traits && !traits->IsFlying;
+}
+
+bool CutsceneLoader::SupportsAnimation(const SceneObjectDefinition& object, EnemyRobotAnimationState state)
+{
+    const auto* traits = Traits(object.Type);
+    return traits && (state != EnemyRobotAnimationState::ElectricDischarge || traits->HasElectricDischarge);
+}
+
+std::string CutsceneLoader::Path(const SceneDefinition& stage, const std::string& id)
+{
+    if (stage.StagePath.empty()) return "assets/cutscene/cutscene_" + id + ".json";
+    const auto separator = stage.StagePath.find_last_of("/\\");
+    return stage.StagePath.substr(0, separator + 1) + "cutscene_" + id + ".json";
+}
+
+bool CutsceneLoader::Prepare(CutsceneDefinition& definition, const SceneDefinition& stage, bool isVictory, std::string& error)
+{
+    try
+    {
+        const std::string path = Path(stage, definition.Id);
+        Validate(definition, path);
+        const auto enemy = [&](const std::string& id) -> const SceneObjectDefinition&
+        {
+            const auto* object = stage.FindObject(id);
+            if (!object || !object->IsActive || !IsEnemyType(object->Type))
+            {
+                JsonData::Fail(path, "invalid enemy #" + id);
+            }
+            return *object;
+        };
+        const auto marker = [&](const std::string& id) -> const SceneDefinition::Marker&
+        {
+            const auto found = stage.Markers.find(id);
+            if (found == stage.Markers.end())
+            {
+                JsonData::Fail(path, "invalid marker #" + id);
+            }
+            return found->second;
+        };
+        const auto resolvePose = [&](CutsceneDefinition::Pose& pose)
+        {
+            if (pose.MarkerId.empty()) return;
+            const auto& origin = marker(pose.MarkerId);
+            pose.Position = Vector3::Transform(pose.Position, origin.World());
+            pose.YawDegrees += origin.YawDegrees;
+            pose.MarkerId.clear();
+        };
+        for (auto& pose : definition.FinalPoses)
+        {
+            if (!pose.EnemyId.empty())
+            {
+                enemy(pose.EnemyId);
+            }
+            resolvePose(pose.Transform);
+        }
+        if (definition.WaitForLanding)
+        {
+            auto& wait = *definition.WaitForLanding;
+            if (!wait.EnemyId.empty() && !CanLand(enemy(wait.EnemyId)))
+            {
+                JsonData::Fail(path, "cannot wait for flying enemy #" + wait.EnemyId);
+            }
+            if (wait.Fallback)
+            {
+                resolvePose(*wait.Fallback);
+            }
+            else
+            {
+                for (const auto& pose : definition.FinalPoses)
+                {
+                    if (pose.EnemyId == wait.EnemyId)
+                    {
+                        wait.Fallback = pose.Transform;
+                    }
+                }
+            }
+        }
+        for (auto& shot : definition.Shots)
+        {
+            if (shot.Type == CutsceneShot::Kind::Enemy)
+            {
+                enemy(shot.EnemyId);
+            }
+            if (shot.MarkerId.empty()) continue;
+            const auto world = marker(shot.MarkerId).World();
+            shot.Position = Vector3::Transform(shot.Position, world);
+            shot.Target = Vector3::Transform(shot.Target, world);
+            shot.MarkerId.clear();
+        }
+        std::optional<EnemyRobotAnimationDefinitionSet> animations;
+        using Kind = CutsceneEvent::Kind;
+        for (auto& event : definition.Events)
+        {
+            const std::string context = path + " at " + std::to_string(event.Start);
+            if (!isVictory && (event.Type == Kind::ShowVictory || event.Type == Kind::PlayerVictory))
+            {
+                JsonData::Fail(context, "victory event in a normal cutscene.");
+            }
+            if (event.Type == Kind::OpenDoor || event.Type == Kind::CloseDoor)
+            {
+                const auto* door = stage.FindObject(event.Name);
+                if (!door || !door->IsActive || door->Type != SceneObjectType::StageDoor)
+                {
+                    JsonData::Fail(context, "invalid door #" + event.Name);
+                }
+            }
+            for (const auto& id : event.Targets)
+            {
+                const auto& actor = enemy(id);
+                if (event.Type == Kind::SummonEnemies && !actor.IsSummoned)
+                {
+                    JsonData::Fail(context, "enemy not set to wait for summon #" + id);
+                }
+                if (event.Type != Kind::EnemyAnimation) continue;
+                if (!animations && !EnemyRobotDataLoader::LoadAnimations(animations.emplace(), error)) return false;
+                const auto state = FindEnemyRobotAnimationState(event.Name);
+                const auto* clip = state ? animations->Find(*state) : nullptr;
+                if (!state || !clip || clip->IsLooping || !SupportsAnimation(actor, *state))
+                {
+                    JsonData::Fail(context, "enemy #" + id + " cannot play " + event.Name);
+                }
+            }
+            if (!event.MarkerId.empty())
+            {
+                const auto& origin = marker(event.MarkerId);
+                event.Position = Vector3::Transform(event.Position, origin.World());
+                event.YawDegrees += origin.YawDegrees;
+                event.MarkerId.clear();
+            }
+        }
+        error.clear();
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool CutsceneLoader::Load(const SceneDefinition& stage, const std::string& id, CutsceneDefinition& outDefinition, std::string& error)
+{
+    const std::string path = Path(stage, id);
     try
     {
         if (id.empty() || id.find_first_of("/\\.") != std::string::npos) JsonData::Fail(path, "cutscene id must be a plain file name.");
         const nlohmann::json document = JsonData::LoadAsset(path);
-        JsonData::CheckKeys(document, {"formatVersion", "skippable", "durationSeconds", "music", "whenFinished", "shots", "fades", "events"}, false, path);
-        for (const char* key : {"skippable", "durationSeconds", "whenFinished"})
+        JsonData::CheckKeys(document, {"formatVersion", "skippable", "durationSeconds", "music", "shots", "fades", "events", "waitForLanding", "finalPoses"}, false, path);
+        for (const char* key : {"skippable", "durationSeconds"})
         {
             if (!document.contains(key)) JsonData::Fail(path + "." + key, "is required.");
         }
-        JsonData::RequireFormatVersion(document, 1, path);
+        JsonData::RequireFormatVersion(document, 3, path);
         CutsceneDefinition definition;
         definition.Id = id;
         JsonData::Read(document, "skippable", definition.IsSkippable, path);
         JsonData::Read(document, "durationSeconds", definition.DurationSeconds, path);
         JsonData::Read(document, "music", definition.Music, path);
-        JsonData::ReadEnum(document, "whenFinished", definition.IsResultKept, {{"restore", false}, {"keep", true}}, path);
+
+        if (document.contains("finalPoses"))
+        {
+            const auto& poses = document.at("finalPoses");
+            if (!poses.is_array())
+            {
+                JsonData::Fail(path + ".finalPoses", "expected an array.");
+            }
+            for (const auto& value : poses)
+            {
+                JsonData::CheckKeys(value, {"enemyId", "markerId", "position", "yawDegrees"}, false, path + ".finalPoses");
+                auto& pose = definition.FinalPoses.emplace_back();
+                if (value.contains("enemyId"))
+                {
+                    pose.EnemyId = ReadId(value.at("enemyId"), path + ".finalPoses.enemyId");
+                }
+                pose.Transform = ReadPose(value, path + ".finalPoses");
+            }
+        }
+        if (document.contains("waitForLanding"))
+        {
+            auto& wait = definition.WaitForLanding.emplace();
+            const auto& value = document.at("waitForLanding");
+            const std::string context = path + ".waitForLanding";
+            JsonData::CheckKeys(value, {"start", "resume", "timeoutSeconds", "enemyId", "fallback"}, false, context);
+            for (const char* key : {"start", "resume", "timeoutSeconds"})
+            {
+                if (!value.contains(key))
+                {
+                    JsonData::Fail(context + "." + key, "is required.");
+                }
+            }
+            JsonData::Read(value, "start", wait.Start, context);
+            JsonData::Read(value, "resume", wait.Resume, context);
+            JsonData::Read(value, "timeoutSeconds", wait.TimeoutSeconds, context);
+            if (value.contains("enemyId"))
+            {
+                wait.EnemyId = ReadId(value.at("enemyId"), context + ".enemyId");
+            }
+            if (value.contains("fallback"))
+            {
+                const auto& fallback = value.at("fallback");
+                JsonData::CheckKeys(fallback, {"markerId", "position", "yawDegrees"}, false, context + ".fallback");
+                wait.Fallback = ReadPose(fallback, context + ".fallback");
+            }
+        }
 
         const auto readArray = [&document, &path](const char* key)
         {
@@ -282,6 +626,14 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
             {
                 const bool isEnemy = shot.Type == CutsceneShot::Kind::Enemy;
                 std::vector<const char*> keys{"start", "blendSeconds", "type", "position", "target", "fovDegrees", "rollDegrees"};
+                if (shot.Type == CutsceneShot::Kind::View)
+                {
+                    keys.push_back("markerId");
+                    if (value.contains("markerId"))
+                    {
+                        shot.MarkerId = ReadId(value.at("markerId"), context + ".markerId");
+                    }
+                }
                 if (isEnemy) keys.push_back("enemyId");
                 JsonData::CheckKeys(value, keys, false, context);
                 for (const char* key : {"start", "blendSeconds", "position", "target"})
@@ -290,7 +642,7 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
                 }
                 if (isEnemy)
                 {
-                    JsonData::Read(value, "enemyId", shot.EnemyId, context);
+                    shot.EnemyId = ReadId(value.at("enemyId"), context + ".enemyId");
                     if (shot.EnemyId.empty()) JsonData::Fail(context + ".enemyId", "must not be empty.");
                 }
                 if (value.contains("fovDegrees")) JsonData::Read(value, "fovDegrees", shot.FovDegrees.emplace(), context);
@@ -326,7 +678,7 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
             {
                 JsonData::CheckKeys(value, {"start", "type", "doorId"}, true, context);
                 event.Type = (type == "openDoor") ? CutsceneEvent::Kind::OpenDoor : CutsceneEvent::Kind::CloseDoor;
-                JsonData::Read(value, "doorId", event.Name, context);
+                event.Name = ReadId(value.at("doorId"), context + ".doorId");
             }
             else if (type == "playerVictory")
             {
@@ -398,13 +750,20 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
             }
             else if (type == "placeCharacter")
             {
-                JsonData::CheckKeys(value, {"start", "type", "enemyId", "position", "yawDegrees"}, false, context);
+                JsonData::CheckKeys(value, {"start", "type", "enemyId", "position", "yawDegrees", "markerId"}, false, context);
                 for (const char* key : {"position", "yawDegrees"})
                 {
                     if (!value.contains(key)) JsonData::Fail(context + "." + key, "is required.");
                 }
                 event.Type = CutsceneEvent::Kind::PlaceCharacter;
-                if (value.contains("enemyId")) JsonData::Read(value, "enemyId", event.Targets.emplace_back(), context);
+                if (value.contains("enemyId"))
+                {
+                    event.Targets.emplace_back() = ReadId(value.at("enemyId"), context + ".enemyId");
+                }
+                if (value.contains("markerId"))
+                {
+                    event.MarkerId = ReadId(value.at("markerId"), context + ".markerId");
+                }
                 JsonData::Read(value, "position", event.Position, context);
                 JsonData::Read(value, "yawDegrees", event.YawDegrees, context);
             }
@@ -417,9 +776,21 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
             }
             else if (type == "playEffect")
             {
-                JsonData::CheckKeys(value, {"start", "type", "effect", "position"}, true, context);
+                JsonData::CheckKeys(value, {"start", "type", "effect", "position", "markerId"}, false, context);
                 event.Type = CutsceneEvent::Kind::PlayEffect;
+                if (!value.contains("effect"))
+                {
+                    JsonData::Fail(context + ".effect", "is required.");
+                }
                 JsonData::Read(value, "effect", event.Name, context);
+                if (!value.contains("position"))
+                {
+                    JsonData::Fail(context + ".position", "is required.");
+                }
+                if (value.contains("markerId"))
+                {
+                    event.MarkerId = ReadId(value.at("markerId"), context + ".markerId");
+                }
                 JsonData::Read(value, "position", event.Position, context);
             }
             else if (type == "explodeEnemies")
@@ -455,17 +826,67 @@ bool CutsceneLoader::Load(const std::string& id, CutsceneDefinition& outDefiniti
 // ===== 書き込み（Debug のみ） =====
 
 #if defined(_DEBUG)
-bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& error)
+std::vector<std::string> CutsceneLoader::ListPlayerActions(std::string& error)
 {
-    const std::string path = MakePath(definition.Id);
     try
     {
+        const auto rules = LoadPlayerTransitions();
+        std::vector<std::string> actions;
+        for (const auto& row : LucianActionTable::kActionStates)
+        {
+            if (LucianActionTable::CanPlayPresentationAction(rules, row.Name))
+            {
+                actions.emplace_back(row.Name);
+            }
+        }
+        error.clear();
+        return actions;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return {};
+    }
+}
+
+bool CutsceneLoader::Save(const SceneDefinition& stage, const CutsceneDefinition& definition, std::string& error)
+{
+    const std::string path = Path(stage, definition.Id);
+    try
+    {
+        if (stage.StagePath.empty() || definition.Id.empty() || definition.Id.find_first_of("/\\.:*?\"<>|") != std::string::npos)
+        {
+            JsonData::Fail(path, "save the stage first and use a plain cutscene name.");
+        }
         CutsceneDefinition sorted = definition;
         Validate(sorted, path);
-        nlohmann::ordered_json document = {{"formatVersion", 1}, {"skippable", sorted.IsSkippable},
+        nlohmann::ordered_json document = {{"formatVersion", 3}, {"skippable", sorted.IsSkippable},
             {"durationSeconds", JsonData::Number(sorted.DurationSeconds)}};
+        for (const auto& pose : sorted.FinalPoses)
+        {
+            auto value = WritePose(pose.Transform);
+            if (!pose.EnemyId.empty())
+            {
+                value["enemyId"] = std::stoull(pose.EnemyId);
+            }
+            document["finalPoses"].push_back(value);
+        }
+        if (sorted.WaitForLanding)
+        {
+            const auto& wait = *sorted.WaitForLanding;
+            auto& value = document["waitForLanding"];
+            value = {{"start", JsonData::Number(wait.Start)}, {"resume", JsonData::Number(wait.Resume)},
+                {"timeoutSeconds", JsonData::Number(wait.TimeoutSeconds)}};
+            if (!wait.EnemyId.empty())
+            {
+                value["enemyId"] = std::stoull(wait.EnemyId);
+            }
+            if (wait.Fallback)
+            {
+                value["fallback"] = WritePose(*wait.Fallback);
+            }
+        }
         if (!sorted.Music.empty()) document["music"] = sorted.Music;
-        document["whenFinished"] = sorted.IsResultKept ? "keep" : "restore";
         nlohmann::ordered_json shots = nlohmann::ordered_json::array();
         for (const CutsceneShot& shot : sorted.Shots)
         {
@@ -474,7 +895,14 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
                 {"type", types[static_cast<int>(shot.Type)]}};
             if (shot.Type != CutsceneShot::Kind::Gameplay)
             {
-                if (shot.Type == CutsceneShot::Kind::Enemy) value["enemyId"] = shot.EnemyId;
+                if (shot.Type == CutsceneShot::Kind::Enemy)
+                {
+                    value["enemyId"] = std::stoull(shot.EnemyId);
+                }
+                if (!shot.MarkerId.empty())
+                {
+                    value["markerId"] = std::stoull(shot.MarkerId);
+                }
                 value["position"] = JsonData::Numbers(shot.Position);
                 value["target"] = JsonData::Numbers(shot.Target);
                 if (shot.FovDegrees) value["fovDegrees"] = JsonData::Number(*shot.FovDegrees);
@@ -495,12 +923,16 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
         for (const CutsceneEvent& event : sorted.Events)
         {
             nlohmann::ordered_json value = {{"start", JsonData::Number(event.Start)}};
+            if (!event.MarkerId.empty())
+            {
+                value["markerId"] = std::stoull(event.MarkerId);
+            }
             switch (event.Type)
             {
             case CutsceneEvent::Kind::OpenDoor:
             case CutsceneEvent::Kind::CloseDoor:
                 value["type"] = (event.Type == CutsceneEvent::Kind::OpenDoor) ? "openDoor" : "closeDoor";
-                value["doorId"] = event.Name;
+                value["doorId"] = std::stoull(event.Name);
                 break;
             case CutsceneEvent::Kind::PlayerVictory:
                 value["type"] = "playerVictory";
@@ -518,7 +950,7 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
                 break;
             case CutsceneEvent::Kind::SummonEnemies:
                 value["type"] = "summonEnemies";
-                value["enemyIds"] = event.Targets;
+                WriteTargets(value, event.Targets);
                 break;
             case CutsceneEvent::Kind::ShowBanner:
                 value["type"] = "showBanner";
@@ -532,7 +964,7 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
                 break;
             case CutsceneEvent::Kind::EnemyAnimation:
                 value["type"] = "enemyAnimation";
-                value["enemyIds"] = event.Targets;
+                WriteTargets(value, event.Targets);
                 value["animation"] = event.Name;
                 break;
             case CutsceneEvent::Kind::RadialBlur:
@@ -550,7 +982,10 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
                 break;
             case CutsceneEvent::Kind::PlaceCharacter:
                 value["type"] = "placeCharacter";
-                if (!event.Targets.empty()) value["enemyId"] = event.Targets.front();
+                if (!event.Targets.empty())
+                {
+                    value["enemyId"] = std::stoull(event.Targets.front());
+                }
                 value["position"] = JsonData::Numbers(event.Position);
                 value["yawDegrees"] = JsonData::Number(event.YawDegrees);
                 break;
@@ -566,7 +1001,7 @@ bool CutsceneLoader::Save(const CutsceneDefinition& definition, std::string& err
                 break;
             case CutsceneEvent::Kind::ExplodeEnemies:
                 value["type"] = "explodeEnemies";
-                value["enemyIds"] = event.Targets;
+                WriteTargets(value, event.Targets);
                 break;
             case CutsceneEvent::Kind::ShowVictory:
                 value["type"] = "showVictory";

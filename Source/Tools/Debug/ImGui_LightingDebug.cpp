@@ -18,7 +18,7 @@ void ImGui_LightingDebug::Draw(SceneBase* scene, SceneEditor& editor)
     bool& isEnvironmentOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Environment);
     if (isEnvironmentOpen)
     {
-        if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Environment), &isEnvironmentOpen) && scene)
+        if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Environment), &isEnvironmentOpen, ImGuiWindowFlags_HorizontalScrollbar) && scene)
         {
             if (gameScene)
             {
@@ -53,7 +53,7 @@ void ImGui_LightingDebug::Draw(SceneBase* scene, SceneEditor& editor)
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Lighting);
     if (!isOpen) return;
 
-    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Lighting), &isOpen) && scene)
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Lighting), &isOpen, ImGuiWindowFlags_HorizontalScrollbar) && scene)
     {
         if (gameScene)
         {

@@ -21,6 +21,7 @@
 #include "Tools/Debug/Gizmos/CollisionDebugDrawer.h"
 #include "Tools/Debug/Gizmos/GizmoDrawer.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/ImGui_SettingsBar.h"
 #include "Tools/Editor/Scene/SceneViewportPointer.h"
 
 using namespace DirectX::SimpleMath;
@@ -445,6 +446,17 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
     if (width <= 0.0f || height <= 0.0f || !editor.HasDefinition()) return;
 
     const GizmoDrawer drawer(camera, width, height);
+    for (const auto& [id, marker] : editor.GetDefinition().Markers)
+    {
+        constexpr ImU32 kMarkerColor = IM_COL32(255, 194, 54, 255);
+        const auto world = marker.World();
+        const Vector3 tip = Vector3::Transform(Vector3::Forward, world);
+        drawer.DrawCross(marker.Position, 0.25f, kMarkerColor);
+        drawer.DrawLine(marker.Position, tip, kMarkerColor, 3.0f);
+        drawer.DrawLine(tip, Vector3::Transform({0.2f, 0.0f, -0.65f}, world), kMarkerColor, 3.0f);
+        drawer.DrawLine(tip, Vector3::Transform({-0.2f, 0.0f, -0.65f}, world), kMarkerColor, 3.0f);
+    }
+    const float planeY = m_IsSnapY ? std::round(m_BaseHeight / m_GridSpacing) * m_GridSpacing : m_BaseHeight;
     if (m_IsGridVisible)
     {
         constexpr int kHalfGridLines = 20;
@@ -456,8 +468,8 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
         {
             const float x = centerX + index * m_GridSpacing;
             const float z = centerZ + index * m_GridSpacing;
-            drawer.DrawLine({x, m_BaseHeight, centerZ - extent}, {x, m_BaseHeight, centerZ + extent}, IM_COL32(130, 160, 180, 95), 1.0f);
-            drawer.DrawLine({centerX - extent, m_BaseHeight, z}, {centerX + extent, m_BaseHeight, z}, IM_COL32(130, 160, 180, 95), 1.0f);
+            drawer.DrawLine({x, planeY, centerZ - extent}, {x, planeY, centerZ + extent}, IM_COL32(130, 160, 180, 95), 1.0f);
+            drawer.DrawLine({centerX - extent, planeY, z}, {centerX + extent, planeY, z}, IM_COL32(130, 160, 180, 95), 1.0f);
         }
     }
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -499,6 +511,12 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
     }
     if (!pointer) return;
 
+    // 置いた後も続けて置けるので、まだ配置中であることと抜け方をカーソルの横に出す。
+    if (m_Operation == Operation::Place)
+    {
+        ImGui::SetTooltip("PLACE  |  Esc: exit");
+    }
+
     SceneObjectDefinition preview = m_Template;
     if (m_Operation == Operation::Move)
     {
@@ -510,14 +528,15 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
         }
         preview = *moving;
     }
-    const std::optional<Vector3> intersection = pointer->GetPlanePoint(m_BaseHeight);
+    const std::optional<Vector3> intersection = pointer->GetPlanePoint(planeY);
     if (!intersection) return;
 
     const SceneDefinition& definition = editor.GetDefinition();
     SceneObjectDefinition worldPreview = preview;
     worldPreview.InitialTransform = definition.GetObjectWorldTransform(preview);
-    Vector3 position = m_IsSnapEnabled ? SnapPosition(*intersection) : *intersection;
-    position.y = m_BaseHeight + GetBaseOffset(worldPreview);
+    // 配置時は底面をグリッドに合わせ、原点との距離を保つ。
+    Vector3 position = SnapPosition(*intersection, m_IsSnapXZ, false);
+    position.y = planeY + GetBaseOffset(worldPreview);
     worldPreview.InitialTransform.SetPosition(position);
     const Collider collider = MakePreviewCollider(worldPreview);
     drawer.DrawCollider(collider, kPreviewColor);
@@ -556,14 +575,16 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
     ImGui::TextDisabled("WASD / left stick move; Q/E / LT/RT height");
     ImGui::TextDisabled("Hold RMB / IJKL / right stick to look");
     ImGui::Checkbox("Show placement grid", &m_IsGridVisible);
-    ImGui::SameLine();
-    ImGui::Checkbox("Snap XZ", &m_IsSnapEnabled);
+    ImGui::Checkbox("Snap XZ", &m_IsSnapXZ);
+    ImGui_SettingsBar::SameLineIfFits("Snap Y      ");
+    ImGui::Checkbox("Snap Y", &m_IsSnapY);
+    ImGui::SetItemTooltip("Snap the placement plane and vertical drag distance to the grid.");
     if (ImGui::TreeNode("Placement options"))
     {
         ImGui::DragFloat("Grid spacing", &m_GridSpacing, 0.1f, 0.1f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::DragFloat("Placement base Y", &m_BaseHeight, 0.1f, -10000.0f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::TextWrapped("Placement uses this horizontal plane, not the surface under the cursor. "
-            "Snap aligns object origins; dimensions and origins determine seams. Preview is wireframe (characters: cross).");
+            "The base snaps to grid Y. Dragging snaps distances. Snap selected aligns the world origin.");
         ImGui::TreePop();
     }
     if (ImGui::Button("Return to selection"))
@@ -597,22 +618,26 @@ void ScenePlacementTool::DrawSelectionControls(SceneEditor& editor)
         m_BaseHeight = selectedBaseHeight;
         m_Operation = Operation::Move;
     }
-    ImGui::SameLine();
+    ImGui_SettingsBar::SameLineIfFits("Use selected height");
     if (ImGui::Button("Use selected height") && selected)
     {
         m_BaseHeight = selectedBaseHeight;
     }
-    ImGui::SameLine();
-    if (ImGui::Button("Snap selected XZ") && selected)
+    const bool isXZ = ImGui::Button("Snap selected XZ");
+    ImGui_SettingsBar::SameLineIfFits("Snap selected Y");
+    const bool isY = ImGui::Button("Snap selected Y");
+    ImGui_SettingsBar::SameLineIfFits("Snap selected XYZ");
+    const bool isXYZ = ImGui::Button("Snap selected XYZ");
+    if (selected && (isXZ || isY || isXYZ))
     {
         SceneObjectDefinition object = *selected;
-        definition.SetObjectWorldPosition(object, SnapPosition(worldSelection.InitialTransform.GetPosition()));
+        const Vector3 origin = worldSelection.InitialTransform.GetPosition();
+        definition.SetObjectWorldPosition(object, SnapPosition(origin, isXZ || isXYZ, isY || isXYZ));
         std::string error;
         editor.UpdateObject(object, error);
         editor.SetMessage(error);
     }
     ImGui::EndDisabled();
-    ImGui::SameLine();
     ImGui::BeginDisabled(!selected || selected->Type == SceneObjectType::Lucian || !editor.IsEnabled());
     if (ImGui::Button("Place copies of selected") && selected && selected->Type != SceneObjectType::Lucian)
     {
@@ -645,10 +670,17 @@ void ScenePlacementTool::Reset()
 
 // ===== 細部 =====
 
-Vector3 ScenePlacementTool::SnapPosition(Vector3 position) const
+Vector3 ScenePlacementTool::SnapPosition(Vector3 position, bool isSnapXZ, bool isSnapY) const
 {
-    position.x = std::round(position.x / m_GridSpacing) * m_GridSpacing;
-    position.z = std::round(position.z / m_GridSpacing) * m_GridSpacing;
+    if (isSnapXZ)
+    {
+        position.x = std::round(position.x / m_GridSpacing) * m_GridSpacing;
+        position.z = std::round(position.z / m_GridSpacing) * m_GridSpacing;
+    }
+    if (isSnapY)
+    {
+        position.y = std::round(position.y / m_GridSpacing) * m_GridSpacing;
+    }
     return position;
 }
 
@@ -672,10 +704,15 @@ const char* ScenePlacementTool::GetClickHint() const
     switch (m_Operation)
     {
     case Operation::Select: return m_IsAreaSelectionEnabled ? "LMB: select area" : "LMB: select object / drag an axis or plane handle";
-    case Operation::Place: return "LMB: place";
+    case Operation::Place: return "LMB: place / Esc: exit";
     case Operation::Move: break;
     }
-    return "LMB: drop";
+    return "LMB: drop / Esc: cancel";
+}
+
+const char* ScenePlacementTool::GetCancelLabel() const
+{
+    return (m_Operation == Operation::Place) ? "Exit placement (Esc)" : "Cancel (Esc)";
 }
 
 void ScenePlacementTool::UpdateSelection(SceneEditor& editor, const SceneDefinitionApplier& objects, const Camera& camera,
@@ -768,10 +805,7 @@ void ScenePlacementTool::UpdateObjectDrag(SceneEditor& editor, const Camera& cam
         {
             offset -= drag.Direction * offset.Dot(drag.Direction);
         }
-        if (m_IsSnapEnabled)
-        {
-            offset = SnapPosition(offset);
-        }
+        offset = SnapPosition(offset, m_IsSnapXZ, m_IsSnapY);
         drag.PreviewPosition = drag.Origin + offset;
     }
 

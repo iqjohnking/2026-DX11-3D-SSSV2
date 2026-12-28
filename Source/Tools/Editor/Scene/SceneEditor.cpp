@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "Core/Game.h"
+#include "Cutscene/CutsceneLoader.h"
 #include "File/AssetPath.h"
 
 #include "Graphics/Settings/RenderingSettingsLoader.h"
@@ -23,6 +24,7 @@
 #include "Scene/Scenes/GameScene.h"
 
 #include "Tools/Editor/Scene/SceneDefinitionWriter.h"
+#include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 
 namespace
 {
@@ -129,7 +131,7 @@ bool SceneEditor::SetDefinition(const SceneDefinition& definition, bool isStageS
     try
     {
         SceneDefinition checked;
-        if (!SceneDefinitionLoader::Decode(nlohmann::json(SceneDefinitionWriter::Encode(definition)), checked, error)) return false;
+        if (!SceneDefinitionLoader::Decode(nlohmann::json(SceneDefinitionWriter::Encode(definition)), definition.StagePath, checked, error)) return false;
 
         m_Definition = std::move(checked);
         m_IsModified = m_IsApplyPending = true;
@@ -137,6 +139,30 @@ bool SceneEditor::SetDefinition(const SceneDefinition& definition, bool isStageS
         return true;
     }
     catch (const std::exception& exception) { error = exception.what(); return false; }
+}
+
+bool SceneEditor::SaveCutscene(const CutsceneDefinition& draft, std::string& message)
+{
+    const auto& stage = m_Definition;
+    CutsceneDefinition checked = draft;
+    const bool isVictory = CutsceneLoader::IsVictory(stage, draft);
+    if (!CutsceneLoader::Prepare(checked, stage, isVictory, message)) return false;
+    // 配置より先に新しい ID を保存すると、元のステージを開けなくなる。
+    if (m_IsModified)
+    {
+        SceneDefinition saved;
+        CutsceneDefinition onDisk = draft;
+        if (!SceneDefinitionLoader::Load(stage.StagePath, saved, message) ||
+            !CutsceneLoader::Prepare(onDisk, saved, CutsceneLoader::IsVictory(saved, draft), message))
+        {
+            message = "Save the stage first. " + message;
+            return false;
+        }
+    }
+    if (!CutsceneLoader::Save(stage, draft, message)) return false;
+    m_Definition.PreparedCutscenes.insert_or_assign(draft.Id, checked);
+    m_SavedCutscene = std::move(checked);
+    return true;
 }
 
 void SceneEditor::SetLucianSettings(const LucianRenderingSettings& settings)
@@ -175,6 +201,15 @@ void SceneEditor::Update(Game& game)
     if (scene && scene->GetSourcePath().empty())
     {
         scene = nullptr;
+    }
+    // 保存済みの演出は物件の編集と分けて反映し、配置の差し戻しに巻き込まない。
+    if (m_SavedCutscene)
+    {
+        if (scene && scenes.GetSceneRevision() == m_SceneRevision && scene->GetSourcePath() == m_SourcePath)
+        {
+            game.GetSceneDefinitionApplier().UpdateCutscene(*m_SavedCutscene);
+        }
+        m_SavedCutscene.reset();
     }
     // ----- 場面が変わったときの同期 -----
     // 場面切り替え後の配置と、保持している編集稿・共通設定を同期する。
@@ -373,6 +408,7 @@ void SceneEditor::Select(EditorSelection::Kind type, const std::string& id, std:
         m_PlacementTool.Reset();
     }
     m_Selection = {type, id, areaWeather};
+    m_HasSelectionChanged = true;
 }
 
 void SceneEditor::OnSceneLoadFailed(const std::string& error)
@@ -386,7 +422,8 @@ bool SceneEditor::NewStage(std::string& error)
 {
     SceneDefinition next;
     next.Name = "New Stage";
-    next.PlayerId = "player";
+    next.PlayerId = "2";
+    next.NextObjectId = 3;
     next.CameraProfiles = m_Definition.CameraProfiles;
     next.LightingProfiles = m_Definition.LightingProfiles;
     next.DayNight = m_Definition.DayNight;
@@ -419,17 +456,22 @@ bool SceneEditor::NewStage(std::string& error)
         }
     }
     SceneObjectDefinition ground;
-    ground.Id = "ground";
+    ground.Id = "1";
+    ground.Name = "Ground";
     ground.CameraInteraction = GetNewObjectCameraInteraction(ground.Type);
     ground.Size = {32.0f, 1.0f, 28.0f};
     next.Objects.push_back(ground);
     SceneObjectDefinition player;
     player.Id = next.PlayerId;
+    player.Name = "Lucian";
     player.Type = SceneObjectType::Lucian;
     player.CameraInteraction = GetNewObjectCameraInteraction(player.Type);
     player.InitialTransform.SetPosition({0.0f, 0.0f, -3.0f});
     next.Objects.push_back(player);
-    m_Definition = std::move(next);
+    // 新規ステージにも保存前から登場演出を用意する。
+    SceneDefinition checked;
+    if (!SceneDefinitionLoader::Decode(nlohmann::json(SceneDefinitionWriter::Encode(next)), {}, checked, error)) return false;
+    m_Definition = std::move(checked);
     m_HasDefinition = m_IsModified = m_IsReloadPending = true;
     m_SourcePath.clear();
     m_IsSaveRequested = false;
@@ -513,6 +555,11 @@ bool SceneEditor::Save(const std::string& path, std::string& error)
     }
     if (!SceneDefinitionWriter::Save(path, m_Definition, error)) return false;
 
+    if (path != m_SourcePath)
+    {
+        m_Definition.StagePath = path;
+        m_IsReloadPending = true;
+    }
     m_SourcePath = path;
     m_StageDrafts.erase(GetStageDraftKey(path));
     m_IsModified = false;
@@ -536,13 +583,78 @@ bool SceneEditor::SaveStage(const std::string& path, std::string& message)
 
 // ----- 物体と区域の編集 -----
 
-std::string SceneEditor::MakeObjectId() const
+namespace
 {
-    for (std::size_t index = 1;; ++index)
+    void AssignObjectIdentity(SceneDefinition& stage, SceneObjectDefinition& object)
     {
-        const std::string id = "object_" + std::to_string(index);
-        if (!m_Definition.FindObject(id)) return id;
+        object.Id = std::to_string(stage.NextObjectId++);
+        const std::string base = object.Name.empty() ? ImGui_SceneEditor::ObjectTypeName(object.Type) : object.Name;
+        object.Name = base;
+        int suffix = 1;
+        while (std::ranges::any_of(stage.Objects, [&](const SceneObjectDefinition& other) { return other.Name == object.Name; }))
+        {
+            object.Name = base + " (" + std::to_string(suffix++) + ")";
+        }
     }
+}
+
+// 表示の整理では物体を作り直さず、親子関係も変えない。
+void SceneEditor::RenameObject(const std::string& id, const std::string& name)
+{
+    if (SceneObjectDefinition* object = m_Definition.FindObject(id))
+    {
+        object->Name = name.empty() ? ImGui_SceneEditor::ObjectTypeName(object->Type) : name;
+        m_IsModified = true;
+    }
+}
+
+void SceneEditor::MoveObjects(const std::vector<std::string>& ids, std::uint64_t folder)
+{
+    if (folder && !m_Definition.Folders.contains(folder)) return;
+    for (const std::string& id : ids)
+    {
+        if (SceneObjectDefinition* object = m_Definition.FindObject(id))
+        {
+            object->FolderId = folder;
+            m_IsModified = true;
+        }
+    }
+}
+
+void SceneEditor::AddFolder(std::uint64_t parent, const std::string& name)
+{
+    if (name.empty() || (parent && !m_Definition.Folders.contains(parent)) || m_Definition.NextFolderId == UINT64_MAX) return;
+    m_Definition.Folders.emplace(m_Definition.NextFolderId++, SceneDefinition::Folder{name, parent});
+    m_IsModified = true;
+}
+
+void SceneEditor::RenameFolder(std::uint64_t id, const std::string& name)
+{
+    if (name.empty() || !m_Definition.Folders.contains(id)) return;
+    m_Definition.Folders.at(id).Name = name;
+    m_IsModified = true;
+}
+
+void SceneEditor::RemoveFolder(std::uint64_t id)
+{
+    if (!m_Definition.Folders.contains(id)) return;
+    const auto parent = m_Definition.Folders.at(id).ParentId;
+    for (auto& entry : m_Definition.Folders)
+    {
+        if (entry.second.ParentId == id)
+        {
+            entry.second.ParentId = parent;
+        }
+    }
+    for (SceneObjectDefinition& object : m_Definition.Objects)
+    {
+        if (object.FolderId == id)
+        {
+            object.FolderId = parent;
+        }
+    }
+    m_Definition.Folders.erase(id);
+    m_IsModified = true;
 }
 
 std::string SceneEditor::MakeAreaId() const
@@ -563,7 +675,7 @@ bool SceneEditor::AddObject(SceneObjectType type, std::string& error, int buildi
     }
     SceneDefinition next = m_Definition;
     SceneObjectDefinition object = CreateObjectDefinition(type, buildingIndex);
-    object.Id = MakeObjectId();
+    AssignObjectIdentity(next, object);
     const SceneObjectDefinition* selected =
         (m_Selection.Type == EditorSelection::Kind::Object) ? next.FindObject(m_Selection.Id) : nullptr;
     if (selected)
@@ -587,7 +699,7 @@ bool SceneEditor::PlaceObject(const SceneObjectDefinition& definition, std::stri
     }
     SceneDefinition next = m_Definition;
     SceneObjectDefinition object = definition;
-    object.Id = MakeObjectId();
+    AssignObjectIdentity(next, object);
     next.Objects.push_back(object);
     if (!SetDefinition(next, false, error)) return false;
 
@@ -597,21 +709,44 @@ bool SceneEditor::PlaceObject(const SceneObjectDefinition& definition, std::stri
 
 bool SceneEditor::DuplicateObject(const std::string& id, std::string& error)
 {
-    const SceneObjectDefinition* found = m_Definition.FindObject(id);
-    if (!found || id == m_Definition.PlayerId)
-    {
-        error = "Only terrain and enemies can be duplicated.";
-        return false;
-    }
-    SceneDefinition next = m_Definition;
-    SceneObjectDefinition copy = *found;
-    copy.Id = MakeObjectId();
-    const auto worldPosition = next.GetObjectWorldTransform(copy).GetPosition() + DirectX::SimpleMath::Vector3(2.0f, 0.0f, 0.0f);
-    next.SetObjectWorldPosition(copy, worldPosition);
-    next.Objects.push_back(copy);
-    if (!SetDefinition(next, false, error)) return false;
+    return DuplicateObjects({id}, error);
+}
 
-    Select(EditorSelection::Kind::Object, copy.Id);
+bool SceneEditor::DuplicateObjects(const std::vector<std::string>& ids, std::string& error)
+{
+    if (ids.empty()) return false;
+    SceneDefinition next = m_Definition;
+    std::map<std::string, std::string> copies;
+    for (const std::string& id : ids)
+    {
+        const SceneObjectDefinition* found = m_Definition.FindObject(id);
+        if (!found || id == m_Definition.PlayerId)
+        {
+            error = "Cannot duplicate the player or a missing object.";
+            return false;
+        }
+        SceneObjectDefinition copy = *found;
+        AssignObjectIdentity(next, copy);
+        copies.emplace(id, copy.Id);
+        next.Objects.push_back(copy);
+    }
+    for (const auto& [originalId, copyId] : copies)
+    {
+        SceneObjectDefinition* copy = next.FindObject(copyId);
+        if (!copy) return false;
+        const auto parent = copies.find(copy->ParentId);
+        if (parent != copies.end())
+        {
+            copy->ParentId = parent->second;
+        }
+        else
+        {
+            const auto position = m_Definition.GetObjectWorldTransform(*copy).GetPosition();
+            next.SetObjectWorldPosition(*copy, position + DirectX::SimpleMath::Vector3(2.0f, 0.0f, 0.0f));
+        }
+    }
+    if (!SetDefinition(next, false, error)) return false;
+    Select(EditorSelection::Kind::Object, copies.at(ids.front()));
     return true;
 }
 

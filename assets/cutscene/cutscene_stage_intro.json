@@ -1,8 +1,7 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 3,
     "skippable": false,
     "durationSeconds": 4.5,
-    "whenFinished": "restore",
     "shots": [
         {
             "start": 0.0,

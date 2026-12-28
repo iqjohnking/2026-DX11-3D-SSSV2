@@ -1,0 +1,35 @@
+{
+    "formatVersion": 3,
+    "skippable": true,
+    "durationSeconds": 4.1,
+    "shots": [
+        {
+            "start": 0.0,
+            "blendSeconds": 0.75,
+            "type": "view",
+            "position": [
+                44.0,
+                11.0,
+                18.0
+            ],
+            "target": [
+                34.5,
+                7.4,
+                15.0
+            ]
+        },
+        {
+            "start": 3.35,
+            "blendSeconds": 0.75,
+            "type": "gameplay"
+        }
+    ],
+    "fades": [],
+    "events": [
+        {
+            "start": 0.75,
+            "type": "openDoor",
+            "doorId": 30
+        }
+    ]
+}

@@ -3,6 +3,9 @@
 #include <filesystem>
 #include <stdexcept>
 #include <utility>
+#include <vector>
+
+#include "Cutscene/CutsceneLoader.h"
 
 #include "Camera/CameraInteractionSettingsLoader.h"
 
@@ -22,7 +25,26 @@ namespace
     using Json = nlohmann::ordered_json;
     using JsonData::Number;
 
-    // ----- 値の書き出し -----
+    std::uint64_t NumericId(const std::string& id)
+    {
+        if (id.empty()) return 0;
+        const auto value = std::stoull(id);
+        if (std::to_string(value) != id)
+        {
+            throw std::runtime_error("Invalid numeric object ID: " + id);
+        }
+        return value;
+    }
+
+    Json WriteIds(const std::vector<std::string>& ids)
+    {
+        Json result = Json::array();
+        for (const std::string& id : ids)
+        {
+            result.push_back(NumericId(id));
+        }
+        return result;
+    }
 
     Json Vector(const Vector3& value)
     {
@@ -206,7 +228,7 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
     Json objects = Json::array();
     for (const SceneObjectDefinition& object : definition.Objects)
     {
-        objects.push_back({{"id", object.Id}, {"type", ObjectTypeName(object.Type)}, {"active", object.IsActive},
+        objects.push_back({{"id", NumericId(object.Id)}, {"name", object.Name}, {"type", ObjectTypeName(object.Type)}, {"active", object.IsActive},
             {"transform", {{"position", Vector(object.InitialTransform.GetPosition())},
                 {"rotationDegrees", Vector(object.InitialTransform.GetRotation() * (180.0f / DirectX::XM_PI))},
                 {"scale", Vector(object.InitialTransform.GetScale())}}},
@@ -222,9 +244,13 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             properties["topLength"] = Number(object.TopLength);
             properties["topPosition"] = Number(object.TopPosition);
         }
+        if (object.FolderId)
+        {
+            objects.back()["folderId"] = object.FolderId;
+        }
         if (!object.ParentId.empty())
         {
-            objects.back()["parentId"] = object.ParentId;
+            objects.back()["parentId"] = NumericId(object.ParentId);
         }
         if (IsTerrainType(object.Type) && !object.IsCollisionEnabled)
         {
@@ -387,7 +413,8 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             areas.back()["minimap"] = WriteMinimap(*area.Minimap);
         }
     }
-    Json document = {{"formatVersion", 2}, {"name", definition.Name}, {"playerId", definition.PlayerId},
+    Json document = {{"formatVersion", 3}, {"name", definition.Name}, {"nextObjectId", definition.NextObjectId},
+        {"playerId", NumericId(definition.PlayerId)},
         {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
         {"camera", {{"position", Vector(definition.CameraPosition)}, {"target", Vector(definition.CameraTarget)},
             {"nearPlane", Number(definition.NearPlane)}, {"farPlane", Number(definition.FarPlane)},
@@ -398,6 +425,25 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         {"environment", {{"defaultProfileId", definition.DefaultEnvironmentProfileId},
             {"blendSeconds", Number(definition.EnvironmentBlendSeconds)}, {"profiles", std::move(environments)}}},
         {"stageAreas", std::move(areas)}};
+    for (const auto& [id, marker] : definition.Markers)
+    {
+        document["markers"].push_back({{"id", NumericId(id)}, {"name", marker.Name}, {"position", Vector(marker.Position)},
+            {"yawDegrees", Number(marker.YawDegrees)}});
+    }
+    if (definition.NextFolderId > 1)
+    {
+        document["nextFolderId"] = definition.NextFolderId;
+        Json folders = Json::array();
+        for (const auto& [id, folder] : definition.Folders)
+        {
+            folders.push_back({{"id", id}, {"name", folder.Name}});
+            if (folder.ParentId)
+            {
+                folders.back()["parentId"] = folder.ParentId;
+            }
+        }
+        document["folders"] = std::move(folders);
+    }
     if (!definition.Mechanisms.empty())
     {
         Json mechanisms = Json::array();
@@ -406,18 +452,18 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             Json condition = {{"type", "defeatCount"}, {"count", rule.EnemyCount}};
             if (rule.ConditionType == StageMechanismDefinition::Condition::DefeatEnemies)
             {
-                condition = {{"type", "defeatEnemies"}, {"enemyIds", rule.EnemyIds}};
+                condition = {{"type", "defeatEnemies"}, {"enemyIds", WriteIds(rule.EnemyIds)}};
             }
             else if (rule.ConditionType == StageMechanismDefinition::Condition::ReachCheckpoint)
             {
-                condition = {{"type", "reachCheckpoint"}, {"checkpointId", rule.CheckpointId}};
+                condition = {{"type", "reachCheckpoint"}, {"checkpointId", NumericId(rule.CheckpointId)}};
             }
             Json action;
             switch (rule.ActionType)
             {
-            case StageMechanismDefinition::Action::OpenDoor: action = {{"type", "openDoor"}, {"targetId", rule.TargetId}}; break;
+            case StageMechanismDefinition::Action::OpenDoor: action = {{"type", "openDoor"}, {"targetId", NumericId(rule.TargetId)}}; break;
             case StageMechanismDefinition::Action::PlayCutscene: action = {{"type", "playCutscene"}, {"targetId", rule.TargetId}}; break;
-            case StageMechanismDefinition::Action::SummonEnemies: action = {{"type", "summonEnemies"}, {"enemyIds", rule.SummonIds}}; break;
+            case StageMechanismDefinition::Action::SummonEnemies: action = {{"type", "summonEnemies"}, {"enemyIds", WriteIds(rule.SummonIds)}}; break;
             case StageMechanismDefinition::Action::Victory: action = {{"type", "victory"}, {"targetId", rule.TargetId}}; break;
             }
             mechanisms.push_back({{"id", rule.Id}, {"condition", std::move(condition)}, {"action", std::move(action)}});
@@ -493,12 +539,74 @@ bool SceneDefinitionWriter::Save(const std::string& filePath, const SceneDefinit
         const Json document = Encode(definition);
         SceneDefinition checked;
         // 検証は読み込みと同じ形式で行う。項目順は検証結果に影響しない。
-        if (!SceneDefinitionLoader::Decode(nlohmann::json(document), checked, error)) return false;
+        if (!SceneDefinitionLoader::Decode(nlohmann::json(document), definition.StagePath, checked, error)) return false;
 
         std::string resolved;
         if (!AssetPath::Resolve(filePath, resolved, error)) return false;
 
         const std::filesystem::path path = std::filesystem::path(std::u8string(resolved.begin(), resolved.end()));
+        const auto folder = path.parent_path();
+        if (path.extension() != ".json" || _wcsnicmp(path.filename().c_str(), L"cutscene_", 9) == 0 ||
+            folder == AssetPath::ResolveFilePath("assets/stage"))
+        {
+            error = "Use assets/stage/<stage>/<stage>.json. The cutscene_ prefix is reserved.";
+            return false;
+        }
+        // 別名保存では未使用分も含め、保存済みの演出を独立したフォルダーに複製する。
+        const bool isNew = definition.StagePath.empty();
+        const auto source = isNew ? AssetPath::ResolveFilePath("assets/cutscene") : AssetPath::ResolveFilePath(definition.StagePath);
+        if (isNew || source != path)
+        {
+            if (std::filesystem::exists(folder) && !std::filesystem::is_empty(folder))
+            {
+                error = "Choose an empty folder for the new stage.";
+                return false;
+            }
+            // 読めない演出が一つでもあれば、コピー先には何も作らない。
+            std::vector<std::pair<std::filesystem::path, Json>> copies;
+            for (const auto& entry : std::filesystem::directory_iterator(isNew ? source : source.parent_path()))
+            {
+                const auto& file = entry.path();
+                if (!entry.is_regular_file() || file.extension() != ".json" || !file.filename().native().starts_with(L"cutscene_")) continue;
+                const auto stem = file.stem().u8string();
+                const std::string id(stem.begin() + 9, stem.end());
+                // 未使用の演出も、コピー先で参照できる内容か先に調べる。
+                if (!checked.PreparedCutscenes.contains(id))
+                {
+                    CutsceneDefinition clip;
+                    if (!CutsceneLoader::Load(checked, id, clip, error)) return false;
+                    if (!CutsceneLoader::Prepare(clip, checked, CutsceneLoader::IsVictory(checked, clip), error)) return false;
+                }
+                copies.emplace_back(folder / file.filename(), JsonFile::LoadOrdered(file));
+            }
+            // 空の保存先に今回作った演出だけを戻す。元のステージやフォルダーには触らない。
+            std::size_t written = 0;
+            try
+            {
+                for (const auto& [destination, clip] : copies)
+                {
+                    JsonFile::Save(destination, clip);
+                    ++written;
+                }
+                JsonFile::Save(path, document);
+            }
+            catch (const std::exception& exception)
+            {
+                error = exception.what();
+                for (std::size_t index = 0; index < written; ++index)
+                {
+                    std::error_code ec;
+                    std::filesystem::remove(copies[index].first, ec);
+                    if (ec)
+                    {
+                        error += " Could not remove an incomplete copy: " + ec.message();
+                    }
+                }
+                return false;
+            }
+            error.clear();
+            return true;
+        }
         // 壊れた元ファイルは残し、別名で保存できるようにする。
         if (std::filesystem::exists(path) && !SceneDefinitionLoader::Load(resolved, checked, error)) return false;
 

@@ -76,8 +76,7 @@ bool LucianCharacter::PlaceForPresentation(const Vector3& position, float yawRad
 
 bool LucianCharacter::CanPlayPresentationAction(const std::string& name) const
 {
-    const ActionState state = LucianActionTable::FindActionStateByName(name);
-    return state != ActionState::Count && LucianActionTable::GetActionStateEntry(state).IsTransitionTarget;
+    return LucianActionTable::CanPlayPresentationAction(m_ActionSettings.FreeTransitions, name);
 }
 
 bool LucianCharacter::PlayPresentationAction(const std::string& name, float holdSeconds)

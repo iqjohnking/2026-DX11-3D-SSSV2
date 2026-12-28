@@ -5,6 +5,7 @@
 #include "Scene/Stage/StageEnvironment.h"
 #include "Scene/Stage/StageMap.h"
 #include "UI/HUD/GameUIManager.h"
+#include <utility>
 #include <vector>
 #if defined(_DEBUG)
 #include "Tools/Editor/ImGui_CombatHUD.h"
@@ -31,11 +32,24 @@ public:
     void Update(Game& game, float gameDeltaTime, float realDeltaTime) override;
     void UpdateUI(float realDeltaTime) override;
     bool IsGameplayActive() const override { return !m_Stage.GetCutsceneSkip().IsFading() && m_Stage.IsGameplayActive(); }
-    bool IsWorldRunning() const override { return IsGameplayActive() || m_Stage.IsCutscenePlaying(); }
+    bool IsWorldRunning() const override
+    {
+#if defined(_DEBUG)
+        // 待機中に撃破対象の死亡アニメーションが終わり、消えてしまうのを防ぐ。
+        if (IsWaitingForEditorCamera()) return false;
+#endif
+        return IsGameplayActive() || m_Stage.IsCutscenePlaying();
+    }
     float GetWorldSpeed() const override { return m_Stage.GetWorldSpeed(); }
 #if defined(_DEBUG)
-    /// 編集中の演出を試しに再生する。遊び中でなければ false。
-    bool PreviewCutscene(const CutsceneDefinition& definition) override { return IsGameplayActive() && m_Stage.PreviewCutscene(definition); }
+    bool IsWaitingForEditorCamera() const override { return m_Stage.IsWaitingForEditorCamera(); }
+    bool CanPreviewCutscene() const override { return IsGameplayActive() && !m_Preview; }
+    std::string TakePreviewError() override
+    {
+        if (!m_PreviewError.empty()) return std::exchange(m_PreviewError, {});
+        return m_Stage.TakePlaybackError();
+    }
+    bool PreviewCutscene(const CutsceneDefinition& definition) override;
 #endif
     /// 演出を飛ばす暗転から明けるまではポーズさせない。ポーズ中は更新が止まり、黒が残るため。
     bool CanPause() const override { return !m_Stage.GetCutsceneSkip().IsFading(); }
@@ -65,6 +79,10 @@ private:
     void RebuildEditedMap(Game& game);
 #endif
 
+#if defined(_DEBUG)
+    std::optional<CutsceneDefinition> m_Preview;
+    std::string m_PreviewError;
+#endif
     StageController m_Stage;
     StageEnvironment m_Environment;
     StageMap m_StageMap;

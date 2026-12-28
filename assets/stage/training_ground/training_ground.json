@@ -1,13 +1,15 @@
 {
-    "formatVersion": 2,
+    "formatVersion": 3,
+    "nextObjectId": 6,
     "name": "Training ground",
-    "playerId": "player",
+    "playerId": 2,
     "training": {
         "respawnSeconds": 1.0
     },
     "objects": [
         {
-            "id": "ground",
+            "id": 1,
+            "name": "ground",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -42,7 +44,8 @@
             }
         },
         {
-            "id": "player",
+            "id": 2,
+            "name": "player",
             "type": "Lucian",
             "active": true,
             "transform": {
@@ -77,7 +80,8 @@
             }
         },
         {
-            "id": "dummy_left",
+            "id": 3,
+            "name": "dummy_left",
             "type": "EnemyRobot",
             "active": true,
             "transform": {
@@ -112,7 +116,8 @@
             }
         },
         {
-            "id": "dummy_center",
+            "id": 4,
+            "name": "dummy_center",
             "type": "EnemyRobot",
             "active": true,
             "transform": {
@@ -147,7 +152,8 @@
             }
         },
         {
-            "id": "dummy_right",
+            "id": 5,
+            "name": "dummy_right",
             "type": "EnemyRobot",
             "active": true,
             "transform": {

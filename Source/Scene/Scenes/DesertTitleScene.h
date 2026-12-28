@@ -45,6 +45,7 @@ public:
         return std::make_unique<DesertTitleScene>(definition);
     }
     void OnEditorModeChanged(bool isEnabled) override;
+    std::string TakePreviewError() override { return m_Cutscenes.TakePlaybackError(); }
     bool PreviewCutscene(const CutsceneDefinition& definition) override;
     void OnCutsceneSaved(const CutsceneDefinition& definition) override;
 #endif
@@ -53,7 +54,7 @@ private:
     bool PlayTitle(const CutsceneDefinition& shots);
     const SceneDefinition& GetDefinition() const;
 
-    std::string m_SourcePath = "assets/stage/title_desert_20261210.json";
+    std::string m_SourcePath = "assets/stage/title_desert_20261210/title_desert_20261210.json";
     SceneDefinition m_Definition;
     bool m_IsFileLoadPending = true;
 #if defined(_DEBUG)

@@ -1,8 +1,7 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 3,
     "skippable": false,
     "durationSeconds": 39.0,
-    "whenFinished": "restore",
     "shots": [
         {
             "start": 0,
@@ -234,34 +233,34 @@
         {
             "start": 11.85,
             "type": "enemyAnimation",
+            "animation": "ElectricDischarge",
             "enemyIds": [
-                "court_leader"
-            ],
-            "animation": "ElectricDischarge"
+                51
+            ]
         },
         {
             "start": 14.1,
             "type": "enemyAnimation",
+            "animation": "Shoot",
             "enemyIds": [
-                "court_lookout"
-            ],
-            "animation": "Shoot"
+                49
+            ]
         },
         {
             "start": 18.15,
             "type": "enemyAnimation",
+            "animation": "ElectricDischarge",
             "enemyIds": [
-                "roof_sentinel"
-            ],
-            "animation": "ElectricDischarge"
+                48
+            ]
         },
         {
             "start": 22.85,
             "type": "enemyAnimation",
+            "animation": "Shoot",
             "enemyIds": [
-                "roof_sentinel"
-            ],
-            "animation": "Shoot"
+                48
+            ]
         }
     ]
 }

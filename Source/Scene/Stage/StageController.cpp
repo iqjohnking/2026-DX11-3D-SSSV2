@@ -1,5 +1,6 @@
 ﻿#include "Scene/Stage/StageController.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 #include <vector>
@@ -78,7 +79,6 @@ bool StageController::Initialize(Game& game, std::string& error)
     const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier->GetPlayer();
     m_Player = player;
     m_Outcome = Outcome::Playing;
-    if (!CheckVictoryCutscenes(error)) return false;
 
     m_Definition = {};
 
@@ -116,12 +116,16 @@ bool StageController::Initialize(Game& game, std::string& error)
         return true;
     }
 
+#if defined(_DEBUG)
+    // F3 でタイトル背景を配置用のゲーム画面として開く場合、登場演出はない。
+    const auto fileName = m_SourcePath.substr(m_SourcePath.find_last_of("/\\") + 1);
+    if (m_IsIntroOmitted || fileName.starts_with("title_")) return true;
+#endif
     // 登場演出。終わるまで操作と敵の行動を止める。
-    CutsceneDefinition intro;
-    if (!CutsceneLoader::Load("stage_intro", intro, error)) return false;
-    if (!m_Cutscenes.Play(intro))
+    const auto intro = definition.PreparedCutscenes.find("stage_intro");
+    if (intro == definition.PreparedCutscenes.end() || !m_Cutscenes.Play(intro->second))
     {
-        error = "StageController: assets/cutscene/stage_intro.json could not be started.";
+        error = "StageController: cutscene_stage_intro.json could not be started.";
         return false;
     }
     return true;
@@ -133,7 +137,13 @@ void StageController::Update(Game& game, float gameDeltaTime, float realDeltaTim
 {
     if (!IsGameplayActive() || !m_DefinitionApplier) return;
 
+#if defined(_DEBUG)
+    if (IsWaitingForEditorCamera()) return;
+#endif
     UpdateGameplay(game);
+#if defined(_DEBUG)
+    if (IsWaitingForEditorCamera()) return;
+#endif
     // このフレームで演出が始まったら、扉は UpdatePresentation で進める。
     if (IsGameplayActive() && !game.IsPaused())
     {
@@ -148,11 +158,11 @@ void StageController::UpdatePresentation(float realDeltaTime)
     m_Cutscenes.Update(realDeltaTime);
     UpdateOutcome(realDeltaTime);
     m_Mechanisms.UpdateDoors(realDeltaTime);
-    // 次の演出が待っていれば、遊びへ戻さずに続けて再生する。
-    PlayNextCutscene();
+    // 長押しの途中で終わっても、次の演出には入力を引き継がない。
     if (!m_Cutscenes.IsPlaying())
     {
         m_CutsceneSkip.ResetInput();
+        PlayNextCutscene();
     }
 }
 
@@ -193,39 +203,6 @@ void StageController::UpdateCutsceneSkip(const CutsceneSkipSettings& settings, f
 
 // ===== 勝敗 =====
 
-bool StageController::CheckVictoryCutscenes(std::string& error) const
-{
-    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    if (!player)
-    {
-        error = "StageController: the stage has no player.";
-        return false;
-    }
-    std::vector<std::string> ids = {StageMechanismController::kGoalVictoryCutscene};
-    for (const StageMechanismDefinition& rule : GetDefinition().Mechanisms)
-    {
-        if (rule.ActionType == StageMechanismDefinition::Action::Victory)
-        {
-            ids.push_back(rule.TargetId);
-        }
-    }
-    for (const std::string& id : ids)
-    {
-        CutsceneDefinition victory;
-        if (!CutsceneLoader::Load(id, victory, error)) return false;
-
-        for (const CutsceneEvent& event : victory.Events)
-        {
-            if (event.Type == CutsceneEvent::Kind::PlayerVictory && !player->CanBeginVictory({event.Name, event.Value, event.Speed}))
-            {
-                error = "assets/cutscene/" + id + ".json.events: the player cannot play animation " + event.Name + ".";
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
 bool StageController::CheckDefeat()
 {
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
@@ -235,27 +212,40 @@ bool StageController::CheckDefeat()
     return true;
 }
 
+#if defined(_DEBUG)
+bool StageController::IsWaitingForEditorCamera() const
+{
+    if (!IsGameplayActive() || !m_Mechanisms.HasPendingCutscene()) return false;
+    const auto cameras = CameraManager::GetInstance();
+    return cameras && cameras->IsEditorCameraActive();
+}
+#endif
+
 void StageController::PlayNextCutscene()
 {
-    if (m_Outcome != Outcome::Playing || m_Cutscenes.IsPlaying()) return;
+    // 暗転が終わる前に次を始めると、前のスキップが次の演出に届く。
+    if (m_Outcome != Outcome::Playing || m_Cutscenes.IsPlaying() || m_CutsceneSkip.IsFading()) return;
 
+#if defined(_DEBUG)
+    // F1 中はカメラを借りられない。通常演出と勝利の両方を保留する。
+    if (IsWaitingForEditorCamera()) return;
+#endif
     m_Mechanisms.PlayPendingCutscene(m_Cutscenes);
-    const std::string& victoryId = m_Mechanisms.GetRequestedVictory();
+    const auto& victoryId = m_Mechanisms.GetRequestedVictory();
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
     if (m_Cutscenes.IsPlaying() || victoryId.empty() || !player || !player->IsAlive()) return;
 
-    // 始めるたびに読み、編集で保存した内容をすぐ使う。
-    CutsceneDefinition victory;
-    std::string error;
-    if (!CutsceneLoader::Load(victoryId, victory, error))
-    {
-        OutputDebugStringA((error + "\n").c_str());
-        return;
-    }
-    if (m_Cutscenes.Play(victory))
+    const auto& clips = GetDefinition().PreparedCutscenes;
+    const auto victory = clips.find(victoryId);
+    if (victory != clips.end() && m_Cutscenes.Play(victory->second, true))
     {
         m_Outcome = Outcome::Victory;
+        return;
     }
+
+    // 勝利条件は成立済み。演出の失敗で毎フレーム再読込しない。
+    OutputDebugStringA(("Victory cutscene failed: " + victoryId + "\n").c_str());
+    m_Outcome = Outcome::WaitingForConfirm;
 }
 
 void StageController::UpdateOutcome(float realDeltaTime)
@@ -367,6 +357,59 @@ void StageController::UpdateTraining(Game& game, float deltaTime)
 // ===== 細部 =====
 
 #if defined(_DEBUG)
+bool StageController::PreviewCutscene(const CutsceneDefinition& definition)
+{
+    // 撃破演出など、すでに登場した敵を前提にする場合だけ先に出しておく。
+    std::vector<std::string> summoned;
+    std::vector<std::string> targets;
+    for (const auto& event : definition.Events)
+    {
+        if (event.Type == CutsceneEvent::Kind::SummonEnemies)
+        {
+            summoned.insert(summoned.end(), event.Targets.begin(), event.Targets.end());
+        }
+        targets.insert(targets.end(), event.Targets.begin(), event.Targets.end());
+    }
+    for (const auto& shot : definition.Shots)
+    {
+        if (shot.Type == CutsceneShot::Kind::Enemy)
+        {
+            targets.push_back(shot.EnemyId);
+        }
+    }
+    for (const auto& pose : definition.FinalPoses)
+    {
+        targets.push_back(pose.EnemyId);
+    }
+    if (definition.WaitForLanding)
+    {
+        targets.push_back(definition.WaitForLanding->EnemyId);
+    }
+    for (const auto& id : targets)
+    {
+        if (id.empty() || std::ranges::find(summoned, id) != summoned.end()) continue;
+        const SceneObjectDefinition* object = GetDefinition().FindObject(id);
+        if (!object || !object->IsSummoned) continue;
+        m_Mechanisms.SummonEnemies({id});
+        summoned.push_back(id);
+        // 撃破前の戦闘は再現しない。最初の立ち位置を借り、召喚前の上空に残さない。
+        for (const CutsceneEvent& pose : definition.Events)
+        {
+            if (pose.Type != CutsceneEvent::Kind::PlaceCharacter || pose.Targets.empty() || pose.Targets.front() != id) continue;
+            const auto enemy = std::dynamic_pointer_cast<EnemyRobotBase>(m_DefinitionApplier->FindObject(id));
+            if (!enemy || !enemy->PlaceForPresentation(pose.Position, DirectX::XMConvertToRadians(pose.YawDegrees))) return false;
+            break;
+        }
+    }
+    const bool isVictory = CutsceneLoader::IsVictory(GetDefinition(), definition);
+    if (!m_Cutscenes.Play(definition, isVictory)) return false;
+    if (isVictory)
+    {
+        m_Outcome = Outcome::Victory;
+    }
+    return true;
+}
+
 bool StageController::ApplyEditorChanges()
 {
     if (m_AppliedObjectRevision != m_DefinitionApplier->GetObjectRevision())

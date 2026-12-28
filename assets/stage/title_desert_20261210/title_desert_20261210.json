@@ -1,10 +1,12 @@
 {
-    "formatVersion": 2,
+    "formatVersion": 3,
+    "nextObjectId": 104,
     "name": "Sandglass Station - Desert Watch",
-    "playerId": "player",
+    "playerId": 46,
     "objects": [
         {
-            "id": "ground",
+            "id": 1,
+            "name": "ground",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -75,7 +77,8 @@
             }
         },
         {
-            "id": "ground_x_negative_z_positive",
+            "id": 2,
+            "name": "ground_x_negative_z_positive",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -147,7 +150,8 @@
             }
         },
         {
-            "id": "ground_x_center_z_positive",
+            "id": 3,
+            "name": "ground_x_center_z_positive",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -219,7 +223,8 @@
             }
         },
         {
-            "id": "ground_x_positive_z_positive",
+            "id": 4,
+            "name": "ground_x_positive_z_positive",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -291,7 +296,8 @@
             }
         },
         {
-            "id": "ground_x_negative_z_center",
+            "id": 5,
+            "name": "ground_x_negative_z_center",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -363,7 +369,8 @@
             }
         },
         {
-            "id": "ground_x_positive_z_center",
+            "id": 6,
+            "name": "ground_x_positive_z_center",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -435,7 +442,8 @@
             }
         },
         {
-            "id": "ground_x_negative_z_negative",
+            "id": 7,
+            "name": "ground_x_negative_z_negative",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -507,7 +515,8 @@
             }
         },
         {
-            "id": "ground_x_center_z_negative",
+            "id": 8,
+            "name": "ground_x_center_z_negative",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -579,7 +588,8 @@
             }
         },
         {
-            "id": "ground_x_positive_z_negative",
+            "id": 9,
+            "name": "ground_x_positive_z_negative",
             "type": "StageGround",
             "active": true,
             "transform": {
@@ -651,7 +661,8 @@
             }
         },
         {
-            "id": "training_court",
+            "id": 10,
+            "name": "training_court",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -702,7 +713,8 @@
             }
         },
         {
-            "id": "training_court_east_ramp",
+            "id": 11,
+            "name": "training_court_east_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -756,7 +768,8 @@
             }
         },
         {
-            "id": "training_court_gate",
+            "id": 12,
+            "name": "training_court_gate",
             "type": "StageDoor",
             "active": true,
             "transform": {
@@ -839,7 +852,8 @@
             }
         },
         {
-            "id": "forward_run",
+            "id": 13,
+            "name": "forward_run",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -890,7 +904,8 @@
             }
         },
         {
-            "id": "run_left_wall",
+            "id": 14,
+            "name": "run_left_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -941,7 +956,8 @@
             }
         },
         {
-            "id": "run_right_wall",
+            "id": 15,
+            "name": "run_right_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -992,7 +1008,8 @@
             }
         },
         {
-            "id": "north_end_wall",
+            "id": 16,
+            "name": "north_end_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1043,7 +1060,8 @@
             }
         },
         {
-            "id": "first_turn",
+            "id": 17,
+            "name": "first_turn",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1094,7 +1112,8 @@
             }
         },
         {
-            "id": "east_corner_landing",
+            "id": 18,
+            "name": "east_corner_landing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1145,7 +1164,8 @@
             }
         },
         {
-            "id": "arcade_back_wall",
+            "id": 19,
+            "name": "arcade_back_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1196,7 +1216,8 @@
             }
         },
         {
-            "id": "north_recovery",
+            "id": 20,
+            "name": "north_recovery",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1247,7 +1268,8 @@
             }
         },
         {
-            "id": "north_exit_landing",
+            "id": 21,
+            "name": "north_exit_landing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1298,7 +1320,8 @@
             }
         },
         {
-            "id": "north_exit_skirt",
+            "id": 22,
+            "name": "north_exit_skirt",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1349,7 +1372,8 @@
             }
         },
         {
-            "id": "shockwave_arena",
+            "id": 23,
+            "name": "shockwave_arena",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1399,7 +1423,8 @@
             }
         },
         {
-            "id": "arena_west_wall",
+            "id": 24,
+            "name": "arena_west_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1450,7 +1475,8 @@
             }
         },
         {
-            "id": "arena_east_wall",
+            "id": 25,
+            "name": "arena_east_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1501,7 +1527,8 @@
             }
         },
         {
-            "id": "arena_north_wall_west",
+            "id": 26,
+            "name": "arena_north_wall_west",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1552,7 +1579,8 @@
             }
         },
         {
-            "id": "arena_north_wall_east",
+            "id": 27,
+            "name": "arena_north_wall_east",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1603,7 +1631,8 @@
             }
         },
         {
-            "id": "shockwave_court_gate",
+            "id": 28,
+            "name": "shockwave_court_gate",
             "type": "StageDoor",
             "active": true,
             "transform": {
@@ -1686,7 +1715,8 @@
             }
         },
         {
-            "id": "service_entrance",
+            "id": 29,
+            "name": "service_entrance",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1737,7 +1767,8 @@
             }
         },
         {
-            "id": "tower_core",
+            "id": 30,
+            "name": "tower_core",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1788,7 +1819,8 @@
             }
         },
         {
-            "id": "west_service_ramp",
+            "id": 31,
+            "name": "west_service_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -1850,7 +1882,8 @@
             }
         },
         {
-            "id": "northwest_landing",
+            "id": 32,
+            "name": "northwest_landing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -1901,7 +1934,8 @@
             }
         },
         {
-            "id": "north_service_ramp",
+            "id": 33,
+            "name": "north_service_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -1963,7 +1997,8 @@
             }
         },
         {
-            "id": "northeast_landing",
+            "id": 34,
+            "name": "northeast_landing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2014,7 +2049,8 @@
             }
         },
         {
-            "id": "east_service_ramp",
+            "id": 35,
+            "name": "east_service_ramp",
             "type": "StageRamp",
             "active": true,
             "transform": {
@@ -2076,7 +2112,8 @@
             }
         },
         {
-            "id": "upper_service_exit",
+            "id": 36,
+            "name": "upper_service_exit",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2127,7 +2164,8 @@
             }
         },
         {
-            "id": "arena_bridge",
+            "id": 37,
+            "name": "arena_bridge",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2178,7 +2216,8 @@
             }
         },
         {
-            "id": "boss_arena",
+            "id": 38,
+            "name": "boss_arena",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2229,7 +2268,8 @@
             }
         },
         {
-            "id": "boss_back_wall",
+            "id": 39,
+            "name": "boss_back_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2280,7 +2320,8 @@
             }
         },
         {
-            "id": "boss_north_wall",
+            "id": 40,
+            "name": "boss_north_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2331,7 +2372,8 @@
             }
         },
         {
-            "id": "boss_south_wall",
+            "id": 41,
+            "name": "boss_south_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2382,7 +2424,8 @@
             }
         },
         {
-            "id": "boss_entry_south_wall",
+            "id": 42,
+            "name": "boss_entry_south_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2433,7 +2476,8 @@
             }
         },
         {
-            "id": "boss_entry_north_wall",
+            "id": 43,
+            "name": "boss_entry_north_wall",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2484,7 +2528,8 @@
             }
         },
         {
-            "id": "east_corner_approach",
+            "id": 44,
+            "name": "east_corner_approach",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2535,7 +2580,8 @@
             }
         },
         {
-            "id": "north_corner_departure",
+            "id": 45,
+            "name": "north_corner_departure",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2586,7 +2632,8 @@
             }
         },
         {
-            "id": "player",
+            "id": 46,
+            "name": "player",
             "type": "Lucian",
             "active": true,
             "transform": {
@@ -2621,7 +2668,8 @@
             }
         },
         {
-            "id": "object_1",
+            "id": 47,
+            "name": "object_1",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2672,7 +2720,8 @@
             }
         },
         {
-            "id": "roof_sentinel",
+            "id": 48,
+            "name": "roof_sentinel",
             "type": "EnemyRobot",
             "active": true,
             "transform": {
@@ -2707,7 +2756,8 @@
             }
         },
         {
-            "id": "court_lookout",
+            "id": 49,
+            "name": "court_lookout",
             "type": "EnemyRobotRanged",
             "active": true,
             "transform": {
@@ -2742,7 +2792,8 @@
             }
         },
         {
-            "id": "court_scout",
+            "id": 50,
+            "name": "court_scout",
             "type": "EnemyRobotRanged",
             "active": true,
             "transform": {
@@ -2777,7 +2828,8 @@
             }
         },
         {
-            "id": "court_leader",
+            "id": 51,
+            "name": "court_leader",
             "type": "EnemyRobot",
             "active": true,
             "transform": {
@@ -2812,7 +2864,8 @@
             }
         },
         {
-            "id": "object_12",
+            "id": 52,
+            "name": "object_12",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -2849,7 +2902,8 @@
             }
         },
         {
-            "id": "object_13",
+            "id": 53,
+            "name": "object_13",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -2908,7 +2962,8 @@
             }
         },
         {
-            "id": "object_10",
+            "id": 54,
+            "name": "object_10",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -2945,7 +3000,8 @@
             }
         },
         {
-            "id": "object_11",
+            "id": 55,
+            "name": "object_11",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -2982,7 +3038,8 @@
             }
         },
         {
-            "id": "object_16",
+            "id": 56,
+            "name": "object_16",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3019,7 +3076,8 @@
             }
         },
         {
-            "id": "object_24",
+            "id": 57,
+            "name": "object_24",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3056,7 +3114,8 @@
             }
         },
         {
-            "id": "object_25",
+            "id": 58,
+            "name": "object_25",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3093,7 +3152,8 @@
             }
         },
         {
-            "id": "object_26",
+            "id": 59,
+            "name": "object_26",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3144,7 +3204,8 @@
             }
         },
         {
-            "id": "west_beacon",
+            "id": 60,
+            "name": "west_beacon",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3181,7 +3242,8 @@
             }
         },
         {
-            "id": "western_terminal",
+            "id": 61,
+            "name": "western_terminal",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3218,7 +3280,8 @@
             }
         },
         {
-            "id": "buried_transit_hall",
+            "id": 62,
+            "name": "buried_transit_hall",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3255,7 +3318,8 @@
             }
         },
         {
-            "id": "fallen_watchtower",
+            "id": 63,
+            "name": "fallen_watchtower",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3292,7 +3356,8 @@
             }
         },
         {
-            "id": "south_signal_house",
+            "id": 64,
+            "name": "south_signal_house",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3329,7 +3394,8 @@
             }
         },
         {
-            "id": "checkpoint_annex",
+            "id": 65,
+            "name": "checkpoint_annex",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3366,7 +3432,8 @@
             }
         },
         {
-            "id": "approach_mast",
+            "id": 66,
+            "name": "approach_mast",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3417,7 +3484,8 @@
             }
         },
         {
-            "id": "approach_mast_stub",
+            "id": 67,
+            "name": "approach_mast_stub",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3468,7 +3536,8 @@
             }
         },
         {
-            "id": "approach_broken_span",
+            "id": 68,
+            "name": "approach_broken_span",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3519,7 +3588,8 @@
             }
         },
         {
-            "id": "approach_sunken_span",
+            "id": 69,
+            "name": "approach_sunken_span",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3570,7 +3640,8 @@
             }
         },
         {
-            "id": "checkpoint_west_housing",
+            "id": 70,
+            "name": "checkpoint_west_housing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3621,7 +3692,8 @@
             }
         },
         {
-            "id": "checkpoint_east_housing",
+            "id": 71,
+            "name": "checkpoint_east_housing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3672,7 +3744,8 @@
             }
         },
         {
-            "id": "checkpoint_lintel",
+            "id": 72,
+            "name": "checkpoint_lintel",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3723,7 +3796,8 @@
             }
         },
         {
-            "id": "west_concourse",
+            "id": 73,
+            "name": "west_concourse",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3760,7 +3834,8 @@
             }
         },
         {
-            "id": "east_concourse",
+            "id": 74,
+            "name": "east_concourse",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3797,7 +3872,8 @@
             }
         },
         {
-            "id": "run_broken_overpass",
+            "id": 75,
+            "name": "run_broken_overpass",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3848,7 +3924,8 @@
             }
         },
         {
-            "id": "run_overpass_support",
+            "id": 76,
+            "name": "run_overpass_support",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -3899,7 +3976,8 @@
             }
         },
         {
-            "id": "rail_depot",
+            "id": 77,
+            "name": "rail_depot",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3936,7 +4014,8 @@
             }
         },
         {
-            "id": "rail_exchange",
+            "id": 78,
+            "name": "rail_exchange",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -3973,7 +4052,8 @@
             }
         },
         {
-            "id": "rail_substation",
+            "id": 79,
+            "name": "rail_substation",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4010,7 +4090,8 @@
             }
         },
         {
-            "id": "east_signal_tower",
+            "id": 80,
+            "name": "east_signal_tower",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4047,7 +4128,8 @@
             }
         },
         {
-            "id": "east_terminal",
+            "id": 81,
+            "name": "east_terminal",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4084,7 +4166,8 @@
             }
         },
         {
-            "id": "east_sunken_district",
+            "id": 82,
+            "name": "east_sunken_district",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4121,7 +4204,8 @@
             }
         },
         {
-            "id": "viaduct_west",
+            "id": 83,
+            "name": "viaduct_west",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4172,7 +4256,8 @@
             }
         },
         {
-            "id": "viaduct_centre",
+            "id": 84,
+            "name": "viaduct_centre",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4223,7 +4308,8 @@
             }
         },
         {
-            "id": "viaduct_fracture",
+            "id": 85,
+            "name": "viaduct_fracture",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4274,7 +4360,8 @@
             }
         },
         {
-            "id": "viaduct_east",
+            "id": 86,
+            "name": "viaduct_east",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4325,7 +4412,8 @@
             }
         },
         {
-            "id": "viaduct_west_deck",
+            "id": 87,
+            "name": "viaduct_west_deck",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4376,7 +4464,8 @@
             }
         },
         {
-            "id": "viaduct_broken_deck",
+            "id": 88,
+            "name": "viaduct_broken_deck",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4427,7 +4516,8 @@
             }
         },
         {
-            "id": "court_south_baffle",
+            "id": 89,
+            "name": "court_south_baffle",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4478,7 +4568,8 @@
             }
         },
         {
-            "id": "court_north_baffle",
+            "id": 90,
+            "name": "court_north_baffle",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4529,7 +4620,8 @@
             }
         },
         {
-            "id": "service_gate_drive",
+            "id": 91,
+            "name": "service_gate_drive",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4580,7 +4672,8 @@
             }
         },
         {
-            "id": "service_gate_counterweight",
+            "id": 92,
+            "name": "service_gate_counterweight",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4631,7 +4724,8 @@
             }
         },
         {
-            "id": "tower_west_bank",
+            "id": 93,
+            "name": "tower_west_bank",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4668,7 +4762,8 @@
             }
         },
         {
-            "id": "tower_outer_stack",
+            "id": 94,
+            "name": "tower_outer_stack",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4705,7 +4800,8 @@
             }
         },
         {
-            "id": "tower_crown",
+            "id": 95,
+            "name": "tower_crown",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4756,7 +4852,8 @@
             }
         },
         {
-            "id": "tower_antenna",
+            "id": 96,
+            "name": "tower_antenna",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4807,7 +4904,8 @@
             }
         },
         {
-            "id": "tower_broken_antenna",
+            "id": 97,
+            "name": "tower_broken_antenna",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4858,7 +4956,8 @@
             }
         },
         {
-            "id": "bridge_west_pylon",
+            "id": 98,
+            "name": "bridge_west_pylon",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4909,7 +5008,8 @@
             }
         },
         {
-            "id": "bridge_east_pylon",
+            "id": 99,
+            "name": "bridge_east_pylon",
             "type": "StagePlatform",
             "active": true,
             "transform": {
@@ -4960,7 +5060,8 @@
             }
         },
         {
-            "id": "citadel_spire",
+            "id": 100,
+            "name": "citadel_spire",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -4997,7 +5098,8 @@
             }
         },
         {
-            "id": "citadel_west",
+            "id": 101,
+            "name": "citadel_west",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -5033,7 +5135,8 @@
             }
         },
         {
-            "id": "citadel_east",
+            "id": 102,
+            "name": "citadel_east",
             "type": "StageBuilding",
             "active": true,
             "transform": {
@@ -5070,7 +5173,8 @@
             }
         },
         {
-            "id": "citadel_generator",
+            "id": 103,
+            "name": "citadel_generator",
             "type": "StageBuilding",
             "active": true,
             "transform": {

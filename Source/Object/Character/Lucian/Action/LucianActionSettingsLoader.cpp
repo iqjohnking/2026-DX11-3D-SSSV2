@@ -470,6 +470,14 @@ namespace
     }
 }
 
+std::vector<LucianTransitionRule> LucianActionSettingsLoader::ReadFreeTransitions(const nlohmann::json& document, const std::string& context)
+{
+    std::vector<LucianTransitionRule> rules;
+    ReadTransitions(document, "freeTransitions", rules, context);
+    ValidateTransitions(rules, nullptr, context + ".freeTransitions");
+    return rules;
+}
+
 LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, const Json& legacyCounter, bool isAirCounterRequired,
     const std::string& context)
 {
@@ -712,8 +720,7 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
             JsonData::Fail(actionContext + ".chargeLevels", "requires a phase that ends with Hold.");
         }
     }
-    ReadTransitions(document, "freeTransitions", result.FreeTransitions, context);
-    ValidateTransitions(result.FreeTransitions, nullptr, context + ".freeTransitions");
+    result.FreeTransitions = ReadFreeTransitions(document, context);
     ReadCameraShots(document, result, context);
     ReadExpressions(document, result, context);
     if (!result.IsValid())

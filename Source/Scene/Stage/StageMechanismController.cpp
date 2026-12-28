@@ -5,7 +5,6 @@
 
 #include <Windows.h>
 
-#include "Cutscene/CutsceneLoader.h"
 #include "Cutscene/CutsceneSystem.h"
 
 #include "Object/Character/EnemyBase.h"
@@ -69,18 +68,20 @@ void StageMechanismController::UpdateRules(const StageProgress& progress)
 
 void StageMechanismController::PlayPendingCutscene(CutsceneSystem& cutscenes)
 {
-    while (!m_PendingCutscenes.empty())
+    if (m_PendingCutscenes.empty()) return;
+    const std::string id = m_PendingCutscenes.front();
+    m_PendingCutscenes.pop_front();
+    const auto& clips = m_Objects->GetAppliedDefinition().PreparedCutscenes;
+    const auto found = clips.find(id);
+    if (found == clips.end())
     {
-        // 再生のたびに読み、編集で保存した内容をすぐ使う。読めない演出は飛ばし、開始できなければ次のフレームで試す。
-        CutsceneDefinition definition;
-        std::string error;
-        const bool isLoaded = CutsceneLoader::Load(m_PendingCutscenes.front(), definition, error);
-        if (!isLoaded) OutputDebugStringA((error + "\n").c_str());
-        if (isLoaded && !cutscenes.Play(definition)) return;
-
-        m_PendingCutscenes.pop_front();
-        if (isLoaded) return;
+        OutputDebugStringA(("Missing stage cutscene: " + id + "\n").c_str());
+        return;
     }
+    const auto& definition = found->second;
+    if (cutscenes.Play(definition)) return;
+    OutputDebugStringA(("Cutscene failed: " + id + "\n").c_str());
+    cutscenes.ApplyRequiredEvents(definition);
 }
 
 void StageMechanismController::UpdateDoors(float deltaTime)
@@ -162,11 +163,11 @@ bool StageMechanismController::IsGoalTouched() const
     });
 }
 
-void StageMechanismController::RequestVictory(const std::string& cutsceneId)
+void StageMechanismController::RequestVictory(const std::string& request)
 {
     if (m_RequestedVictory.empty())
     {
-        m_RequestedVictory = cutsceneId;
+        m_RequestedVictory = request;
     }
 }
 

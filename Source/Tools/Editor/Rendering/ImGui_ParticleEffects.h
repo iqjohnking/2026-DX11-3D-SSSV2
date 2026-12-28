@@ -14,7 +14,5 @@ namespace ImGui_ParticleEffects
     /// 試し再生は主役の位置と向きで行う。主役がいなければ再生できない。
     void Draw(SceneEditor& editor, Game& game);
     bool IsModified();
-    /// 編集稿を particles.json へ書く。設定窓の「全部保存」も使う。
-    bool Save(std::string& message);
     void StopPreview();
 }

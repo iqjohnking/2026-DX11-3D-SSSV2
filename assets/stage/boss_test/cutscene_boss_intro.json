@@ -1,56 +1,58 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 3,
     "skippable": true,
     "durationSeconds": 5.2,
-    "whenFinished": "restore",
     "shots": [
         {
             "start": 0.0,
             "blendSeconds": 0.0,
             "type": "view",
             "position": [
-                17.5,
-                12.6,
-                42.5
+                7.25,
+                0.9,
+                -14.5
             ],
             "target": [
-                10.25,
-                17.0,
-                57.0
+                0.0,
+                5.3,
+                0.0
             ],
-            "fovDegrees": 55.0
+            "fovDegrees": 55.0,
+            "markerId": 275
         },
         {
             "start": 2.2,
             "blendSeconds": 0.0,
             "type": "view",
             "position": [
-                12.7,
-                12.2,
-                50.8
+                2.45,
+                0.5,
+                -6.2
             ],
             "target": [
-                10.25,
-                14.3,
-                57.0
+                0.0,
+                2.6,
+                0.0
             ],
-            "fovDegrees": 40.0
+            "fovDegrees": 40.0,
+            "markerId": 275
         },
         {
             "start": 2.25,
             "blendSeconds": 2.0,
             "type": "view",
             "position": [
-                12.0,
-                12.4,
-                52.1
+                1.75,
+                0.7,
+                -4.9
             ],
             "target": [
-                10.25,
-                14.6,
-                57.0
+                0.0,
+                2.9,
+                0.0
             ],
-            "fovDegrees": 36.0
+            "fovDegrees": 36.0,
+            "markerId": 275
         },
         {
             "start": 4.4,
@@ -69,14 +71,26 @@
         {
             "start": 0.0,
             "type": "closeDoor",
-            "doorId": "boss_court_gate"
+            "doorId": 31
         },
         {
             "start": 0.6,
             "type": "summonEnemies",
             "enemyIds": [
-                "boss"
+                65
             ]
+        },
+        {
+            "start": 0.6,
+            "type": "placeCharacter",
+            "position": [
+                0,
+                18.3,
+                0
+            ],
+            "yawDegrees": -11.159997,
+            "enemyId": 65,
+            "markerId": 275
         },
         {
             "start": 1.85,
@@ -93,10 +107,10 @@
         {
             "start": 2.3,
             "type": "enemyAnimation",
+            "animation": "ElectricDischarge",
             "enemyIds": [
-                "boss"
-            ],
-            "animation": "ElectricDischarge"
+                65
+            ]
         },
         {
             "start": 2.3,
@@ -130,6 +144,24 @@
             "start": 2.6,
             "type": "showBanner",
             "banner": "boss"
+        }
+    ],
+    "waitForLanding": {
+        "start": 0.6,
+        "resume": 1.85,
+        "timeoutSeconds": 5.0,
+        "enemyId": 65
+    },
+    "finalPoses": [
+        {
+            "enemyId": 65,
+            "markerId": 275,
+            "position": [
+                0,
+                0,
+                0
+            ],
+            "yawDegrees": -11.159997
         }
     ]
 }

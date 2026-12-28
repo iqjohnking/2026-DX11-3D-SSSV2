@@ -45,7 +45,8 @@ public:
     void RecordDisplayRestoreFailure(int windowMode, int resolution);
     std::optional<UiTextId> GetDisplaySettingsMessage() const { return m_DisplaySettingsMessage; }
 #if defined(_DEBUG)
-    void SetFrameLimit(int limit);
+    std::span<const PreferenceOption> GetOptions() const { return m_Options; }
+    bool HasUnsavedChanges() const { return m_IsDirty; }
 #endif
 
     /// メニューを閉じたときなど、変更済みの設定をまとめて保存する。失敗時は次の機会に再度試す。

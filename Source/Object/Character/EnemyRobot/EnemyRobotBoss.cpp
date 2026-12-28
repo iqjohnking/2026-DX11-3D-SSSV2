@@ -12,9 +12,6 @@ using namespace DirectX::SimpleMath;
 namespace
 {
     // 遠距離ロボットの機体を、色と大きさを変えて使う。
-    constexpr EnemyRobotTraits kTraits{
-        .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx",
-        .HasElectricDischarge = true};
 }
 
 // ===== 準備 =====

@@ -27,16 +27,6 @@ void PlayerPreferencesController::Initialize(HWND window, std::span<const Prefer
     }
 }
 
-#if defined(_DEBUG)
-void PlayerPreferencesController::SetFrameLimit(int limit)
-{
-    if (limit < 0 || limit > 2 || limit == m_Current.FrameLimit) return;
-    m_Current.FrameLimit = limit;
-    m_IsDirty = true;
-    SaveIfDirty();
-}
-#endif
-
 // ===== 細部 =====
 
 int PlayerPreferencesController::GetMaxResolution() const

@@ -15,6 +15,7 @@ namespace ImGui_LucianSettings
     /// player は場に主役がいなければ nullptr。すぐ効く項目だけを player へ適用する。
     void DrawCombat(SceneEditor& editor, LucianCharacter* player, CombatPage page);
     void DrawAppearance(SceneEditor& editor);
+    void DrawDrone(SceneEditor& editor);
     void DrawActions(LucianSettingsEditor& editor, LucianCharacter& character);
     void DrawAnimations(LucianSettingsEditor& editor, LucianCharacter& character);
     void DrawAfterimage(LucianCharacter& character);

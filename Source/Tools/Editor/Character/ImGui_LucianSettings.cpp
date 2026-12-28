@@ -1500,6 +1500,10 @@ void ImGui_LucianSettings::DrawAppearance(SceneEditor& editor)
             editor.SetLucianSettings(settings);
         }
     }
+}
+
+void ImGui_LucianSettings::DrawDrone(SceneEditor& editor)
+{
     DrawDroneBulletCamera(editor);
 }
 
@@ -1508,7 +1512,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     editor.Initialize(character);
     ImGui::PushID("Actions");
     FileControls(editor, character, true);
-    ImGui::BeginChild("Action settings");
+    ImGui::BeginChild("Action settings", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
     ImGui::SeparatorText("Selected action");
     static int s_SelectedActionIndex = 0;
     if (ImGui::BeginCombo("Action", kActionSettings[s_SelectedActionIndex].Name))
@@ -1743,7 +1747,7 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     editor.Initialize(character);
     ImGui::PushID("Animations");
     FileControls(editor, character, false);
-    ImGui::BeginChild("Animation settings");
+    ImGui::BeginChild("Animation settings", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
     static LucianAnimationState s_SelectedAnimation = LucianAnimationState::Idle;
     SelectAnimation("Animation", s_SelectedAnimation);
     ImGui::SeparatorText("Preview");
@@ -1825,7 +1829,7 @@ void ImGui_LucianSettings::DrawAfterimage(LucianCharacter& character)
     {
         ImGui::TextWrapped("%s", s_Message.c_str());
     }
-    ImGui::BeginChild("Afterimage settings");
+    ImGui::BeginChild("Afterimage settings", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
     ImGui::TextWrapped("分身は飛び出したあと、その場で止まり、最後に消えます。");
     bool isChanged = ImGui::DragFloat("飛び出す距離", &settings.Distance, 0.01f, 0.001f, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("主役から各分身の停止位置までの距離です。Ctrl + クリックで直接入力できます。");
@@ -1919,7 +1923,7 @@ void ImGui_LucianSettings::DrawSwordTrail(LucianCharacter& character)
         ImGui::TextWrapped("%s", s_Message.c_str());
     }
 
-    ImGui::BeginChild("Sword trail settings");
+    ImGui::BeginChild("Sword trail settings", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
     LucianSwordTrailStyleSet styles = trail->GetStyles();
     bool isChanged = false;
     for (LucianSwordTrailSettings& style : styles.Styles)
@@ -1999,7 +2003,7 @@ void ImGui_LucianSettings::DrawSecondaryMotion(LucianCharacter& character)
         ImGui::TextWrapped("%s", s_SecondaryMotionMessage.c_str());
     }
     ImGui::Separator();
-    ImGui::BeginChild("Secondary Motion settings");
+    ImGui::BeginChild("Secondary Motion settings", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
     ImGui::SeparatorText("Run Lean");
     bool isRunLeanEdited = ImGui::DragFloat("Max angle (deg)", &runLean.MaxDegrees, 0.1f, 0.0f, 89.9f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("走行中に傾ける最大角度。0 で無効。");

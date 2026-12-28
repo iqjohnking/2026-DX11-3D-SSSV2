@@ -1,8 +1,7 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 3,
     "skippable": true,
     "durationSeconds": 2.0,
-    "whenFinished": "keep",
     "shots": [
         {
             "start": 0.0,

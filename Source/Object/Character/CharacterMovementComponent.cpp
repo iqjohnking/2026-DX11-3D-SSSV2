@@ -520,7 +520,7 @@ void CharacterMovementComponent::DrawDebugWindow(bool& isOpen)
 
     const MovementDebug::Record& r = MovementDebug::s_Shown;
     const auto flags = [](bool grounded, bool steep) { return grounded ? "Grounded" : steep ? "Steep" : "Air"; };
-    if (ImGui::Begin("Movement Debug (temporary)", &isOpen))
+    if (ImGui::Begin("Movement Debug (temporary)", &isOpen, ImGuiWindowFlags_HorizontalScrollbar))
     {
         ImGui::Text("State: %s -> %s", flags(r.StartGrounded, r.StartSteep), flags(r.EndGrounded, r.EndSteep));
         ImGui::Text("Requested XZ: %.2f, %.2f", r.Requested.x, r.Requested.z);

@@ -384,7 +384,7 @@
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
-    <None Include="assets\stage\training_ground.json">
+    <None Include="assets\stage\training_ground\training_ground.json">
       <Filter>assets\stage</Filter>
     </None>
   </ItemGroup>
@@ -2156,6 +2156,9 @@
     <ClInclude Include="Source\Tools\ImGui_ToolLayout.h">
       <Filter>Source\Tools</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Tools\ImGui_ConfirmDialog.h">
+      <Filter>Source\Tools</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Tools\ImGui_SettingsBar.h">
       <Filter>Source\Tools</Filter>
     </ClInclude>
@@ -2694,7 +2697,7 @@
     <None Include="assets\settings\title_showcase_settings.json">
       <Filter>assets\settings</Filter>
     </None>
-    <None Include="assets\stage\title_showcase_20261114.json">
+    <None Include="assets\stage\title_showcase_20261114\title_showcase_20261114.json">
       <Filter>assets\stage</Filter>
     </None>
     <None Include="assets\texture\title_showcase_overlay.png">

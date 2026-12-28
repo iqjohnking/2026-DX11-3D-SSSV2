@@ -12,11 +12,6 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr EnemyRobotTraits kTraits{
-        .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee_electric.fbx",
-        .HasElectricDischarge = true,
-        .IsMelee = true,
-        .HasAlertSign = true};
     constexpr const char* kElectricArcEffect = "RobotElectricArc";
     constexpr const char* kElectricChargeEffect = "RobotElectricCharge";
     // 電極の露出部。FBX のスキニング前の座標で指定する。

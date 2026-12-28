@@ -56,11 +56,28 @@ void CutsceneSystem::Initialize(Game& game, const SceneDefinitionApplier& object
 
 // ===== 開始 =====
 
-bool CutsceneSystem::Play(const CutsceneDefinition& definition)
+bool CutsceneSystem::Play(const CutsceneDefinition& definition, bool isVictory)
 {
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     const std::shared_ptr<PlayableCharacterBase> player = m_Objects ? m_Objects->GetPlayer() : nullptr;
-    if (m_IsPlaying || !m_Game || !player || !cameras) return false;
+    if (m_IsPlaying) return false;
+#if defined(_DEBUG)
+    m_PlaybackError.clear();
+#endif
+    if (!m_Game || !player || !cameras)
+    {
+        std::string missing = "game";
+        if (!player)
+        {
+            missing = "player";
+        }
+        else if (!cameras)
+        {
+            missing = "camera manager";
+        }
+        ReportPlaybackError(definition.Id + ": missing " + missing);
+        return false;
+    }
     // 途中で対象が見つからず半分だけ動いた状態を残さないよう、始める前に全部確かめる。
     if (!CanFireEvents(definition, *player)) return false;
 
@@ -68,14 +85,20 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
     {
         if (shot.Type == CutsceneShot::Kind::Enemy && !m_Game->GetEnemies().Find(shot.EnemyId))
         {
-            OutputDebugStringA(("Cutscene shot enemy not found: " + definition.Id + " -> " + shot.EnemyId + "\n").c_str());
+            ReportPlaybackError(definition.Id + " at " + std::to_string(shot.Start) + "s: missing camera target #" + shot.EnemyId);
             return false;
         }
     }
 
     // 前の演出が残した結果（勝利のカメラなど）を片付けてから始める。
     Stop();
-    if (!LoadEffects(definition) || !cameras->BeginCutscene()) return false;
+    if (!LoadEffects(definition)) return false;
+    if (!cameras->BeginCutscene())
+    {
+        ReportPlaybackError(definition.Id + ": gameplay camera is unavailable or already in use.");
+        m_Effects.clear();
+        return false;
+    }
 
     m_GameplayView = {cameras->GetCamera().GetPosition(), cameras->GetCamera().GetTarget(), cameras->GetCamera().GetFieldOfView(), 0.0f};
     m_PlayerWorld = player->GetWorldMatrix();
@@ -90,7 +113,9 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
         const std::shared_ptr<EnemyRobotBase> enemy = (shot.Type == CutsceneShot::Kind::Enemy) ? m_Game->GetEnemies().Find(shot.EnemyId) : nullptr;
         m_ShotWorlds.push_back(enemy ? enemy->GetWorldMatrix() : DirectX::SimpleMath::Matrix::Identity);
     }
+    m_IsVictory = isVictory;
     m_IsPlaying = true;
+    m_LandingWaitSeconds = 0.0f;
     m_Time = 0.0f;
     m_NextEvent = 0;
     m_BannerName.clear();
@@ -108,7 +133,7 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
     {
         if (FireEvent(events[m_NextEvent])) continue;
 
-        OutputDebugStringA(("Cutscene could not be started: " + definition.Id + "\n").c_str());
+        ReportEventFailure(definition, events[m_NextEvent]);
         Stop();
         return false;
     }
@@ -125,17 +150,85 @@ bool CutsceneSystem::Update(float realDeltaTime)
     // 曲があれば曲の再生位置を時計にし、拍に合わせた時刻表がずれないようにする。
     m_Time = m_IsMusicClock ? std::max(m_Time, m_Music.GetPlayedSeconds()) : m_Time + realDeltaTime;
     const std::vector<CutsceneEvent>& events = m_Definition->Events;
-    for (; m_NextEvent < events.size() && events[m_NextEvent].Start <= m_Time; ++m_NextEvent)
+    const auto fireThrough = [&](float end)
     {
-        if (!FireEvent(events[m_NextEvent]))
+        for (; m_NextEvent < events.size() && events[m_NextEvent].Start <= end; ++m_NextEvent)
         {
-            OutputDebugStringA(("Cutscene event failed: " + m_Definition->Id + "\n").c_str());
+            if (!FireEvent(events[m_NextEvent]))
+            {
+                ReportEventFailure(*m_Definition, events[m_NextEvent]);
+            }
         }
+    };
+    const auto& wait = m_Definition->WaitForLanding;
+    if (wait && m_Time >= wait->Start)
+    {
+        m_Time = wait->Start;
+        fireThrough(m_Time);
+        if (!ResolveLanding(realDeltaTime, false))
+        {
+            Apply(m_Time);
+            return false;
+        }
+        m_Time = wait->Resume;
+        m_Definition->WaitForLanding.reset();
+    }
+    fireThrough(m_Time);
+    if (m_Time >= m_Definition->DurationSeconds)
+    {
+        ApplyFinalPoses(*m_Definition);
     }
     Apply(std::min(m_Time, m_Definition->DurationSeconds));
     if (m_Time < m_Definition->DurationSeconds) return false;
 
     Finish();
+    return true;
+}
+
+bool CutsceneSystem::ResolveLanding(float realDeltaTime, bool isSkipping)
+{
+    const auto& wait = *m_Definition->WaitForLanding;
+    std::shared_ptr<CharacterBase> actor;
+    if (wait.EnemyId.empty())
+    {
+        actor = m_Objects->GetPlayer();
+    }
+    else
+    {
+        actor = m_Game->GetEnemies().Find(wait.EnemyId);
+    }
+    const auto landingError = [&](const char* reason)
+    {
+        const std::string actorName = wait.EnemyId.empty() ? "Player" : "#" + wait.EnemyId;
+        ReportPlaybackError(m_Definition->Id + " at " + std::to_string(wait.Start) + "s: Landing " + actorName + " " + reason);
+    };
+    if (!actor || actor->IsDestroyRequested() || !actor->IsAlive())
+    {
+        landingError("target unavailable.");
+        return true;
+    }
+    // 初回の接地では着地通知が出ないため、移動後の接地状態を見る。
+    if (actor->GetMovement().IsGrounded()) return true;
+    m_LandingWaitSeconds += realDeltaTime;
+    if (!isSkipping && m_LandingWaitSeconds < wait.TimeoutSeconds) return false;
+
+    if (!isSkipping)
+    {
+        landingError("timed out. Using fallback pose.");
+    }
+    CutsceneEvent place;
+    place.Type = CutsceneEvent::Kind::PlaceCharacter;
+    if (!wait.Fallback) return true;
+    place.Position = wait.Fallback->Position;
+    place.YawDegrees = wait.Fallback->YawDegrees;
+    if (!wait.EnemyId.empty())
+    {
+        place.Targets.push_back(wait.EnemyId);
+    }
+    if (!FireEvent(place) || !actor->GetMovement().IsGrounded())
+    {
+        landingError("fallback is not on walkable ground.");
+    }
     return true;
 }
 
@@ -159,23 +252,37 @@ bool CutsceneSystem::Skip()
     for (std::size_t index = 0; index < events.size(); ++index)
     {
         const CutsceneEvent& event = events[index];
+        auto& wait = m_Definition->WaitForLanding;
+        if (wait && event.Start > wait->Start)
+        {
+            ResolveLanding(0.0f, true);
+            wait.reset();
+        }
         const bool isPending = index >= m_NextEvent;
         switch (event.Type)
         {
         case CutsceneEvent::Kind::OpenDoor:
         case CutsceneEvent::Kind::CloseDoor:
-            if (isPending) FireEvent(event);
-            m_Mechanisms->FinishDoor(event.Name);
+            if (isPending && !FireEvent(event))
+            {
+                ReportEventFailure(*m_Definition, event);
+            }
             break;
         case CutsceneEvent::Kind::PlayerVictory:
-            if (isPending) FireEvent(event);
+            if (isPending && !FireEvent(event))
+            {
+                ReportEventFailure(*m_Definition, event);
+            }
             if (player) player->FinishVictory();
             break;
         case CutsceneEvent::Kind::BgmDucking:
         case CutsceneEvent::Kind::ChangeBgm:
         case CutsceneEvent::Kind::PlaceCharacter:
         case CutsceneEvent::Kind::ShowVictory:
-            if (isPending) FireEvent(event);
+            if (isPending && !FireEvent(event))
+            {
+                ReportEventFailure(*m_Definition, event);
+            }
             break;
         case CutsceneEvent::Kind::ExplodeEnemies:
             // 飛ばした後に爆発の音と粒子を残さず、消えた結果だけにする。
@@ -198,15 +305,28 @@ bool CutsceneSystem::Skip()
             break;
         case CutsceneEvent::Kind::SummonEnemies:
             // まだ現れていない敵だけが現れる。
-            m_Mechanisms->SummonEnemies(event.Targets);
+            if (isPending)
+            {
+                m_Mechanisms->SummonEnemies(event.Targets);
+            }
             break;
         }
+    }
+    if (m_Definition->WaitForLanding)
+    {
+        ResolveLanding(0.0f, true);
+        m_Definition->WaitForLanding.reset();
     }
     m_NextEvent = events.size();
     // 一度きりの音は飛ばした所で終わる。
     m_Music.Stop();
     m_Sounds.clear();
     m_Time = m_Definition->DurationSeconds;
+    if (const auto cameras = CameraManager::GetInstance())
+    {
+        cameras->ClearHitShake();
+    }
+    ApplyFinalPoses(*m_Definition);
     Apply(m_Time);
     Finish();
     return true;
@@ -224,9 +344,60 @@ void CutsceneSystem::Stop()
 
 // ===== 細部 =====
 
-bool CutsceneSystem::CanFireEvents(const CutsceneDefinition& definition, const PlayableCharacterBase& player) const
+void CutsceneSystem::ReportEventFailure(const CutsceneDefinition& definition, const CutsceneEvent& event)
+{
+    std::string message = definition.Id + " at " + std::to_string(event.Start) + "s: " + event.GetTypeName();
+    using Kind = CutsceneEvent::Kind;
+    if (event.Type == Kind::PlayerAction || event.Type == Kind::PlayerVictory || (event.Type == Kind::PlaceCharacter && event.Targets.empty()))
+    {
+        message += " (Player)";
+    }
+    for (const auto& id : event.Targets)
+    {
+        message += " #" + id;
+    }
+    ReportPlaybackError(message + " " + event.Name + " failed.");
+}
+
+void CutsceneSystem::ReportPlaybackError(std::string message)
+{
+    OutputDebugStringA((message + "\n").c_str());
+#if defined(_DEBUG)
+    // 最初の失敗はプレビュー後のステージにも引き継ぐ。
+    if (m_PlaybackError.empty())
+    {
+        m_PlaybackError = std::move(message);
+    }
+#endif
+}
+
+bool CutsceneSystem::CanFireEvents(const CutsceneDefinition& definition, const PlayableCharacterBase& player)
 {
     const auto findEnemy = [this](const std::string& id) { return m_Game->GetEnemies().Find(id); };
+    const auto& wait = definition.WaitForLanding;
+    if (wait && !wait->EnemyId.empty() && !findEnemy(wait->EnemyId))
+    {
+        ReportPlaybackError(definition.Id + " at " + std::to_string(wait->Start) + "s: missing landing target #" + wait->EnemyId);
+        return false;
+    }
+    for (const auto& pose : definition.FinalPoses)
+    {
+        if (!pose.EnemyId.empty() && !findEnemy(pose.EnemyId))
+        {
+            ReportPlaybackError(definition.Id + " at end: missing final pose target #" + pose.EnemyId);
+            return false;
+        }
+    }
+    const auto isSummonedBefore = [&definition](const std::string& id, const CutsceneEvent& animationEvent)
+    {
+        for (const CutsceneEvent& event : definition.Events)
+        {
+            if (&event == &animationEvent) break;
+            if (event.Type != CutsceneEvent::Kind::SummonEnemies) continue;
+            if (std::ranges::find(event.Targets, id) != event.Targets.end()) return true;
+        }
+        return false;
+    };
     const auto isExploding = [&definition](const std::string& id)
     {
         return std::ranges::any_of(definition.Events, [&id](const CutsceneEvent& event)
@@ -253,7 +424,9 @@ bool CutsceneSystem::CanFireEvents(const CutsceneDefinition& definition, const P
             {
                 const std::shared_ptr<EnemyRobotBase> enemy = findEnemy(id);
                 // 倒れた敵は死亡動作を置き換えられると自分では消えないので、演出が最後に消す。
-                return enemy && enemy->CanPlayPresentationAnimation(*animation) && (enemy->IsAlive() || isExploding(id));
+                if (!enemy || !enemy->CanPlayPresentationAnimation(*animation)) return false;
+                if (enemy->IsAlive() || isExploding(id)) return true;
+                return enemy->GetHealth() > 0 && isSummonedBefore(id, event);
             });
             break;
         }
@@ -281,12 +454,7 @@ bool CutsceneSystem::CanFireEvents(const CutsceneDefinition& definition, const P
         }
         if (canFire) continue;
 
-        std::string message = "Cutscene event target unavailable: " + definition.Id + " at " + std::to_string(event.Start) + " " + event.Name;
-        for (const std::string& id : event.Targets)
-        {
-            message += " " + id;
-        }
-        OutputDebugStringA((message + "\n").c_str());
+        ReportEventFailure(definition, event);
         return false;
     }
     return true;
@@ -302,7 +470,7 @@ bool CutsceneSystem::LoadEffects(const CutsceneDefinition& definition)
         std::unique_ptr<ParticleEffect> effect = ParticleEffectLoader::Create(event.Name, error);
         if (!effect)
         {
-            OutputDebugStringA(("Cutscene effect unavailable: " + definition.Id + " -> " + error + "\n").c_str());
+            ReportPlaybackError(definition.Id + " at " + std::to_string(event.Start) + "s: effect " + event.Name + " failed. " + error);
             m_Effects.clear();
             return false;
         }
@@ -461,7 +629,14 @@ bool CutsceneSystem::FireEvent(const CutsceneEvent& event)
         {
             // 一体が動けなくても、残りは動かす。
             const std::shared_ptr<EnemyRobotBase> enemy = m_Game->GetEnemies().Find(id);
-            if (!animation || !enemy || !enemy->PlayPresentationAnimation(*animation)) isPlayed = false;
+            if (!animation || !enemy || !enemy->PlayPresentationAnimation(*animation))
+            {
+                if (event.Targets.size() > 1)
+                {
+                    ReportPlaybackError(m_Definition->Id + " at " + std::to_string(event.Start) + "s: #" + id + " " + event.Name + " failed.");
+                }
+                isPlayed = false;
+            }
         }
         return isPlayed;
     }
@@ -526,14 +701,86 @@ bool CutsceneSystem::FireEvent(const CutsceneEvent& event)
     return false;
 }
 
+void CutsceneSystem::ApplyFinalPoses(const CutsceneDefinition& definition)
+{
+    for (const auto& pose : definition.FinalPoses)
+    {
+        std::shared_ptr<CharacterBase> actor;
+        if (pose.EnemyId.empty())
+        {
+            actor = m_Objects->GetPlayer();
+        }
+        else
+        {
+            actor = m_Game->GetEnemies().Find(pose.EnemyId);
+        }
+        if (!actor || actor->IsDestroyRequested() || !actor->IsAlive())
+        {
+            const std::string name = pose.EnemyId.empty() ? "Player" : "#" + pose.EnemyId;
+            ReportPlaybackError(definition.Id + " at end: Final pose target unavailable " + name);
+            continue;
+        }
+        const auto& target = pose.Transform;
+        const float yaw = DirectX::XMConvertToRadians(target.YawDegrees);
+        const float difference = std::remainder(actor->GetWorldRotation().y - yaw, DirectX::XM_2PI);
+        if (Vector3::DistanceSquared(actor->GetWorldPosition(), target.Position) < 1.0e-6f && std::abs(difference) < 1.0e-4f) continue;
+
+        // 勝利ポーズを解除せず、座標だけを確定する。
+        actor->GetMovement().StopAllMovement();
+        Transform transform = actor->GetWorldTransform();
+        transform.SetPosition(target.Position);
+        transform.SetRotation(Vector3(0.0f, yaw, 0.0f));
+        if (!actor->SetWorldTransform(transform))
+        {
+            const std::string name = pose.EnemyId.empty() ? "Player" : "#" + pose.EnemyId;
+            ReportPlaybackError(definition.Id + " at end: Final pose failed for " + name);
+        }
+    }
+}
+
+// 通常演出を開始できない場合でも、通路と出現待ちの敵を進行不能にしない。
+void CutsceneSystem::ApplyRequiredEvents(const CutsceneDefinition& definition)
+{
+    if (!m_Mechanisms || !m_Game || !m_Objects) return;
+    using Kind = CutsceneEvent::Kind;
+    for (const auto& event : definition.Events)
+    {
+        if (event.Type == Kind::OpenDoor || event.Type == Kind::CloseDoor)
+        {
+            if (FireEvent(event))
+            {
+                m_Mechanisms->FinishDoor(event.Name);
+            }
+        }
+        else if (event.Type == Kind::SummonEnemies || event.Type == Kind::ChangeBgm)
+        {
+            if (!FireEvent(event))
+            {
+                OutputDebugStringA(("Required event failed: " + definition.Id + "\n").c_str());
+            }
+        }
+    }
+    ApplyFinalPoses(definition);
+}
+
 void CutsceneSystem::Finish()
 {
     m_IsPlaying = false;
+    if (m_Mechanisms)
+    {
+        for (const auto& event : m_Definition->Events)
+        {
+            if (event.Type == CutsceneEvent::Kind::OpenDoor || event.Type == CutsceneEvent::Kind::CloseDoor)
+            {
+                m_Mechanisms->FinishDoor(event.Name);
+            }
+        }
+    }
     // 結果を残す演出でも、世界の速さとぼかしは残さない。
     m_WorldSpeed = 1.0f;
     m_BlurSeconds = 0.0f;
     s_BlurStrength = 0.0f;
-    if (m_Definition->IsResultKept) return;
+    if (m_IsVictory) return;
 
     Restore();
     m_Definition.reset();

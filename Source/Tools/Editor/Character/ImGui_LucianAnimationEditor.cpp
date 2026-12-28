@@ -13,7 +13,9 @@
 #include "Object/ObjectManager.h"
 
 #include "Tools/Editor/Character/ImGui_LucianSettings.h"
+#include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/ImGui_ConfirmDialog.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 
@@ -53,10 +55,18 @@ namespace
     }
 
     // 分頁の見出し。未保存なら * を付け、ID は ### 以降で固定して印の有無で分頁が切り替わらないようにする。
-    bool BeginTab(const char* name, bool isModified)
+    using ImGui_LucianAnimationEditor::Tab;
+    Tab s_RequestedTab = Tab::None;
+
+    bool BeginTab(Tab tab, const char* name, bool isModified)
     {
         char label[96]{};
         std::snprintf(label, sizeof(label), "%s%s###%s", name, isModified ? " *" : "", name);
+        if (s_RequestedTab == tab)
+        {
+            s_RequestedTab = Tab::None;
+            return ImGui::BeginTabItem(label, nullptr, ImGuiTabItemFlags_SetSelected);
+        }
         return ImGui::BeginTabItem(label);
     }
 
@@ -342,14 +352,14 @@ namespace
             character.StartAnimationPreview(s_Editor.From);
         }
         ImGui::SetItemTooltip("Play the source animation.");
-        ImGui::SameLine();
+        ImGui_SettingsBar::SameLineIfFits("Start Blend To Target");
         ImGui::BeginDisabled(!animationController.IsPreviewing() || animationController.GetAnimationState() != s_Editor.From || s_Editor.From == s_Editor.To);
         if (ImGui::Button("Start Blend To Target"))
         {
             animationController.TransitionTo(s_Editor.To);
         }
         ImGui::EndDisabled();
-        ImGui::SameLine();
+        ImGui_SettingsBar::SameLineIfFits("Stop preview");
         if (ImGui::Button("Stop preview"))
         {
             StopPreview(&character);
@@ -507,7 +517,7 @@ namespace
     {
         DrawFileControls(editor);
         ImGui::Separator();
-        ImGui::BeginChild("Transition settings");
+        ImGui::BeginChild("Transition settings", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
         ImGui::SeparatorText("Transition pair");
         SelectState("From State", s_Editor.From);
         SelectState("To State", s_Editor.To);
@@ -515,11 +525,21 @@ namespace
 
         LucianAnimationTransitions draft = editor.GetAnimationSettings();
         bool isChanged = DrawDefaults(draft);
-        if (ImGui::Button("Reset All Pairs"))
+        if (ImGui::Button("Reset All Pairs..."))
         {
-            draft.ResetAll();
-            isChanged = true;
-            s_Editor.Message = "All pairs now use Defaults. Save to keep this change.";
+            ImGui::OpenPopup("Reset all pairs?");
+        }
+        if (ImGui_ConfirmDialog::Begin("Reset all pairs?"))
+        {
+            ImGui::TextUnformatted("Replace every blend override with defaults?");
+            if (ImGui_ConfirmDialog::DrawButtons("Reset") == ImGui_ConfirmDialog::Result::Confirmed)
+            {
+                draft.ResetAll();
+                isChanged = true;
+                s_Editor.Message = "All pairs now use Defaults. Save to keep this change.";
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
         }
         isChanged |= DrawSettings(character, draft);
         if (isChanged)
@@ -530,8 +550,9 @@ namespace
     }
 }
 
-void ImGui_LucianAnimationEditor::Open()
+void ImGui_LucianAnimationEditor::Open(Tab tab)
 {
+    s_RequestedTab = tab;
     ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Animation) = true;
     s_Editor.IsFocusRequested = true;
 }
@@ -556,8 +577,8 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
         ImGui::SetNextWindowFocus();
         s_Editor.IsFocusRequested = false;
     }
-    // タブとファイル操作を固定し、設定欄だけを子ウィンドウでスクロールする。
-    constexpr ImGuiWindowFlags kWindowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
+    // 狭い窓では上部の操作もスクロールできるようにする。
+    constexpr ImGuiWindowFlags kWindowFlags = ImGuiWindowFlags_HorizontalScrollbar;
     if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Animation), &isOpen, kWindowFlags))
     {
         if (!character)
@@ -568,21 +589,26 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
         else
         {
             ImGui::Text("Lucian #%llu", static_cast<unsigned long long>(character->GetId()));
+            ImGui_SettingsBar::SameLineIfFits("Back to Inspector");
+            if (ImGui::SmallButton("Back to Inspector"))
+            {
+                ImGui_SceneEditor::FocusInspector();
+            }
         }
         const LucianSettingsEditor& settings = editor.GetCharacterSettingsEditor();
         if (character && ImGui::BeginTabBar("Character settings"))
         {
-            if (BeginTab("Actions", settings.IsActionSettingsModified))
+            if (BeginTab(Tab::Actions, "Actions", settings.IsActionSettingsModified))
             {
                 ImGui_LucianSettings::DrawActions(editor.GetCharacterSettingsEditor(), *character);
                 ImGui::EndTabItem();
             }
-            if (BeginTab("Animations", settings.IsAnimationDefinitionsModified))
+            if (BeginTab(Tab::Animations, "Animations", settings.IsAnimationDefinitionsModified))
             {
                 ImGui_LucianSettings::DrawAnimations(editor.GetCharacterSettingsEditor(), *character);
                 ImGui::EndTabItem();
             }
-            if (BeginTab("Blends", editor.IsAnimationModified()))
+            if (BeginTab(Tab::Blends, "Blends", editor.IsAnimationModified()))
             {
                 DrawBlends(editor, *character);
                 ImGui::EndTabItem();

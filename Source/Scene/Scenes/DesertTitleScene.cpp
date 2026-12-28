@@ -14,7 +14,7 @@
 bool DesertTitleScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     if (m_IsFileLoadPending && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
-    if (!CutsceneLoader::Load("title", m_Shots, error)) return false;
+    if (!CutsceneLoader::Load(m_Definition, "title", m_Shots, error)) return false;
     if (!m_UIManager.PreloadLogo(cancelled, error)) return false;
     return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error) &&
         StageEnvironment::PreloadResources(m_Definition, cancelled, error);
@@ -34,7 +34,7 @@ bool DesertTitleScene::Initialize(Game& game, std::string& error)
     const std::shared_ptr<PlayableCharacterBase> player = applier.GetPlayer();
     if (!player)
     {
-        error = "assets/stage/title_desert_20261210.json.playerId: Title requires a player.";
+        error = "assets/stage/title_desert_20261210/title_desert_20261210.json.playerId: Title requires a player.";
         return false;
     }
     if (!m_Environment.Initialize(definition, error)) return false;
@@ -52,7 +52,7 @@ bool DesertTitleScene::Initialize(Game& game, std::string& error)
     cameras->ConfigureGameplay(game.GetObjectManager(), player);
     if (!cameras->ApplyAreaCameraSettings(cameraSettings))
     {
-        error = "assets/stage/title_desert_20261210.json.camera: invalid initial camera settings.";
+        error = "assets/stage/title_desert_20261210/title_desert_20261210.json.camera: invalid initial camera settings.";
         return false;
     }
     // 区画の切り替えはないので、関卡の基本の光源と天気だけを使う。
@@ -64,7 +64,7 @@ bool DesertTitleScene::Initialize(Game& game, std::string& error)
     m_Cutscenes.Initialize(game, applier);
     if (!PlayTitle(m_Shots))
     {
-        error = "assets/cutscene/title.json: could not be played.";
+        error = "cutscene_title.json: could not be played.";
         return false;
     }
     if (!m_UIManager.InitializeLogo(error)) return false;
@@ -89,7 +89,9 @@ bool DesertTitleScene::PlayTitle(const CutsceneDefinition& shots)
     player->ResetActionPresentation(definition.GetObjectWorldTransform(*start));
     // 砂漠を歩く間は剣を背負う。
     player->SetMode(LucianCharacter::Mode::Normal);
-    if (!m_Cutscenes.Play(shots)) return false;
+    CutsceneDefinition bound = shots;
+    std::string error;
+    if (!CutsceneLoader::Prepare(bound, definition, false, error) || !m_Cutscenes.Play(bound)) return false;
     player->SetPresentationWalkEnabled(true);
     return true;
 }

@@ -28,6 +28,20 @@ GameScene::GameScene(SceneDefinition definition, std::string sourcePath)
 {
 }
 
+#if defined(_DEBUG)
+bool GameScene::PreviewCutscene(const CutsceneDefinition& definition)
+{
+    const auto scenes = SceneManager::GetInstance();
+    if (!scenes || scenes->IsChangePending() || !CanPreviewCutscene()) return false;
+    // 消えた敵や勝利ポーズを持ち越さないよう、編集済みの配置から毎回作り直す。
+    auto next = std::make_unique<GameScene>(GetDefinition(), GetSourcePath());
+    next->m_Preview = definition;
+    next->m_Stage.OmitIntro();
+    scenes->ChangeScene(std::move(next));
+    return true;
+}
+#endif
+
 bool GameScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error) || !m_UIManager.Initialize(game.GetUiTexts(), error)) return false;
@@ -50,6 +64,23 @@ bool GameScene::Initialize(Game& game, std::string& error)
     }
     ApplyAreaSettings();
     UpdateWeatherParticles();
+#if defined(_DEBUG)
+    if (m_Preview && !m_Stage.PreviewCutscene(*m_Preview))
+    {
+        OutputDebugStringA("Could not start cutscene preview.\n");
+        auto next = std::make_unique<GameScene>(GetDefinition(), GetSourcePath());
+        next->m_Stage.OmitIntro();
+        next->m_PreviewError = m_Stage.TakePlaybackError();
+        if (next->m_PreviewError.empty())
+        {
+            next->m_PreviewError = "Could not start " + m_Preview->Id + ". Check actor availability and animation settings.";
+        }
+        if (const auto scenes = SceneManager::GetInstance())
+        {
+            scenes->ChangeScene(std::move(next));
+        }
+    }
+#endif
     return true;
 }
 
@@ -107,6 +138,20 @@ void GameScene::UpdatePresentation(Game& game, float realDeltaTime)
         m_Stage.UpdateCutsceneSkip(game.GetSceneFlowData().CutsceneSkip, realDeltaTime);
     }
     m_Stage.UpdatePresentation(realDeltaTime);
+#if defined(_DEBUG)
+    if (m_Preview && !m_Stage.IsCutscenePlaying() && !m_Stage.GetCutsceneSkip().IsFading())
+    {
+        if (const auto scenes = SceneManager::GetInstance())
+        {
+            if (scenes->IsChangePending()) return;
+            auto next = std::make_unique<GameScene>(GetDefinition(), GetSourcePath());
+            next->m_Stage.OmitIntro();
+            next->m_PreviewError = m_Stage.TakePlaybackError();
+            scenes->ChangeScene(std::move(next));
+        }
+        return;
+    }
+#endif
     // 明け切ったフレームも、スキップの押下をリザルト操作へ引き継がない。
     if (m_IsPresentationStartingThisFrame || wasSkipFading || m_Stage.GetCutsceneSkip().IsFading())
     {

@@ -1,5 +1,6 @@
 ﻿#include "Scene/Definition/SceneDefinitionLoader.h"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <limits>
@@ -32,6 +33,12 @@ namespace
         {
             throw std::runtime_error(message);
         }
+    }
+
+    std::uint64_t ReadId(const Json& value)
+    {
+        Require(value.is_number_unsigned() && value.get<std::uint64_t>() != 0, "Expected a positive numeric ID: " + value.dump());
+        return value.get<std::uint64_t>();
     }
 
     float Number(const Json& value)
@@ -312,8 +319,18 @@ namespace
     {
         Require(value.is_object(), "Object definition must be an object.");
         SceneObjectDefinition result;
-        result.Id = value.at("id").get<std::string>();
-        result.ParentId = value.value("parentId", std::string{});
+        result.Id = std::to_string(ReadId(value.at("id")));
+#if defined(_DEBUG)
+        result.Name = value.at("name").get<std::string>();
+        if (value.contains("folderId"))
+        {
+            result.FolderId = ReadId(value.at("folderId"));
+        }
+#endif
+        if (value.contains("parentId"))
+        {
+            result.ParentId = std::to_string(ReadId(value.at("parentId")));
+        }
         const std::string type = value.at("type").get<std::string>();
         if (type == "StageGround")
         {
@@ -383,7 +400,7 @@ namespace
             Require(IsTerrainType(result.Type), objectContext + ".collisionEnabled requires a terrain object.");
             JsonData::Read(value, "collisionEnabled", result.IsCollisionEnabled, objectContext);
         }
-        Require(!value.contains("cameraObstacle"), "Object " + result.Id + ".cameraObstacle is not supported in format 2.");
+        Require(!value.contains("cameraObstacle"), "Object " + result.Id + ".cameraObstacle is not supported in format 3.");
         const std::string cameraContext = "Object " + result.Id + ".cameraInteraction";
         CameraInteractionSettings& interaction = result.CameraInteraction;
         CameraInteractionSettingsLoader::Read(
@@ -607,8 +624,8 @@ namespace
             actions.at(door.at("lockId").get<std::string>()).push_back({{"type", "openDoor"}, {"targetId", id}});
         }
 
-        // 旧版の演出は手順の形が違うため、assets/cutscene の時間軸へ手で移す。
-        Require(!document.contains("cutscenes"), "Legacy Level.cutscenes must be moved to assets/cutscene files.");
+        // 旧版の演出は手順の形が違うため、cutscene_*.json の時間軸へ手で移す。
+        Require(!document.contains("cutscenes"), "Legacy Level.cutscenes must be moved to cutscene_*.json files.");
 
         Json mechanisms = Json::array();
         for (const Json& lock : locks)
@@ -650,14 +667,12 @@ namespace
     }
 
     // 召喚の対象は、召喚待ちの印が付いた有効な敵だけ。同じ敵を二度並べない。
-    void ReadSummonIds(const SceneDefinition& definition, const Json& value, std::vector<std::string>& outIds, const std::string& context)
+    void ReadSummonIds(const SceneDefinition& definition, const std::vector<std::string>& value, std::vector<std::string>& outIds, const std::string& context)
     {
-        Require(value.is_array() && !value.empty(), context + " must be a non-empty array.");
+        Require(!value.empty(), context + " must be a non-empty array.");
         std::set<std::string> ids;
-        for (const Json& item : value)
+        for (const std::string& id : value)
         {
-            Require(item.is_string(), context + " must contain enemy ids.");
-            const std::string id = item.get<std::string>();
             const SceneObjectDefinition* object = definition.FindObject(id);
             Require(object && object->IsActive && object->IsSummoned && ids.insert(id).second,
                 context + " must name distinct active enemies marked summoned: " + id);
@@ -665,67 +680,9 @@ namespace
         }
     }
 
-    void RequireEnemy(const SceneDefinition& definition, const std::string& id, const std::string& context)
-    {
-        const SceneObjectDefinition* object = definition.FindObject(id);
-        Require(object && object->IsActive && IsEnemyType(object->Type), context + " must name an active enemy: " + id);
-    }
-
-    // 演出の扉と敵はこのステージのものを指すので、読んでから確かめる。
-    CutsceneDefinition ReadStageCutscene(const SceneDefinition& definition, const std::string& id, const std::string& context)
-    {
-        CutsceneDefinition cutscene;
-        std::string error;
-        const bool isLoaded = CutsceneLoader::Load(id, cutscene, error);
-        Require(isLoaded, context + ": " + error);
-        const std::string cutsceneContext = context + " (" + id + ") ";
-        for (const CutsceneShot& shot : cutscene.Shots)
-        {
-            if (shot.Type == CutsceneShot::Kind::Enemy)
-            {
-                RequireEnemy(definition, shot.EnemyId, cutsceneContext + "enemy shot");
-            }
-        }
-        for (const CutsceneEvent& event : cutscene.Events)
-        {
-            const char* enemyEvent = nullptr;
-            if (event.Type == CutsceneEvent::Kind::OpenDoor || event.Type == CutsceneEvent::Kind::CloseDoor)
-            {
-                const std::string name = (event.Type == CutsceneEvent::Kind::OpenDoor) ? "openDoor" : "closeDoor";
-                RequireDoor(definition, event.Name, cutsceneContext + name);
-            }
-            else if (event.Type == CutsceneEvent::Kind::SummonEnemies)
-            {
-                std::vector<std::string> summonIds;
-                ReadSummonIds(definition, event.Targets, summonIds, cutsceneContext + "summonEnemies");
-            }
-            else if (event.Type == CutsceneEvent::Kind::EnemyAnimation)
-            {
-                enemyEvent = "enemyAnimation";
-            }
-            else if (event.Type == CutsceneEvent::Kind::PlaceCharacter)
-            {
-                enemyEvent = "placeCharacter";
-            }
-            else if (event.Type == CutsceneEvent::Kind::ExplodeEnemies)
-            {
-                enemyEvent = "explodeEnemies";
-            }
-            if (!enemyEvent) continue;
-
-            for (const std::string& enemyId : event.Targets)
-            {
-                RequireEnemy(definition, enemyId, cutsceneContext + enemyEvent);
-            }
-        }
-        return cutscene;
-    }
-
     void ReadStageMechanisms(const Json& document, SceneDefinition& result)
     {
-        Require(!document.contains("cutscenes"), "Level.cutscenes moved to assets/cutscene files; reference them with playCutscene.");
-        // 同じ演出は一度だけ読む。
-        std::map<std::string, CutsceneDefinition> cutscenes;
+        Require(!document.contains("cutscenes"), "Level.cutscenes moved to cutscene_*.json files; reference them with playCutscene.");
 
         const Json mechanisms = document.value("mechanisms", Json::array());
         Require(mechanisms.is_array(), "Level.mechanisms must be an array.");
@@ -757,7 +714,7 @@ namespace
                 std::set<std::string> enemyIds;
                 for (const Json& enemy : enemies)
                 {
-                    const std::string id = enemy.get<std::string>();
+                    const std::string id = std::to_string(ReadId(enemy));
                     const SceneObjectDefinition* object = result.FindObject(id);
                     Require(object && object->IsActive && IsEnemyType(object->Type) && enemyIds.insert(id).second,
                         conditionContext + ".enemyIds must name distinct active enemies: " + id);
@@ -768,7 +725,7 @@ namespace
             {
                 JsonData::CheckKeys(condition, {"type", "checkpointId"}, true, conditionContext);
                 rule.ConditionType = StageMechanismDefinition::Condition::ReachCheckpoint;
-                JsonData::Read(condition, "checkpointId", rule.CheckpointId, conditionContext);
+                rule.CheckpointId = std::to_string(ReadId(condition.at("checkpointId")));
                 const SceneObjectDefinition* object = result.FindObject(rule.CheckpointId);
                 Require(object && object->IsActive && object->Type == SceneObjectType::Checkpoint,
                     conditionContext + ".checkpointId must name an active Checkpoint.");
@@ -785,30 +742,37 @@ namespace
             {
                 JsonData::CheckKeys(action, {"type", "enemyIds"}, true, actionContext);
                 rule.ActionType = StageMechanismDefinition::Action::SummonEnemies;
-                ReadSummonIds(result, action.at("enemyIds"), rule.SummonIds, actionContext + ".enemyIds");
+                const Json& enemies = action.at("enemyIds");
+                Require(enemies.is_array(), actionContext + ".enemyIds must be an array.");
+                std::vector<std::string> targets;
+                for (const Json& enemy : enemies)
+                {
+                    targets.push_back(std::to_string(ReadId(enemy)));
+                }
+                ReadSummonIds(result, targets, rule.SummonIds, actionContext + ".enemyIds");
                 result.Mechanisms.push_back(std::move(rule));
                 continue;
             }
-            JsonData::CheckKeys(action, {"type", "targetId"}, true, actionContext);
-            JsonData::Read(action, "targetId", rule.TargetId, actionContext);
             if (type == "openDoor")
             {
+                JsonData::CheckKeys(action, {"type", "targetId"}, true, actionContext);
+                rule.TargetId = std::to_string(ReadId(action.at("targetId")));
                 RequireDoor(result, rule.TargetId, actionContext + ".targetId");
             }
             else if (type == "playCutscene" || type == "victory")
             {
-                if (!cutscenes.contains(rule.TargetId))
+                JsonData::CheckKeys(action, {"type", "targetId"}, true, actionContext);
+                JsonData::Read(action, "targetId", rule.TargetId, actionContext);
+                const bool isVictory = type == "victory";
+                rule.ActionType = isVictory ? StageMechanismDefinition::Action::Victory : StageMechanismDefinition::Action::PlayCutscene;
+                CutsceneDefinition cutscene;
+                std::string error;
+                if (!CutsceneLoader::Load(result, rule.TargetId, cutscene, error) ||
+                    !CutsceneLoader::Prepare(cutscene, result, isVictory, error))
                 {
-                    cutscenes.emplace(rule.TargetId, ReadStageCutscene(result, rule.TargetId, actionContext + ".targetId"));
+                    JsonData::Fail(actionContext, error);
                 }
-                rule.ActionType = StageMechanismDefinition::Action::PlayCutscene;
-                if (type == "victory")
-                {
-                    // 勝った後は遊びへ戻らないので、演出の最後の状態を残す。
-                    Require(cutscenes.at(rule.TargetId).IsResultKept,
-                        actionContext + ".targetId (" + rule.TargetId + ") must use whenFinished \"keep\".");
-                    rule.ActionType = StageMechanismDefinition::Action::Victory;
-                }
+                result.PreparedCutscenes.insert_or_assign(rule.TargetId, std::move(cutscene));
             }
             else
             {
@@ -1011,18 +975,73 @@ namespace
 
 // ===== 読み込み =====
 
-bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition& outDefinition, std::string& error)
+#if defined(_DEBUG)
+std::vector<std::string> SceneDefinitionLoader::ListStages(std::string& error)
+{
+    std::string resolved;
+    if (!AssetPath::Resolve("assets/stage", resolved, error)) return {};
+    const std::filesystem::path root(std::u8string(resolved.begin(), resolved.end()));
+    std::vector<std::string> paths;
+    std::error_code ec;
+    for (std::filesystem::recursive_directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))
+    {
+        const auto& path = it->path();
+        if (path.parent_path() == root) continue;
+        if (!it->is_regular_file(ec) || path.extension() != ".json" || path.filename().native().starts_with(L"cutscene_")) continue;
+        const auto relative = path.lexically_relative(root).generic_u8string();
+        paths.push_back("assets/stage/" + std::string(relative.begin(), relative.end()));
+    }
+    if (ec)
+    {
+        error = ec.message();
+    }
+    std::sort(paths.begin(), paths.end());
+    return paths;
+}
+#endif
+
+bool SceneDefinitionLoader::Decode(const nlohmann::json& source, const std::string& stagePath, SceneDefinition& outDefinition, std::string& error)
 {
     try
     {
         Require(source.is_object(), "Level must be an object.");
-        JsonData::RequireFormatVersion(source, 2, "Level");
+        JsonData::RequireFormatVersion(source, 3, "Level");
         const bool isLegacy = source.contains("locks") || source.contains("doors");
         const Json migrated = isLegacy ? MigrateStageLocks(source) : Json{};
         const Json& document = isLegacy ? migrated : source;
         SceneDefinition result;
+        result.StagePath = stagePath;
         result.Name = document.at("name").get<std::string>();
-        result.PlayerId = document.at("playerId").get<std::string>();
+        result.PlayerId = std::to_string(ReadId(document.at("playerId")));
+        result.NextObjectId = ReadId(document.at("nextObjectId"));
+#if defined(_DEBUG)
+        if (document.contains("folders"))
+        {
+            result.NextFolderId = ReadId(document.at("nextFolderId"));
+            Require(document.at("folders").is_array(), "folders must be an array.");
+            for (const Json& folder : document.at("folders"))
+            {
+                const auto id = ReadId(folder.at("id"));
+                SceneDefinition::Folder entry;
+                entry.Name = folder.at("name").get<std::string>();
+                if (folder.contains("parentId"))
+                {
+                    entry.ParentId = ReadId(folder.at("parentId"));
+                }
+                Require(!entry.Name.empty() && id < result.NextFolderId && result.Folders.emplace(id, entry).second, "Invalid folder.");
+            }
+            for (const auto& [id, folder] : result.Folders)
+            {
+                std::uint64_t parent = folder.ParentId;
+                std::size_t depth = 0;
+                while (parent)
+                {
+                    Require(result.Folders.contains(parent) && ++depth <= result.Folders.size(), "Invalid folder hierarchy.");
+                    parent = result.Folders.at(parent).ParentId;
+                }
+            }
+        }
+#endif
         const bool hasEnvironment = document.contains("environment") || document.contains("dayNight");
         AreaEnvironmentSettings legacyEnvironment;
         if (hasEnvironment)
@@ -1137,10 +1156,30 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
         const nlohmann::json& objects = document.at("objects");
         Require(objects.is_array(), "objects must be an array.");
         std::set<std::string> objectIds;
+        if (document.contains("markers"))
+        {
+            Require(document.at("markers").is_array(), "markers must be an array.");
+            for (const Json& value : document.at("markers"))
+            {
+                JsonData::CheckKeys(value, {"id", "name", "position", "yawDegrees"}, true, "markers");
+                const auto number = ReadId(value.at("id"));
+                const std::string id = std::to_string(number);
+                Require(number < result.NextObjectId && objectIds.insert(id).second, "Invalid marker ID: " + id);
+                SceneDefinition::Marker& marker = result.Markers[id];
+                marker.Name = value.at("name").get<std::string>();
+                Require(!marker.Name.empty(), "Empty marker name: " + id);
+                marker.Position = Vector(value.at("position"));
+                marker.YawDegrees = Number(value.at("yawDegrees"));
+            }
+        }
         std::size_t players = 0;
         for (const nlohmann::json& object : objects)
         {
             SceneObjectDefinition definition = ReadObject(object);
+            Require(ReadId(object.at("id")) < result.NextObjectId, "nextObjectId must exceed every object ID.");
+#if defined(_DEBUG)
+            Require(!definition.FolderId || result.Folders.contains(definition.FolderId), "Invalid folderId for " + definition.Id);
+#endif
             Require(!definition.Id.empty() && objectIds.insert(definition.Id).second,
                 "Empty or duplicate object ID: " + definition.Id);
             if (definition.Type == SceneObjectType::Lucian)
@@ -1157,6 +1196,19 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
             throw std::runtime_error(hierarchyError);
         }
         ReadStageMechanisms(document, result);
+        // 機関を通さない演出でも参照中の物件を削除できないようにする。
+        for (const std::string id : {"stage_intro", "title", "victory"})
+        {
+            const auto path = AssetPath::ResolveFilePath(CutsceneLoader::Path(result, id));
+            const bool isGoalVictory = id == "victory" && std::ranges::any_of(result.Objects, [](const SceneObjectDefinition& object)
+            {
+                return object.IsActive && object.Type == SceneObjectType::Goal;
+            });
+            if (!isGoalVictory && !std::filesystem::exists(path)) continue;
+            CutsceneDefinition clip;
+            if (!CutsceneLoader::Load(result, id, clip, error) || !CutsceneLoader::Prepare(clip, result, id == "victory", error)) return false;
+            result.PreparedCutscenes.insert_or_assign(id, std::move(clip));
+        }
         const nlohmann::json& camera = document.at("camera");
         Require(camera.is_object(), "camera must be an object.");
         result.DefaultCameraProfileId = camera.at("defaultProfileId").get<std::string>();
@@ -1368,7 +1420,7 @@ bool SceneDefinitionLoader::Load(const std::string& filePath, SceneDefinition& o
 
     try
     {
-        if (Decode(JsonFile::Load(std::filesystem::path(std::u8string(resolved.begin(), resolved.end()))), outDefinition, error))
+        if (Decode(JsonFile::Load(std::filesystem::path(std::u8string(resolved.begin(), resolved.end()))), filePath, outDefinition, error))
         {
             return true;
         }

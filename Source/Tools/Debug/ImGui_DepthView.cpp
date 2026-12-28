@@ -29,7 +29,7 @@ void ImGui_DepthView::Draw(Renderer& renderer, const Camera& camera, const Shado
     if (!isOpen) return;
 
     ImGui::SetNextWindowSize(ImVec2(420.0f, 300.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Depth), &isOpen))
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Depth), &isOpen, ImGuiWindowFlags_HorizontalScrollbar))
     {
         static constexpr const char* kSources[] = {"Camera", "Shadow near", "Shadow middle", "Shadow far"};
         ImGui::SetNextItemWidth(130.0f);

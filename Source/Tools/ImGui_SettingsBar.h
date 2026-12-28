@@ -2,9 +2,49 @@
 
 #include <imgui.h>
 
+#include "Tools/ImGui_ConfirmDialog.h"
+
 /// 設定画面の共通の保存・再読み込みボタンを描く。必要に応じて適用ボタンも出す。
 namespace ImGui_SettingsBar
 {
+    inline void PushFieldWidth()
+    {
+        const float width = ImGui::GetContentRegionAvail().x;
+        ImGui::PushItemWidth(width >= 330.0f ? -210.0f : 120.0f);
+    }
+
+    inline void Search(ImGuiTextFilter& filter, const char* hint, bool hasMatch, const char* emptyMessage)
+    {
+        ImGui::TextUnformatted("Search");
+        if (filter.InputBuf[0] != '\0')
+        {
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Clear"))
+            {
+                filter.Clear();
+            }
+        }
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::InputTextWithHint("##Search", hint, filter.InputBuf, IM_ARRAYSIZE(filter.InputBuf)))
+        {
+            filter.Build();
+        }
+        else if (filter.IsActive() && !hasMatch)
+        {
+            ImGui::TextWrapped("%s", emptyMessage);
+        }
+    }
+
+    inline void SameLineIfFits(const char* text)
+    {
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const float width = ImGui::CalcTextSize(text).x + 2.0f * style.FramePadding.x + style.ItemSpacing.x;
+        if (ImGui::GetItemRectMax().x + width <= ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x)
+        {
+            ImGui::SameLine();
+        }
+    }
+
     enum class Action { None, Save, Reload, Apply };
     // 未保存の印と、設定の誤りや注意の文で共用する色。
     inline constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
@@ -13,14 +53,19 @@ namespace ImGui_SettingsBar
     inline constexpr const char* kLive = "Live. Save writes the file.";
     inline constexpr const char* kOnApply = "On Apply. Save applies and writes the file.";
     inline constexpr const char* kOnRestart = "When the stage restarts. Save writes the file.";
-    inline constexpr const char* kSavedImmediately = "Immediately, and saved at once.";
 
     /// 頁の先頭の一行。左に見出し、右に値。
     inline void Row(const char* label, const char* value)
     {
         ImGui::TextDisabled("%s", label);
-        ImGui::SameLine(ImGui::GetFontSize() * 7.0f);
-        ImGui::PushTextWrapPos(0.0f);
+        if (ImGui::GetContentRegionAvail().x > ImGui::GetFontSize() * 17.0f)
+        {
+            ImGui::SameLine(ImGui::GetFontSize() * 7.0f);
+        }
+        // 狭い窓では単語を一文字ずつ折り返さず、横スクロールで読める幅を残す。
+        const float minWidth = ImGui::GetFontSize() * 10.0f;
+        const float wrapPosition = ImGui::GetCursorPosX() + minWidth;
+        ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x < minWidth ? wrapPosition : 0.0f);
         ImGui::TextUnformatted(value);
         ImGui::PopTextWrapPos();
     }
@@ -44,7 +89,7 @@ namespace ImGui_SettingsBar
         {
             action = Action::Save;
         }
-        ImGui::SameLine();
+        SameLineIfFits("Reload");
         if (ImGui::Button("Reload"))
         {
             if (isModified || hasManualApply)
@@ -56,33 +101,28 @@ namespace ImGui_SettingsBar
                 action = Action::Reload;
             }
         }
-        if (ImGui::BeginPopupModal("Discard unsaved changes?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        if (ImGui_ConfirmDialog::Begin("Discard unsaved changes?"))
         {
             const char* prompt = hasManualApply
                 ? "Reload and apply saved settings? Unsaved changes will be discarded."
                 : "Reload saved settings and discard unsaved changes?";
             ImGui::TextUnformatted(prompt);
-            if (ImGui::Button("Reload"))
+            if (ImGui_ConfirmDialog::DrawButtons("Reload") == ImGui_ConfirmDialog::Result::Confirmed)
             {
                 action = Action::Reload;
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Cancel"))
-            {
                 ImGui::CloseCurrentPopup();
             }
             ImGui::EndPopup();
         }
         if (hasManualApply)
         {
-            ImGui::SameLine();
+            SameLineIfFits("Apply");
             if (ImGui::Button("Apply"))
             {
                 action = Action::Apply;
             }
         }
-        ImGui::SameLine();
+        SameLineIfFits("* Unsaved");
         if (isModified)
         {
             ImGui::TextColored(kWarningColor, "* Unsaved");

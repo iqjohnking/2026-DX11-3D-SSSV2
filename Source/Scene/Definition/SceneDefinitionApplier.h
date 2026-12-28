@@ -23,6 +23,11 @@ public:
     /// 配置からオブジェクトを初期化し、ObjectManager へ登録する。
     bool CreateObjects(Game& game, const SceneDefinition& definition, const std::shared_ptr<const Texture>& groundIndicatorTexture, std::string& error);
 #if defined(_DEBUG)
+    /// 保存した演出だけを更新し、物件の変更として扱わない。
+    void UpdateCutscene(const CutsceneDefinition& prepared)
+    {
+        m_Definition.PreparedCutscenes.insert_or_assign(prepared.Id, prepared);
+    }
     /// Debug の即時編集で、配置の変更分を現在のオブジェクトへ反映する。
     bool ApplyChanges(Game& game, const SceneDefinition& definition, bool isSettingsChanged, std::string& error);
 #endif

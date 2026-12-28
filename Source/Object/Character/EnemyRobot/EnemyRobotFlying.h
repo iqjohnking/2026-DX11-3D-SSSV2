@@ -12,6 +12,11 @@ class BulletManager;
 class EnemyRobotFlying final : public EnemyRobotBase
 {
 public:
+    static constexpr EnemyRobotTraits kTraits{
+        .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_flying.fbx",
+        .IsFlying = true,
+        .HasAlertSign = true};
+
     bool IsEngaging() const override { return m_AIController.IsShooting(); }
     /// bullets は同じ世界の弾。世界はこのロボットより長く生きる。
     EnemyRobotFlying(std::weak_ptr<CharacterBase> target, BulletManager& bullets);

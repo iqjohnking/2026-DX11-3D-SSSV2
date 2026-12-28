@@ -57,8 +57,10 @@ public:
     std::string_view GetCutsceneBannerName() const { return m_Cutscenes.GetBannerName(); }
     float GetCutsceneBannerElapsed() const { return m_Cutscenes.GetBannerElapsed(); }
 #if defined(_DEBUG)
-    /// 編集中の演出を試しに再生する。遊び中だけ始められる。
-    bool PreviewCutscene(const CutsceneDefinition& definition) { return IsGameplayActive() && m_Cutscenes.Play(definition); }
+    bool IsWaitingForEditorCamera() const;
+    void OmitIntro() { m_IsIntroOmitted = true; }
+    std::string TakePlaybackError() { return m_Cutscenes.TakePlaybackError(); }
+    bool PreviewCutscene(const CutsceneDefinition& definition);
 #endif
     bool IsGameplayActive() const { return m_Outcome == Outcome::Playing && !m_Cutscenes.IsPlaying(); }
     /// 演出中も世界は動かし続ける。敗北・勝利の確認待ちでは止める。
@@ -85,12 +87,9 @@ private:
     void UpdateGameplay(Game& game);
 
     // ===== 勝敗 =====
-    // この関卡で使う勝利演出をすべて読み、プレイヤーが決めポーズを再生できるか確かめる。
-    bool CheckVictoryCutscenes(std::string& error) const;
     // 死亡演出が終わって敗北へ進んだら true。
     bool CheckDefeat();
     // 待っている演出を始める。もう待ちがなく、勝ちが決まっていれば勝利演出を始める。死亡は勝利より優先する。
-    // 開始できなければ次の更新で試す。
     void PlayNextCutscene();
     // 勝利演出が終わったら確認待ちへ進み、確認待ちの間は止まった世界の中で決めポーズだけ進める。
     void UpdateOutcome(float realDeltaTime);
@@ -127,6 +126,7 @@ private:
     // 訓練場で、消えた敵の配置 ID と、消えてからの秒数。
     std::map<std::string, float> m_RespawnWaitSeconds;
 #if defined(_DEBUG)
+    bool m_IsIntroOmitted = false;
     std::uint64_t m_AppliedSettingsRevision = 0;
     std::uint64_t m_AppliedObjectRevision = 0;
 #endif

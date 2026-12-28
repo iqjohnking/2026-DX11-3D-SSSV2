@@ -10,6 +10,7 @@ class SceneEditor;
 /// 数値だけの設定は Settings 窓にある。編集中の設定は SceneEditor が保持する。
 namespace ImGui_LucianAnimationEditor
 {
-    void Open();
+    enum class Tab { None, Actions, Animations, Blends };
+    void Open(Tab tab = Tab::None);
     void Draw(std::uint64_t selectedObjectId, SceneEditor& editor, bool isVisible);
 }

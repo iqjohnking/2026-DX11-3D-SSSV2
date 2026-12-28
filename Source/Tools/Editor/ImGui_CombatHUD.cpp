@@ -30,7 +30,7 @@ namespace
         return 0;
     }
 
-    bool EditField(const char* label, nlohmann::ordered_json& field)
+    bool EditValue(const char* label, std::string_view key, nlohmann::ordered_json& field)
     {
         if (field.is_string())
         {
@@ -45,7 +45,6 @@ namespace
             return true;
         }
         float value = field.get<float>();
-        const std::string_view key(label);
         if (key == "opacity")
         {
             if (!ImGui::SliderFloat(label, &value, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) return false;
@@ -59,6 +58,29 @@ namespace
         field = JsonData::Number(value);
         return true;
     }
+
+    bool EditField(const char* key, nlohmann::ordered_json& field)
+    {
+        std::string title;
+        for (char c : std::string_view(key))
+        {
+            if (!title.empty() && c >= 'A' && c <= 'Z')
+            {
+                title += ' ';
+            }
+            if (title.empty() && c >= 'a' && c <= 'z')
+            {
+                c = static_cast<char>(c - 'a' + 'A');
+            }
+            title += c;
+        }
+        ImGui::PushID(key);
+        ImGui::TextWrapped("%s", title.c_str());
+        ImGui::SetNextItemWidth(-1.0f);
+        const bool isChanged = EditValue("##Value", key, field);
+        ImGui::PopID();
+        return isChanged;
+    }
 }
 
 // ===== 毎フレーム =====
@@ -68,7 +90,7 @@ void ImGui_CombatHUD::Draw(GameUIManager& hud, const UiTextData& texts, const Ca
     constexpr ImGui_ToolLayout::Panel kPanel = ImGui_ToolLayout::Panel::UI;
     bool& isOpen = ImGui_ToolLayout::GetOpenState(kPanel);
     if (!isOpen) return;
-    if (!ImGui::Begin(ImGui_ToolLayout::GetName(kPanel), &isOpen))
+    if (!ImGui::Begin(ImGui_ToolLayout::GetName(kPanel), &isOpen, ImGuiWindowFlags_HorizontalScrollbar))
     {
         ImGui::End();
         return;

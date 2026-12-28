@@ -196,6 +196,12 @@ bool EnemyRobotBase::PlaceForPresentation(const Vector3& position, float yawRadi
 
 void EnemyRobotBase::SetCombatEnabled(bool isEnabled)
 {
+    // 演出を途中で飛ばした時も、演出用の動作を戦闘へ持ち越さない。
+    if (isEnabled && !m_IsCombatEnabled && IsAlive() && m_PresentationPlaybackId != 0 &&
+        m_Animation.GetPlaybackId() == m_PresentationPlaybackId)
+    {
+        m_Animation.TransitionTo(EnemyRobotAnimationState::Idle);
+    }
     m_IsCombatEnabled = isEnabled;
     if (!isEnabled)
     {

@@ -8,13 +8,6 @@
 
 using namespace DirectX::SimpleMath;
 
-namespace
-{
-    constexpr EnemyRobotTraits kTraits{
-        .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_flying.fbx",
-        .IsFlying = true,
-        .HasAlertSign = true};
-}
 
 // ===== 準備 =====
 

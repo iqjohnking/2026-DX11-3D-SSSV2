@@ -43,6 +43,8 @@ public:
     bool ConsumeModeToggleRequest() { return std::exchange(m_IsModeToggleRequested, false); }
     ScenePlacementTool& GetPlacementTool() { return m_PlacementTool; }
     LucianSettingsEditor& GetCharacterSettingsEditor() { return m_CharacterSettingsEditor; }
+    bool IsStageChangePending() const { return m_IsApplyPending || m_IsReloadPending || m_IsWaitingForReload; }
+    bool SaveCutscene(const CutsceneDefinition& draft, std::string& message);
     const SceneDefinition& GetDefinition() const { return m_Definition; }
     const std::string& GetSourcePath() const { return m_SourcePath; }
     bool HasDefinition() const { return m_HasDefinition; }
@@ -76,6 +78,14 @@ public:
     bool AddObject(SceneObjectType type, std::string& error, int buildingIndex = 1);
     static SceneObjectDefinition CreateObjectDefinition(SceneObjectType type, int buildingIndex = 1);
     bool PlaceObject(const SceneObjectDefinition& definition, std::string& error);
+    bool DuplicateObjects(const std::vector<std::string>& ids, std::string& error);
+    void RenameObject(const std::string& id, const std::string& name);
+    void MoveObjects(const std::vector<std::string>& ids, std::uint64_t folder);
+    void AddFolder(std::uint64_t parent, const std::string& name);
+    void RenameFolder(std::uint64_t id, const std::string& name);
+    void RemoveFolder(std::uint64_t id);
+    bool HasSelectionChanged() const { return m_HasSelectionChanged; }
+    void AcknowledgeSelection() { m_HasSelectionChanged = false; }
     bool DuplicateObject(const std::string& id, std::string& error);
     bool RemoveObject(const std::string& id, std::string& error);
     void AddArea();
@@ -114,7 +124,6 @@ public:
 private:
     void SwitchStageDraft(const SceneDefinition& sceneDefinition, const std::string& scenePath, const std::string& sceneKey,
         const std::string& draftKey, bool isSameStage);
-    std::string MakeObjectId() const;
     std::string MakeAreaId() const;
     LucianSettingsEditor m_CharacterSettingsEditor;
     ScenePlacementTool m_PlacementTool;
@@ -127,6 +136,7 @@ private:
     std::map<std::string, SceneDefinition> m_StageDrafts;
     std::vector<SceneDefinition> m_UntitledStageDrafts;
     EditorSelection m_Selection;
+    bool m_HasSelectionChanged = false;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。
     LucianRenderingSettings m_LucianSettings;
     CameraInteractionSettings m_DroneBulletCameraSettings;
@@ -141,6 +151,7 @@ private:
     bool m_HasDefinition = false;
     bool m_IsModified = false;
     // 次の更新で処理する配置・場面・共通設定の操作予約。
+    std::optional<CutsceneDefinition> m_SavedCutscene;
     bool m_IsApplyPending = false;
     bool m_IsStageSettingsPending = false;
     bool m_IsReloadPending = false;

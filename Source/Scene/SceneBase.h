@@ -63,7 +63,11 @@ public:
     virtual std::unique_ptr<SceneBase> CreateWithDefinition(const SceneDefinition& definition) const { (void)definition; return nullptr; }
     /// F1 の編集モードの切替。開くときはカメラを切り替える前、閉じるときは戻した後に Game が呼ぶ。
     virtual void OnEditorModeChanged(bool isEnabled) { (void)isEnabled; }
+    /// F1 を閉じるまで演出の開始を保留しているか。
+    virtual bool IsWaitingForEditorCamera() const { return false; }
     /// 編集中の演出を試しに再生する。始められなければ false。
+    virtual bool CanPreviewCutscene() const { return true; }
+    virtual std::string TakePreviewError() { return {}; }
     virtual bool PreviewCutscene(const CutsceneDefinition& definition) { (void)definition; return false; }
     /// 演出ファイルを保存した直後に呼ばれる。
     virtual void OnCutsceneSaved(const CutsceneDefinition& definition) { (void)definition; }

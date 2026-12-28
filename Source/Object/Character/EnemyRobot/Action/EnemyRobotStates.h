@@ -9,16 +9,17 @@ enum class EnemyRobotActionState { Idle, Walk, WalkBack, Run, Shoot, ElectricAtt
 enum class EnemyRobotAnimationState { Idle, Walk, WalkBack, Run, Shoot, ElectricDischarge, Damage, Death };
 
 /// 演出が名前で動作を指すときに使う。名前は enemy_robot_animations.json の animations の鍵と同じ。
+inline constexpr std::pair<std::string_view, EnemyRobotAnimationState> kEnemyRobotAnimationNames[] =
+{
+    {"Idle", EnemyRobotAnimationState::Idle}, {"Walk", EnemyRobotAnimationState::Walk},
+    {"WalkBack", EnemyRobotAnimationState::WalkBack}, {"Run", EnemyRobotAnimationState::Run},
+    {"Shoot", EnemyRobotAnimationState::Shoot}, {"ElectricDischarge", EnemyRobotAnimationState::ElectricDischarge},
+    {"Damage", EnemyRobotAnimationState::Damage}, {"Death", EnemyRobotAnimationState::Death},
+};
+
 inline std::optional<EnemyRobotAnimationState> FindEnemyRobotAnimationState(std::string_view name)
 {
-    constexpr std::pair<std::string_view, EnemyRobotAnimationState> kNames[] =
-    {
-        {"Idle", EnemyRobotAnimationState::Idle}, {"Walk", EnemyRobotAnimationState::Walk},
-        {"WalkBack", EnemyRobotAnimationState::WalkBack}, {"Run", EnemyRobotAnimationState::Run},
-        {"Shoot", EnemyRobotAnimationState::Shoot}, {"ElectricDischarge", EnemyRobotAnimationState::ElectricDischarge},
-        {"Damage", EnemyRobotAnimationState::Damage}, {"Death", EnemyRobotAnimationState::Death},
-    };
-    for (const auto& [key, state] : kNames)
+    for (const auto& [key, state] : kEnemyRobotAnimationNames)
     {
         if (key == name) return state;
     }
