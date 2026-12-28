@@ -51,6 +51,15 @@ public:
     /// 配置ファイルの未保存状態。共通設定の変更は含めない。
     bool IsModified() const { return m_IsModified; }
     const EditorSelection& GetSelection() const { return m_Selection; }
+    const std::vector<std::string>& GetSelectedObjectIds() const { return m_SelectedObjectIds; }
+    void SelectObjects(std::vector<std::string> ids, const std::string& activeId);
+    bool ReparentSelection(const std::string& parentId, std::string& error);
+    bool RequiresUniformScale() const;
+    bool CanTiltSelection() const;
+    bool TransformSelection(const DirectX::SimpleMath::Vector3& center, const DirectX::SimpleMath::Vector3& offset,
+        const DirectX::SimpleMath::Vector3& rotation, float scale, std::string& error,
+        const std::map<std::string, Transform>* initialTransforms = nullptr);
+    bool RemoveObjects(const std::vector<std::string>& ids, std::string& error);
     void Select(EditorSelection::Kind type, const std::string& id = {}, std::optional<StageWeather> areaWeather = std::nullopt);
     const std::string& GetMessage() const { return m_Message; }
     void SetMessage(std::string message) { m_Message = std::move(message); }
@@ -88,7 +97,7 @@ public:
     void AcknowledgeSelection() { m_HasSelectionChanged = false; }
     bool DuplicateObject(const std::string& id, std::string& error);
     bool RemoveObject(const std::string& id, std::string& error);
-    void AddArea();
+    void AddArea(const std::optional<BoundingBoxAABB>& bounds = std::nullopt);
     bool DuplicateArea(const std::string& id, std::string& error);
     bool RemoveArea(const std::string& id, std::string& error);
     const LucianRenderingSettings& GetLucianSettings() const { return m_LucianSettings; }
@@ -122,9 +131,11 @@ public:
     bool IsOutlineModified() const { return m_IsOutlineModified; }
 
 private:
+    void RestoreAppliedDefinition(const SceneDefinition& applied);
     void SwitchStageDraft(const SceneDefinition& sceneDefinition, const std::string& scenePath, const std::string& sceneKey,
         const std::string& draftKey, bool isSameStage);
     std::string MakeAreaId() const;
+    bool HasSelectedAncestor(const SceneObjectDefinition& object) const;
     LucianSettingsEditor m_CharacterSettingsEditor;
     ScenePlacementTool m_PlacementTool;
     bool m_IsEnabled = false;
@@ -135,7 +146,14 @@ private:
     // 別の関卡を開始しても未保存の稿を元のファイルと組にして残す。
     std::map<std::string, SceneDefinition> m_StageDrafts;
     std::vector<SceneDefinition> m_UntitledStageDrafts;
+    struct ObjectSelection
+    {
+        std::vector<std::string> Ids;
+        std::string ActiveId;
+    };
+    std::optional<ObjectSelection> m_SelectionBeforeDuplicate;
     EditorSelection m_Selection;
+    std::vector<std::string> m_SelectedObjectIds;
     bool m_HasSelectionChanged = false;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。
     LucianRenderingSettings m_LucianSettings;

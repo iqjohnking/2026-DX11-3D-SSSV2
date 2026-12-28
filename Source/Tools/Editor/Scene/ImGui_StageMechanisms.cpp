@@ -160,14 +160,14 @@ namespace
     bool SelectTarget(const char* label, const SceneDefinition& definition, bool isDoor, std::string& id)
     {
         const std::string preview = isDoor ? ObjectLabel(definition, id) : id;
-        if (!ImGui::BeginCombo(label, preview.c_str())) return false;
+        if (!ImGui_SceneEditor::BeginSearchCombo(label, preview.c_str())) return false;
 
         bool isChanged = false;
         if (isDoor)
         {
             for (const SceneObjectDefinition& object : definition.Objects)
             {
-                if (IsActiveDoor(object) && ImGui::Selectable(object.Label().c_str(), object.Id == id))
+                if (IsActiveDoor(object) && ImGui_SceneEditor::SearchItem(object.Label().c_str(), object.Id == id))
                 {
                     id = object.Id;
                     isChanged = true;
@@ -178,14 +178,14 @@ namespace
         {
             for (const std::string& cutscene : ImGui_StageMechanisms::ListCutscenes(definition))
             {
-                if (ImGui::Selectable(cutscene.c_str(), cutscene == id))
+                if (ImGui_SceneEditor::SearchItem(cutscene.c_str(), cutscene == id))
                 {
                     id = cutscene;
                     isChanged = true;
                 }
             }
         }
-        ImGui::EndCombo();
+        ImGui_SceneEditor::EndSearchCombo();
         return isChanged;
     }
 
@@ -431,8 +431,8 @@ namespace
     void SelectCharacter(const SceneDefinition& stage, std::string& id, bool canSelectPlayer, bool needsGround = false)
     {
         const std::string label = id.empty() && canSelectPlayer ? "Player" : ObjectLabel(stage, id);
-        if (!ImGui::BeginCombo("Character", label.c_str())) return;
-        if (canSelectPlayer && ImGui::Selectable("Player", id.empty()))
+        if (!ImGui_SceneEditor::BeginSearchCombo("Character", label.c_str())) return;
+        if (canSelectPlayer && ImGui_SceneEditor::SearchItem("Player", id.empty()))
         {
             id.clear();
         }
@@ -440,12 +440,12 @@ namespace
         {
             if (!IsActiveEnemy(object) || (needsGround && !CutsceneLoader::CanLand(object))) continue;
             const std::string name = object.Label() + "  " + ImGui_SceneEditor::ObjectTypeName(object.Type);
-            if (ImGui::Selectable(name.c_str(), id == object.Id))
+            if (ImGui_SceneEditor::SearchItem(name.c_str(), id == object.Id))
             {
                 id = object.Id;
             }
         }
-        ImGui::EndCombo();
+        ImGui_SceneEditor::EndSearchCombo();
     }
 
     void SelectSpace(const SceneDefinition& stage, std::string& id, Vector3& position, Vector3* target, float* yaw)
@@ -460,20 +460,20 @@ namespace
         {
             label = "Missing #" + id;
         }
-        if (!ImGui::BeginCombo("Space", label.c_str())) return;
+        if (!ImGui_SceneEditor::BeginSearchCombo("Space", label.c_str())) return;
         std::string next = id;
-        if (ImGui::Selectable("World", id.empty()))
+        if (ImGui_SceneEditor::SearchItem("World", id.empty()))
         {
             next.clear();
         }
         for (const auto& [key, marker] : stage.Markers)
         {
-            if (ImGui::Selectable((marker.Name + " #" + key).c_str(), key == id))
+            if (ImGui_SceneEditor::SearchItem((marker.Name + " #" + key).c_str(), key == id))
             {
                 next = key;
             }
         }
-        ImGui::EndCombo();
+        ImGui_SceneEditor::EndSearchCombo();
         if (next == id) return;
         // コピー先で基準が見つからないときは、元の相対値をそのまま引き継ぐ。
         if (!id.empty() && old == stage.Markers.end())
@@ -703,17 +703,17 @@ namespace
                 ImGui::TextDisabled("Leave time for the door's open seconds before going back to gameplay.");
                 break;
             case CutsceneEvent::Kind::PlayerVictory:
-                if (ImGui::BeginCombo("Animation", event.Name.c_str()))
+                if (ImGui_SceneEditor::BeginSearchCombo("Animation", event.Name.c_str()))
                 {
                     for (const auto& row : LucianActionTable::kAnimations)
                     {
                         if (!player || !player->CanBeginVictory({row.Name, event.Value, event.Speed})) continue;
-                        if (ImGui::Selectable(row.Name, event.Name == row.Name))
+                        if (ImGui_SceneEditor::SearchItem(row.Name, event.Name == row.Name))
                         {
                             event.Name = row.Name;
                         }
                     }
-                    ImGui::EndCombo();
+                    ImGui_SceneEditor::EndSearchCombo();
                 }
                 ImGui::DragFloat("Blend seconds", &event.Value, 0.01f, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
                 ImGui::DragFloat("Speed", &event.Speed, 0.01f, 0.05f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
@@ -744,7 +744,7 @@ namespace
                 {
                     event.Name.clear();
                 }
-                if (ImGui::BeginCombo("Animation", event.Name.empty() ? "Choose animation..." : event.Name.c_str()))
+                if (ImGui_SceneEditor::BeginSearchCombo("Animation", event.Name.empty() ? "Choose animation..." : event.Name.c_str()))
                 {
                     for (const auto& [key, state] : kEnemyRobotAnimationNames)
                     {
@@ -754,12 +754,12 @@ namespace
                             const auto* object = stage.FindObject(id);
                             return object && CutsceneLoader::SupportsAnimation(*object, state) && actor && actor->CanPlayPresentationAnimation(state);
                         });
-                        if (canPlay && !event.Targets.empty() && ImGui::Selectable(key.data(), key == event.Name))
+                        if (canPlay && !event.Targets.empty() && ImGui_SceneEditor::SearchItem(key.data(), key == event.Name))
                         {
                             event.Name = key;
                         }
                     }
-                    ImGui::EndCombo();
+                    ImGui_SceneEditor::EndSearchCombo();
                 }
                 ImGui::SetItemTooltip("Animation only. Does not execute an attack.");
                 break;
@@ -793,7 +793,7 @@ namespace
                 ImGui::TextDisabled("Moves instantly and stands idle. Hide it behind a black screen or a cut.");
                 break;
             case CutsceneEvent::Kind::PlayerAction:
-                if (ImGui::BeginCombo("Action", event.Name.c_str()))
+                if (ImGui_SceneEditor::BeginSearchCombo("Action", event.Name.c_str()))
                 {
                     // プレビューは保存済みの設定で作り直す。現在のキャラでも実行できるものだけを選ぶ。
                     static std::vector<std::string> s_Actions;
@@ -808,12 +808,12 @@ namespace
                     for (const auto& name : s_Actions)
                     {
                         if (!player || !player->CanPlayPresentationAction(name)) continue;
-                        if (ImGui::Selectable(name.c_str(), event.Name == name))
+                        if (ImGui_SceneEditor::SearchItem(name.c_str(), event.Name == name))
                         {
                             event.Name = name;
                         }
                     }
-                    ImGui::EndCombo();
+                    ImGui_SceneEditor::EndSearchCombo();
                 }
                 ImGui::SetItemTooltip("The action must also meet its start conditions at playback.");
                 ImGui::DragFloat("Hold seconds", &event.Seconds, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
@@ -1374,17 +1374,17 @@ void ImGui_StageMechanisms::DrawRule(SceneEditor& editor)
         isChanged |= EditObjectList(next, IsActiveEnemy, rule->EnemyIds);
         break;
     case Condition::ReachCheckpoint:
-        if (ImGui::BeginCombo("Checkpoint", ObjectLabel(next, rule->CheckpointId).c_str()))
+        if (ImGui_SceneEditor::BeginSearchCombo("Checkpoint", ObjectLabel(next, rule->CheckpointId).c_str()))
         {
             for (const SceneObjectDefinition& object : next.Objects)
             {
-                if (IsActiveCheckpoint(object) && ImGui::Selectable(object.Label().c_str(), object.Id == rule->CheckpointId))
+                if (IsActiveCheckpoint(object) && ImGui_SceneEditor::SearchItem(object.Label().c_str(), object.Id == rule->CheckpointId))
                 {
                     rule->CheckpointId = object.Id;
                     isChanged = true;
                 }
             }
-            ImGui::EndCombo();
+            ImGui_SceneEditor::EndSearchCombo();
         }
         ImGui::SetItemTooltip("Add a Checkpoint object first. It is invisible in play; show it with F2 Triggers.");
         break;
@@ -1481,6 +1481,44 @@ void ImGui_StageMechanisms::OpenCutscene(const std::string& id)
     }
 }
 
+void ImGui_StageMechanisms::DrawMarkers(SceneEditor& editor)
+{
+    const auto& stage = editor.GetDefinition();
+    if (ImGui::Button("Add marker at camera target"))
+    {
+        SceneDefinition next = stage;
+        const std::string id = std::to_string(next.NextObjectId++);
+        auto& marker = next.Markers[id];
+        marker.Name = "Marker " + id;
+        Vector3 cameraPosition;
+        GetCurrentView(cameraPosition, marker.Position);
+        Apply(editor, next);
+    }
+    for (const auto& [id, marker] : stage.Markers)
+    {
+        ImGui::PushID(id.c_str());
+        auto edited = marker;
+        ImGui::Text("#%s", id.c_str());
+        bool isChanged = EditName("Name", edited.Name);
+        isChanged |= ImGui::DragFloat3("Position", &edited.Position.x, 0.05f);
+        isChanged |= ImGui::DragFloat("Yaw", &edited.YawDegrees, 0.5f);
+        const bool isRemoved = ImGui::SmallButton("Remove marker");
+        ImGui::PopID();
+        if (!isChanged && !isRemoved) continue;
+        SceneDefinition next = stage;
+        if (isRemoved)
+        {
+            next.Markers.erase(id);
+        }
+        else
+        {
+            next.Markers.at(id) = edited;
+        }
+        Apply(editor, next);
+        break;
+    }
+}
+
 void ImGui_StageMechanisms::DrawCutsceneEditor(SceneEditor& editor, const SceneDefinitionApplier& objects)
 {
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Cutscenes);
@@ -1516,40 +1554,7 @@ void ImGui_StageMechanisms::DrawCutsceneEditor(SceneEditor& editor, const SceneD
     }
     if (ImGui::CollapsingHeader("Stage markers"))
     {
-        const auto& stage = editor.GetDefinition();
-        if (ImGui::Button("Add marker at camera target"))
-        {
-            SceneDefinition next = stage;
-            const std::string id = std::to_string(next.NextObjectId++);
-            auto& marker = next.Markers[id];
-            marker.Name = "Marker " + id;
-            Vector3 cameraPosition;
-            GetCurrentView(cameraPosition, marker.Position);
-            Apply(editor, next);
-        }
-        for (const auto& [id, marker] : stage.Markers)
-        {
-            ImGui::PushID(id.c_str());
-            auto edited = marker;
-            ImGui::Text("#%s", id.c_str());
-            bool isChanged = EditName("Name", edited.Name);
-            isChanged |= ImGui::DragFloat3("Position", &edited.Position.x, 0.05f);
-            isChanged |= ImGui::DragFloat("Yaw", &edited.YawDegrees, 0.5f);
-            const bool isRemoved = ImGui::SmallButton("Remove marker");
-            ImGui::PopID();
-            if (!isChanged && !isRemoved) continue;
-            SceneDefinition next = stage;
-            if (isRemoved)
-            {
-                next.Markers.erase(id);
-            }
-            else
-            {
-                next.Markers.at(id) = edited;
-            }
-            Apply(editor, next);
-            break;
-        }
+        DrawMarkers(editor);
     }
     const CutsceneRules rules = FindCutsceneRules(editor);
     const bool isStacked = ImGui::GetContentRegionAvail().x < 540.0f;

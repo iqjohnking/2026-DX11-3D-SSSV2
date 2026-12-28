@@ -65,9 +65,9 @@ namespace
     {
         bool isChanged = false;
         const char* preview = (selected.empty()) ? "Scene default" : selected.c_str();
-        if (ImGui::BeginCombo(label, preview))
+        if (ImGui_SceneEditor::BeginSearchCombo(label, preview))
         {
-            if (canUseDefault && ImGui::Selectable("Scene default", selected.empty()))
+            if (canUseDefault && ImGui_SceneEditor::SearchItem("Scene default", selected.empty()))
             {
                 selected.clear();
                 isChanged = true;
@@ -75,13 +75,13 @@ namespace
             for (const auto& [id, settings] : profiles)
             {
                 (void)settings;
-                if (ImGui::Selectable(id.c_str(), selected == id))
+                if (ImGui_SceneEditor::SearchItem(id.c_str(), selected == id))
                 {
                     selected = id;
                     isChanged = true;
                 }
             }
-            ImGui::EndCombo();
+            ImGui_SceneEditor::EndSearchCombo();
         }
         return isChanged;
     }
@@ -255,15 +255,15 @@ namespace
 
         EditText("JSON path", s_Files.Path);
         ImGui_Tooltip::Show("開くファイル、または別名で保存するファイルのパスを指定します。上には編集中のステージの名前を表示します。");
-        if (ImGui::BeginCombo("Stage files", "assets/stage/"))
+        if (ImGui_SceneEditor::BeginSearchCombo("Stage files", "assets/stage/"))
         {
             std::string message;
             for (const auto& path : SceneDefinitionLoader::ListStages(message))
             {
-                if (ImGui::Selectable(path.c_str())) s_Files.Path = path;
+                if (ImGui_SceneEditor::SearchItem(path.c_str())) s_Files.Path = path;
             }
             if (!message.empty()) ImGui::TextWrapped("%s", message.c_str());
-            ImGui::EndCombo();
+            ImGui_SceneEditor::EndSearchCombo();
         }
         if (ImGui::Button("New stage"))
         {
@@ -397,38 +397,40 @@ namespace
 
     void DrawObjectGroups(SceneEditor& editor, const SceneDefinition& definition)
     {
-        static bool s_IsByFolder = false;
-        static std::vector<std::string> s_Selected;
+        enum class View { Hierarchy, Type, Folder };
+        static View s_View = View::Hierarchy;
+        std::vector<std::string> selectedIds = editor.GetSelectedObjectIds();
         static std::string s_Anchor;
         const EditorSelection& current = editor.GetSelection();
         bool isLocating = IsLocating(editor);
         if (editor.HasSelectionChanged())
         {
-            s_Selected.clear();
             s_Anchor.clear();
             if (isLocating)
             {
-                s_Selected.push_back(current.Id);
                 s_Anchor = current.Id;
             }
             editor.AcknowledgeSelection();
         }
-        if (ImGui::RadioButton("By type", !s_IsByFolder))
+        const auto mode = [&](const char* label, View view)
         {
-            s_IsByFolder = false;
-            isLocating = current.Type == Kind::Object;
-        }
+            if (ImGui::RadioButton(label, s_View == view))
+            {
+                s_View = view;
+                isLocating = current.Type == Kind::Object;
+                s_Anchor = current.Id;
+            }
+        };
+        mode("Hierarchy", View::Hierarchy);
+        ImGui_SettingsBar::SameLineIfFits("By type    ");
+        mode("By type", View::Type);
         ImGui_SettingsBar::SameLineIfFits("By folder    ");
-        if (ImGui::RadioButton("By folder", s_IsByFolder))
-        {
-            s_IsByFolder = true;
-            isLocating = current.Type == Kind::Object;
-        }
+        mode("By folder", View::Folder);
         const bool isExpanding = ImGui::SmallButton("Expand all");
         ImGui_SettingsBar::SameLineIfFits("Collapse all");
         const bool isCollapsing = ImGui::SmallButton("Collapse all");
         static std::string s_NewFolder;
-        if (s_IsByFolder)
+        if (s_View == View::Folder)
         {
             EditText("Folder name", s_NewFolder);
             ImGui::BeginDisabled(s_NewFolder.empty());
@@ -439,9 +441,9 @@ namespace
             }
             ImGui::EndDisabled();
         }
-        if (s_Selected.size() > 1)
+        if (selectedIds.size() > 1)
         {
-            ImGui::Text("%zu selected", s_Selected.size());
+            ImGui::Text("%zu selected", selectedIds.size());
         }
         ImGui::TextWrapped("Ctrl / Shift select  |  Right-click to manage");
         const bool isSearching = s_Filter.IsActive();
@@ -450,12 +452,29 @@ namespace
         bool isDuplicating = false;
         std::uint64_t removeFolder = 0;
         const SceneObjectDefinition* target = isLocating ? definition.FindObject(current.Id) : nullptr;
+        std::optional<std::string> newParent;
+        std::optional<std::uint64_t> newFolder;
+        const auto acceptDrop = []()
+        {
+            if (!ImGui::BeginDragDropTarget()) return false;
+            const bool isDelivered = ImGui::AcceptDragDropPayload("STAGE_OBJECTS") != nullptr;
+            ImGui::EndDragDropTarget();
+            return isDelivered;
+        };
+        if (s_View == View::Hierarchy)
+        {
+            ImGui::Button("World (drop to unparent)", ImVec2(-1, 0));
+            if (acceptDrop())
+            {
+                newParent = "";
+            }
+        }
         const auto row = [&](const SceneObjectDefinition& object)
         {
             visible.push_back(object.Id);
-            const bool isSelected = std::ranges::find(s_Selected, object.Id) != s_Selected.end();
+            const bool isSelected = std::ranges::find(selectedIds, object.Id) != selectedIds.end();
             std::string label = object.Label();
-            if (s_IsByFolder || isSearching)
+            if (s_View != View::Type || isSearching)
             {
                 label += " (" + std::string(ObjectTypeName(object.Type)) + ")";
             }
@@ -473,6 +492,23 @@ namespace
                 clicked = object.Id;
             }
             RequestInspectorOnDoubleClick();
+            if (s_View != View::Type && ImGui::BeginDragDropSource())
+            {
+                if (!isSelected)
+                {
+                    selectedIds = {object.Id};
+                    s_Anchor = object.Id;
+                    editor.Select(Kind::Object, object.Id);
+                    editor.AcknowledgeSelection();
+                }
+                ImGui::SetDragDropPayload("STAGE_OBJECTS", nullptr, 0);
+                ImGui::Text("%zu selected", selectedIds.size());
+                ImGui::EndDragDropSource();
+            }
+            if (s_View == View::Hierarchy && acceptDrop())
+            {
+                newParent = object.Id;
+            }
             if (&object == target)
             {
                 ImGui::SetScrollHereY();
@@ -482,7 +518,7 @@ namespace
             {
                 if (!isSelected)
                 {
-                    s_Selected = {object.Id};
+                    selectedIds = {object.Id};
                     s_Anchor = object.Id;
                     editor.Select(Kind::Object, object.Id);
                     editor.AcknowledgeSelection();
@@ -492,7 +528,7 @@ namespace
                 {
                     editor.RenameObject(object.Id, name);
                 }
-                MoveMenu(editor, s_Selected);
+                MoveMenu(editor, selectedIds);
                 if (ImGui::MenuItem("Duplicate selection"))
                 {
                     isDuplicating = true;
@@ -519,7 +555,53 @@ namespace
                 row(object);
             }
         }
-        else if (!s_IsByFolder)
+        else if (s_View == View::Hierarchy)
+        {
+            std::map<std::string, std::vector<const SceneObjectDefinition*>> children;
+            for (const auto& object : definition.Objects)
+            {
+                children[object.ParentId].push_back(&object);
+            }
+            std::vector<std::string> ancestors;
+            for (const auto* item = target; item && !item->ParentId.empty(); item = definition.FindObject(item->ParentId))
+            {
+                ancestors.push_back(item->ParentId);
+            }
+            const auto drawChildren = [&](const auto& self, const std::string& parentId) -> void
+            {
+                const auto branch = children.find(parentId);
+                if (branch == children.end()) return;
+                for (const auto* object : branch->second)
+                {
+                    if (!children.contains(object->Id))
+                    {
+                        ImGui::Indent();
+                        row(*object);
+                        ImGui::Unindent();
+                        continue;
+                    }
+                    ImGui::PushID(object->Id.c_str());
+                    const bool hasTarget = std::ranges::find(ancestors, object->Id) != ancestors.end();
+                    if (isExpanding || isCollapsing || hasTarget)
+                    {
+                        ImGui::SetNextItemOpen(!isCollapsing);
+                    }
+                    const bool isOpen = ImGui::TreeNodeEx("##branch", ImGuiTreeNodeFlags_NoTreePushOnOpen |
+                        ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanTextWidth);
+                    ImGui::PopID();
+                    ImGui::SameLine(0.0f, 0.0f);
+                    row(*object);
+                    if (isOpen)
+                    {
+                        ImGui::Indent();
+                        self(self, object->Id);
+                        ImGui::Unindent();
+                    }
+                }
+            };
+            drawChildren(drawChildren, "");
+        }
+        else if (s_View == View::Type)
         {
             for (SceneObjectType type : ImGui_SceneEditor::kObjectTypeOrder)
             {
@@ -540,7 +622,7 @@ namespace
             const auto folderNode = [&](const auto& self, std::uint64_t id) -> void
             {
                 const auto count = std::ranges::count(definition.Objects, id, &SceneObjectDefinition::FolderId);
-                if (!id && !count) return;
+
                 bool hasTarget = target && target->FolderId == id;
                 for (auto parent = target ? target->FolderId : 0; parent; parent = definition.Folders.at(parent).ParentId)
                 {
@@ -552,6 +634,10 @@ namespace
                 std::string name = id ? definition.Folders.at(id).Name : "Unfiled";
                 const std::string key = "folder" + std::to_string(id);
                 const bool isOpen = group(key, name, count, hasTarget);
+                if (acceptDrop())
+                {
+                    newFolder = id;
+                }
                 const std::string popup = key + " options";
                 if (id && ImGui::BeginPopupContextItem(popup.c_str()))
                 {
@@ -600,6 +686,18 @@ namespace
                 }
             }
         }
+        // 一覧を描き終えてから定義を更新する。
+        if (newParent)
+        {
+            std::string error;
+            editor.ReparentSelection(*newParent, error);
+            editor.SetMessage(error);
+            return;
+        }
+        if (newFolder)
+        {
+            editor.MoveObjects(selectedIds, *newFolder);
+        }
         if (removeFolder)
         {
             editor.RemoveFolder(removeFolder);
@@ -608,51 +706,56 @@ namespace
         {
             const auto anchor = std::ranges::find(visible, s_Anchor);
             const auto hit = std::ranges::find(visible, clicked);
-            const auto selected = std::ranges::find(s_Selected, clicked);
+            const auto selected = std::ranges::find(selectedIds, clicked);
             if (ImGui::GetIO().KeyShift && anchor != visible.end())
             {
-                s_Selected.assign(std::min(anchor, hit), std::max(anchor, hit) + 1);
+                selectedIds.assign(std::min(anchor, hit), std::max(anchor, hit) + 1);
             }
             else
             {
                 s_Anchor = clicked;
                 if (!ImGui::GetIO().KeyCtrl)
                 {
-                    s_Selected = {clicked};
+                    selectedIds = {clicked};
                 }
-                else if (selected == s_Selected.end())
+                else if (selected == selectedIds.end())
                 {
-                    s_Selected.push_back(clicked);
+                    selectedIds.push_back(clicked);
                 }
                 else
                 {
-                    s_Selected.erase(selected);
-                    if (!s_Selected.empty())
+                    selectedIds.erase(selected);
+                    if (!selectedIds.empty())
                     {
-                        clicked = s_Selected.back();
+                        clicked = selectedIds.back();
                     }
                 }
             }
-            if (s_Selected.empty())
-            {
-                editor.Select(Kind::Stage);
-            }
-            else
-            {
-                editor.Select(Kind::Object, clicked);
-            }
+            editor.SelectObjects(selectedIds, clicked);
             editor.AcknowledgeSelection();
         }
         if (isDuplicating)
         {
             std::string error;
-            editor.DuplicateObjects(s_Selected, error);
+            editor.DuplicateObjects(selectedIds, error);
             editor.SetMessage(error);
         }
     }
 
     void DrawSceneLayout(SceneEditor& editor, const SceneDefinition& definition)
     {
+        if (ImGui::TreeNodeEx("Editor Tools (F1)", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            if (!editor.IsEnabled())
+            {
+                ImGui::TextDisabled("Press F1 to enable editing tools.");
+            }
+            ImGui::BeginDisabled(!editor.IsEnabled());
+            editor.GetPlacementTool().DrawControls(editor);
+            ImGui::EndDisabled();
+            ImGui::TreePop();
+        }
+        ImGui::Separator();
         RevealDuringSearch("Scene layout");
         if (IsLocating(editor))
         {
@@ -670,18 +773,18 @@ namespace
         if (ImGui::TreeNodeEx("Objects", ImGuiTreeNodeFlags_DefaultOpen))
         {
             static SceneObjectType s_NewType = SceneObjectType::StageGround;
-            if (ImGui::BeginCombo("New type", ObjectTypeName(s_NewType)))
+            if (ImGui_SceneEditor::BeginSearchCombo("New type", ObjectTypeName(s_NewType)))
             {
                 for (SceneObjectType type : ImGui_SceneEditor::kObjectTypeOrder)
                 {
                     // 主役は一人だけなので追加できない。
                     if (type == SceneObjectType::Lucian) continue;
-                    if (ImGui::Selectable(ObjectTypeName(type), type == s_NewType))
+                    if (ImGui_SceneEditor::SearchItem(ObjectTypeName(type), type == s_NewType))
                     {
                         s_NewType = type;
                     }
                 }
-                ImGui::EndCombo();
+                ImGui_SceneEditor::EndSearchCombo();
             }
             static int s_BuildingIndex = 1;
             if (s_NewType == SceneObjectType::StageBuilding) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, StageBuilding::kModelCount);
@@ -698,20 +801,8 @@ namespace
                 editor.GetPlacementTool().BeginPlacement(s_NewType, s_BuildingIndex);
             }
             ImGui::EndDisabled();
-            ImGui::SetItemTooltip("F1 must be on. Grid and snap are in Placement (F1) below.");
-            // 配置全体の設定。物件ごとの頁には置かない。
-            if (ImGui::TreeNode("Placement (F1)"))
-            {
-                if (editor.IsEnabled())
-                {
-                    editor.GetPlacementTool().DrawControls(editor);
-                }
-                else
-                {
-                    ImGui::TextDisabled("Press F1 to use placement tools.");
-                }
-                ImGui::TreePop();
-            }
+            ImGui::SetItemTooltip("F1 must be on. Grid and snap are in Editor Tools (F1).");
+            ImGui::Separator();
             DrawObjectGroups(editor, definition);
             ImGui::TreePop();
         }
@@ -721,6 +812,27 @@ namespace
             if (ImGui::Button("Add area"))
             {
                 editor.AddArea();
+            }
+            ImGui_SettingsBar::SameLineIfFits("Place with mouse");
+            ImGui::BeginDisabled(!editor.IsEnabled());
+            if (ImGui::Button("Place with mouse"))
+            {
+                editor.GetPlacementTool().BeginAreaPlacement();
+            }
+            ImGui::EndDisabled();
+            const auto& selected = editor.GetSelection();
+            const char* preview = selected.Type == Kind::Area ? selected.Id.c_str() : "Find area...";
+            if (ImGui_SceneEditor::BeginSearchCombo("Area", preview))
+            {
+                for (const auto& area : definition.StageAreas)
+                {
+                    if (ImGui_SceneEditor::SearchItem(area.Id.c_str(), selected.Type == Kind::Area && area.Id == selected.Id))
+                    {
+                        editor.Select(Kind::Area, area.Id);
+                        ImGui_SceneEditor::FocusInspector();
+                    }
+                }
+                ImGui_SceneEditor::EndSearchCombo();
             }
             for (const StageAreaDefinition& area : definition.StageAreas)
             {
@@ -741,6 +853,11 @@ namespace
                 const std::string target = door ? door->Label() : rule.TargetId;
                 Item(editor, Kind::Mechanism, rule.Id, rule.Id + " -> " + target, "condition enemies defeat door cutscene");
             }
+            ImGui::TreePop();
+        }
+        if (ImGui::TreeNode("Markers"))
+        {
+            ImGui_StageMechanisms::DrawMarkers(editor);
             ImGui::TreePop();
         }
         ImGui::Unindent();
@@ -1311,9 +1428,140 @@ namespace
         }
     }
 
+    void DrawGroupScale(SceneEditor& editor, const Vector3& center)
+    {
+        static std::map<std::string, Transform> s_Initial;
+        static Vector3 s_Center;
+        static float s_Factor = 1.0f;
+        static bool s_IsTyping = false;
+        const float previous = s_Factor;
+        const bool isChanged = ImGui::DragFloat("Uniform scale", &s_Factor, 0.01f, 0.001f, 1000.0f,
+            "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        if (ImGui::IsItemActivated())
+        {
+            s_Center = center;
+            s_Initial.clear();
+            for (const std::string& id : editor.GetSelectedObjectIds())
+            {
+                if (const auto* object = editor.GetDefinition().FindObject(id))
+                {
+                    s_Initial.emplace(id, object->InitialTransform);
+                }
+            }
+        }
+        // 文字入力中の「0」は反映せず、ドラッグ中も開始時の配置から倍率を計算する。
+        if (ImGui::TempInputIsActive(ImGui::GetItemID()))
+        {
+            s_IsTyping = true;
+        }
+        const bool shouldApply = s_IsTyping ? ImGui::IsItemDeactivatedAfterEdit() && s_Factor != 1.0f : isChanged;
+        if (shouldApply && !s_Initial.empty())
+        {
+            std::string error;
+            if (!editor.TransformSelection(s_Center, {}, {}, s_Factor, error, &s_Initial))
+            {
+                s_Factor = previous;
+            }
+            editor.SetMessage(error);
+        }
+        if (!ImGui::IsItemActive())
+        {
+            s_Factor = 1.0f;
+            s_IsTyping = false;
+            s_Initial.clear();
+        }
+    }
+
+    void DrawObjectGroup(SceneEditor& editor)
+    {
+        const auto& ids = editor.GetSelectedObjectIds();
+        const SceneDefinition& definition = editor.GetDefinition();
+        const bool hasPlayer = std::ranges::find(ids, definition.PlayerId) != ids.end();
+        const bool canTilt = editor.CanTiltSelection();
+        ImGui::Text("%zu objects selected", ids.size());
+        ImGui::SeparatorText("Group transform");
+        std::string error;
+        const Vector3 center = ScenePlacementTool::GetSelectionCenter(editor);
+        Vector3 position = center;
+        if (ImGui::DragFloat3("Center XYZ", &position.x, 0.05f))
+        {
+            editor.TransformSelection(center, position - center, {}, 1.0f, error);
+            editor.SetMessage(error);
+        }
+
+        // 回転中に外枠の中心が変わっても、ドラッグ開始時の中心を使う。
+        static Vector3 s_Pivot;
+        static Vector3 s_Degrees;
+        const Vector3 previous = s_Degrees;
+        const bool isRotating = canTilt ? ImGui::DragFloat3("Rotate XYZ (deg)", &s_Degrees.x, 0.5f) :
+            ImGui::DragFloat("Rotate Y (deg)", &s_Degrees.y, 0.5f);
+        if (ImGui::IsItemActivated())
+        {
+            s_Pivot = center;
+        }
+        if (isRotating)
+        {
+            const Vector3 delta = (s_Degrees - previous) * (DirectX::XM_PI / 180.0f);
+            if (!editor.TransformSelection(s_Pivot, {}, delta, 1.0f, error))
+            {
+                s_Degrees = previous;
+            }
+            editor.SetMessage(error);
+        }
+        if (!ImGui::IsItemActive())
+        {
+            s_Degrees = {};
+        }
+        DrawGroupScale(editor, center);
+        if (!canTilt)
+        {
+            ImGui::TextWrapped("Y rotation only: an object or its child must stay upright.");
+        }
+        ImGui::TextWrapped("Rotation and scale apply around the group center.");
+        editor.GetPlacementTool().DrawSelectionControls(editor);
+        ImGui::SeparatorText("Manage");
+        ImGui::BeginDisabled(hasPlayer);
+        if (ImGui::Button("Duplicate selection"))
+        {
+            editor.DuplicateObjects(ids, error);
+            editor.SetMessage(error);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Delete selection"))
+        {
+            ImGui::OpenPopup("Delete objects");
+        }
+        ImGui::EndDisabled();
+        if (hasPlayer)
+        {
+            ImGui::TextDisabled("Deselect the player to duplicate or delete.");
+        }
+        if (ImGui::BeginPopupModal("Delete objects", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::Text("Delete all %zu selected objects?", ids.size());
+            if (ImGui::Button("Delete"))
+            {
+                editor.RemoveObjects(ids, error);
+                editor.SetMessage(error);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel"))
+            {
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+
     // 選択したオブジェクトの配置・形状・外観と、キャラクター共通設定を編集する。
     void DrawObject(SceneEditor& editor, Game& game)
     {
+        if (editor.GetSelectedObjectIds().size() > 1)
+        {
+            DrawObjectGroup(editor);
+            return;
+        }
         const SceneDefinition& definition = editor.GetDefinition();
         const std::string id = editor.GetSelection().Id;
         const SceneObjectDefinition* found = definition.FindObject(id);
@@ -1362,29 +1610,40 @@ namespace
         }
         const auto* parentObject = definition.FindObject(object.ParentId);
         const std::string parentName = parentObject ? parentObject->Label() : "(World)";
-        if (ImGui::BeginCombo("Transform parent", parentName.c_str()))
+        if (ImGui_SceneEditor::BeginSearchCombo("Transform parent", parentName.c_str()))
         {
-            const Transform world = definition.GetObjectWorldTransform(*found);
-            if (ImGui::Selectable("(World)", object.ParentId.empty()))
+            std::optional<std::string> parentId;
+            if (ImGui_SceneEditor::SearchItem("(World)", object.ParentId.empty()))
             {
-                object.ParentId.clear();
-                object.InitialTransform = world;
-                isChanged = true;
+                parentId = "";
             }
             for (const SceneObjectDefinition& candidate : definition.Objects)
             {
                 if (candidate.Id == id || !Transform::CanParent(candidate.InitialTransform.GetScale())) continue;
-                if (ImGui::Selectable(candidate.Label().c_str(), candidate.Id == object.ParentId))
+                if (ImGui_SceneEditor::SearchItem(candidate.Label().c_str(), candidate.Id == object.ParentId))
                 {
-                    object.ParentId = candidate.Id;
-                    object.InitialTransform = Transform::RelativeTo(world, definition.GetObjectWorldTransform(candidate));
-                    isChanged = true;
+                    parentId = candidate.Id;
                 }
             }
-            ImGui::EndCombo();
+            ImGui_SceneEditor::EndSearchCombo();
+            if (parentId)
+            {
+                editor.ReparentSelection(*parentId, error);
+                editor.SetMessage(error);
+                return;
+            }
         }
         ImGui::SeparatorText("Local Transform");
-        isChanged |= ImGui_Transform::Draw(object.InitialTransform, !AllowsFullRotation(object.Type, !object.Heightmap.empty()), object.Type == SceneObjectType::StageCylinder);
+        auto scaleMode = ImGui_Transform::ScaleMode::XYZ;
+        if (editor.RequiresUniformScale())
+        {
+            scaleMode = ImGui_Transform::ScaleMode::Uniform;
+        }
+        else if (object.Type == SceneObjectType::StageCylinder)
+        {
+            scaleMode = ImGui_Transform::ScaleMode::UniformXZ;
+        }
+        isChanged |= ImGui_Transform::Draw(object.InitialTransform, !editor.CanTiltSelection(), scaleMode);
         editor.GetPlacementTool().DrawSelectionControls(editor);
 
         // ----- 形状 -----
@@ -1589,22 +1848,22 @@ namespace
     {
         bool isChanged = false;
         const char* preview = area.RailPathId.empty() ? "Straight rail" : area.RailPathId.c_str();
-        if (ImGui::BeginCombo("Rail path", preview))
+        if (ImGui_SceneEditor::BeginSearchCombo("Rail path", preview))
         {
-            if (ImGui::Selectable("Straight rail", area.RailPathId.empty()))
+            if (ImGui_SceneEditor::SearchItem("Straight rail", area.RailPathId.empty()))
             {
                 area.RailPathId.clear();
                 isChanged = true;
             }
             for (const auto& [id, points] : definition.RailPaths)
             {
-                if (ImGui::Selectable(id.c_str(), id == area.RailPathId))
+                if (ImGui_SceneEditor::SearchItem(id.c_str(), id == area.RailPathId))
                 {
                     area.RailPathId = id;
                     isChanged = true;
                 }
             }
-            ImGui::EndCombo();
+            ImGui_SceneEditor::EndSearchCombo();
         }
         if (ImGui::Button("New rail path"))
         {
@@ -2142,4 +2401,82 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
         }
     }
     ImGui_LucianAnimationEditor::Draw(characterId, editor, isVisible);
+}
+
+namespace
+{
+    // 同時に開く候補一覧は一つ。開くたびに検索語とカーソルを初期化する。
+    struct ComboSearch
+    {
+        char Text[128]{};
+        int Cursor = 0;
+        int Count = 0;
+        bool IsScrolling = false;
+        bool IsConfirmed = false;
+    };
+    ComboSearch s_Search;
+}
+
+bool ImGui_SceneEditor::BeginSearchCombo(const char* label, const char* preview)
+{
+    if (!ImGui::BeginCombo(label, preview, ImGuiComboFlags_HeightLarge)) return false;
+    if (ImGui::IsWindowAppearing())
+    {
+        s_Search = {};
+        ImGui::SetKeyboardFocusHere();
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndCombo();
+        return false;
+    }
+    ImGui::SetNextItemWidth(-1.0f);
+    s_Search.IsConfirmed = ImGui::InputTextWithHint("##query", "Search name / ID", s_Search.Text,
+        IM_ARRAYSIZE(s_Search.Text), ImGuiInputTextFlags_EnterReturnsTrue);
+    const int previous = s_Search.Cursor;
+    if (ImGui::IsItemEdited())
+    {
+        s_Search.Cursor = 0;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow))
+    {
+        ++s_Search.Cursor;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow))
+    {
+        --s_Search.Cursor;
+    }
+    s_Search.Cursor = std::clamp(s_Search.Cursor, 0, std::max(0, s_Search.Count - 1));
+    s_Search.IsScrolling = previous != s_Search.Cursor || ImGui::IsItemEdited();
+    s_Search.Count = 0;
+    ImGui::BeginChild("##choices", ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 9.0f));
+    return true;
+}
+
+bool ImGui_SceneEditor::SearchItem(const char* label, bool isSelected)
+{
+    if (s_Search.Text[0] != 0 && !ImStristr(label, nullptr, s_Search.Text, nullptr)) return false;
+    const int index = s_Search.Count++;
+    const bool isCursor = index == s_Search.Cursor;
+    ImGui::PushID(index);
+    const bool isChosen = ImGui::Selectable(label, isCursor || isSelected, ImGuiSelectableFlags_NoAutoClosePopups);
+    if (isCursor && s_Search.IsScrolling)
+    {
+        ImGui::SetScrollHereY();
+    }
+    ImGui::PopID();
+    if (!isChosen && !(isCursor && s_Search.IsConfirmed)) return false;
+    ImGui::CloseCurrentPopup();
+    return true;
+}
+
+void ImGui_SceneEditor::EndSearchCombo()
+{
+    if (s_Search.Count == 0)
+    {
+        ImGui::TextDisabled("No matches");
+    }
+    ImGui::EndChild();
+    ImGui::EndCombo();
 }

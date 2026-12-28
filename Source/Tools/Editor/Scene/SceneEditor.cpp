@@ -120,6 +120,7 @@ SceneObjectDefinition SceneEditor::CreateObjectDefinition(SceneObjectType type, 
 void SceneEditor::SetEnabled(bool isEnabled)
 {
     m_IsEnabled = isEnabled;
+    m_PlacementTool.SelectMoveTool();
     m_IsSimulationEnabled = false;
     m_IsStepRequested = false;
     m_PlacementTool.Reset();
@@ -259,6 +260,7 @@ void SceneEditor::Update(Game& game)
         }
         scenes.ChangeScene(std::move(next));
         m_IsReloadPending = false;
+        m_SelectionBeforeDuplicate.reset();
         m_IsApplyPending = m_IsStageSettingsPending = false;
         m_IsWaitingForReload = true;
         return;
@@ -279,9 +281,10 @@ void SceneEditor::Update(Game& game)
         if (!isWeatherReady || !game.GetSceneDefinitionApplier().ApplyChanges(game, m_Definition, m_IsStageSettingsPending, m_Message))
         {
             // 反映できなかった候補は保存対象にしない。前の有効な配置へ戻す。
-            m_Definition = game.GetSceneDefinitionApplier().GetAppliedDefinition();
+            RestoreAppliedDefinition(game.GetSceneDefinitionApplier().GetAppliedDefinition());
             isApplied = false;
         }
+        m_SelectionBeforeDuplicate.reset();
         m_IsApplyPending = m_IsStageSettingsPending = false;
     }
     if (m_IsSharedPending)
@@ -355,6 +358,23 @@ bool SceneEditor::UpdateArea(const StageAreaDefinition& area, std::string& error
 
 // ----- 場面と選択 -----
 
+void SceneEditor::RestoreAppliedDefinition(const SceneDefinition& applied)
+{
+    m_Definition = applied;
+    if (!m_SelectionBeforeDuplicate) return;
+
+    ObjectSelection previous = std::move(*m_SelectionBeforeDuplicate);
+    m_SelectionBeforeDuplicate.reset();
+    m_PlacementTool.Reset();
+    // 同じフレームで追加した物件は、差し戻した配置に存在しない場合がある。
+    std::erase_if(previous.Ids, [this](const std::string& id) { return !m_Definition.FindObject(id); });
+    if (!previous.Ids.empty() && !m_Definition.FindObject(previous.ActiveId))
+    {
+        previous.ActiveId = previous.Ids.front();
+    }
+    SelectObjects(std::move(previous.Ids), previous.ActiveId);
+}
+
 // 開いた場面に合わせて編集稿を切り替える。別の関卡へ移るときは未保存の稿を退避し、その場面の退避稿があれば戻す。
 void SceneEditor::SwitchStageDraft(const SceneDefinition& sceneDefinition, const std::string& scenePath, const std::string& sceneKey,
     const std::string& draftKey, bool isSameStage)
@@ -407,8 +427,29 @@ void SceneEditor::Select(EditorSelection::Kind type, const std::string& id, std:
     {
         m_PlacementTool.Reset();
     }
+    if (type == EditorSelection::Kind::Area || type == EditorSelection::Kind::Object)
+    {
+        m_PlacementTool.SetAreaSelectionEnabled(type == EditorSelection::Kind::Area);
+    }
+    m_SelectionBeforeDuplicate.reset();
     m_Selection = {type, id, areaWeather};
+    m_SelectedObjectIds.clear();
+    if (type == EditorSelection::Kind::Object)
+    {
+        m_SelectedObjectIds.push_back(m_Selection.Id);
+    }
     m_HasSelectionChanged = true;
+}
+
+void SceneEditor::SelectObjects(std::vector<std::string> ids, const std::string& activeId)
+{
+    if (ids.empty())
+    {
+        Select(EditorSelection::Kind::Stage);
+        return;
+    }
+    Select(EditorSelection::Kind::Object, activeId);
+    m_SelectedObjectIds = std::move(ids);
 }
 
 void SceneEditor::OnSceneLoadFailed(const std::string& error)
@@ -746,30 +787,181 @@ bool SceneEditor::DuplicateObjects(const std::vector<std::string>& ids, std::str
         }
     }
     if (!SetDefinition(next, false, error)) return false;
-    Select(EditorSelection::Kind::Object, copies.at(ids.front()));
+    std::vector<std::string> duplicates;
+    for (const std::string& id : ids)
+    {
+        duplicates.push_back(copies.at(id));
+    }
+    // 反映前に続けて複製した場合も、最初の選択に戻せるようにする。
+    ObjectSelection previous = m_SelectionBeforeDuplicate ?
+        std::move(*m_SelectionBeforeDuplicate) : ObjectSelection{m_SelectedObjectIds, m_Selection.Id};
+    SelectObjects(std::move(duplicates), copies.at(ids.front()));
+    m_SelectionBeforeDuplicate = std::move(previous);
     return true;
+}
+
+bool SceneEditor::HasSelectedAncestor(const SceneObjectDefinition& object) const
+{
+    const SceneObjectDefinition* current = &object;
+    while (!current->ParentId.empty())
+    {
+        if (std::ranges::find(m_SelectedObjectIds, current->ParentId) != m_SelectedObjectIds.end()) return true;
+        current = m_Definition.FindObject(current->ParentId);
+        if (!current) return false;
+    }
+    return false;
+}
+
+bool SceneEditor::ReparentSelection(const std::string& parentId, std::string& error)
+{
+    if (m_SelectedObjectIds.empty()) return false;
+    const SceneObjectDefinition* parent = m_Definition.FindObject(parentId);
+    if (!parentId.empty())
+    {
+        if (!parent || !Transform::CanParent(parent->InitialTransform.GetScale()))
+        {
+            error = "A parent must have positive, uniform scale.";
+            return false;
+        }
+        if (std::ranges::find(m_SelectedObjectIds, parentId) != m_SelectedObjectIds.end() || HasSelectedAncestor(*parent))
+        {
+            error = "Cannot parent an object to itself or one of its descendants.";
+            return false;
+        }
+    }
+    SceneDefinition next = m_Definition;
+    for (const std::string& id : m_SelectedObjectIds)
+    {
+        SceneObjectDefinition* object = next.FindObject(id);
+        if (!object)
+        {
+            error = "Object was not found: " + id;
+            return false;
+        }
+        // 親子をまとめて移すときは、選択内の階層を維持する。
+        if (HasSelectedAncestor(*object) || object->ParentId == parentId) continue;
+        const Transform world = m_Definition.GetObjectWorldTransform(*object);
+        object->ParentId = parentId;
+        object->InitialTransform = parent ? Transform::RelativeTo(world, m_Definition.GetObjectWorldTransform(*parent)) : world;
+    }
+    if (!SetDefinition(next, false, error)) return false;
+    m_HasSelectionChanged = true;
+    return true;
+}
+
+bool SceneEditor::RequiresUniformScale() const
+{
+    if (m_SelectedObjectIds.empty()) return false;
+    if (m_SelectedObjectIds.size() > 1) return true;
+    return std::ranges::any_of(m_Definition.Objects, [this](const SceneObjectDefinition& child)
+    {
+        return child.ParentId == m_SelectedObjectIds.front();
+    });
+}
+
+bool SceneEditor::CanTiltSelection() const
+{
+    // 選択していない子も親と一緒に回転する。
+    for (const SceneObjectDefinition& object : m_Definition.Objects)
+    {
+        if (AllowsFullRotation(object.Type, !object.Heightmap.empty())) continue;
+        if (std::ranges::find(m_SelectedObjectIds, object.Id) != m_SelectedObjectIds.end()) return false;
+        if (HasSelectedAncestor(object)) return false;
+    }
+    return true;
+}
+
+bool SceneEditor::TransformSelection(const DirectX::SimpleMath::Vector3& center, const DirectX::SimpleMath::Vector3& offset,
+    const DirectX::SimpleMath::Vector3& rotation, float scale, std::string& error,
+    const std::map<std::string, Transform>* initialTransforms)
+{
+    using DirectX::SimpleMath::Vector3;
+    if (m_SelectedObjectIds.empty() || !(scale > 0.0f))
+    {
+        error = "Select objects and use a positive scale.";
+        return false;
+    }
+
+    Transform change;
+    change.SetRotation(rotation);
+    change.SetScale({scale, scale, scale});
+    SceneDefinition next = m_Definition;
+    for (const std::string& id : m_SelectedObjectIds)
+    {
+        SceneObjectDefinition* object = next.FindObject(id);
+        if (!object)
+        {
+            error = "Object was not found: " + id;
+            return false;
+        }
+        // 選択した祖先から変換が伝わる子は二重に動かさない。
+        if (HasSelectedAncestor(*object)) continue;
+
+        if (initialTransforms)
+        {
+            const auto initial = initialTransforms->find(id);
+            if (initial == initialTransforms->end())
+            {
+                error = "Selection changed during scaling.";
+                return false;
+            }
+            object->InitialTransform = initial->second;
+            if (scale == 1.0f && rotation == Vector3::Zero && offset == Vector3::Zero) continue;
+        }
+        const Transform world = m_Definition.GetObjectWorldTransform(*object);
+        Vector3 position = world.GetPosition() + offset;
+        if (rotation != Vector3::Zero || scale != 1.0f)
+        {
+            const Vector3 relative = world.GetPosition() - center;
+            position = center + offset + Vector3::TransformNormal(relative, change.GetMatrix());
+        }
+        m_Definition.SetObjectWorldPosition(*object, position);
+        if (scale != 1.0f)
+        {
+            object->InitialTransform.SetScale(object->InitialTransform.GetScale() * scale);
+        }
+        if (rotation != Vector3::Zero)
+        {
+            Transform rotated = Transform::Compose(world, change);
+            if (const SceneObjectDefinition* parent = m_Definition.FindObject(object->ParentId))
+            {
+                rotated = Transform::RelativeTo(rotated, m_Definition.GetObjectWorldTransform(*parent));
+            }
+            object->InitialTransform.SetRotation(rotated.GetRotation());
+        }
+    }
+    return SetDefinition(next, false, error);
 }
 
 bool SceneEditor::RemoveObject(const std::string& id, std::string& error)
 {
-    if (id == m_Definition.PlayerId)
+    return RemoveObjects({id}, error);
+}
+
+bool SceneEditor::RemoveObjects(const std::vector<std::string>& ids, std::string& error)
+{
+    if (ids.empty()) return false;
+    if (std::ranges::find(ids, m_Definition.PlayerId) != ids.end())
     {
         error = "The stage requires its player.";
         return false;
     }
     SceneDefinition next = m_Definition;
+    for (const std::string& id : ids)
+    {
+        if (!next.RemoveObject(id))
+        {
+            error = "Object was not found: " + id;
+            return false;
+        }
+    }
     for (SceneObjectDefinition& child : next.Objects)
     {
-        if (child.ParentId == id)
+        if (std::ranges::find(ids, child.ParentId) != ids.end())
         {
             child.InitialTransform = m_Definition.GetObjectWorldTransform(child);
             child.ParentId.clear();
         }
-    }
-    if (!next.RemoveObject(id))
-    {
-        error = "Object was not found.";
-        return false;
     }
     if (!SetDefinition(next, false, error)) return false;
 
@@ -777,7 +969,7 @@ bool SceneEditor::RemoveObject(const std::string& id, std::string& error)
     return true;
 }
 
-void SceneEditor::AddArea()
+void SceneEditor::AddArea(const std::optional<BoundingBoxAABB>& bounds)
 {
     if (!m_HasDefinition) return;
 
@@ -786,6 +978,11 @@ void SceneEditor::AddArea()
     area.Id = MakeAreaId();
     area.Bounds.Min = {-2.0f, -2.0f, -2.0f};
     area.Bounds.Max = {2.0f, 4.0f, 2.0f};
+    if (bounds)
+    {
+        area.Bounds = *bounds;
+    }
+    m_Message.clear();
     next.StageAreas.push_back(area);
     if (SetDefinition(next, true, m_Message))
     {

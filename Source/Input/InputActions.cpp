@@ -490,6 +490,10 @@ void InputActions::SetDebugShortcuts(const InputManager& input, bool isKeyboardC
     // F10 は Windows のメニュー鍵、F12 はデバッガーの中断鍵なので使わない。
     SetButton(InputAction::ToggleEditorMode, ReadGameKey(input, isKeyboardCaptured, VK_F1));
     SetButton(InputAction::EditorSelect, keyboardMouse.LeftMouse);
+    SetButton(InputAction::EditorScale, ReadGameKey(input, isKeyboardCaptured, '1'));
+    SetButton(InputAction::EditorRotate, ReadGameKey(input, isKeyboardCaptured, '2'));
+    SetButton(InputAction::EditorMove, ReadGameKey(input, isKeyboardCaptured, '3'));
+    SetButton(InputAction::EditorFast, ReadBindingKey(input, isKeyboardCaptured, VK_CONTROL));
     SetButton(InputAction::ToggleGizmos, ReadKey(input, VK_F2));
     SetButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));
     SetButton(InputAction::EditorToggleSimulation, ReadGameKey(input, isKeyboardCaptured, VK_F5));

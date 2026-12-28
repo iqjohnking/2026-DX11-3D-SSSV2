@@ -69,11 +69,27 @@ void FreeCameraController::Update(Camera& camera, float deltaTime)
     Vector3 lookDelta = Vector3::Zero;
     Vector3 look = Vector3::Zero;
     Vector3 move = Vector3::Zero;
+#if defined(_DEBUG)
+    float moveMultiplier = 1.0f;
+#endif
     if (const std::shared_ptr<InputActions> input = InputActions::GetInstance())
     {
         lookDelta = input->GetValue(InputAction::CameraLookDelta);
         look = input->GetValue(InputAction::CameraLook, m_Settings.IsGamepadEnabled);
         move = input->GetValue(InputAction::CameraMove, m_Settings.IsGamepadEnabled);
+#if defined(_DEBUG)
+        // F1 のキーボード移動だけを加速する。撮影モードとパッドの速度は変えない。
+        if (input->GetInputMode() == InputActions::InputMode::CameraOnly && input->IsDown(InputAction::EditorFast))
+        {
+            constexpr float kFastMultiplier = 5.0f;
+            const Vector3 keyboard = input->GetValue(InputAction::CameraMove, false);
+            if (keyboard != Vector3::Zero)
+            {
+                move = keyboard;
+                moveMultiplier = kFastMultiplier;
+            }
+        }
+#endif
     }
     // マウス差分は一フレーム分の距離なので、deltaTime を掛けない。
     const float yawDelta = lookDelta.x * m_Settings.MouseRadiansPerPixel +
@@ -97,6 +113,9 @@ void FreeCameraController::Update(Camera& camera, float deltaTime)
     {
         move.Normalize();
     }
+#if defined(_DEBUG)
+    move *= moveMultiplier;
+#endif
     const Vector3 movement = (right * move.x + flatForward * move.z) * m_Settings.MoveSpeed +
         Vector3::Up * move.y * m_Settings.VerticalSpeed;
     const Vector3 position = camera.GetPosition() + movement * deltaTime;

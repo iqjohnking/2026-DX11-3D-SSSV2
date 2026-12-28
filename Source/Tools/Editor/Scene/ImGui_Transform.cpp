@@ -8,7 +8,7 @@
 
 #include "Object/Transform.h"
 
-bool ImGui_Transform::Draw(Transform& transform, bool isYawOnly, bool isUniformXZ)
+bool ImGui_Transform::Draw(Transform& transform, bool isYawOnly, ScaleMode scaleMode)
 {
     DirectX::SimpleMath::Vector3 position = transform.GetPosition();
     DirectX::SimpleMath::Vector3 rotation = transform.GetRotation();
@@ -24,7 +24,15 @@ bool ImGui_Transform::Draw(Transform& transform, bool isYawOnly, bool isUniformX
     {
         isChanged |= ImGui::DragFloat3("Rotation (deg)", &rotation.x, 0.5f);
     }
-    if (isUniformXZ)
+    if (scaleMode == ScaleMode::Uniform)
+    {
+        if (ImGui::DragFloat("Uniform scale", &scale.x, 0.01f, 0.01f, 1000.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp))
+        {
+            scale.y = scale.z = scale.x;
+            isChanged = true;
+        }
+    }
+    else if (scaleMode == ScaleMode::UniformXZ)
     {
         float values[] = {scale.x, scale.y};
         if (ImGui::DragFloat2("Scale (XZ / Y)", values, 0.01f, 0.01f, 1000.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp))
@@ -43,7 +51,7 @@ bool ImGui_Transform::Draw(Transform& transform, bool isYawOnly, bool isUniformX
         {
             rotation.x = rotation.z = 0.0f;
         }
-        if (isUniformXZ)
+        if (scaleMode == ScaleMode::UniformXZ)
         {
             scale.z = scale.x;
         }

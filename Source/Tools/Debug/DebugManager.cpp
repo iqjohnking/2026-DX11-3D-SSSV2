@@ -384,10 +384,11 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const BulletManager&
     {
         drawer.DrawAABB(selectedArea->Bounds, kSelectionColor, kSelectionThickness);
     }
-    if (isSelectionVisible && selected.Type == EditorSelection::Kind::Object)
+    if (!isSelectionVisible) return;
+    for (const std::string& id : editor.GetSelectedObjectIds())
     {
         bool hasSelectionShape = false;
-        const std::shared_ptr<ObjectBase> object = definitionApplier.FindObject(selected.Id);
+        const std::shared_ptr<ObjectBase> object = definitionApplier.FindObject(id);
         if (object)
         {
             object->SynchronizeInheritedTransform();
@@ -421,7 +422,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const BulletManager&
         if (!hasSelectionShape)
         {
             const SceneDefinition& definition = editor.GetDefinition();
-            if (const SceneObjectDefinition* entry = definition.FindObject(selected.Id))
+            if (const SceneObjectDefinition* entry = definition.FindObject(id))
             {
                 const Vector3 position = object ? object->GetWorldPosition() : definition.GetObjectWorldTransform(*entry).GetPosition();
                 constexpr float kMarkerHalfSize = 0.2f;

@@ -17,6 +17,7 @@ namespace ImGui_StageMechanisms
     std::vector<std::string> ListCutscenes(const SceneDefinition& stage);
     /// Cutscene Editor を開いて前に出す。id を渡すとその演出を選ぶ。
     void OpenCutscene(const std::string& id = {});
+    void DrawMarkers(SceneEditor& editor);
     void DrawCutsceneEditor(SceneEditor& editor, const SceneDefinitionApplier& objects);
     bool DrawDoor(SceneObjectDefinition& object, SceneEditor& editor);
     void DrawPlatformConversion(SceneEditor& editor, const SceneObjectDefinition& object);

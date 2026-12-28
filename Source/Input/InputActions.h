@@ -40,6 +40,10 @@ enum class InputAction : int
 #if defined(_DEBUG)
     ToggleEditorMode,
     EditorSelect,
+    EditorScale,
+    EditorRotate,
+    EditorMove,
+    EditorFast,
     EditorToggleSimulation,
     EditorStepFrame,
     TogglePerformance,
