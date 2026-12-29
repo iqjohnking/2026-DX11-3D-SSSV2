@@ -7,9 +7,6 @@
 #include "UI/HUD/GameUIManager.h"
 #include <utility>
 #include <vector>
-#if defined(_DEBUG)
-#include "Tools/Editor/ImGui_CombatHUD.h"
-#endif
 
 class PlayableCharacterBase;
 
@@ -89,7 +86,6 @@ private:
     StageMap m_StageMap;
     GameUIManager m_UIManager;
 #if defined(_DEBUG)
-    ImGui_CombatHUD m_HUDEditor;
     // 小地図へ反映済みの、F3 の編集の番号。
     std::uint64_t m_MapObjectRevision = 0;
     std::uint64_t m_MapSettingsRevision = 0;

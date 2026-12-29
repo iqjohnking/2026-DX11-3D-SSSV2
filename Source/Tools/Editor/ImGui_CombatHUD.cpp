@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <string>
 #include <string_view>
 #include <imgui.h>
+#include <nlohmann/json.hpp>
 
 #include "Camera/Camera.h"
 #include "File/AssetPath.h"
@@ -21,6 +23,22 @@ namespace
     constexpr std::array<const char*, Count> kKeys{"health", "lockOn", "counterWarning", "justEvade", "victory", "gameOver"};
     // 再生の長さ。実際の予告秒数は各敵人の攻撃設定にあり、ここでは見た目の確認だけに使う。
     constexpr float kWarningPreviewSeconds = 0.3f;
+
+    // ----- 編集稿 -----
+    nlohmann::ordered_json s_Draft;
+    nlohmann::ordered_json s_Saved;
+    std::string s_Error;
+    bool s_HasLoaded = false;
+    int s_Section = Warning;
+
+    // ----- プレビュー -----
+    bool s_IsPreviewEnabled = false;
+    bool s_IsRetrySelected = true;
+    int s_PreviewHealth = 50;
+    float s_LockOnProgress = 1.0f;
+    float s_WarningProgress = 0.0f;
+    bool s_IsParryWarningPreviewed = false;
+    double s_ReplayStart = -1.0;
 
     int ResizeText(ImGuiInputTextCallbackData* data)
     {
@@ -81,6 +99,51 @@ namespace
         ImGui::PopID();
         return isChanged;
     }
+
+    bool Apply(const nlohmann::ordered_json& document, GameUIManager& hud, const UiTextData& texts)
+    {
+        const GameUISettings settings = GameUISettingsLoader::Decode(document);
+        s_Error.clear();
+        return hud.ApplyEditorSettings(settings, texts, s_Error);
+    }
+
+    void Reload(GameUIManager& hud, const UiTextData& texts)
+    {
+        nlohmann::ordered_json document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(GameUISettingsLoader::kPath));
+        if (Apply(document, hud, texts))
+        {
+            // 旧設定にも、ゲームで使う初期値のスライダーを表示する。
+            if (!document.at("counterWarning").contains("opacity"))
+            {
+                document.at("counterWarning")["opacity"] = CounterWarningUISettings{}.Opacity;
+            }
+            s_Saved = document;
+            s_Draft = std::move(document);
+        }
+    }
+}
+
+// ===== 開始 =====
+
+void ImGui_CombatHUD::BeginScene(GameUIManager& hud, const UiTextData& texts)
+{
+    s_IsPreviewEnabled = false;
+    s_ReplayStart = -1.0;
+    s_Error.clear();
+    if (!IsModified())
+    {
+        // 編集していなければ、次に窓を開いたときに HUD と同じファイルを読み直す。
+        s_HasLoaded = false;
+        return;
+    }
+    try
+    {
+        Apply(s_Draft, hud, texts);
+    }
+    catch (const std::exception& exception)
+    {
+        s_Error = exception.what();
+    }
 }
 
 // ===== 毎フレーム =====
@@ -98,155 +161,138 @@ void ImGui_CombatHUD::Draw(GameUIManager& hud, const UiTextData& texts, const Ca
     ImGui::TextUnformatted("Combat HUD");
     try
     {
-        if (!m_HasLoaded)
+        if (!s_HasLoaded)
         {
-            m_HasLoaded = true;
+            s_HasLoaded = true;
             Reload(hud, texts);
         }
-        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("CombatHUD", "All stages", GameUISettingsLoader::kPath, ImGui_SettingsBar::kLive, m_Draft != m_Saved);
+        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("CombatHUD", "All stages", GameUISettingsLoader::kPath, ImGui_SettingsBar::kLive, IsModified());
         if (action == ImGui_SettingsBar::Action::Reload)
         {
             Reload(hud, texts);
         }
-        else if (action == ImGui_SettingsBar::Action::Save && !m_Draft.is_null() && Apply(m_Draft, hud, texts))
+        else if (action == ImGui_SettingsBar::Action::Save && !s_Draft.is_null() && Apply(s_Draft, hud, texts))
         {
-            JsonFile::Save(AssetPath::ResolveFilePath(GameUISettingsLoader::kPath), m_Draft);
-            m_Saved = m_Draft;
+            JsonFile::Save(AssetPath::ResolveFilePath(GameUISettingsLoader::kPath), s_Draft);
+            s_Saved = s_Draft;
         }
-        if (!m_Draft.is_null())
+        if (!s_Draft.is_null())
         {
-            if (ImGui::Combo("Element", &m_Section, kLabels.data(), Count))
+            if (ImGui::Combo("Element", &s_Section, kLabels.data(), Count))
             {
-                m_IsPreviewEnabled = false;
-                m_ReplayStart = -1.0;
+                s_IsPreviewEnabled = false;
+                s_ReplayStart = -1.0;
             }
             bool isChanged = false;
             if (ImGui::TreeNode("Reference resolution"))
             {
-                isChanged |= EditField("referenceWidth", m_Draft.at("referenceWidth"));
-                isChanged |= EditField("referenceHeight", m_Draft.at("referenceHeight"));
+                isChanged |= EditField("referenceWidth", s_Draft.at("referenceWidth"));
+                isChanged |= EditField("referenceHeight", s_Draft.at("referenceHeight"));
                 ImGui::TreePop();
             }
-            ImGui::PushID(kKeys[m_Section]);
-            for (const auto& [key, value] : m_Draft.at(kKeys[m_Section]).items())
+            ImGui::PushID(kKeys[s_Section]);
+            for (const auto& [key, value] : s_Draft.at(kKeys[s_Section]).items())
             {
                 isChanged |= EditField(key.c_str(), value);
             }
             ImGui::PopID();
             if (isChanged)
             {
-                Apply(m_Draft, hud, texts);
+                Apply(s_Draft, hud, texts);
             }
             ImGui::Separator();
-            ImGui::Checkbox("Preview", &m_IsPreviewEnabled);
-            if (m_Section == Health && ImGui::SliderInt("Preview HP", &m_PreviewHealth, 0, 100))
+            ImGui::Checkbox("Preview", &s_IsPreviewEnabled);
+            if (s_Section == Health && ImGui::SliderInt("Preview HP", &s_PreviewHealth, 0, 100))
             {
-                m_IsPreviewEnabled = true;
+                s_IsPreviewEnabled = true;
             }
-            if (m_Section == LockOn && ImGui::SliderFloat("Lock progress", &m_LockOnProgress, 0.0f, 1.0f))
+            if (s_Section == LockOn && ImGui::SliderFloat("Lock progress", &s_LockOnProgress, 0.0f, 1.0f))
             {
-                m_IsPreviewEnabled = true;
+                s_IsPreviewEnabled = true;
             }
-            if (m_Section == Warning)
+            if (s_Section == Warning)
             {
                 if (ImGui::Button("Replay"))
                 {
-                    m_IsPreviewEnabled = true;
-                    m_ReplayStart = ImGui::GetTime();
+                    s_IsPreviewEnabled = true;
+                    s_ReplayStart = ImGui::GetTime();
                 }
-                if (ImGui::SliderFloat("Progress", &m_WarningProgress, 0.0f, 1.0f))
+                if (ImGui::SliderFloat("Progress", &s_WarningProgress, 0.0f, 1.0f))
                 {
-                    m_IsPreviewEnabled = true;
-                    m_ReplayStart = -1.0;
+                    s_IsPreviewEnabled = true;
+                    s_ReplayStart = -1.0;
                 }
-                if (ImGui::RadioButton("Just evade", !m_IsParryWarningPreviewed))
+                if (ImGui::RadioButton("Just evade", !s_IsParryWarningPreviewed))
                 {
-                    m_IsParryWarningPreviewed = false;
-                    m_IsPreviewEnabled = true;
+                    s_IsParryWarningPreviewed = false;
+                    s_IsPreviewEnabled = true;
                 }
                 ImGui::SameLine();
-                if (ImGui::RadioButton("Just parry", m_IsParryWarningPreviewed))
+                if (ImGui::RadioButton("Just parry", s_IsParryWarningPreviewed))
                 {
-                    m_IsParryWarningPreviewed = true;
-                    m_IsPreviewEnabled = true;
+                    s_IsParryWarningPreviewed = true;
+                    s_IsPreviewEnabled = true;
                 }
             }
-            if (m_Section == GameOver)
+            if (s_Section == GameOver)
             {
-                ImGui::Checkbox("Select retry", &m_IsRetrySelected);
+                ImGui::Checkbox("Select retry", &s_IsRetrySelected);
             }
         }
     }
     catch (const std::exception& exception)
     {
-        m_Error = exception.what();
+        s_Error = exception.what();
     }
-    if (!m_Error.empty())
+    if (!s_Error.empty())
     {
-        ImGui::TextWrapped("%s", m_Error.c_str());
+        ImGui::TextWrapped("%s", s_Error.c_str());
     }
     ImGui::End();
 
     // 描画用のコピーだけを書き換え、操作や勝敗の状態には触れない。
-    if (!isOpen || !m_IsPreviewEnabled) return;
-    state.IsVictoryVisible = m_Section == Victory;
+    if (!isOpen || !s_IsPreviewEnabled) return;
+    state.IsVictoryVisible = s_Section == Victory;
     state.IsVictoryConfirmVisible = state.IsVictoryVisible;
-    state.IsGameOverVisible = m_Section == GameOver;
+    state.IsGameOverVisible = s_Section == GameOver;
     if (state.IsGameOverVisible)
     {
-        state.IsGameOverRetrySelected = m_IsRetrySelected;
+        state.IsGameOverRetrySelected = s_IsRetrySelected;
     }
-    if (m_Section == JustEvade)
+    if (s_Section == JustEvade)
     {
         state.IsJustEvadeMessageVisible = true;
     }
-    if (m_Section == Health)
+    if (s_Section == Health)
     {
-        state.Health = m_PreviewHealth;
+        state.Health = s_PreviewHealth;
         state.MaxHealth = 100;
     }
-    if (m_Section == LockOn)
+    if (s_Section == LockOn)
     {
-        state.LockOnPreviewProgress = m_LockOnProgress;
+        state.LockOnPreviewProgress = s_LockOnProgress;
     }
-    if (m_Section == Warning)
+    if (s_Section == Warning)
     {
-        if (m_ReplayStart >= 0.0)
+        if (s_ReplayStart >= 0.0)
         {
-            const float elapsed = static_cast<float>(ImGui::GetTime() - m_ReplayStart);
-            m_WarningProgress = std::min(elapsed / kWarningPreviewSeconds, 1.0f);
-            if (m_WarningProgress >= 1.0f)
+            const float elapsed = static_cast<float>(ImGui::GetTime() - s_ReplayStart);
+            s_WarningProgress = std::min(elapsed / kWarningPreviewSeconds, 1.0f);
+            if (s_WarningProgress >= 1.0f)
             {
-                m_ReplayStart = -1.0;
-                m_IsPreviewEnabled = false;
+                s_ReplayStart = -1.0;
+                s_IsPreviewEnabled = false;
             }
         }
         state.CounterWarningPosition = camera.GetTarget();
-        state.CounterWarningProgress = m_WarningProgress;
-        state.CounterWarningKind = m_IsParryWarningPreviewed ? CounterWarningType::JustParry : CounterWarningType::JustEvade;
+        state.CounterWarningProgress = s_WarningProgress;
+        state.CounterWarningKind = s_IsParryWarningPreviewed ? CounterWarningType::JustParry : CounterWarningType::JustEvade;
     }
 }
 
-// ===== 細部 =====
+// ===== 状態 =====
 
-bool ImGui_CombatHUD::Apply(const nlohmann::ordered_json& document, GameUIManager& hud, const UiTextData& texts)
+bool ImGui_CombatHUD::IsModified()
 {
-    const GameUISettings settings = GameUISettingsLoader::Decode(document);
-    m_Error.clear();
-    return hud.ApplyEditorSettings(settings, texts, m_Error);
-}
-
-void ImGui_CombatHUD::Reload(GameUIManager& hud, const UiTextData& texts)
-{
-    nlohmann::ordered_json document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(GameUISettingsLoader::kPath));
-    if (Apply(document, hud, texts))
-    {
-        // 旧設定にも、ゲームで使う初期値のスライダーを表示する。
-        if (!document.at("counterWarning").contains("opacity"))
-        {
-            document.at("counterWarning")["opacity"] = CounterWarningUISettings{}.Opacity;
-        }
-        m_Saved = document;
-        m_Draft = std::move(document);
-    }
+    return s_Draft != s_Saved;
 }

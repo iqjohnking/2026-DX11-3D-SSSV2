@@ -37,6 +37,7 @@
 #include "Tools/Editor/Character/ImGui_CombatSettings.h"
 #include "Tools/Editor/Character/ImGui_LucianAnimationEditor.h"
 #include "Tools/Editor/Character/ImGui_LucianSettings.h"
+#include "Tools/Editor/ImGui_CombatHUD.h"
 #include "Tools/Editor/Rendering/ImGui_ModelAppearance.h"
 #include "Tools/Debug/ImGui_CameraDebug.h"
 #include "Tools/Editor/Rendering/ImGui_ParticleEffects.h"
@@ -1236,7 +1237,7 @@ namespace
                 ImGui_ParticleEffects::Open();
             }
             if (LinkItem("Combat HUD -> UI", "health bar hp gauge combo layout color opacity game ui",
-                "Open the combat HUD during gameplay. It saves separately."))
+                "Open the combat HUD during gameplay. It saves separately.", ImGui_CombatHUD::IsModified()))
             {
                 constexpr auto kPanel = ImGui_ToolLayout::Panel::UI;
                 ImGui_ToolLayout::GetOpenState(kPanel) = true;

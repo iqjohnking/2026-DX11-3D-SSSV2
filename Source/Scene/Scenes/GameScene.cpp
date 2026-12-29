@@ -17,6 +17,9 @@
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/SceneFlow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
+#if defined(_DEBUG)
+#include "Tools/Editor/ImGui_CombatHUD.h"
+#endif
 
 using DirectX::SimpleMath::Vector2;
 using DirectX::SimpleMath::Vector3;
@@ -45,6 +48,10 @@ bool GameScene::PreviewCutscene(const CutsceneDefinition& definition)
 bool GameScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error) || !m_UIManager.Initialize(game.GetUiTexts(), error)) return false;
+#if defined(_DEBUG)
+    // 小地図も HUD の設定を使うので、作る前に編集稿を反映する。
+    ImGui_CombatHUD::BeginScene(m_UIManager, game.GetUiTexts());
+#endif
 
     if (!m_Stage.Initialize(game, error) || !m_Environment.Initialize(GetDefinition(), error)) return false;
 
@@ -269,7 +276,7 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
 #if defined(_DEBUG)
     if (game.IsToolUIVisible())
     {
-        m_HUDEditor.Draw(m_UIManager, game.GetUiTexts(), camera, state);
+        ImGui_CombatHUD::Draw(m_UIManager, game.GetUiTexts(), camera, state);
     }
 #endif
     if (game.IsHudVisible())

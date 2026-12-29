@@ -1,32 +1,16 @@
 ﻿#pragma once
 
-#include <nlohmann/json.hpp>
-#include <string>
-
 class Camera;
 class GameUIManager;
 struct GameUIState;
 struct UiTextData;
 
-/// 編集中の値とプレビューは、このゲームシーンの間だけ保持する。
-class ImGui_CombatHUD final
+/// 戦闘 HUD の設定を編集する窓。未保存の編集稿は、ゲームシーンを作り直しても残す。
+namespace ImGui_CombatHUD
 {
-public:
+    /// 新しいゲームシーンの HUD を初期化した直後に呼ぶ。プレビューを止め、未保存の編集稿があれば hud へ反映する。
+    void BeginScene(GameUIManager& hud, const UiTextData& texts);
+    /// HUD を描く直前に呼ぶ。プレビュー中は state の表示値だけを書き換える。
     void Draw(GameUIManager& hud, const UiTextData& texts, const Camera& camera, GameUIState& state);
-
-private:
-    bool Apply(const nlohmann::ordered_json& document, GameUIManager& hud, const UiTextData& texts);
-    void Reload(GameUIManager& hud, const UiTextData& texts);
-    nlohmann::ordered_json m_Draft;
-    nlohmann::ordered_json m_Saved;
-    std::string m_Error;
-    int m_Section = 2;
-    bool m_HasLoaded = false;
-    bool m_IsPreviewEnabled = false;
-    bool m_IsRetrySelected = true;
-    int m_PreviewHealth = 50;
-    float m_LockOnProgress = 1.0f;
-    float m_WarningProgress = 0.0f;
-    bool m_IsParryWarningPreviewed = false;
-    double m_ReplayStart = -1.0;
-};
+    bool IsModified();
+}
