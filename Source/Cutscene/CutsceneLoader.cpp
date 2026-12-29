@@ -114,6 +114,7 @@ namespace
     }
 
     // 読み込みと保存の両方が通す規則。並びは Start の順にそろえてから確かめる。
+    // ここで読む設定ファイルを増やしたら、ListCheckedSettings にも加える。
     void Validate(CutsceneDefinition& definition, const std::string& path)
     {
         if (!std::isfinite(definition.DurationSeconds) || definition.DurationSeconds <= 0.0f)
@@ -241,6 +242,7 @@ namespace
         // 字卡を使う演出だけが HUD の設定を読む。
         std::optional<GameUISettings> uiSettings;
         std::optional<std::vector<LucianTransitionRule>> freeTransitions;
+        std::optional<EnemyRobotAnimationDefinitionSet> enemyAnimations;
         // 同じエフェクトは一度だけ読んで確かめる。
         std::set<std::string> checkedEffects;
         for (std::size_t index = 0; index < definition.Events.size(); ++index)
@@ -293,12 +295,17 @@ namespace
                 if (!(event.Cycles >= 0.0f && std::isfinite(event.Cycles))) JsonData::Fail(context + ".cycles", "must not be negative.");
                 break;
             case CutsceneEvent::Kind::EnemyAnimation:
+            {
                 if (event.Targets.empty()) JsonData::Fail(context + ".enemyIds", "must not be empty.");
-                if (!FindEnemyRobotAnimationState(event.Name))
+                if (!enemyAnimations && !EnemyRobotDataLoader::LoadAnimations(enemyAnimations.emplace(), error)) JsonData::Fail(path, error);
+                const auto state = FindEnemyRobotAnimationState(event.Name);
+                const auto* clip = state ? enemyAnimations->Find(*state) : nullptr;
+                if (!clip || clip->IsLooping)
                 {
-                    JsonData::Fail(context + ".animation", "must name an animation in enemy_robot_animations.json.");
+                    JsonData::Fail(context + ".animation", "must name a non-looping animation in enemy_robot_animations.json.");
                 }
                 break;
+            }
             case CutsceneEvent::Kind::RadialBlur:
                 if (!(event.Value > 0.0f && event.Value <= 1.0f)) JsonData::Fail(context + ".strength", "must be above 0 and at most 1.");
                 if (!(event.Seconds > 0.0f && std::isfinite(event.Seconds))) JsonData::Fail(context + ".seconds", "must be positive.");
@@ -413,7 +420,6 @@ bool CutsceneLoader::Prepare(CutsceneDefinition& definition, const SceneDefiniti
     try
     {
         const std::string path = Path(stage, definition.Id);
-        Validate(definition, path);
         const auto enemy = [&](const std::string& id) -> const SceneObjectDefinition&
         {
             const auto* object = stage.FindObject(id);
@@ -482,7 +488,6 @@ bool CutsceneLoader::Prepare(CutsceneDefinition& definition, const SceneDefiniti
             shot.Target = Vector3::Transform(shot.Target, world);
             shot.MarkerId.clear();
         }
-        std::optional<EnemyRobotAnimationDefinitionSet> animations;
         using Kind = CutsceneEvent::Kind;
         for (auto& event : definition.Events)
         {
@@ -507,10 +512,8 @@ bool CutsceneLoader::Prepare(CutsceneDefinition& definition, const SceneDefiniti
                     JsonData::Fail(context, "enemy not set to wait for summon #" + id);
                 }
                 if (event.Type != Kind::EnemyAnimation) continue;
-                if (!animations && !EnemyRobotDataLoader::LoadAnimations(animations.emplace(), error)) return false;
                 const auto state = FindEnemyRobotAnimationState(event.Name);
-                const auto* clip = state ? animations->Find(*state) : nullptr;
-                if (!state || !clip || clip->IsLooping || !SupportsAnimation(actor, *state))
+                if (!state || !SupportsAnimation(actor, *state))
                 {
                     JsonData::Fail(context, "enemy #" + id + " cannot play " + event.Name);
                 }
@@ -826,6 +829,27 @@ bool CutsceneLoader::Load(const SceneDefinition& stage, const std::string& id, C
 // ===== 書き込み（Debug のみ） =====
 
 #if defined(_DEBUG)
+std::vector<std::string> CutsceneLoader::ListCheckedSettings()
+{
+    return {"assets/settings/sounds.json", ParticleEffectLoader::kPath, LucianDataLoader::kCharacterPath,
+        GameUISettingsLoader::kPath, EnemyRobotDataLoader::kAnimationPath};
+}
+
+bool CutsceneLoader::ValidateDraft(CutsceneDefinition& definition, const SceneDefinition& stage, std::string& error)
+{
+    try
+    {
+        Validate(definition, Path(stage, definition.Id));
+        error.clear();
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
 std::vector<std::string> CutsceneLoader::ListPlayerActions(std::string& error)
 {
     try

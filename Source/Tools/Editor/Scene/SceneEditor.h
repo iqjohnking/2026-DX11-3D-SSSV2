@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <string>
@@ -143,6 +144,12 @@ private:
     void RestoreAppliedDefinition(const SceneDefinition& applied);
     void SwitchStageDraft(const SceneDefinition& sceneDefinition, const std::string& scenePath, const std::string& sceneKey,
         const std::string& draftKey, bool isSameStage);
+    /// 物件を検証済みの形にそろえる。編集稿と同じものはそのまま使い、変わったものだけを JSON に変換して確かめる。
+    std::vector<SceneObjectDefinition> CheckObjects(const std::vector<SceneObjectDefinition>& objects) const;
+    /// 前に読んだ演出か、その検証に使った設定ファイルが変わっていたら、読み込み済みの演出を全て捨てる。
+    void DiscardChangedCutscenes();
+    /// 読み込み済みの演出を返す。まだなければファイルから読む。
+    bool LoadCutscene(const SceneDefinition& stage, const std::string& id, CutsceneDefinition& outDefinition, std::string& error);
     std::string MakeAreaId() const;
     bool HasSelectedAncestor(const SceneObjectDefinition& object) const;
     LucianSettingsEditor m_CharacterSettingsEditor;
@@ -152,6 +159,10 @@ private:
     bool m_IsStepRequested = false;
     bool m_IsModeToggleRequested = false;
     SceneDefinition m_Definition;
+    // 数値をドラッグする間に演出を毎回読み直さないための、検証済みの演出。座標は変換前。鍵はファイルのパス。
+    std::map<std::string, CutsceneDefinition> m_LoadedCutscenes;
+    // 上の演出と、その検証に使った設定ファイルの更新時刻。
+    std::map<std::filesystem::path, std::filesystem::file_time_type> m_CutsceneFileTimes;
     // 別の関卡を開始しても未保存の稿を元のファイルと組にして残す。
     std::map<std::string, SceneDefinition> m_StageDrafts;
     std::vector<SceneDefinition> m_UntitledStageDrafts;

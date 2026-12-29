@@ -24,9 +24,47 @@ namespace
         std::string Display;
     };
 
-    std::vector<JsonFileEntry> ListJsonFiles(const Format& format)
+    // 参照を探すファイルと、中を確かめられなかったフォルダーやファイル。
+    struct JsonFileList
     {
-        std::vector<JsonFileEntry> files;
+        std::vector<JsonFileEntry> Files;
+        std::vector<std::string> Unreadable;
+    };
+
+    // 一つのフォルダーが開けなくても残りは調べ、開けなかった場所を覚えておく。
+    void AddJsonFiles(const std::filesystem::path& folder, const std::string& display, const Format& format, JsonFileList& list)
+    {
+        std::error_code error;
+        std::filesystem::directory_iterator it(folder, error);
+        for (const std::filesystem::directory_iterator end; !error && it != end; it.increment(error))
+        {
+            const std::filesystem::path& path = it->path();
+            const std::string name = display + "/" + path.filename().generic_string();
+            std::error_code entryError;
+            // リンクの先は、別の場所のファイルなので調べない。
+            const std::filesystem::file_type type = it->symlink_status(entryError).type();
+            if (entryError)
+            {
+                list.Unreadable.push_back(name);
+            }
+            else if (type == std::filesystem::file_type::directory)
+            {
+                AddJsonFiles(path, name, format, list);
+            }
+            else if (type == std::filesystem::file_type::regular && path.extension() == ".json" && path.filename() != format.DefinitionFile)
+            {
+                list.Files.push_back({path, name});
+            }
+        }
+        if (error)
+        {
+            list.Unreadable.push_back(display);
+        }
+    }
+
+    JsonFileList ListJsonFiles(const Format& format)
+    {
+        JsonFileList list;
         std::span<const std::string_view> folders = kSearchFolders;
         if (!format.Folder.empty())
         {
@@ -35,18 +73,14 @@ namespace
         for (const std::string_view name : folders)
         {
             const std::string folder(name);
-            std::error_code error;
             const std::filesystem::path root = AssetPath::ResolveFilePath(folder);
-            for (std::filesystem::recursive_directory_iterator it(root, error), end; !error && it != end; it.increment(error))
-            {
-                const std::filesystem::path& path = it->path();
-                if (it->is_regular_file() && path.extension() == ".json" && path.filename() != format.DefinitionFile)
-                {
-                    files.push_back({path, folder + "/" + path.lexically_relative(root).generic_string()});
-                }
-            }
+            // 使っていないフォルダーは、なくてもよい。
+            std::error_code error;
+            if (!std::filesystem::exists(root, error) && !error) continue;
+
+            AddJsonFiles(root, folder, format, list);
         }
-        return files;
+        return list;
     }
 
     bool ReadText(const std::filesystem::path& path, std::string& text)
@@ -119,16 +153,25 @@ namespace
 std::vector<std::string> SettingNameReferences::FindFileReferences(const Format& format, const std::string& name)
 {
     std::vector<std::string> references;
-    for (const JsonFileEntry& file : ListJsonFiles(format))
+    JsonFileList list = ListJsonFiles(format);
+    for (const JsonFileEntry& file : list.Files)
     {
         std::string text;
-        if (!ReadText(file.Path, text)) continue;
+        if (!ReadText(file.Path, text))
+        {
+            list.Unreadable.push_back(file.Display);
+            continue;
+        }
         for (const auto& [offset, length] : FindInText(format, text, name))
         {
             (void)length;
             const auto line = std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(offset), '\n') + 1;
             references.push_back(file.Display + ":" + std::to_string(line));
         }
+    }
+    for (const std::string& place : list.Unreadable)
+    {
+        references.push_back(place + kUnreadableNote);
     }
     return references;
 }
@@ -140,12 +183,28 @@ bool SettingNameReferences::RenameInFiles(const Format& format, const std::map<s
     outChangedFiles.clear();
     if (renames.empty()) return true;
 
-    // 途中で書けなければ、書き換えたファイルを元へ戻す。新旧の名前が混ざった状態を残さない。
+    // 途中で読み書きできなければ、書き換えたファイルを元へ戻す。新旧の名前が混ざった状態を残さない。
     std::vector<std::pair<std::filesystem::path, std::string>> originals;
-    for (const JsonFileEntry& file : ListJsonFiles(format))
+    const auto restore = [&](const std::string& reason)
+    {
+        error = reason;
+        for (const auto& [path, content] : originals)
+        {
+            if (!WriteText(path, content))
+            {
+                error += " Could not restore " + path.generic_string() + ".";
+            }
+        }
+        outChangedFiles.clear();
+        return false;
+    };
+    const JsonFileList list = ListJsonFiles(format);
+    if (!list.Unreadable.empty()) return restore("Could not read " + list.Unreadable.front() + ".");
+    for (const JsonFileEntry& file : list.Files)
     {
         std::string text;
-        if (!ReadText(file.Path, text)) continue;
+        // 読めないファイルに旧名が残っているかは分からないので、飛ばさずに知らせる。
+        if (!ReadText(file.Path, text)) return restore("Could not read " + file.Display + ".");
         // 文字列の中身だけを置き換えるので、書式・改行・BOM はそのまま残る。
         std::vector<std::tuple<std::size_t, std::size_t, const std::string*>> edits;
         for (const auto& [oldName, newName] : renames)
@@ -163,19 +222,7 @@ bool SettingNameReferences::RenameInFiles(const Format& format, const std::map<s
         {
             text.replace(offset, length, *newName);
         }
-        if (!WriteText(file.Path, text))
-        {
-            error = "Could not write " + file.Display + ".";
-            for (const auto& [path, content] : originals)
-            {
-                if (!WriteText(path, content))
-                {
-                    error += " Could not restore " + path.generic_string() + ".";
-                }
-            }
-            outChangedFiles.clear();
-            return false;
-        }
+        if (!WriteText(file.Path, text)) return restore("Could not write " + file.Display + ".");
         originals.emplace_back(file.Path, original);
         outChangedFiles.push_back(file.Display);
     }

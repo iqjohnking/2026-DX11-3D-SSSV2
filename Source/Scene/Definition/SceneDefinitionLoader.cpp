@@ -680,7 +680,8 @@ namespace
         }
     }
 
-    void ReadStageMechanisms(const Json& document, SceneDefinition& result)
+    template <typename LoadCutscene>
+    void ReadStageMechanisms(const Json& document, SceneDefinition& result, const LoadCutscene& loadCutscene)
     {
         Require(!document.contains("cutscenes"), "Level.cutscenes moved to cutscene_*.json files; reference them with playCutscene.");
 
@@ -767,7 +768,7 @@ namespace
                 rule.ActionType = isVictory ? StageMechanismDefinition::Action::Victory : StageMechanismDefinition::Action::PlayCutscene;
                 CutsceneDefinition cutscene;
                 std::string error;
-                if (!CutsceneLoader::Load(result, rule.TargetId, cutscene, error) ||
+                if (!loadCutscene(result, rule.TargetId, cutscene, error) ||
                     !CutsceneLoader::Prepare(cutscene, result, isVictory, error))
                 {
                     JsonData::Fail(actionContext, error);
@@ -1000,7 +1001,10 @@ std::vector<std::string> SceneDefinitionLoader::ListStages(std::string& error)
 }
 #endif
 
-bool SceneDefinitionLoader::Decode(const nlohmann::json& source, const std::string& stagePath, SceneDefinition& outDefinition, std::string& error)
+// 物件と演出をどこから取り出すかだけを呼び出し側に任せ、残りの検証は共通にする。
+template <typename GetObjects, typename LoadCutscene>
+static bool DecodeStage(const Json& source, const std::string& stagePath, SceneDefinition& outDefinition, std::string& error,
+    const GetObjects& getObjects, const LoadCutscene& loadCutscene)
 {
     try
     {
@@ -1153,8 +1157,6 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, const std::stri
             JsonData::ReadNonNegative(value, "respawnSeconds", training.RespawnSeconds, context);
             result.Training = training;
         }
-        const nlohmann::json& objects = document.at("objects");
-        Require(objects.is_array(), "objects must be an array.");
         std::set<std::string> objectIds;
         if (document.contains("markers"))
         {
@@ -1172,22 +1174,20 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, const std::stri
                 marker.YawDegrees = Number(value.at("yawDegrees"));
             }
         }
+        result.Objects = getObjects(document);
         std::size_t players = 0;
-        for (const nlohmann::json& object : objects)
+        for (const SceneObjectDefinition& definition : result.Objects)
         {
-            SceneObjectDefinition definition = ReadObject(object);
-            Require(ReadId(object.at("id")) < result.NextObjectId, "nextObjectId must exceed every object ID.");
+            Require(!definition.Id.empty() && std::stoull(definition.Id) < result.NextObjectId, "nextObjectId must exceed every object ID.");
 #if defined(_DEBUG)
             Require(!definition.FolderId || result.Folders.contains(definition.FolderId), "Invalid folderId for " + definition.Id);
 #endif
-            Require(!definition.Id.empty() && objectIds.insert(definition.Id).second,
-                "Empty or duplicate object ID: " + definition.Id);
+            Require(objectIds.insert(definition.Id).second, "Duplicate object ID: " + definition.Id);
             if (definition.Type == SceneObjectType::Lucian)
             {
                 ++players;
                 Require(definition.Id == result.PlayerId && definition.IsActive, "playerId must name the active Lucian.");
             }
-            result.Objects.push_back(std::move(definition));
         }
         Require(players == 1, "Level requires exactly one Lucian player.");
         std::string hierarchyError;
@@ -1195,7 +1195,7 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, const std::stri
         {
             throw std::runtime_error(hierarchyError);
         }
-        ReadStageMechanisms(document, result);
+        ReadStageMechanisms(document, result, loadCutscene);
         // 機関を通さない演出でも参照中の物件を削除できないようにする。
         for (const std::string id : {"stage_intro", "title", "victory"})
         {
@@ -1206,7 +1206,7 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, const std::stri
             });
             if (!isGoalVictory && !std::filesystem::exists(path)) continue;
             CutsceneDefinition clip;
-            if (!CutsceneLoader::Load(result, id, clip, error) || !CutsceneLoader::Prepare(clip, result, id == "victory", error)) return false;
+            if (!loadCutscene(result, id, clip, error) || !CutsceneLoader::Prepare(clip, result, id == "victory", error)) return false;
             result.PreparedCutscenes.insert_or_assign(id, std::move(clip));
         }
         const nlohmann::json& camera = document.at("camera");
@@ -1385,6 +1385,35 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, const std::stri
         return false;
     }
 }
+
+bool SceneDefinitionLoader::Decode(const nlohmann::json& document, const std::string& stagePath, SceneDefinition& outDefinition, std::string& error)
+{
+    const auto readObjects = [](const Json& stage)
+    {
+        const Json& objects = stage.at("objects");
+        Require(objects.is_array(), "objects must be an array.");
+        std::vector<SceneObjectDefinition> result;
+        for (const Json& object : objects)
+        {
+            result.push_back(ReadObject(object));
+        }
+        return result;
+    };
+    return DecodeStage(document, stagePath, outDefinition, error, readObjects, CutsceneLoader::Load);
+}
+
+#if defined(_DEBUG)
+SceneObjectDefinition SceneDefinitionLoader::DecodeObject(const nlohmann::json& object)
+{
+    return ReadObject(object);
+}
+
+bool SceneDefinitionLoader::DecodeEdited(const nlohmann::json& document, const std::vector<SceneObjectDefinition>& objects,
+    const CutsceneSource& loadCutscene, const std::string& stagePath, SceneDefinition& outDefinition, std::string& error)
+{
+    return DecodeStage(document, stagePath, outDefinition, error, [&objects](const Json&) { return objects; }, loadCutscene);
+}
+#endif
 
 bool SceneDefinitionLoader::LoadMainStage(std::string& outPath, SceneDefinition& outDefinition, std::string& error)
 {

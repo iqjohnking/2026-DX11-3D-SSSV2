@@ -1140,20 +1140,13 @@ namespace
         const auto cameras = CameraManager::GetInstance();
         const bool canPlay = scene && scene->CanPreviewCutscene() && !scenes->IsChangePending() && !scenes->IsLoading() &&
             cameras && !cameras->IsEditorCameraActive();
-        if (scene)
-        {
-            std::string error = scene->TakePreviewError();
-            if (!error.empty())
-            {
-                s_CutsceneMessage = error;
-            }
-        }
         ImGui::BeginDisabled(!canPlay);
         if (ImGui::Button("Play"))
         {
             CutsceneDefinition preview = cutscene;
             const bool isVictory = CutsceneLoader::IsVictory(stage, preview);
-            if (CutsceneLoader::Prepare(preview, stage, isVictory, s_CutsceneMessage))
+            if (CutsceneLoader::ValidateDraft(preview, stage, s_CutsceneMessage) &&
+                CutsceneLoader::Prepare(preview, stage, isVictory, s_CutsceneMessage))
             {
                 // タイトルはループごとに座標を解決するので、元の配置を渡す。
                 const bool isTitle = scene->GetName() == SceneName::Title && id == kTitleCutscene;
@@ -1580,6 +1573,15 @@ void ImGui_StageMechanisms::DrawMarkers(SceneEditor& editor)
 
 void ImGui_StageMechanisms::DrawCutsceneEditor(SceneEditor& editor, const SceneDefinitionApplier& objects)
 {
+    // この窓を閉じていても、演出の失敗は Inspector で知らせる。
+    if (SceneBase* scene = SceneManager::GetInstance()->GetCurrentScene())
+    {
+        if (const std::string error = scene->TakePreviewError(); !error.empty())
+        {
+            s_CutsceneMessage = error;
+            editor.SetMessage("Cutscene problem: " + error);
+        }
+    }
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Cutscenes);
     if (!isOpen) return;
 

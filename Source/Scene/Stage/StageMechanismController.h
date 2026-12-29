@@ -29,7 +29,7 @@ public:
     void Rebuild(const SceneDefinition& definition);
     /// 撃破進捗とゴールへの接触を検査する。成立済みのルールは繰り返さない。
     void UpdateRules(const StageProgress& progress);
-    /// 待機中の演出を同じ関卡から読み、失敗した要求は繰り返さない。
+    /// 待機中の演出を、一つ始まるまで順に試す。失敗した要求は繰り返さない。
     void PlayPendingCutscene(CutsceneSystem& cutscenes);
 #if defined(_DEBUG)
     bool HasPendingCutscene() const { return !m_PendingCutscenes.empty() || !m_RequestedVictory.empty(); }

@@ -63,6 +63,7 @@ struct SceneObjectDefinition
     float TopPosition = 1.0f;
     /// 省略時は具体オブジェクトの調整済み初期値を使う。
     std::optional<SceneObjectAppearanceSettings> Appearance;
+    bool operator==(const SceneObjectDefinition&) const = default;
 };
 
 /// 小地図で歩ける場所として白く塗る、足場の上面の高さの範囲と砂地の扱い。建物は常に暗く塗る。

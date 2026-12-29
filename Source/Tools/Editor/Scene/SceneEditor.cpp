@@ -56,6 +56,14 @@ namespace
         return path;
     }
 
+    // ファイルがなければ最小の時刻を返し、作成と削除も変化として扱えるようにする。
+    std::filesystem::file_time_type GetWriteTime(const std::filesystem::path& path)
+    {
+        std::error_code error;
+        const auto time = std::filesystem::last_write_time(path, error);
+        return error ? std::filesystem::file_time_type::min() : time;
+    }
+
     CameraInteractionSettings GetNewObjectCameraInteraction(SceneObjectType type)
     {
 #pragma warning(push)
@@ -145,7 +153,14 @@ bool SceneEditor::SetDefinition(const SceneDefinition& definition, bool isStageS
     try
     {
         SceneDefinition checked;
-        if (!SceneDefinitionLoader::Decode(nlohmann::json(SceneDefinitionWriter::Encode(definition)), definition.StagePath, checked, error)) return false;
+        DiscardChangedCutscenes();
+        const std::vector<SceneObjectDefinition> objects = CheckObjects(definition.Objects);
+        const auto loadCutscene = [this](const SceneDefinition& stage, const std::string& id, CutsceneDefinition& outDefinition, std::string& loadError)
+        {
+            return LoadCutscene(stage, id, outDefinition, loadError);
+        };
+        const nlohmann::json document = SceneDefinitionWriter::EncodeWithoutObjects(definition);
+        if (!SceneDefinitionLoader::DecodeEdited(document, objects, loadCutscene, definition.StagePath, checked, error)) return false;
 
         m_Definition = std::move(checked);
         m_IsModified = m_IsApplyPending = true;
@@ -155,12 +170,65 @@ bool SceneEditor::SetDefinition(const SceneDefinition& definition, bool isStageS
     catch (const std::exception& exception) { error = exception.what(); return false; }
 }
 
+std::vector<SceneObjectDefinition> SceneEditor::CheckObjects(const std::vector<SceneObjectDefinition>& objects) const
+{
+    std::vector<SceneObjectDefinition> result;
+    result.reserve(objects.size());
+    for (std::size_t index = 0; index < objects.size(); ++index)
+    {
+        const SceneObjectDefinition& object = objects[index];
+        // 追加や削除がなければ同じ位置にある。ずれているときだけ ID で探す。
+        const bool isSamePlace = index < m_Definition.Objects.size() && m_Definition.Objects[index].Id == object.Id;
+        const SceneObjectDefinition* current = isSamePlace ? &m_Definition.Objects[index] : m_Definition.FindObject(object.Id);
+        if (current && *current == object)
+        {
+            result.push_back(object);
+        }
+        else
+        {
+            result.push_back(SceneDefinitionLoader::DecodeObject(SceneDefinitionWriter::EncodeObject(object)));
+        }
+    }
+    return result;
+}
+
+void SceneEditor::DiscardChangedCutscenes()
+{
+    const bool isChanged = std::ranges::any_of(m_CutsceneFileTimes, [](const auto& file) { return GetWriteTime(file.first) != file.second; });
+    if (!isChanged) return;
+
+    m_LoadedCutscenes.clear();
+    m_CutsceneFileTimes.clear();
+}
+
+bool SceneEditor::LoadCutscene(const SceneDefinition& stage, const std::string& id, CutsceneDefinition& outDefinition, std::string& error)
+{
+    const std::string path = CutsceneLoader::Path(stage, id);
+    auto found = m_LoadedCutscenes.find(path);
+    if (found == m_LoadedCutscenes.end())
+    {
+        // 読む前の時刻を残し、読んでいる間の変更にも次の編集で気付けるようにする。
+        std::vector<std::string> files = CutsceneLoader::ListCheckedSettings();
+        files.push_back(path);
+        for (const std::string& file : files)
+        {
+            const std::filesystem::path resolved = AssetPath::ResolveFilePath(file);
+            m_CutsceneFileTimes.try_emplace(resolved, GetWriteTime(resolved));
+        }
+        CutsceneDefinition loaded;
+        if (!CutsceneLoader::Load(stage, id, loaded, error)) return false;
+        found = m_LoadedCutscenes.emplace(path, std::move(loaded)).first;
+    }
+    outDefinition = found->second;
+    return true;
+}
+
 bool SceneEditor::SaveCutscene(const CutsceneDefinition& draft, std::string& message)
 {
     const auto& stage = m_Definition;
     CutsceneDefinition checked = draft;
     const bool isVictory = CutsceneLoader::IsVictory(stage, draft);
-    if (!CutsceneLoader::Prepare(checked, stage, isVictory, message)) return false;
+    if (!CutsceneLoader::ValidateDraft(checked, stage, message) || !CutsceneLoader::Prepare(checked, stage, isVictory, message)) return false;
     // 配置より先に新しい ID を保存すると、元のステージを開けなくなる。
     if (m_IsModified)
     {
@@ -195,7 +263,8 @@ std::vector<std::string> SceneEditor::FindCutsceneUsers(const std::string& id) c
     const std::string folder = GetStageFolder(m_Definition.StagePath);
     for (const std::string& reference : SettingNameReferences::FindFileReferences({.Keys = kCutsceneKeys, .Folder = folder}, id))
     {
-        users.push_back(reference + " (save the stage first)");
+        const bool isUnreadable = reference.ends_with(SettingNameReferences::kUnreadableNote);
+        users.push_back(isUnreadable ? reference : reference + " (save the stage first)");
     }
     return users;
 }
@@ -765,12 +834,13 @@ namespace
 }
 
 // 表示の整理では物体を作り直さず、親子関係も変えない。
+// 反映済みの配置にも写す。写さないと、保存した後に場面を作り直したとき、整理する前の配置で編集稿が上書きされる。
 void SceneEditor::RenameObject(const std::string& id, const std::string& name)
 {
     if (SceneObjectDefinition* object = m_Definition.FindObject(id))
     {
         object->Name = name.empty() ? ImGui_SceneEditor::ObjectTypeName(object->Type) : name;
-        m_IsModified = true;
+        m_IsModified = m_IsApplyPending = true;
     }
 }
 
@@ -782,7 +852,7 @@ void SceneEditor::MoveObjects(const std::vector<std::string>& ids, std::uint64_t
         if (SceneObjectDefinition* object = m_Definition.FindObject(id))
         {
             object->FolderId = folder;
-            m_IsModified = true;
+            m_IsModified = m_IsApplyPending = true;
         }
     }
 }
@@ -791,14 +861,14 @@ void SceneEditor::AddFolder(std::uint64_t parent, const std::string& name)
 {
     if (name.empty() || (parent && !m_Definition.Folders.contains(parent)) || m_Definition.NextFolderId == UINT64_MAX) return;
     m_Definition.Folders.emplace(m_Definition.NextFolderId++, SceneDefinition::Folder{name, parent});
-    m_IsModified = true;
+    m_IsModified = m_IsApplyPending = true;
 }
 
 void SceneEditor::RenameFolder(std::uint64_t id, const std::string& name)
 {
     if (name.empty() || !m_Definition.Folders.contains(id)) return;
     m_Definition.Folders.at(id).Name = name;
-    m_IsModified = true;
+    m_IsModified = m_IsApplyPending = true;
 }
 
 void SceneEditor::RemoveFolder(std::uint64_t id)
@@ -820,7 +890,7 @@ void SceneEditor::RemoveFolder(std::uint64_t id)
         }
     }
     m_Definition.Folders.erase(id);
-    m_IsModified = true;
+    m_IsModified = m_IsApplyPending = true;
 }
 
 std::string SceneEditor::MakeAreaId() const

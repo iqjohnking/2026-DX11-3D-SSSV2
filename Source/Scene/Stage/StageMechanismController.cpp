@@ -86,20 +86,23 @@ void StageMechanismController::UpdateRules(const StageProgress& progress)
 
 void StageMechanismController::PlayPendingCutscene(CutsceneSystem& cutscenes)
 {
-    if (m_PendingCutscenes.empty()) return;
-    const std::string id = m_PendingCutscenes.front();
-    m_PendingCutscenes.pop_front();
-    const auto& clips = m_Objects->GetAppliedDefinition().PreparedCutscenes;
-    const auto found = clips.find(id);
-    if (found == clips.end())
+    // 始められない演出があっても、後ろで待っている演出は続けて試す。
+    while (!m_PendingCutscenes.empty())
     {
-        OutputDebugStringA(("Missing stage cutscene: " + id + "\n").c_str());
-        return;
+        const std::string id = m_PendingCutscenes.front();
+        m_PendingCutscenes.pop_front();
+        const auto& clips = m_Objects->GetAppliedDefinition().PreparedCutscenes;
+        const auto found = clips.find(id);
+        if (found == clips.end())
+        {
+            OutputDebugStringA(("Missing stage cutscene: " + id + "\n").c_str());
+            continue;
+        }
+        const auto& definition = found->second;
+        if (cutscenes.Play(definition)) return;
+        OutputDebugStringA(("Cutscene failed: " + id + "\n").c_str());
+        cutscenes.ApplyRequiredEvents(definition);
     }
-    const auto& definition = found->second;
-    if (cutscenes.Play(definition)) return;
-    OutputDebugStringA(("Cutscene failed: " + id + "\n").c_str());
-    cutscenes.ApplyRequiredEvents(definition);
 }
 
 void StageMechanismController::UpdateDoors(float deltaTime)

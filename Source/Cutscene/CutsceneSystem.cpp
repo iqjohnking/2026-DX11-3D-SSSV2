@@ -61,9 +61,6 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition, bool isVictory)
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     const std::shared_ptr<PlayableCharacterBase> player = m_Objects ? m_Objects->GetPlayer() : nullptr;
     if (m_IsPlaying) return false;
-#if defined(_DEBUG)
-    m_PlaybackError.clear();
-#endif
     if (!m_Game || !player || !cameras)
     {
         std::string missing = "game";
@@ -363,7 +360,7 @@ void CutsceneSystem::ReportPlaybackError(std::string message)
 {
     OutputDebugStringA((message + "\n").c_str());
 #if defined(_DEBUG)
-    // 最初の失敗はプレビュー後のステージにも引き継ぐ。
+    // 読み取られるまで最初の失敗を残す。次の演出が始まっても消さない。
     if (m_PlaybackError.empty())
     {
         m_PlaybackError = std::move(message);

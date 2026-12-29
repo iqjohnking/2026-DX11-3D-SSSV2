@@ -222,117 +222,128 @@ namespace
 
 // ===== 書き出し =====
 
+nlohmann::ordered_json SceneDefinitionWriter::EncodeObject(const SceneObjectDefinition& object)
+{
+    Json result = {{"id", NumericId(object.Id)}, {"name", object.Name}, {"type", ObjectTypeName(object.Type)}, {"active", object.IsActive},
+        {"transform", {{"position", Vector(object.InitialTransform.GetPosition())},
+            {"rotationDegrees", Vector(object.InitialTransform.GetRotation() * (180.0f / DirectX::XM_PI))},
+            {"scale", Vector(object.InitialTransform.GetScale())}}},
+        {"properties", {{"size", Vector(object.Size)}}}};
+    if (object.Type == SceneObjectType::StageCylinder)
+    {
+        result["properties"]["radius"] = Number(object.Radius);
+    }
+    else if (object.Type == SceneObjectType::StageRamp)
+    {
+        Json& properties = result["properties"];
+        properties["bottomLength"] = Number(object.BottomLength);
+        properties["topLength"] = Number(object.TopLength);
+        properties["topPosition"] = Number(object.TopPosition);
+    }
+    if (object.FolderId)
+    {
+        result["folderId"] = object.FolderId;
+    }
+    if (!object.ParentId.empty())
+    {
+        result["parentId"] = NumericId(object.ParentId);
+    }
+    if (IsTerrainType(object.Type) && !object.IsCollisionEnabled)
+    {
+        result["collisionEnabled"] = false;
+    }
+    if (object.IsSummoned)
+    {
+        result["summoned"] = true;
+    }
+    if (object.Type == SceneObjectType::StageBuilding)
+    {
+        result["properties"]["buildingIndex"] = object.BuildingIndex;
+    }
+    if (object.Door)
+    {
+        const StageDoorDefinition& door = *object.Door;
+        Json positions = Json::array();
+        for (const Vector3& position : door.SmokePositions)
+        {
+            positions.push_back(Vector(position));
+        }
+        result["properties"]["door"] = {{"openSeconds", Number(door.OpenSeconds)},
+            {"dropDistance", Number(door.DropDistance)}, {"shakeDistance", Number(door.ShakeDistance)},
+            {"shakeFrequency", Number(door.ShakeFrequency)}, {"smokeEffect", door.SmokeEffect},
+            {"smokePositions", std::move(positions)}};
+        if (door.StartsOpen)
+        {
+            result["properties"]["door"]["startsOpen"] = true;
+        }
+    }
+    if (object.IsCollisionOnly)
+    {
+        result["properties"]["collisionOnly"] = true;
+    }
+    if (object.PlatformAtlas)
+    {
+        const AtlasCellRect& top = object.PlatformAtlas->Top;
+        const AtlasCellRect& sides = object.PlatformAtlas->Sides;
+        result["properties"]["platformAtlas"] = {
+            {"top", {top.Left, top.Top, top.Right, top.Bottom}},
+            {"sides", {sides.Left, sides.Top, sides.Right, sides.Bottom}},
+            {"unitsPerCell", Number(object.PlatformAtlas->UnitsPerCell)}};
+    }
+    if (!object.Heightmap.empty())
+    {
+        result["properties"]["heightmap"] = object.Heightmap;
+    }
+    if (!object.DiffuseTexture.empty())
+    {
+        result["properties"]["diffuseTexture"] = object.DiffuseTexture;
+    }
+    if (object.TerrainBlend)
+    {
+        const TerrainBlendSettings& blend = *object.TerrainBlend;
+        result["properties"]["terrainBlend"] = {
+            {"texture", blend.Texture}, {"maskScale", Number(blend.MaskScale)},
+            {"maskLow", Number(blend.MaskLow)}, {"maskHigh", Number(blend.MaskHigh)},
+            {"opacity", Number(blend.Opacity)},
+            {"distanceStart", Number(blend.DistanceStart)}, {"distanceEnd", Number(blend.DistanceEnd)},
+            {"farUvScale", Number(blend.FarUvScale)},
+            {"slopeShadeLow", Number(blend.SlopeShadeLow)}, {"slopeShadeHigh", Number(blend.SlopeShadeHigh)},
+            {"slopeShadeStrength", Number(blend.SlopeShadeStrength)}};
+        // 既定値の項目は書かず、使っていない関卡のファイルを変えない。
+        if (blend.SlopeShadeTint != DirectX::SimpleMath::Vector3::One)
+        {
+            result["properties"]["terrainBlend"]["slopeShadeTint"] = JsonData::Numbers(blend.SlopeShadeTint);
+        }
+        if (blend.VariationStrength > 0.0f)
+        {
+            result["properties"]["terrainBlend"]["colorVariation"] = {
+                {"scale", Number(blend.VariationScale)}, {"strength", Number(blend.VariationStrength)},
+                {"heightLow", Number(blend.VariationHeightLow)}, {"heightHigh", Number(blend.VariationHeightHigh)},
+                {"lowTint", JsonData::Numbers(blend.VariationLowTint)}, {"highTint", JsonData::Numbers(blend.VariationHighTint)}};
+        }
+    }
+    CameraInteractionSettingsLoader::Write(result["cameraInteraction"], object.CameraInteraction);
+    if (object.Appearance)
+    {
+        const SceneObjectAppearanceSettings& appearance = *object.Appearance;
+        result["appearance"] = {{"tint", WriteColor(appearance.Tint)}};
+    }
+    return result;
+}
+
 // オブジェクト・Area・各設定をまとめて、ステージ全体の JSON データを作る。
 nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& definition)
 {
-    Json objects = Json::array();
+    Json document = EncodeWithoutObjects(definition);
     for (const SceneObjectDefinition& object : definition.Objects)
     {
-        objects.push_back({{"id", NumericId(object.Id)}, {"name", object.Name}, {"type", ObjectTypeName(object.Type)}, {"active", object.IsActive},
-            {"transform", {{"position", Vector(object.InitialTransform.GetPosition())},
-                {"rotationDegrees", Vector(object.InitialTransform.GetRotation() * (180.0f / DirectX::XM_PI))},
-                {"scale", Vector(object.InitialTransform.GetScale())}}},
-            {"properties", {{"size", Vector(object.Size)}}}});
-        if (object.Type == SceneObjectType::StageCylinder)
-        {
-            objects.back()["properties"]["radius"] = Number(object.Radius);
-        }
-        else if (object.Type == SceneObjectType::StageRamp)
-        {
-            Json& properties = objects.back()["properties"];
-            properties["bottomLength"] = Number(object.BottomLength);
-            properties["topLength"] = Number(object.TopLength);
-            properties["topPosition"] = Number(object.TopPosition);
-        }
-        if (object.FolderId)
-        {
-            objects.back()["folderId"] = object.FolderId;
-        }
-        if (!object.ParentId.empty())
-        {
-            objects.back()["parentId"] = NumericId(object.ParentId);
-        }
-        if (IsTerrainType(object.Type) && !object.IsCollisionEnabled)
-        {
-            objects.back()["collisionEnabled"] = false;
-        }
-        if (object.IsSummoned)
-        {
-            objects.back()["summoned"] = true;
-        }
-        if (object.Type == SceneObjectType::StageBuilding)
-        {
-            objects.back()["properties"]["buildingIndex"] = object.BuildingIndex;
-        }
-        if (object.Door)
-        {
-            const StageDoorDefinition& door = *object.Door;
-            Json positions = Json::array();
-            for (const Vector3& position : door.SmokePositions)
-            {
-                positions.push_back(Vector(position));
-            }
-            objects.back()["properties"]["door"] = {{"openSeconds", Number(door.OpenSeconds)},
-                {"dropDistance", Number(door.DropDistance)}, {"shakeDistance", Number(door.ShakeDistance)},
-                {"shakeFrequency", Number(door.ShakeFrequency)}, {"smokeEffect", door.SmokeEffect},
-                {"smokePositions", std::move(positions)}};
-            if (door.StartsOpen)
-            {
-                objects.back()["properties"]["door"]["startsOpen"] = true;
-            }
-        }
-        if (object.IsCollisionOnly)
-        {
-            objects.back()["properties"]["collisionOnly"] = true;
-        }
-        if (object.PlatformAtlas)
-        {
-            const AtlasCellRect& top = object.PlatformAtlas->Top;
-            const AtlasCellRect& sides = object.PlatformAtlas->Sides;
-            objects.back()["properties"]["platformAtlas"] = {
-                {"top", {top.Left, top.Top, top.Right, top.Bottom}},
-                {"sides", {sides.Left, sides.Top, sides.Right, sides.Bottom}},
-                {"unitsPerCell", Number(object.PlatformAtlas->UnitsPerCell)}};
-        }
-        if (!object.Heightmap.empty())
-        {
-            objects.back()["properties"]["heightmap"] = object.Heightmap;
-        }
-        if (!object.DiffuseTexture.empty())
-        {
-            objects.back()["properties"]["diffuseTexture"] = object.DiffuseTexture;
-        }
-        if (object.TerrainBlend)
-        {
-            const TerrainBlendSettings& blend = *object.TerrainBlend;
-            objects.back()["properties"]["terrainBlend"] = {
-                {"texture", blend.Texture}, {"maskScale", Number(blend.MaskScale)},
-                {"maskLow", Number(blend.MaskLow)}, {"maskHigh", Number(blend.MaskHigh)},
-                {"opacity", Number(blend.Opacity)},
-                {"distanceStart", Number(blend.DistanceStart)}, {"distanceEnd", Number(blend.DistanceEnd)},
-                {"farUvScale", Number(blend.FarUvScale)},
-                {"slopeShadeLow", Number(blend.SlopeShadeLow)}, {"slopeShadeHigh", Number(blend.SlopeShadeHigh)},
-                {"slopeShadeStrength", Number(blend.SlopeShadeStrength)}};
-            // 既定値の項目は書かず、使っていない関卡のファイルを変えない。
-            if (blend.SlopeShadeTint != DirectX::SimpleMath::Vector3::One)
-            {
-                objects.back()["properties"]["terrainBlend"]["slopeShadeTint"] = JsonData::Numbers(blend.SlopeShadeTint);
-            }
-            if (blend.VariationStrength > 0.0f)
-            {
-                objects.back()["properties"]["terrainBlend"]["colorVariation"] = {
-                    {"scale", Number(blend.VariationScale)}, {"strength", Number(blend.VariationStrength)},
-                    {"heightLow", Number(blend.VariationHeightLow)}, {"heightHigh", Number(blend.VariationHeightHigh)},
-                    {"lowTint", JsonData::Numbers(blend.VariationLowTint)}, {"highTint", JsonData::Numbers(blend.VariationHighTint)}};
-            }
-        }
-        CameraInteractionSettingsLoader::Write(objects.back()["cameraInteraction"], object.CameraInteraction);
-        if (object.Appearance)
-        {
-            const SceneObjectAppearanceSettings& appearance = *object.Appearance;
-            objects.back()["appearance"] = {{"tint", WriteColor(appearance.Tint)}};
-        }
+        document["objects"].push_back(EncodeObject(object));
     }
+    return document;
+}
+
+nlohmann::ordered_json SceneDefinitionWriter::EncodeWithoutObjects(const SceneDefinition& definition)
+{
     Json cameras = Json::object();
     for (const auto& [id, settings] : definition.CameraProfiles)
     {
@@ -415,7 +426,7 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
     }
     Json document = {{"formatVersion", 3}, {"name", definition.Name}, {"nextObjectId", definition.NextObjectId},
         {"playerId", NumericId(definition.PlayerId)},
-        {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
+        {"objects", Json::array()}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
         {"camera", {{"position", Vector(definition.CameraPosition)}, {"target", Vector(definition.CameraTarget)},
             {"nearPlane", Number(definition.NearPlane)}, {"farPlane", Number(definition.FarPlane)},
             {"defaultProfileId", definition.DefaultCameraProfileId}, {"profiles", std::move(cameras)}}},

@@ -22,10 +22,14 @@ namespace SettingNameReferences
         std::string_view Folder;
     };
 
-    /// 設定ファイルでこの名前を指す場所を「ファイル:行」で返す。読めないファイルは飛ばす。
+    /// 中を確かめられなかった場所に付ける説明。
+    inline constexpr const char* kUnreadableNote = " (could not be read, so it may use this name)";
+
+    /// 設定ファイルでこの名前を指す場所を「ファイル:行」で返す。
+    /// 読めないファイルとフォルダーも、使っているか分からないので kUnreadableNote を付けて返す。
     std::vector<std::string> FindFileReferences(const Format& format, const std::string& name);
     /// renames（旧名 -> 新名）どおりに設定ファイルの参照を書き換える。書き換えたファイルを outChangedFiles に返す。
-    /// 一つでも書けなければ、書き換えたファイルを元へ戻して false を返す。
+    /// ファイルやフォルダーを一つでも読み書きできなければ、書き換えたファイルを元へ戻して false を返す。
     bool RenameInFiles(const Format& format, const std::map<std::string, std::string>& renames,
         std::vector<std::string>& outChangedFiles, std::string& error);
 }
