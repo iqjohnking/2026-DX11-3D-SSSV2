@@ -13,6 +13,7 @@
 #include <imgui_internal.h>
 
 #include "Camera/CameraManager.h"
+#include "Camera/CameraShotSettingsLoader.h"
 #include "Camera/GameplayCameraSettingsLoader.h"
 #include "Core/EnumTable.h"
 #include "Core/Game.h"
@@ -43,6 +44,7 @@
 #include "Tools/Editor/Rendering/ImGui_ShadowSettings.h"
 #include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/Editor/SettingNameReferences.h"
 #include "Tools/ImGui_ConfirmDialog.h"
 #include "Tools/ImGui_NamedList.h"
 #include "Tools/ImGui_SettingsBar.h"
@@ -328,6 +330,8 @@ namespace
     ImGui_NamedList::State s_ShotList;
     // イベントの参照は保存時にまとめて書き換える。
     NamedList::PendingRenames s_ShotRenames;
+    // 運鏡は動作イベントだけが "Camera:<名前>" と書いて参照する。
+    constexpr SettingNameReferences::Format kShotReferences = {.EventPrefix = CharacterEvent::kShot, .DefinitionFile = "camera_shots.json"};
 
     template <typename Visit>
     void VisitLucianEventNames(LucianActionSettingsSet& settings, Visit visit)
@@ -360,9 +364,7 @@ namespace
     std::vector<std::string> FindShotUsers(SceneEditor& editor, const std::string& name)
     {
         const std::string savedName = s_ShotRenames.GetSavedName(name);
-        std::vector<std::string> users;
-        std::string error;
-        if (!CameraShotSettingsLoader::FindUsers(savedName, users, error)) return {error};
+        std::vector<std::string> users = SettingNameReferences::FindFileReferences(kShotReferences, savedName);
         if (!users.empty()) return users;
 
         const std::string eventName = std::string(CharacterEvent::kShot) + savedName;
@@ -379,7 +381,33 @@ namespace
 
     bool SaveCameraShots(SceneEditor& editor, Game& game, std::string& message)
     {
-        if (!CameraShotSettingsLoader::Save(s_ShotDraft, s_ShotRenames.GetNames(), message)) return false;
+        CameraShotPresets saved;
+        if (!CameraShotSettingsLoader::Load(saved, message)) return false;
+        // 参照を書き換え終えるまで旧名も残し、途中で失敗しても参照先がなくならないようにする。
+        CameraShotPresets transitional = s_ShotDraft;
+        for (const auto& [name, shot] : saved)
+        {
+            if (s_ShotDraft.contains(s_ShotRenames.GetCurrentName(name)))
+            {
+                transitional.emplace(name, shot);
+                continue;
+            }
+            // 消したあとに、動作のイベントで選ばれていないか確認する。
+            const std::vector<std::string> users = FindShotUsers(editor, name);
+            if (users.empty()) continue;
+
+            message = "Not saved. Deleted camera shot \"" + name + "\" is still used by " + users.front() + ".";
+            return false;
+        }
+        std::vector<std::string> changedFiles;
+        if (!s_ShotRenames.IsEmpty() &&
+            (!CameraShotSettingsLoader::Save(transitional, message) ||
+            !SettingNameReferences::RenameInFiles(kShotReferences, s_ShotRenames.GetNames(), changedFiles, message)))
+        {
+            return false;
+        }
+        if (!CameraShotSettingsLoader::Save(s_ShotDraft, message)) return false;
+
         CameraManager::GetInstance()->SetShotPresets(s_ShotDraft);
         if (!s_ShotRenames.IsEmpty())
         {

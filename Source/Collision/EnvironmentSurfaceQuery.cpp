@@ -330,6 +330,7 @@ namespace EnvironmentSurfaceQuery
 
     // ===== 検証 =====
 
+#if defined(_DEBUG)
     void DebugVerifyCastDown(const StageCollisionData& collision)
     {
         // 既存の線分判定と、各形状の数点で入口の高さが一致するかを見る。
@@ -345,8 +346,6 @@ namespace EnvironmentSurfaceQuery
             const bool isSegmentHit = IntersectSegment(segment, collider, hitT);
             assert(isCastHit == isSegmentHit);
             assert(!isCastHit || std::abs(hit.Height - (topY - (topY - bottomY) * hitT)) <= 1.0e-3f);
-            (void)isCastHit;
-            (void)isSegmentHit;
         };
         const auto checkBox = [&](const Collider& collider, const BoundingBoxOBB& bounds)
         {
@@ -379,4 +378,5 @@ namespace EnvironmentSurfaceQuery
             }
         }
     }
+#endif
 }

@@ -68,6 +68,8 @@ namespace EnvironmentSurfaceQuery
         Vector3 m_Center;
         float m_Radius = -1.0f;
     };
-    /// Debug 用。箱・円柱・Ramp の CastDown が線分判定と一致するかを assert で確かめる。
+#if defined(_DEBUG)
+    /// 箱・円柱・Ramp の CastDown が線分判定と一致するかを assert で確かめる。
     void DebugVerifyCastDown(const StageCollisionData& collision);
+#endif
 }

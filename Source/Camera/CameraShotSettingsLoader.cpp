@@ -1,18 +1,13 @@
 ﻿#include "Camera/CameraShotSettingsLoader.h"
 
-#include <algorithm>
 #include <array>
 #include <cmath>
-#include <filesystem>
 #include <span>
 
 #include "File/JsonData.h"
 #if defined(_DEBUG)
 #include "File/AssetPath.h"
 #include "File/JsonFile.h"
-#include "Object/Character/CharacterEvent.h"
-#include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
-#include "Object/Character/Lucian/Data/LucianDataLoader.h"
 #endif
 
 namespace
@@ -75,81 +70,33 @@ namespace
         }
         return result;
     }
+}
+
+bool CameraShotSettingsLoader::Load(CameraShotPresets& presets, std::string& error)
+{
+    error.clear();
+    try
+    {
+        presets = Decode(JsonData::LoadAsset(kPath));
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
 
 #if defined(_DEBUG)
-    using OrderedJson = nlohmann::ordered_json;
-
-    // 運鏡をイベントから名前で参照する設定ファイル。
-    struct EventFile
+bool CameraShotSettingsLoader::Save(const CameraShotPresets& presets, std::string& error)
+{
+    error.clear();
+    try
     {
-        const char* Path;
-        const char* Defaults;
-        const char* Section;
-    };
-    constexpr std::array<EventFile, 2> kEventFiles = {{
-        {LucianDataLoader::kCharacterPath, "actionDefaults", "actions"},
-        {EnemyRobotDataLoader::kAnimationPath, "defaults", "animations"},
-    }};
-
-    // 運鏡のイベントごとに visit(動作名, イベント, 運鏡名) を呼ぶ。
-    template <typename Visit>
-    void VisitShotEvents(OrderedJson& document, const EventFile& file, Visit visit)
-    {
-        const auto visitEvents = [&](const std::string& action, OrderedJson& entry)
-        {
-            if (!entry.contains("events")) return;
-            for (OrderedJson& event : entry.at("events"))
-            {
-                const std::string name = event.at("name").get<std::string>();
-                if (CharacterEvent::GetKind(name) != CharacterEvent::Kind::Shot) continue;
-                visit(action, event, std::string(CharacterEvent::Resource(name)));
-            }
-        };
-        visitEvents(file.Defaults, document.at(file.Defaults));
-        for (auto& [action, entry] : document.at(file.Section).items())
-        {
-            visitEvents(action, entry);
-        }
-    }
-
-    // 参照先がなくなる保存を止める。
-    void CheckReferences(const CameraShotPresets& presets)
-    {
-        for (const EventFile& file : kEventFiles)
-        {
-            OrderedJson document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(file.Path));
-            VisitShotEvents(document, file, [&](const std::string& action, const OrderedJson&, const std::string& shot)
-            {
-                if (!presets.contains(shot))
-                {
-                    JsonData::Fail(shot, std::string("still used by ") + file.Path + " (" + action + ").");
-                }
-            });
-        }
-    }
-
-    void RenameReferences(const std::map<std::string, std::string>& renames)
-    {
-        for (const EventFile& file : kEventFiles)
-        {
-            const auto path = AssetPath::ResolveFilePath(file.Path);
-            OrderedJson document = JsonFile::LoadOrdered(path);
-            bool isChanged = false;
-            VisitShotEvents(document, file, [&](const std::string&, OrderedJson& event, const std::string& shot)
-            {
-                const auto renamed = renames.find(shot);
-                if (renamed == renames.end()) return;
-                event["name"] = std::string(CharacterEvent::kShot) + renamed->second;
-                isChanged = true;
-            });
-            if (isChanged) JsonFile::Save(path, document);
-        }
-    }
-
-    void WritePresets(const std::filesystem::path& path, OrderedJson& document, const CameraShotPresets& presets)
-    {
-        OrderedJson& shots = document["cameraShots"];
-        shots = OrderedJson::object();
+        const auto path = AssetPath::ResolveFilePath(kPath);
+        nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
+        nlohmann::ordered_json& shots = document["cameraShots"];
+        shots = nlohmann::ordered_json::object();
         for (const auto& [name, shot] : presets)
         {
             const CameraShotOffset& offset = shot.Offset;
@@ -177,74 +124,6 @@ namespace
         }
         Decode(document);
         JsonFile::Save(path, document);
-    }
-#endif
-}
-
-bool CameraShotSettingsLoader::Load(CameraShotPresets& presets, std::string& error)
-{
-    error.clear();
-    try
-    {
-        presets = Decode(JsonData::LoadAsset(kPath));
-        return true;
-    }
-    catch (const std::exception& exception)
-    {
-        error = exception.what();
-        return false;
-    }
-}
-
-#if defined(_DEBUG)
-bool CameraShotSettingsLoader::Save(const CameraShotPresets& presets, const std::map<std::string, std::string>& renames, std::string& error)
-{
-    error.clear();
-    try
-    {
-        const auto path = AssetPath::ResolveFilePath(kPath);
-        OrderedJson document = JsonFile::LoadOrdered(path);
-        const CameraShotPresets original = Decode(document);
-        // 参照を書き換え終えるまで旧名も残し、途中で失敗しても参照先がなくならないようにする。
-        CameraShotPresets transitional = presets;
-        for (const auto& [oldName, newName] : renames)
-        {
-            const auto shot = original.find(oldName);
-            if (shot != original.end()) transitional.insert(*shot);
-        }
-        if (std::any_of(original.begin(), original.end(), [&](const auto& item) { return !transitional.contains(item.first); }))
-        {
-            CheckReferences(transitional);
-        }
-        if (!renames.empty())
-        {
-            WritePresets(path, document, transitional);
-            RenameReferences(renames);
-        }
-        WritePresets(path, document, presets);
-        return true;
-    }
-    catch (const std::exception& exception)
-    {
-        error = exception.what();
-        return false;
-    }
-}
-
-bool CameraShotSettingsLoader::FindUsers(const std::string& name, std::vector<std::string>& users, std::string& error)
-{
-    error.clear();
-    users.clear();
-    try
-    {
-        for (const EventFile& file : kEventFiles)
-        {
-            OrderedJson document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(file.Path));
-            VisitShotEvents(document, file, [&](const std::string& action, const OrderedJson&, const std::string& shot)
-            {
-                if (shot == name) users.push_back(std::string(file.Path) + " (" + action + ")");
-            });
-        }
         return true;
     }
     catch (const std::exception& exception)
