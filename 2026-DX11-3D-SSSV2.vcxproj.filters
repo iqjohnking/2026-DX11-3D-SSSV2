@@ -1681,6 +1681,12 @@
     <ClCompile Include="Source\Camera\CameraCollisionQuery.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Tools\Debug\ImGui_MovementDebug.h">
+      <Filter>Source\Tools\Debug</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Debug\ImGui_MovementDebug.cpp">
+      <Filter>Source\Tools\Debug</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Tools\Debug\ImGui_CameraDebug.h">
       <Filter>Source\Tools\Debug</Filter>
     </ClInclude>

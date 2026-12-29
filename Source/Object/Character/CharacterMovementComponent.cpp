@@ -6,7 +6,6 @@
 #include <limits>
 #include <optional>
 #include <span>
-#include <string>
 
 #include "Collision/EnvironmentSurfaceQuery.h"
 #include "Collision/StageCollisionData.h"
@@ -17,68 +16,9 @@
 using namespace DirectX::SimpleMath;
 
 #if defined(_DEBUG)
-#include <fstream>
-#include <imgui.h>
-// shortcut: 稜線で止まる原因を調べる一時的な表示。原因が分かったら削除する。
-namespace MovementDebug
-{
-    const CharacterMovementComponent* s_Target = nullptr;
-    // 窓を開いている間だけ記録する。
-    bool s_IsWindowOpen = false;
-    bool s_IsRecording = false;
-    // 0: なし、1: 膠囊の接触、2: 急斜面の射線
-    int s_LastWallSource = 0;
-    struct Record
-    {
-        bool StartGrounded = false;
-        bool StartSteep = false;
-        bool EndGrounded = false;
-        bool EndSteep = false;
-        Vector3 Requested{};
-        Vector3 Moved{};
-        int HorizontalCapsuleWalls = 0;
-        int HorizontalSteepWalls = 0;
-        Vector3 HorizontalWallNormal{};
-        float HorizontalWallDepth = 0.0f;
-        int StepUps = 0;
-        int CeilingReverts = 0;
-        Vector3 CeilingNormal{};
-        int LedgeReverts = 0;
-        int VerticalWallPushes = 0;
-        int VerticalWallSource = 0;
-        Vector3 VerticalWallNormal{};
-        float VerticalWallDepth = 0.0f;
-        bool HasCenter = false;
-        float CenterNormalY = 0.0f;
-        float CenterHeight = 0.0f;
-        float FootY = 0.0f;
-        float EndVelocityY = 0.0f;
-        std::optional<float> Walkable;
-        std::optional<float> Steep;
-    };
-    Record s_Current;
-    Record s_Shown;
-    // 一瞬で終わる出来事は、次に起きるまで残す。
-    struct Latched
-    {
-        int CeilingHits = 0;
-        Vector3 CeilingNormal{};
-        float CeilingVelocityY = 0.0f;
-        float CeilingFootY = 0.0f;
-        int SteepEntries = 0;
-        float SteepEntryVelocityY = 0.0f;
-        float SteepEntryFootY = 0.0f;
-        float SteepEntryNormalY = 0.0f;
-        float LastApexY = 0.0f;
-        float RiseStartY = 0.0f;
-    };
-    Latched s_Latched;
-    bool s_WasRising = false;
-    // 空中と状態の変わり目を毎フレーム書き出す。起動してから最初に書く時に作り直す。
-    std::ofstream s_Log;
-    int s_Frame = 0;
-}
-#define MOVEMENT_DEBUG(statement) do { if (MovementDebug::s_IsRecording) { statement; } } while (false)
+#include "Tools/Debug/ImGui_MovementDebug.h"
+// 記録中だけ statement を実行する。書き込み先は debug で参照する。
+#define MOVEMENT_DEBUG(statement) do { if (ImGui_MovementDebug::Recording* debug = ImGui_MovementDebug::GetRecording()) { statement; } } while (false)
 #else
 #define MOVEMENT_DEBUG(statement) do {} while (false)
 #endif
@@ -368,12 +308,14 @@ void CharacterMovementComponent::Update(ObjectBase& object, const StageCollision
     }
 
 #if defined(_DEBUG)
-    MovementDebug::s_IsRecording = MovementDebug::s_IsWindowOpen && this == MovementDebug::s_Target && deltaTime > 0.0f;
-    const Vector3 debugStartPosition = object.GetWorldPosition();
-    MOVEMENT_DEBUG(MovementDebug::s_Current = {});
-    MOVEMENT_DEBUG(MovementDebug::s_Current.StartGrounded = m_IsGrounded);
-    MOVEMENT_DEBUG(MovementDebug::s_Current.StartSteep = m_IsOnSteepSlope);
-    MOVEMENT_DEBUG(MovementDebug::s_Current.Requested = request.HorizontalVelocity);
+    ImGui_MovementDebug::BeginFrame(*this, deltaTime);
+    if (ImGui_MovementDebug::Recording* debug = ImGui_MovementDebug::GetRecording())
+    {
+        debug->Current.WasGrounded = m_IsGrounded;
+        debug->Current.WasOnSteepSlope = m_IsOnSteepSlope;
+        debug->Current.StartPosition = object.GetWorldPosition();
+        debug->Current.RequestedVelocity = request.HorizontalVelocity;
+    }
 #endif
     ApplyLiftOverride(request, deltaTime);
     ApplyKnockbackOverride(request);
@@ -439,70 +381,32 @@ void CharacterMovementComponent::Update(ObjectBase& object, const StageCollision
     UpdateSmallDrop(step, request, object.GetWorldPosition().y);
     CommitStep(object, step, deltaTime);
 #if defined(_DEBUG)
-    if (MovementDebug::s_IsRecording)
+    if (ImGui_MovementDebug::Recording* debug = ImGui_MovementDebug::GetRecording())
     {
-        MovementDebug::Record& record = MovementDebug::s_Current;
-        record.EndGrounded = m_IsGrounded;
-        record.EndSteep = m_IsOnSteepSlope;
-        record.Moved = (step.m_Position - debugStartPosition) / deltaTime;
-        record.FootY = step.m_Position.y;
-        record.EndVelocityY = m_Velocity.y + m_SlopeSlideVelocity.y;
-        // 上昇の始まりの高さと頂点の高さ。二段ジャンプは新しい上昇として測り直す。
-        MovementDebug::Latched& latched = MovementDebug::s_Latched;
-        const bool isRising = m_Velocity.y > 0.0f;
-        if (isRising && (!MovementDebug::s_WasRising || m_HasJumpedThisFrame))
-        {
-            latched.RiseStartY = debugStartPosition.y;
-            latched.LastApexY = step.m_Position.y;
-        }
-        if (MovementDebug::s_WasRising || isRising)
-        {
-            latched.LastApexY = std::max(latched.LastApexY, step.m_Position.y);
-        }
-        MovementDebug::s_WasRising = isRising;
+        ImGui_MovementDebug::Frame& frame = debug->Current;
+        frame.IsGrounded = m_IsGrounded;
+        frame.IsOnSteepSlope = m_IsOnSteepSlope;
+        frame.IsRising = m_Velocity.y > 0.0f;
+        frame.HasJumped = m_HasJumpedThisFrame;
+        frame.HasDoubleJumped = m_HasDoubleJumpedThisFrame;
+        frame.Position = step.m_Position;
+        frame.MovedVelocity = (step.m_Position - frame.StartPosition) / deltaTime;
+        frame.VelocityY = GetVelocity().y;
         const BoundingCapsule capsule = step.BuildCapsuleAt(step.m_Position);
         const float topY = std::max(capsule.StartPoint.y, capsule.EndPoint.y) + capsule.Radius;
         const EnvironmentSurfaceQuery::SampleHits center = EnvironmentSurfaceQuery::CastDownSamples(
             collision, {&step.m_Position, 1}, topY, step.m_Position.y - 1.0f);
-        record.HasCenter = center[0].has_value();
+        frame.HasCenterSurface = center[0].has_value();
         if (center[0])
         {
-            record.CenterNormalY = center[0]->Hit.Normal.y;
-            record.CenterHeight = center[0]->Hit.Height;
+            frame.CenterNormalY = center[0]->Hit.Normal.y;
+            frame.CenterHeight = center[0]->Hit.Height;
         }
-        MovementDebug::s_IsRecording = false;
         const MovementStep::GroundSurface ground = step.FindGround(step.m_Position,
             step.m_Position.y - MovementStep::kGroundProbeDistance, step.m_Position.y + MovementStep::kGroundProbeDistance);
-        record.Walkable = ground.WalkableHeight;
-        record.Steep = ground.SteepHeight;
-        const MovementDebug::Record previous = MovementDebug::s_Shown;
-        MovementDebug::s_Shown = record;
-
-        ++MovementDebug::s_Frame;
-        const auto state = [](bool grounded, bool steep) { return grounded ? "G" : steep ? "S" : "A"; };
-        const bool isStateChanged = previous.EndGrounded != record.EndGrounded || previous.EndSteep != record.EndSteep;
-        if (!record.EndGrounded || isStateChanged || m_HasJumpedThisFrame)
-        {
-            if (!MovementDebug::s_Log.is_open())
-            {
-                MovementDebug::s_Log.open("movement_debug.log", std::ios::trunc);
-            }
-            MovementDebug::s_Log << MovementDebug::s_Frame << " " << state(record.StartGrounded, record.StartSteep) << "->"
-                << state(record.EndGrounded, record.EndSteep)
-                << " pos " << step.m_Position.x << " " << step.m_Position.y << " " << step.m_Position.z
-                << " req " << record.Requested.x << " " << record.Requested.z
-                << " moved " << record.Moved.x << " " << record.Moved.y << " " << record.Moved.z
-                << " vy " << record.EndVelocityY
-                << (m_HasDoubleJumpedThisFrame ? " DOUBLEJUMP" : m_HasJumpedThisFrame ? " JUMP" : "")
-                << " center " << (record.HasCenter ? record.CenterHeight : 0.0f) << "/" << record.CenterNormalY
-                << " hwall " << record.HorizontalCapsuleWalls << "/" << record.HorizontalSteepWalls
-                << " n " << record.HorizontalWallNormal.x << " " << record.HorizontalWallNormal.y << " " << record.HorizontalWallNormal.z
-                << " vwall " << record.VerticalWallPushes << " src " << record.VerticalWallSource
-                << " n " << record.VerticalWallNormal.x << " " << record.VerticalWallNormal.y << " " << record.VerticalWallNormal.z
-                << " ceilTotal " << latched.CeilingHits << " steepEntryTotal " << latched.SteepEntries
-                << " apex " << latched.LastApexY << " riseStart " << latched.RiseStartY << "\n";
-            MovementDebug::s_Log.flush();
-        }
+        frame.WalkableHeight = ground.WalkableHeight;
+        frame.SteepHeight = ground.SteepHeight;
+        ImGui_MovementDebug::EndFrame();
     }
 #endif
 }
@@ -510,58 +414,7 @@ void CharacterMovementComponent::Update(ObjectBase& object, const StageCollision
 #if defined(_DEBUG)
 void CharacterMovementComponent::MarkAsDebugTarget() const
 {
-    MovementDebug::s_Target = this;
-}
-
-void CharacterMovementComponent::DrawDebugWindow(bool& isOpen)
-{
-    MovementDebug::s_IsWindowOpen = isOpen;
-    if (!isOpen) return;
-
-    const MovementDebug::Record& r = MovementDebug::s_Shown;
-    const auto flags = [](bool grounded, bool steep) { return grounded ? "Grounded" : steep ? "Steep" : "Air"; };
-    if (ImGui::Begin("Movement Debug (temporary)", &isOpen, ImGuiWindowFlags_HorizontalScrollbar))
-    {
-        ImGui::Text("State: %s -> %s", flags(r.StartGrounded, r.StartSteep), flags(r.EndGrounded, r.EndSteep));
-        ImGui::Text("Requested XZ: %.2f, %.2f", r.Requested.x, r.Requested.z);
-        ImGui::Text("Moved XYZ: %.2f, %.2f, %.2f", r.Moved.x, r.Moved.y, r.Moved.z);
-        ImGui::Separator();
-        ImGui::Text("Foot Y: %.3f", r.FootY);
-        if (r.HasCenter)
-        {
-            ImGui::Text("Center surface: Y %.3f, normal Y %.3f (%s)", r.CenterHeight, r.CenterNormalY,
-                r.CenterNormalY >= 0.6427876f ? "walkable" : "steep");
-        }
-        else
-        {
-            ImGui::Text("Center surface: none");
-        }
-        ImGui::Text("FindGround walkable: %s", r.Walkable ? std::to_string(*r.Walkable).c_str() : "-");
-        ImGui::Text("FindGround steep: %s", r.Steep ? std::to_string(*r.Steep).c_str() : "-");
-        ImGui::Separator();
-        ImGui::Text("Horizontal wall (capsule / steep ray): %d / %d", r.HorizontalCapsuleWalls, r.HorizontalSteepWalls);
-        ImGui::Text("  last normal %.2f, %.2f, %.2f  depth %.3f", r.HorizontalWallNormal.x, r.HorizontalWallNormal.y,
-            r.HorizontalWallNormal.z, r.HorizontalWallDepth);
-        ImGui::Text("Vertical wall push: %d (source %s)", r.VerticalWallPushes,
-            r.VerticalWallSource == 1 ? "capsule" : r.VerticalWallSource == 2 ? "steep ray" : "-");
-        ImGui::Text("  last normal %.2f, %.2f, %.2f  depth %.3f", r.VerticalWallNormal.x, r.VerticalWallNormal.y,
-            r.VerticalWallNormal.z, r.VerticalWallDepth);
-        ImGui::Text("Step ups: %d", r.StepUps);
-        ImGui::Text("Sloped ceiling reverts: %d (normal %.2f, %.2f, %.2f)", r.CeilingReverts,
-            r.CeilingNormal.x, r.CeilingNormal.y, r.CeilingNormal.z);
-        ImGui::Text("Ledge reverts: %d", r.LedgeReverts);
-        ImGui::Separator();
-        const MovementDebug::Latched& l = MovementDebug::s_Latched;
-        ImGui::Text("Velocity Y: %.2f", r.EndVelocityY);
-        ImGui::Text("Last rise: start Y %.3f, apex Y %.3f (height %.3f)", l.RiseStartY, l.LastApexY, l.LastApexY - l.RiseStartY);
-        ImGui::Text("Ceiling hits while rising: %d", l.CeilingHits);
-        ImGui::Text("  last normal %.2f, %.2f, %.2f  velocity Y %.2f  foot Y %.3f", l.CeilingNormal.x, l.CeilingNormal.y,
-            l.CeilingNormal.z, l.CeilingVelocityY, l.CeilingFootY);
-        ImGui::Text("Steep slope entries from air: %d", l.SteepEntries);
-        ImGui::Text("  last velocity Y %.2f  foot Y %.3f  normal Y %.3f", l.SteepEntryVelocityY, l.SteepEntryFootY,
-            l.SteepEntryNormalY);
-    }
-    ImGui::End();
+    ImGui_MovementDebug::SetTarget(*this);
 }
 #endif
 
@@ -853,25 +706,23 @@ void CharacterMovementComponent::MovementStep::ResolveHorizontalCollision(Vector
     CollisionContact contact{};
     const bool isWallContactPresent = FindWallContact(startCapsule, horizontalDisplacement, contact);
 #if defined(_DEBUG)
-    const int debugWallSource = MovementDebug::s_LastWallSource;
+    // 段差を試すと書き換わるので、先に控える。
+    const ImGui_MovementDebug::Recording* wallRecording = ImGui_MovementDebug::GetRecording();
+    const bool isSteepRayWall = wallRecording && wallRecording->LastWallSource == ImGui_MovementDebug::WallSource::SteepRay;
 #endif
     if (m_IsGrounded && TryStepMovement(startPosition, isWallContactPresent))
     {
-        MOVEMENT_DEBUG(++MovementDebug::s_Current.StepUps);
+        MOVEMENT_DEBUG(++debug->Current.StepUps);
         return;
     }
     if (!isWallContactPresent)
     {
         return;
     }
-#if defined(_DEBUG)
-    if (MovementDebug::s_IsRecording)
-    {
-        ++(debugWallSource == 2 ? MovementDebug::s_Current.HorizontalSteepWalls : MovementDebug::s_Current.HorizontalCapsuleWalls);
-        MovementDebug::s_Current.HorizontalWallNormal = contact.Normal;
-        MovementDebug::s_Current.HorizontalWallDepth = contact.PenetrationDepth;
-    }
-#endif
+    MOVEMENT_DEBUG(
+        ++(isSteepRayWall ? debug->Current.HorizontalSteepWalls : debug->Current.HorizontalCapsuleWalls);
+        debug->Current.HorizontalWallNormal = contact.Normal;
+        debug->Current.HorizontalWallDepth = contact.PenetrationDepth);
 
     Vector3 wallNormal(contact.Normal.x, 0.0f, contact.Normal.z);
     if (wallNormal.LengthSquared() <= 1.0e-6f)
@@ -975,7 +826,7 @@ void CharacterMovementComponent::MovementStep::ResolveSlopedCeiling(const Vector
     }
 
     // 接地中、または押し下げると床に埋まる時は、横移動を取り消して天井へ向かう速度を除く。
-    MOVEMENT_DEBUG(++MovementDebug::s_Current.CeilingReverts; MovementDebug::s_Current.CeilingNormal = contact.Normal);
+    MOVEMENT_DEBUG(++debug->Current.CeilingReverts; debug->Current.CeilingNormal = contact.Normal);
     m_Position = startPosition;
     Vector3 normal(contact.Normal.x, 0.0f, contact.Normal.z);
     if (normal.LengthSquared() <= 1.0e-6f)
@@ -1008,15 +859,11 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
     CollisionContact contact{};
     if (isRising && FindCeilingContact(BuildCapsuleAt(m_Position), contact))
     {
-#if defined(_DEBUG)
-        if (MovementDebug::s_IsRecording)
-        {
-            ++MovementDebug::s_Latched.CeilingHits;
-            MovementDebug::s_Latched.CeilingNormal = contact.Normal;
-            MovementDebug::s_Latched.CeilingVelocityY = velocity.y;
-            MovementDebug::s_Latched.CeilingFootY = m_Position.y;
-        }
-#endif
+        MOVEMENT_DEBUG(
+            ++debug->Latest.CeilingHits;
+            debug->Latest.CeilingNormal = contact.Normal;
+            debug->Latest.CeilingVelocityY = velocity.y;
+            debug->Latest.CeilingFootY = m_Position.y);
 
         m_Position.y += (contact.PenetrationDepth + kCollisionSkinWidth) / contact.Normal.y;
         velocity.y = 0.0f;
@@ -1027,15 +874,11 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
         Vector3 wallNormal(contact.Normal.x, 0.0f, contact.Normal.z);
         if (wallNormal.LengthSquared() > 1.0e-6f)
         {
-#if defined(_DEBUG)
-            if (MovementDebug::s_IsRecording)
-            {
-                ++MovementDebug::s_Current.VerticalWallPushes;
-                MovementDebug::s_Current.VerticalWallSource = MovementDebug::s_LastWallSource;
-                MovementDebug::s_Current.VerticalWallNormal = contact.Normal;
-                MovementDebug::s_Current.VerticalWallDepth = contact.PenetrationDepth;
-            }
-#endif
+            MOVEMENT_DEBUG(
+                ++debug->Current.VerticalWallPushes;
+                debug->Current.VerticalWallSource = debug->LastWallSource;
+                debug->Current.VerticalWallNormal = contact.Normal;
+                debug->Current.VerticalWallDepth = contact.PenetrationDepth);
             wallNormal.Normalize();
             m_Position += wallNormal * (contact.PenetrationDepth + kCollisionSkinWidth);
             const float intoWall = velocity.Dot(wallNormal);
@@ -1081,15 +924,14 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
         // 歩ける面より高い急斜面に乗った時は、接地ではなく滑落として扱う。
         if (ground.IsSteepSupport())
         {
-#if defined(_DEBUG)
-            if (MovementDebug::s_IsRecording && !isPreviouslySupported)
+            if (!isPreviouslySupported)
             {
-                ++MovementDebug::s_Latched.SteepEntries;
-                MovementDebug::s_Latched.SteepEntryVelocityY = velocity.y;
-                MovementDebug::s_Latched.SteepEntryFootY = *ground.SteepHeight;
-                MovementDebug::s_Latched.SteepEntryNormalY = ground.SteepNormal.y;
+                MOVEMENT_DEBUG(
+                    ++debug->Latest.SteepEntries;
+                    debug->Latest.SteepEntryVelocityY = velocity.y;
+                    debug->Latest.SteepEntryFootY = *ground.SteepHeight;
+                    debug->Latest.SteepEntryNormalY = ground.SteepNormal.y);
             }
-#endif
             if (!wasOnSteepSlope)
             {
                 // 空中や歩ける面から乗った時は、その時の落下の速さのまま斜面へ向きを変える。
@@ -1220,7 +1062,7 @@ void CharacterMovementComponent::MovementStep::PreventLedgeFall(const Vector3& s
             return;
         }
         // 崖際の予測地点に地面がなければ、この小ステップを取り消す。
-        MOVEMENT_DEBUG(++MovementDebug::s_Current.LedgeReverts);
+        MOVEMENT_DEBUG(++debug->Current.LedgeReverts);
         m_Position = startPosition;
         m_Velocity = Vector3::Zero;
         m_SlopeSlideVelocity = Vector3::Zero;
@@ -1263,17 +1105,17 @@ bool CharacterMovementComponent::MovementStep::FindWallContact(
 {
     DeepestContact deepest;
     CollisionContact contact{};
-    MOVEMENT_DEBUG(MovementDebug::s_LastWallSource = 0);
+    MOVEMENT_DEBUG(debug->LastWallSource = ImGui_MovementDebug::WallSource::None);
     if (FindCapsuleWallContact(capsule, horizontalDisplacement, contact))
     {
         deepest.Consider(contact);
-        MOVEMENT_DEBUG(MovementDebug::s_LastWallSource = 1);
+        MOVEMENT_DEBUG(debug->LastWallSource = ImGui_MovementDebug::WallSource::Capsule);
     }
     if (FindSteepWallContact(capsule, horizontalDisplacement, contact))
     {
         const bool isDeeper = !deepest.IsFound || contact.PenetrationDepth > deepest.Penetration;
         deepest.Consider(contact);
-        MOVEMENT_DEBUG(if (isDeeper) MovementDebug::s_LastWallSource = 2);
+        MOVEMENT_DEBUG(if (isDeeper) debug->LastWallSource = ImGui_MovementDebug::WallSource::SteepRay);
         (void)isDeeper;
     }
     outContact = deepest.Contact;

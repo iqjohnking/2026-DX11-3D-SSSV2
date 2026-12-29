@@ -783,6 +783,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Tools\Debug\ImGui_LightingDebug.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClInclude Include="Source\Tools\Debug\ImGui_MovementDebug.h" />
+    <ClCompile Include="Source\Tools\Debug\ImGui_MovementDebug.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClInclude Include="Source\Tools\Debug\ImGui_DepthView.h" />
     <ClCompile Include="Source\Tools\Debug\ImGui_DepthView.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>

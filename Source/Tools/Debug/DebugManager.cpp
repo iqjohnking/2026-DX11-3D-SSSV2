@@ -34,6 +34,7 @@
 #include "Tools/Debug/Gizmos/ImGui_Gizmos.h"
 #include "Tools/Debug/ImGui_CameraDebug.h"
 #include "Tools/Debug/ImGui_LightingDebug.h"
+#include "Tools/Debug/ImGui_MovementDebug.h"
 #include "Tools/Debug/ImGui_SceneSwitcher.h"
 #include "Tools/Debug/ImGui_Performance.h"
 #include "Tools/Editor/Rendering/ImGui_ParticleEffects.h"
@@ -287,10 +288,7 @@ void DebugManager::DrawContent(
             m_DepthView.Draw(*renderer, cameras->GetRenderCamera(), shadows);
         }
     }
-#if defined(_DEBUG)
-    // shortcut: 稜線で止まる原因を調べる一時的な表示。原因が分かったら削除する。
-    CharacterMovementComponent::DrawDebugWindow(ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::MovementDebug));
-#endif
+    ImGui_MovementDebug::Draw(ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::MovementDebug));
 }
 
 void DebugManager::DrawGizmos(const ObjectManager& objects, const BulletManager& bullets, const SceneEditor& editor,

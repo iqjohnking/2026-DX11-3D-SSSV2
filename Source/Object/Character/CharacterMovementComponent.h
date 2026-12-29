@@ -132,10 +132,8 @@ public:
         return m_KnockbackVelocity * (m_KnockbackRemaining / m_KnockbackSeconds);
     }
 #if defined(_DEBUG)
-    // shortcut: 稜線で止まる原因を調べる一時的な表示。原因が分かったら削除する。
+    /// ImGui_MovementDebug の記録の対象にする。
     void MarkAsDebugTarget() const;
-    /// isOpen は F3 の Windows メニューの開閉状態。窓の名前は ImGui_ToolLayout の kNames と同じにする。
-    static void DrawDebugWindow(bool& isOpen);
 #endif
     bool IsGrounded() const { return m_IsGrounded; }
     /// 歩けない急斜面の上にいる。通常の接地には数えず、空中ジャンプの条件は動作側が決める。
