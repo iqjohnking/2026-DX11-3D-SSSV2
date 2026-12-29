@@ -34,6 +34,24 @@ void StageMechanismController::Rebuild(const SceneDefinition& definition)
     m_Rules = std::move(rules);
 }
 
+#if defined(_DEBUG)
+void StageMechanismController::RenameCutscene(const std::string& id, const std::string& newId)
+{
+    for (RuleState& rule : m_Rules)
+    {
+        if (rule.Definition.IsCutsceneAction() && rule.Definition.TargetId == id)
+        {
+            rule.Definition.TargetId = newId;
+        }
+    }
+    std::replace(m_PendingCutscenes.begin(), m_PendingCutscenes.end(), id, newId);
+    if (m_RequestedVictory == id)
+    {
+        m_RequestedVictory = newId;
+    }
+}
+#endif
+
 void StageMechanismController::UpdateRules(const StageProgress& progress)
 {
     for (RuleState& rule : m_Rules)

@@ -339,7 +339,7 @@ void Animator::CollectEvents(double startTime, double advanceTicks)
             if ((time > start || (isStartIncluded && time == start)) && time <= end)
             {
                 m_EventFired[index] = true;
-                m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Marker, marker.Name});
+                m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Marker, marker.Name, marker.Playback});
             }
         }
         remaining -= end - start;
@@ -360,7 +360,7 @@ void Animator::CollectEvents(double startTime, double advanceTicks)
                     continue;
                 }
                 m_EventFired[index] = true;
-                m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Marker, marker.Name});
+                m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Marker, marker.Name, marker.Playback});
             }
         }
     } while (remaining > 0.0);

@@ -35,6 +35,7 @@
 #include "Camera/CameraManager.h"
 #include "Camera/GameplayCameraSettings.h"
 #include "Camera/GameplayCameraSettingsLoader.h"
+#include "Camera/CameraShotSettingsLoader.h"
 
 #include "Collision/CollisionSystem.h"
 #include "Core/CombatFeedback.h"
@@ -161,6 +162,9 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
 
     CombatFeedback::LoadSettings();
 
+    CameraShotPresets shots;
+    if (!CameraShotSettingsLoader::Load(shots, outError)) return E_FAIL;
+    m_CameraManager->SetShotPresets(shots);
     m_CameraManager->SetGameplayCameraSettings({});
     std::string cameraMessage;
     if (!ReloadGameplayCameraSettings(cameraMessage))

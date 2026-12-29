@@ -81,6 +81,20 @@ std::shared_ptr<BulletType> BulletLibrary::FindStyle(const std::string& name) co
     return found == m_Types.end() ? nullptr : found->second;
 }
 
+#if defined(_DEBUG)
+void BulletLibrary::RenameStyles(const std::function<void(std::string& name)>& rename)
+{
+    decltype(m_Types) types;
+    for (const auto& [name, type] : m_Types)
+    {
+        std::string newName = name;
+        rename(newName);
+        types.emplace(std::move(newName), type);
+    }
+    m_Types = std::move(types);
+}
+#endif
+
 // ===== 終了 =====
 
 void BulletLibrary::Shutdown()

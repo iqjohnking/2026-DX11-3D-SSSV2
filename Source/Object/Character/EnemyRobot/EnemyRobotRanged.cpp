@@ -17,7 +17,10 @@ EnemyRobotRanged::EnemyRobotRanged(std::weak_ptr<CharacterBase> target, BulletMa
 
 bool EnemyRobotRanged::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
-    return EnemyRobotBase::PreloadResources(kTraits, cancelled, error);
+    EnemyRobotData data;
+    EnemyRobotShootingSettings shooting;
+    if (!EnemyRobotDataLoader::LoadRangedCharacter(data, shooting, error)) return false;
+    return EnemyRobotBase::PreloadResources(kTraits, data.DeathEffect, cancelled, error);
 }
 
 // ===== 細部 =====

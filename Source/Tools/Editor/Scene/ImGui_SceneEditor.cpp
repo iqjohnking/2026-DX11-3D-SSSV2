@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -36,6 +37,7 @@
 #include "Tools/Editor/Scene/ImGui_Transform.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_ConfirmDialog.h"
+#include "Tools/ImGui_NamedList.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 #include "Tools/ImGui_Tooltip.h"
@@ -863,45 +865,119 @@ namespace
         ImGui::Unindent();
     }
 
-    void DrawStageProfiles(SceneEditor& editor, const SceneDefinition& definition)
+    // カメラ、光源、環境のプロファイルで違うのは、置き場所と参照元だけ。
+    template <typename Settings>
+    struct ProfileList
+    {
+        Kind Type;
+        const char* Label;
+        // 検索だけに使う語。
+        const char* Keywords;
+        const char* NewName;
+        std::map<std::string, Settings> SceneDefinition::*Profiles;
+        std::string SceneDefinition::*DefaultId;
+        std::string StageAreaDefinition::*AreaId;
+    };
+    constexpr ProfileList<AreaCameraSettings> kCameraProfiles = {Kind::CameraProfile, "Camera profiles###CameraProfiles",
+        "camera fov yaw pitch arm orbit look ahead", "NewCamera",
+        &SceneDefinition::CameraProfiles, &SceneDefinition::DefaultCameraProfileId, &StageAreaDefinition::CameraProfileId};
+    constexpr ProfileList<AreaLightingSettings> kLightingProfiles = {Kind::LightingProfile, "Lighting profiles###LightingProfiles",
+        "light ambient diffuse direction toon shadow color pitch sunset moonlight night daylight", "NewLighting",
+        &SceneDefinition::LightingProfiles, &SceneDefinition::DefaultLightingProfileId, &StageAreaDefinition::LightingProfileId};
+    constexpr ProfileList<AreaEnvironmentSettings> kEnvironmentProfiles = {Kind::EnvironmentProfile, "Environment profiles###EnvironmentProfiles",
+        "environment skybox background fog dust noise night sand", "NewEnvironment",
+        &SceneDefinition::EnvironmentProfiles, &SceneDefinition::DefaultEnvironmentProfileId, &StageAreaDefinition::EnvironmentProfileId};
+
+    // 使っている場所。プロファイルを指定していない area は、ステージの既定を使う。
+    template <typename Settings>
+    std::vector<std::string> FindProfileUsers(const SceneDefinition& definition, const ProfileList<Settings>& list, const std::string& id)
+    {
+        std::vector<std::string> users;
+        const std::string& defaultId = definition.*list.DefaultId;
+        if (id == defaultId)
+        {
+            users.push_back("Stage default");
+        }
+        for (const StageAreaDefinition& area : definition.StageAreas)
+        {
+            const std::string& areaId = area.*list.AreaId;
+            if (id == (areaId.empty() ? defaultId : areaId))
+            {
+                users.push_back(area.Id);
+            }
+        }
+        return users;
+    }
+
+    template <typename Settings>
+    void DrawProfileUsers(const SceneDefinition& definition, const ProfileList<Settings>& list, const std::string& id)
+    {
+        std::string users;
+        for (const std::string& user : FindProfileUsers(definition, list, id))
+        {
+            users += (users.empty() ? "" : ", ") + user;
+        }
+        ImGui::TextWrapped("Used by: %s", users.empty() ? "(none)" : users.c_str());
+    }
+
+    template <typename Settings>
+    void DrawProfileList(SceneEditor& editor, const ProfileList<Settings>& list)
+    {
+        RevealDuringSearch(list.Label);
+        if (!ImGui::TreeNodeEx(list.Label, ImGuiTreeNodeFlags_DefaultOpen)) return;
+
+        static ImGui_NamedList::State s_List;
+        const SceneDefinition& definition = editor.GetDefinition();
+        const EditorSelection& selection = editor.GetSelection();
+        std::string selectedId = selection.Type == list.Type ? selection.Id : std::string{};
+        const auto& profiles = definition.*list.Profiles;
+        const ImGui_NamedList::Rules rules{
+            .NewName = list.NewName,
+            .FindUsers = [&](const std::string& id) { return FindProfileUsers(definition, list, id); },
+        };
+        const NamedList::Change change = ImGui_NamedList::DrawButtons(s_List, rules, profiles, selectedId);
+        if (change.Type != NamedList::Action::None)
+        {
+            SceneDefinition next = definition;
+            NamedList::ApplyChange(change, next.*list.Profiles, profiles.at(definition.*list.DefaultId), selectedId);
+            // 参照は同じステージの中だけなので、その場で書き換える。
+            if (change.Type == NamedList::Action::Rename)
+            {
+                if (next.*list.DefaultId == change.Name)
+                {
+                    next.*list.DefaultId = change.NewName;
+                }
+                for (StageAreaDefinition& area : next.StageAreas)
+                {
+                    if (area.*list.AreaId == change.Name)
+                    {
+                        area.*list.AreaId = change.NewName;
+                    }
+                }
+            }
+            std::string error;
+            if (editor.SetDefinition(next, true, error))
+            {
+                editor.Select(list.Type, change.Type == NamedList::Action::Delete ? next.*list.DefaultId : selectedId);
+            }
+            editor.SetMessage(error);
+        }
+        for (const auto& [id, settings] : editor.GetDefinition().*list.Profiles)
+        {
+            Item(editor, list.Type, id, id, list.Keywords);
+        }
+        ImGui::TreePop();
+    }
+
+    void DrawStageProfiles(SceneEditor& editor)
     {
         RevealDuringSearch("Profiles");
         if (!ImGui::TreeNodeEx("Profiles", ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_NoTreePushOnOpen)) return;
 
         ImGui::Indent();
-        constexpr const char* kCameraProfilesLabel = "Camera profiles###CameraProfiles";
-        RevealDuringSearch(kCameraProfilesLabel);
-        if (ImGui::TreeNodeEx(kCameraProfilesLabel, ImGuiTreeNodeFlags_DefaultOpen))
-        {
-            for (const auto& [id, settings] : definition.CameraProfiles)
-            {
-                (void)settings;
-                Item(editor, Kind::CameraProfile, id, id, "camera fov yaw pitch arm orbit look ahead");
-            }
-            ImGui::TreePop();
-        }
-        constexpr const char* kLightingProfilesLabel = "Lighting profiles###LightingProfiles";
-        RevealDuringSearch(kLightingProfilesLabel);
-        if (ImGui::TreeNodeEx(kLightingProfilesLabel, ImGuiTreeNodeFlags_DefaultOpen))
-        {
-            for (const auto& [id, settings] : definition.LightingProfiles)
-            {
-                (void)settings;
-                Item(editor, Kind::LightingProfile, id, id, "light ambient diffuse direction toon shadow color pitch sunset moonlight night daylight");
-            }
-            ImGui::TreePop();
-        }
-        constexpr const char* kEnvironmentProfilesLabel = "Environment profiles###EnvironmentProfiles";
-        RevealDuringSearch(kEnvironmentProfilesLabel);
-        if (ImGui::TreeNodeEx(kEnvironmentProfilesLabel, ImGuiTreeNodeFlags_DefaultOpen))
-        {
-            for (const auto& [id, settings] : definition.EnvironmentProfiles)
-            {
-                (void)settings;
-                Item(editor, Kind::EnvironmentProfile, id, id, "environment skybox background fog dust noise night sand");
-            }
-            ImGui::TreePop();
-        }
+        DrawProfileList(editor, kCameraProfiles);
+        DrawProfileList(editor, kLightingProfiles);
+        DrawProfileList(editor, kEnvironmentProfiles);
         ImGui::Unindent();
     }
 
@@ -943,7 +1019,7 @@ namespace
                     "name default camera lighting clip near far movement rail weather wind rain snow sand particle skybox ground environment day night sunset blend");
                 const SceneDefinition& definition = editor.GetDefinition();
                 DrawSceneLayout(editor, definition);
-                DrawStageProfiles(editor, definition);
+                DrawStageProfiles(editor);
             }
         }
     }
@@ -2087,22 +2163,7 @@ namespace
                 return;
             }
 
-            std::string users;
-            for (const StageAreaDefinition& area : definition.StageAreas)
-            {
-                const std::string& profile = area.CameraProfileId.empty() ? definition.DefaultCameraProfileId : area.CameraProfileId;
-                if (profile != id) continue;
-                if (!users.empty())
-                {
-                    users += ", ";
-                }
-                users += area.Id;
-            }
-            if (id == definition.DefaultCameraProfileId)
-            {
-                ImGui::TextDisabled("Stage default");
-            }
-            ImGui::TextWrapped("Used by areas: %s", users.empty() ? "(none)" : users.c_str());
+            DrawProfileUsers(definition, kCameraProfiles, id);
             isChanged = ImGui_AreaSettings::DrawCamera(found->second);
             if (ImGui::Button("Reset camera settings"))
             {
@@ -2119,6 +2180,7 @@ namespace
                 return;
             }
 
+            DrawProfileUsers(definition, kLightingProfiles, id);
             isChanged = ImGui_AreaSettings::DrawLighting(found->second);
             const DayNightSettings& cycle = definition.DayNight;
             const float daylight = LightingBlender::GetDaylight(cycle, found->second.Directional.Direction);
@@ -2156,6 +2218,7 @@ namespace
         AreaEnvironmentSettings& profile = found->second;
         ImGui::Text("Environment profile: %s", id.c_str());
         ImGui::TextWrapped("Changes affect every area using this profile.");
+        DrawProfileUsers(definition, kEnvironmentProfiles, id);
         using Section = SceneEditor::EnvironmentSection;
         auto drawReset = [&editor](const char* label, Section section)
         {
@@ -2210,82 +2273,10 @@ namespace
             if (drawReset("Reset dust noise", Section::DustNoise)) return;
         }
 
-        ImGui::SeparatorText("Manage");
-        static std::string s_NewEnvironmentId;
-        EditText("New profile ID", s_NewEnvironmentId);
-        const bool isValidId = s_NewEnvironmentId.find_first_not_of(" \t") != std::string::npos &&
-            s_NewEnvironmentId.find("##") == std::string::npos && !profiles.contains(s_NewEnvironmentId);
-        if (!s_NewEnvironmentId.empty() && !isValidId)
-        {
-            ImGui::TextDisabled("Use a unique ID without ## or blank spaces only.");
-        }
-        ImGui::BeginDisabled(!isValidId);
-        const bool isNew = ImGui::Button("Add from stage default");
-        ImGui::SameLine();
-        const bool isCopy = ImGui::Button("Duplicate");
-        ImGui::SameLine();
-        const bool isRename = ImGui::Button("Rename");
-        ImGui::EndDisabled();
-        const bool isUsed = definition.DefaultEnvironmentProfileId == id ||
-            std::any_of(definition.StageAreas.begin(), definition.StageAreas.end(),
-                [&id](const StageAreaDefinition& area) { return area.EnvironmentProfileId == id; });
-        ImGui::BeginDisabled(isUsed);
-        if (ImGui::Button("Delete profile"))
-        {
-            ImGui::OpenPopup("Delete environment?");
-        }
-        ImGui::EndDisabled();
-        if (isUsed)
-        {
-            ImGui::TextDisabled("Referenced by the stage or an area.");
-        }
-        bool isDelete = false;
-        if (ImGui_ConfirmDialog::Begin("Delete environment?"))
-        {
-            ImGui::Text("Delete \"%s\"?", id.c_str());
-            isDelete = ImGui_ConfirmDialog::DrawButtons("Delete") == ImGui_ConfirmDialog::Result::Confirmed;
-            if (isDelete)
-            {
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::EndPopup();
-        }
-        std::string nextId;
-        if (isNew || isCopy || isRename)
-        {
-            nextId = s_NewEnvironmentId;
-            profiles.emplace(nextId, isNew ? profiles.at(definition.DefaultEnvironmentProfileId) : profile);
-            if (isRename)
-            {
-                if (definition.DefaultEnvironmentProfileId == id)
-                {
-                    definition.DefaultEnvironmentProfileId = nextId;
-                }
-                for (StageAreaDefinition& area : definition.StageAreas)
-                {
-                    if (area.EnvironmentProfileId == id)
-                    {
-                        area.EnvironmentProfileId = nextId;
-                    }
-                }
-                profiles.erase(found);
-            }
-            isChanged = true;
-        }
-        else if (isDelete && !isUsed)
-        {
-            profiles.erase(found);
-            nextId = definition.DefaultEnvironmentProfileId;
-            isChanged = true;
-        }
         if (!isChanged) return;
 
         std::string error;
-        if (editor.SetDefinition(definition, true, error) && !nextId.empty())
-        {
-            s_NewEnvironmentId.clear();
-            editor.Select(Kind::EnvironmentProfile, nextId);
-        }
+        editor.SetDefinition(definition, true, error);
         editor.SetMessage(error);
     }
 

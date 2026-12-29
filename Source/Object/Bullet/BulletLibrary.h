@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string>
@@ -23,6 +24,10 @@ public:
     void Shutdown();
     /// 名前に対応する弾の種類。見つからなければ nullptr。
     std::shared_ptr<BulletType> FindStyle(const std::string& name) const;
+#if defined(_DEBUG)
+    /// 種類の名前だけを付け替える。撃つ側も飛んでいる弾も、同じ種類を参照し続ける。
+    void RenameStyles(const std::function<void(std::string& name)>& rename);
+#endif
     /// 読み直しのたびに増える。世界側が種類ごとに作った命中特效を作り直す目安。
     std::uint32_t GetRevision() const { return m_Revision; }
     void DrawOpaque(std::span<const BulletDrawItem> bullets) { m_Renderer.DrawOpaque(bullets); }

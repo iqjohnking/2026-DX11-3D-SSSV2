@@ -19,7 +19,7 @@ cbuffer ParticleDraw : register(b11)
     float4 Tint;
     float2 UvOffset;
     float SoftDistance;
-    float ErosionEnabled;
+    float Padding0;
     float ProjectionZScale;
     float ProjectionZOffset;
     float DebugGreenEnabled;
@@ -44,8 +44,6 @@ struct PixelInput
     float2 Uv : TEXCOORD0;
     // 視点からの奥行き。柔らかい縁で不透明な物との距離を比べる。
     float ViewDepth : TEXCOORD1;
-    // 侵蝕の門檻（板の Uv1.x）。ErosionEnabled が 0 の描画では読まない。
-    float Erosion : TEXCOORD2;
 };
 
 PixelInput main(VertexInput input)
@@ -56,7 +54,6 @@ PixelInput main(VertexInput input)
     output.Color = input.Color * Tint;
     output.Uv = input.Uv + UvOffset;
     output.ViewDepth = viewPosition.z;
-    output.Erosion = input.Uv1.x;
     return output;
 }
 

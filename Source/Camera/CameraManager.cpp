@@ -438,6 +438,14 @@ bool CameraManager::IsAreaCameraMovementBasisChanged(const AreaCameraSettings& s
         settings.PositionYaw != m_AreaCameraSettings.PositionYaw;
 }
 
+void CameraManager::StartShotByName(std::string_view name, const CharacterBase* owner, bool canHoldThroughRun)
+{
+    const auto shot = m_ShotPresets.find(name);
+    if (shot == m_ShotPresets.end()) return;
+
+    StartShot(shot->second, canHoldThroughRun && shot->second.IsHeldThroughRun, owner);
+}
+
 // 揺れを予約し、同じフレームでは最も強い要求を使う。
 void CameraManager::RequestShake(HitStrength strength)
 {

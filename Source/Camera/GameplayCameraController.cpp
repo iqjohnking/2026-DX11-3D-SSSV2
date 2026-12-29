@@ -787,7 +787,7 @@ void GameplayCameraController::UpdateFieldOfView(Camera& camera, const FrameInpu
             m_IsFovTransition = false;
         }
     }
-    // 4.9 lucian.json の cameraShots で指定する回避などの視野角オフセットを、エリアの基準値に重ねる。
+    // 4.9 camera_shots.json で指定する回避などの視野角オフセットを、エリアの基準値に重ねる。
     const float shotFov = std::clamp(fov + DirectX::XMConvertToRadians(frame.Shot.FieldOfViewDegrees),
         DirectX::XMConvertToRadians(1.0f), DirectX::XMConvertToRadians(179.0f));
     // 範囲で切った後の実際の差を覚え、次のフレームに正しく引けるようにする。

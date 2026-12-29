@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include <functional>
+#include <string>
 #include <vector>
 
 #include "Tools/Editor/ImGui_GameSettings.h"
@@ -23,6 +25,10 @@ namespace ImGui_CombatSettings
     bool IsEnemyBossModified();
     bool IsEnemyAnimationsModified();
     bool IsBulletsModified();
+    /// 読み込み済みの敵アニメーションの編集稿にある、全イベントの名前を渡す。書き換えてもよい。
+    void VisitAnimationEventNames(const std::function<void(std::string& name)>& visit);
+    /// 読み込み済みの敵アニメーションと弾の編集稿にある、particles.json のエフェクト名をすべて渡す。書き換えても未保存の変更とは扱わない。
+    void VisitEffectNames(const std::function<void(std::string& effectName)>& visit);
     /// 未保存の頁を「全部保存」の対象に加える。
     void AddUnsaved(std::vector<ImGui_GameSettings::UnsavedItem>& items);
 }

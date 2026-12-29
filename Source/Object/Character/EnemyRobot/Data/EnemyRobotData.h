@@ -67,6 +67,8 @@ struct EnemyRobotElectricAttackSettings
     float RecoverySeconds = 0.0f;
     DirectX::SimpleMath::Color WarningColor{1.0f, 1.0f, 1.0f, 1.0f};
     CounterWarningSettings CounterWarning{};
+    // 放電した瞬間に足元で出すエフェクト（particles.json の effects）。
+    std::string DischargeEffect;
     AttackSettings Attack{};
 };
 
@@ -112,8 +114,13 @@ struct EnemyRobotData
     // モデルの見た目の倍率。判定の大きさは Body で別に決める。
     float ModelScale = 1.0f;
     EnemyRobotActionSettingsSet Actions{};
+    // 爆発して消えるときのエフェクト（particles.json の effects）。
+    std::string DeathEffect;
     EnemyRobotElectricAttackSettings ElectricAttack{};
     EnemyRobotMeleeAISettings MeleeAI{};
+    // 近接型の電極に付ける常時発生と充電時のエフェクト。
+    std::string RodArcEffect;
+    std::string RodChargeEffect;
     float HoverReturnSpeed = 0.0f;
     // 浮遊型が保つ、真下の地形からの高さ。区域が別の高さを指定すればそちらを使う。
     float HoverHeightAboveGround = 0.0f;

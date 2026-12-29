@@ -4,7 +4,7 @@
 
 // ===== 開始 =====
 
-void CameraShotPlayer::StartShot(const CameraShotSettings& shot, bool isHeldThroughRun)
+void CameraShotPlayer::StartShot(const CameraShotSettings& shot, bool isHeldThroughRun, const CharacterBase* owner)
 {
     // 別のフレームで始まった運鏡は置き換え、今の重みを新しい運鏡へ引き継ぐ。同じフレームの運鏡は並べて働かせる。
     if (m_ShotFrame != m_Frame || m_Shots.empty())
@@ -20,6 +20,7 @@ void CameraShotPlayer::StartShot(const CameraShotSettings& shot, bool isHeldThro
     }
     ActiveShot active;
     active.Settings = shot;
+    active.Owner = owner;
     active.IsHeldThroughRun = isHeldThroughRun;
     active.StartWeight = m_ShotCarryWeight;
     active.Weight = m_ShotCarryWeight;
@@ -54,11 +55,11 @@ void CameraShotPlayer::UpdateShots(float deltaTime)
 
 // ===== 終了 =====
 
-void CameraShotPlayer::ReleaseShots(ShotRelease release)
+void CameraShotPlayer::ReleaseShots(ShotRelease release, const CharacterBase* owner)
 {
     for (ActiveShot& active : m_Shots)
     {
-        if (active.IsReleased) continue;
+        if (active.IsReleased || active.Owner != owner) continue;
         if (release == ShotRelease::ExceptRun && active.IsHeldThroughRun) continue;
         if (release == ShotRelease::RunOnly && !active.IsHeldThroughRun) continue;
 

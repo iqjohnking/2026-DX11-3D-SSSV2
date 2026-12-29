@@ -47,6 +47,7 @@
         "Damaged": {},
         "Dead": {}
     },
+    "deathEffect": "RobotExplosion",
     "shooting": {
         "attackRange": 6.0,
         "retreatDistance": 3.0,

@@ -663,7 +663,12 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
 
     if (!io.WantCaptureKeyboard && !io.WantTextInput && !m_ObjectDrag && !m_AreaStart && !m_RailCornerTool.IsActive())
     {
-        if (input.IsPressed(InputAction::EditorScale) || input.IsPressed(InputAction::EditorRotate) ||
+        if (input.IsPressed(InputAction::EditorTogglePickTarget))
+        {
+            Reset();
+            SetAreaSelectionEnabled(!IsAreaSelectionEnabled());
+        }
+        else if (input.IsPressed(InputAction::EditorScale) || input.IsPressed(InputAction::EditorRotate) ||
             input.IsPressed(InputAction::EditorMove))
         {
             Reset();
@@ -994,7 +999,9 @@ const char* ScenePlacementTool::GetClickHint() const
     switch (m_Operation)
     {
     case Operation::PlaceArea: return "Drag LMB: draw area / Esc: cancel";
-    case Operation::Select: return m_IsAreaSelectionEnabled ? "LMB: select area / drag handle" : "LMB: select object / drag handle";
+    case Operation::Select:
+        return m_IsAreaSelectionEnabled ? "LMB: select area / drag handle | 4: pick objects" :
+            "LMB: select object / drag handle | 4: pick areas";
     case Operation::Place: return "LMB: place / Esc: exit";
     case Operation::Move: break;
     }

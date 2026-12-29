@@ -4,12 +4,14 @@
 
 #include <SimpleMath.h>
 
-/// 初速を軸ごとの範囲、球状、半球状のいずれかから抽選する。
+/// 出現範囲の高さを取るローカル軸。初速度や板の向きには影響しない。
+enum class ParticleSpawnAxis { X, Y, Z };
+
+/// 初速を軸ごとの範囲または球内の方向から抽選する。
 enum class ParticleVelocityMode
 {
     AxisRange,
     Sphere,
-    Hemisphere,
 };
 
 /// 板の向き、複数面の組み合わせ、モデル描画を選ぶ。
@@ -22,14 +24,22 @@ enum class ParticleFacing
     Velocity,
     // 低モデルを発射時の向きで描く。モデルは発射元の mesh で指定する。
     Mesh,
-    // 板の長手を発射時の向きの局部 +X へそろえ、面はカメラへ向ける。速度とは無関係で、動かない板にも向きを与える。
-    Axis,
-    // Axis と同じだが、長手を発射時の向きの局部 +Y へそろえる。発射元の向き（例：剣身）に沿って細長い板を並べる用。
-    AxisY,
+    // 画面に平行な板を、発射方向が画面に映る角度に合わせる。
+    Directional,
     // 世界の水平面に寝かせた板。長手は水平方向の速度（ほぼ 0 なら発射時の向きの局部 +X）。カメラへは向けない。
     Ground,
     // ローカル XY・XZ・YZ 平面に板を1枚ずつ置く。
     TriPlane,
+};
+
+/// 画像の再生方法。Random は生成時に選んだコマを固定する。
+enum class ParticleTextureMode
+{
+    Static,
+    Random,
+    Once,
+    Loop,
+    Scroll,
 };
 
 /// 寿命の進度 0～1 を変化の進度へ変える曲線。
@@ -44,87 +54,90 @@ enum class ParticleCurve
 /// 素材や再生中の状態を含まない、粒子生成と表示の数値設定。
 struct ParticleEmitterSettings
 {
-    ParticleFacing Facing = ParticleFacing::CameraPlane;
-    // 交差する2枚だけを交線（ローカル X 軸）まわりに回す角度。
-    float CrossRollDegrees = 0.0f;
-    // 直交する3枚の板をまとめて回す角度。
-    DirectX::SimpleMath::Vector3 TriPlaneRotationDegrees = DirectX::SimpleMath::Vector3::Zero;
-    ParticleVelocityMode VelocityDistribution = ParticleVelocityMode::AxisRange;
-    DirectX::SimpleMath::Vector3 VelocityMin = DirectX::SimpleMath::Vector3::Zero;
-    DirectX::SimpleMath::Vector3 VelocityMax = DirectX::SimpleMath::Vector3::Zero;
-    float SpeedMin = 0.0f;
-    float SpeedMax = 0.0f;
-    float LifeTimeMin = 1.0f;
-    float LifeTimeMax = 1.0f;
-    float StartScaleMin = 1.0f;
-    float StartScaleMax = 1.0f;
-    float EndScaleMin = 1.0f;
-    float EndScaleMax = 1.0f;
-    DirectX::SimpleMath::Color StartColor = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f);
-    DirectX::SimpleMath::Color EndColor = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 0.0f);
-    float SpawnRadiusMin = 0.0f;
-    float SpawnRadiusMax = 0.0f;
-    float SpawnHeightMin = 0.0f;
-    float SpawnHeightMax = 0.0f;
-    float SpawnDelayMin = 0.0f;
-    float SpawnDelayMax = 0.0f;
-    float FadeInEnd = 0.0f;
-    float FadeOutStart = 0.0f;
-    float Gravity = 0.0f;
-    // 速度の減衰（1/秒）。毎秒 exp(-Drag) 倍になる。0 は減衰しない。
-    float Drag = 0.0f;
-    ParticleCurve ScaleCurve = ParticleCurve::Linear;
-    ParticleCurve AlphaCurve = ParticleCurve::Linear;
-    // 大きさに掛ける軸ごとの倍率。板は x が横・y が縦、Mesh は xyz。
-    DirectX::SimpleMath::Vector3 StartScaleAxes = DirectX::SimpleMath::Vector3::One;
-    DirectX::SimpleMath::Vector3 EndScaleAxes = DirectX::SimpleMath::Vector3::One;
-    // Velocity と Ground の板で、速さ 1（単位/秒）あたりに足す長さ。
-    float VelocityStretch = 0.0f;
-    // 画像の流れる速さ（UV/秒）。0 以外は画像を繰り返して貼る。
-    DirectX::SimpleMath::Vector2 UvScroll = DirectX::SimpleMath::Vector2::Zero;
-    // 不透明な物との距離がこの値（ワールド単位）より近いほど薄くする。0 は使わない。
-    float SoftDistance = 0.0f;
-    // 侵蝕：画像の alpha を灰色の遮罩として読み、寿命に合わせて上がる門檻より低い所を切る。縁は硬く、半透明にしない。
-    // Mesh の発射元では使わない。
-    bool IsErosionEnabled = false;
-    float ErosionStart = 0.0f;
-    float ErosionEnd = 0.0f;
-    ParticleCurve ErosionCurve = ParticleCurve::Linear;
-    // true は毎フレーム、地面の高さ + 発射時の spawnHeight へ高さを合わせる（ParticleManager に地面の問い合わせがある時だけ）。
-    // 追従先を持つ発射元では使わない。
-    bool IsGroundFollowEnabled = false;
-    // 発射後この秒数の間、発射元の移動に合わせて粒子も動かす。0 は発射位置に残す。追従先を持つ発射元では使わない。
-    float FollowSeconds = 0.0f;
-    // 発射時に、発射元へ与えられた速度（命中した相手のノックバックなど）を初速へ足す割合。0 は足さない。
-    float InheritVelocity = 0.0f;
-    float RotationMin = 0.0f;
-    float RotationMax = 0.0f;
-    float RotationSpeedMin = 0.0f;
-    float RotationSpeedMax = 0.0f;
-    int AtlasColumns = 1;
-    int AtlasRows = 1;
-    int AtlasFrameStart = 0;
-    int AtlasPaddingPixels = 0;
-    int FrameCount = 1;
-
-    // 破片などは生成時に選んだコマを固定する。
-    bool IsAtlasFrameRandom = false;
-    // 粒子ごとにアトラスの行を一つ選び、その行の中でコマを再生する（行＝見た目の種類、列＝時間）。
-    // atlasFrameStart 0、frameCount は atlasColumns 以下で使う。
-    bool IsAtlasRowRandom = false;
-    float FrameOffsetMin = 0.0f;
-    float FrameOffsetMax = 0.0f;
-
-    // true は寿命に合わせて全画像・全コマを順番に再生する。
-    bool IsTextureSequenceEnabled = false;
-    float AnimationLoopSeconds = 0.0f;
-    bool IsAdditive = false;
-    bool IsSandTintEnabled = false;
-    bool IsFrameAspectRatioUsed = false;
+    // ----- 発射 -----
+    // 極端に短い間隔は、更新時に連続発射として扱わない。
+    static constexpr float kSpawnIntervalThreshold = 0.0001f;
+    bool HasContinuousEmission() const { return SpawnInterval > kSpawnIntervalThreshold && SpawnCountMax > 0; }
 
     // 0 は手動発射だけ。連続発射は秒間隔で指定する。
     float SpawnInterval = 0.0f;
     int SpawnCountMin = 0;
     int SpawnCountMax = 0;
+    float LifeTimeMin = 1.0f;
+    float LifeTimeMax = 1.0f;
+    float SpawnDelayMin = 0.0f;
+    float SpawnDelayMax = 0.0f;
+    ParticleSpawnAxis SpawnAxis = ParticleSpawnAxis::Y;
+    float SpawnRadiusMin = 0.0f;
+    float SpawnRadiusMax = 0.0f;
+    float SpawnHeightMin = 0.0f;
+    float SpawnHeightMax = 0.0f;
     std::size_t MaxParticles = 1024;
+
+    // ----- 形状 -----
+    ParticleFacing Facing = ParticleFacing::CameraPlane;
+    // 直交する3枚の板をまとめて回す角度。
+    DirectX::SimpleMath::Vector3 TriPlaneRotationDegrees = DirectX::SimpleMath::Vector3::Zero;
+
+    // ----- 移動 -----
+    ParticleVelocityMode VelocityDistribution = ParticleVelocityMode::AxisRange;
+    DirectX::SimpleMath::Vector3 VelocityMin = DirectX::SimpleMath::Vector3::Zero;
+    DirectX::SimpleMath::Vector3 VelocityMax = DirectX::SimpleMath::Vector3::Zero;
+    float SpeedMin = 0.0f;
+    float SpeedMax = 0.0f;
+    float Gravity = 0.0f;
+    // 速度の減衰（1/秒）。毎秒 exp(-Drag) 倍になる。0 は減衰しない。
+    float Drag = 0.0f;
+    // 発射後この秒数の間、発射元の移動に合わせて粒子も動かす。0 は発射位置に残す。追従先を持つ発射元では使わない。
+    float FollowSeconds = 0.0f;
+    // 発射時に、発射元へ与えられた速度（命中した相手のノックバックなど）を初速へ足す割合。0 は足さない。
+    float InheritVelocity = 0.0f;
+    // true は毎フレーム、地面の高さ + 発射時の spawnHeight へ高さを合わせる（ParticleManager に地面の問い合わせがある時だけ）。
+    // 追従先を持つ発射元では使わない。
+    bool IsGroundFollowEnabled = false;
+
+    // ----- 大きさと回転 -----
+    float StartScaleMin = 1.0f;
+    float StartScaleMax = 1.0f;
+    float EndScaleMin = 1.0f;
+    float EndScaleMax = 1.0f;
+    ParticleCurve ScaleCurve = ParticleCurve::Linear;
+    // 大きさに掛ける軸ごとの倍率。板は x が横・y が縦、Mesh は xyz。
+    DirectX::SimpleMath::Vector3 StartScaleAxes = DirectX::SimpleMath::Vector3::One;
+    DirectX::SimpleMath::Vector3 EndScaleAxes = DirectX::SimpleMath::Vector3::One;
+    bool IsFrameAspectRatioUsed = false;
+    // Velocity と Ground の板で、速さ 1（単位/秒）あたりに足す長さ。
+    float VelocityStretch = 0.0f;
+    float RotationMin = 0.0f;
+    float RotationMax = 0.0f;
+    float RotationSpeedMin = 0.0f;
+    float RotationSpeedMax = 0.0f;
+
+    // ----- 画像 -----
+    int AtlasColumns = 1;
+    int AtlasRows = 1;
+    int AtlasFrameStart = 0;
+    int FrameCount = 1;
+    int AtlasPaddingPixels = 0;
+    ParticleTextureMode TextureMode = ParticleTextureMode::Static;
+    bool PlaysAtlasFrames() const { return TextureMode == ParticleTextureMode::Once || TextureMode == ParticleTextureMode::Loop; }
+    // 粒子ごとにアトラスの行を一つ選び、その行の中でコマを再生する（行＝見た目の種類、列＝時間）。
+    // atlasFrameStart 0、frameCount は atlasColumns 以下で使う。
+    bool IsAtlasRowRandom = false;
+    float FrameOffsetMin = 0.0f;
+    float FrameOffsetMax = 0.0f;
+    float AnimationLoopSeconds = 0.0f;
+    // 画像の流れる速さ（UV/秒）。Scroll で画像を繰り返して貼る。
+    DirectX::SimpleMath::Vector2 UvScroll = DirectX::SimpleMath::Vector2::Zero;
+
+    // ----- 色と合成 -----
+    DirectX::SimpleMath::Color StartColor = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f);
+    DirectX::SimpleMath::Color EndColor = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 0.0f);
+    float FadeInEnd = 0.0f;
+    float FadeOutStart = 0.0f;
+    ParticleCurve AlphaCurve = ParticleCurve::Linear;
+    bool IsAdditive = false;
+    // 不透明な物との距離がこの値（ワールド単位）より近いほど薄くする。0 は使わない。
+    float SoftDistance = 0.0f;
+    bool IsSandTintEnabled = false;
 };

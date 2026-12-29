@@ -85,9 +85,8 @@ public:
     /// 編集対象の軌跡を取得する。軌跡がすでに破棄されていれば nullptr。
     std::shared_ptr<LucianSwordTrail> GetTrail() const { return m_Trail.lock(); }
 #endif
-    /// 剣に貼るエフェクトの姿勢。localOffset は剣身の根元からの剣の局部座標。向きは局所 Y が刀身方向（根元から切っ先）。
-    void GetEffectPose(const DirectX::SimpleMath::Vector3& localOffset, DirectX::SimpleMath::Vector3& outPosition,
-        DirectX::SimpleMath::Quaternion& outRotation) const;
+    /// 剣身の根元を基準に、局所 +X を切っ先へ向ける。粒子の大きさにモデルの縮尺は掛けない。
+    DirectX::SimpleMath::Matrix GetEffectTransform(const DirectX::SimpleMath::Vector3& localOffset) const;
     int GetHandNodeIndex() const { return m_HandNodeIndex; }
     int GetBackNodeIndex() const { return m_BackNodeIndex; }
 

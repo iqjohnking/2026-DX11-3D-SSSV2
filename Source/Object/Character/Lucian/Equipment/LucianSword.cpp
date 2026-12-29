@@ -215,26 +215,17 @@ void LucianSword::EndTrail(std::uint64_t streamId)
 
 // ===== 細部 =====
 
-void LucianSword::GetEffectPose(const Vector3& localOffset, Vector3& outPosition, Quaternion& outRotation) const
+Matrix LucianSword::GetEffectTransform(const Vector3& localOffset) const
 {
-    outPosition = Vector3::Transform(m_BladeLocalStart + localOffset, GetWorldMatrix());
-    Vector3 blade = m_BladeWorldEnd - m_BladeWorldStart;
-    if (blade.LengthSquared() <= 1.0e-8f)
-    {
-        outRotation = Quaternion::Identity;
-        return;
-    }
-    blade.Normalize();
-    // 局所 Y を刀身方向へ回す最短の回転。真逆のときは任意の水平軸で半回転する。
-    const float cosine = std::clamp(Vector3::Up.Dot(blade), -1.0f, 1.0f);
-    Vector3 axis = Vector3::Up.Cross(blade);
-    if (axis.LengthSquared() <= 1.0e-8f)
-    {
-        outRotation = cosine > 0.0f ? Quaternion::Identity : Quaternion::CreateFromAxisAngle(Vector3::UnitX, DirectX::XM_PI);
-        return;
-    }
-    axis.Normalize();
-    outRotation = Quaternion::CreateFromAxisAngle(axis, std::acos(cosine));
+    const Matrix world = GetWorldMatrix();
+    const Vector3 position = Vector3::Transform(m_BladeLocalStart + localOffset, world);
+    const Vector3 blade = m_BladeWorldEnd - m_BladeWorldStart;
+    // 刀身と別のモデル軸を使い、剣をひねったときも電弧を追従させる。
+    const Vector3 front = m_BladeLocalEnd.z != m_BladeLocalStart.z ? world.Right() : world.Forward();
+    // 電極と同じく、板の長手（局所 +X）を根元から先端へ向ける。
+    const Vector3 up = blade.Cross(front);
+    if (up.LengthSquared() < 1.0e-12f) return Matrix::CreateTranslation(position);
+    return Matrix::CreateWorld(position, front, up);
 }
 
 void LucianSword::OnPoseUpdated(bool isInCombatMode, float deltaTime)

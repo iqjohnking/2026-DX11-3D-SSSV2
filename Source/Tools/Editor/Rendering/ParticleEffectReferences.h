@@ -12,5 +12,6 @@ namespace ParticleEffectReferences
     /// 設定ファイルでこのエフェクトを指す場所を「ファイル:行」で返す。読めないファイルは飛ばす。
     std::vector<std::string> FindFileReferences(const std::string& effectName);
     /// renames（旧名 -> 新名）どおりに設定ファイルの参照を書き換える。書き換えたファイルを outChangedFiles に返す。
+    /// 一つでも書けなければ、書き換えたファイルを元へ戻して false を返す。
     bool RenameInFiles(const std::map<std::string, std::string>& renames, std::vector<std::string>& outChangedFiles, std::string& error);
 }

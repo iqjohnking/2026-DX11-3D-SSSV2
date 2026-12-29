@@ -38,6 +38,7 @@
         "Damaged": {},
         "Dead": {}
     },
+    "deathEffect": "RobotExplosion",
     "meleeAI": {
         "probeDistance": 1.2,
         "candidateAngleDegrees": 60.0,
@@ -57,6 +58,8 @@
         "counterRange": 2.0,
         "turnIntervalSeconds": 3.0
     },
+    "rodArcEffect": "RobotElectricArc",
+    "rodChargeEffect": "RobotElectricCharge",
     "electricAttack": {
         "triggerRange": 1.5,
         "radius": 2.0,
@@ -68,6 +71,7 @@
             "type": "justEvade",
             "seconds": 0.3
         },
+        "dischargeEffect": "RobotElectricDischarge",
         "attack": {
             "damage": 10,
             "type": "Melee",

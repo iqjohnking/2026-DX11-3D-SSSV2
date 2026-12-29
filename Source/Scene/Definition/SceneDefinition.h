@@ -116,6 +116,8 @@ struct StageMechanismDefinition
     std::string TargetId;
     /// SummonEnemies で現れる、召喚待ちの敵。
     std::vector<std::string> SummonIds;
+    /// TargetId が演出を指す動作か。勝利の規則も、勝った時の演出を指す。
+    bool IsCutsceneAction() const { return ActionType == Action::PlayCutscene || ActionType == Action::Victory; }
     bool operator==(const StageMechanismDefinition&) const = default;
 };
 
@@ -223,6 +225,26 @@ struct SceneDefinition
     DirectX::SimpleMath::Vector3 CameraTarget{0.0f, 0.9f, -3.0f};
     float NearPlane = 0.1f;
     float FarPlane = 1000.0f;
+
+#if defined(_DEBUG)
+    /// particles.json のエフェクト名を書いている場所を、準備済みの演出も含めてすべて渡す。書き換えてもよい。
+    template <typename Visit>
+    void VisitEffectNames(const Visit& visit)
+    {
+        visit(Wind.Effect);
+        for (SceneObjectDefinition& object : Objects)
+        {
+            if (object.Door)
+            {
+                visit(object.Door->SmokeEffect);
+            }
+        }
+        for (auto& [id, cutscene] : PreparedCutscenes)
+        {
+            cutscene.VisitEffectNames(visit);
+        }
+    }
+#endif
 
     /// Id でオブジェクトを探す。見つからなければ nullptr。
     SceneObjectDefinition* FindObject(const std::string& id)

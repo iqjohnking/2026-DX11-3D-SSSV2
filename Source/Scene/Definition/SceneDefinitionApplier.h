@@ -2,6 +2,7 @@
 
 #include <map>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
 #include "Scene/Definition/ObjectOutlineSettings.h"
@@ -28,6 +29,8 @@ public:
     {
         m_Definition.PreparedCutscenes.insert_or_assign(prepared.Id, prepared);
     }
+    /// エフェクトの改名を反映済みの配置へ移す。作り終えたオブジェクトは発射元を持っているので変えない。
+    void RenameEffects(const std::function<void(std::string& effectName)>& rename) { m_Definition.VisitEffectNames(rename); }
     /// Debug の即時編集で、配置の変更分を現在のオブジェクトへ反映する。
     bool ApplyChanges(Game& game, const SceneDefinition& definition, bool isSettingsChanged, std::string& error);
 #endif

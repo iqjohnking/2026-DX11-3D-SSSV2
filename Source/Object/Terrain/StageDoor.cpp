@@ -6,7 +6,22 @@
 
 #include "Graphics/Particles/ParticleEffectLoader.h"
 
+using DirectX::SimpleMath::Matrix;
+using DirectX::SimpleMath::Quaternion;
 using DirectX::SimpleMath::Vector3;
+
+namespace
+{
+    // 煙の効果はローカル -Z を扉の外側として作ってある。煙の位置に最も近い側面の外側へ -Z を向ける。
+    Quaternion GetSmokeRotation(const Vector3& smokePosition, const Matrix& doorWorld, float width, float depth)
+    {
+        const Vector3 local = Vector3::Transform(smokePosition, doorWorld.Invert());
+        const bool isSideX = std::abs(local.x) / width > std::abs(local.z) / depth;
+        const Vector3 localOutward = isSideX ? Vector3(local.x > 0.0f ? 1.0f : -1.0f, 0.0f, 0.0f) : Vector3(0.0f, 0.0f, local.z > 0.0f ? 1.0f : -1.0f);
+        const Vector3 outward = Vector3::TransformNormal(localOutward, doorWorld);
+        return Quaternion::CreateFromYawPitchRoll(std::atan2(-outward.x, -outward.z), 0.0f, 0.0f);
+    }
+}
 
 bool StageDoor::PreloadResources(const StageDoorDefinition& definition, const std::atomic_bool& cancelled, std::string& error)
 {
@@ -51,6 +66,7 @@ bool StageDoor::InitializeDoor(const StageDoorDefinition& definition, const Tran
             return false;
         }
         effect->SetPosition(position);
+        effect->SetRotation(GetSmokeRotation(position, closedTransform.GetMatrix(), GetWidth(), GetDepth()));
         effects.push_back(std::move(effect));
     }
     m_SmokeEffects = std::move(effects);
@@ -159,7 +175,11 @@ Transform StageDoor::GetOpeningTransform(const Transform& closedTransform, float
     Transform transform = closedTransform;
     Vector3 position = transform.GetPosition();
     position.y -= m_Definition.DropDistance * travel;
-    position.z += shake;
+    // 扉の向きに関わらず、薄い側の軸に沿って前後に揺らす。
+    const Vector3 localAxis = (GetWidth() < GetDepth()) ? Vector3::UnitX : Vector3::UnitZ;
+    Vector3 shakeAxis = Vector3::TransformNormal(localAxis, closedTransform.GetMatrix());
+    shakeAxis.Normalize();
+    position += shakeAxis * shake;
     transform.SetPosition(position);
     return transform;
 }

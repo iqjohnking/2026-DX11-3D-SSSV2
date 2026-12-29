@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -144,8 +145,10 @@ public:
 protected:
     // 最大体力は Initialize で設定ファイルから設定する。
     EnemyRobotBase(const EnemyRobotTraits& traits, std::weak_ptr<CharacterBase> target);
+    ~EnemyRobotBase() override;
     /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。派生側の PreloadResources から呼ぶ。
-    static bool PreloadResources(const EnemyRobotTraits& traits, const std::atomic_bool& cancelled, std::string& error);
+    static bool PreloadResources(const EnemyRobotTraits& traits, const std::string& deathEffect,
+        const std::atomic_bool& cancelled, std::string& error);
     /// 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
     virtual bool InitializeVariant(EnemyRobotData& outData, std::string& error) = 0;
     // 骨格とアニメーションが揃った後に、派生型のモデル用エフェクトを初期化する。
@@ -205,5 +208,10 @@ private:
     EnemyRobotBodySettings m_Body{};
     float m_ModelScale = 1.0f;
     ParticleEffect m_DeathParticles;
+    void PlayAnimationEvent(const AnimationPlaybackEvent& event);
+    void StopAnimationEvents();
+    AnimationPlaybackId m_EventPlaybackId = 0;
+    std::map<std::string, std::unique_ptr<ParticleEffect>> m_EventParticles;
+    std::vector<std::unique_ptr<AudioSource>> m_EventSounds;
     AudioSource m_MoveSound;
 };

@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <memory>
 #include <optional>
 #include <random>
 #include <span>
@@ -10,6 +11,7 @@
 
 class BulletManager;
 class CharacterBase;
+struct BulletType;
 
 /// 射撃ロボットの一波の撃ち方。射撃設定と弾のパターンを持ち、パターンの形に広げた弾を BulletManager へ出す。
 /// 銃口の位置と、狙う位置は持ち主が決める。
@@ -39,6 +41,7 @@ private:
     BulletManager& m_Bullets;
     EnemyRobotShootingSettings m_Settings;
     BulletPatternSettings m_Pattern;
+    std::shared_ptr<BulletType> m_BulletType;
     float m_ShotPitch = 0.0f;
     std::mt19937 m_Random{std::random_device{}()};
 };

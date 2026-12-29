@@ -9,8 +9,8 @@ class SceneEditor;
 /// 発射元の数値は同じ定義で作った世界の発射元へすぐ反映し、Save でファイルへ書く。
 namespace ImGui_ParticleEffects
 {
-    /// 窓を開いて前面に出す。
-    void Open();
+    /// 編集稿を残したまま窓を前面に出し、名前の指定があればその効果を選ぶ。
+    void Open(const std::string& effectName = {});
     /// 試し再生は主役の位置と向きで行う。主役がいなければ再生できない。
     void Draw(SceneEditor& editor, Game& game);
     bool IsModified();

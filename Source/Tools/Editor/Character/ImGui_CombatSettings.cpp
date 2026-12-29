@@ -3,22 +3,30 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include <imgui.h>
 
 #include "Core/Game.h"
-#include "Graphics/Particles/ParticleEffectLoader.h"
+#include "Tools/Editor/Character/ImGui_CharacterEvents.h"
 
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
+#include "Object/Character/EnemyRobot/EnemyRobotBoss.h"
+#include "Object/Character/EnemyRobot/EnemyRobotFlying.h"
+#include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
+#include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
 #include "Object/Bullet/BulletLibrary.h"
 #include "Object/Bullet/Definition/BulletPatternLoader.h"
 #include "Graphics/Bullets/BulletStyleLoader.h"
 
 #include "Tools/Editor/ImGui_GameSettings.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/Editor/SettingNameReferences.h"
+#include "Tools/ImGui_NamedList.h"
 #include "Tools/ImGui_SettingsBar.h"
 
 namespace
@@ -257,22 +265,6 @@ namespace
         ShowResult(editor, error, success);
     }
 
-    // 名前で並べた一覧から、編集する一件を選ぶ。
-    template <typename T>
-    void SelectIndex(const char* label, int& selected, const std::vector<T>& items)
-    {
-        if (!ImGui::BeginCombo(label, items[static_cast<std::size_t>(selected)].Name.c_str())) return;
-
-        for (int index = 0; index < static_cast<int>(items.size()); ++index)
-        {
-            if (ImGui::Selectable(items[static_cast<std::size_t>(index)].Name.c_str(), index == selected))
-            {
-                selected = index;
-            }
-        }
-        ImGui::EndCombo();
-    }
-
     // ===== 近戦ロボット =====
     Draft<EnemyRobotData> s_Melee;
 
@@ -302,33 +294,128 @@ namespace
     // ===== 弾 =====
     struct BulletData
     {
-        std::vector<BulletPatternSettings> Patterns;
-        std::vector<BulletStyleSettings> Styles;
-        std::vector<std::string> EffectNames;
+        std::map<std::string, BulletPatternSettings> Patterns;
+        std::map<std::string, BulletStyleSettings> Styles;
+        // 追加する項目の初期値。
+        BulletPatternSettings NewPattern;
+        BulletStyleSettings NewStyle;
     };
     Draft<BulletData> s_Bullets;
+    std::string s_SelectedPattern;
+    std::string s_SelectedStyle;
+    ImGui_NamedList::State s_PatternList;
+    ImGui_NamedList::State s_StyleList;
+    // ほかのファイルの参照は保存時にまとめて書き換える。
+    NamedList::PendingRenames s_PatternRenames;
+    NamedList::PendingRenames s_StyleRenames;
+    // 敵の頁で選べるパターン。弾を保存する前に敵を保存しても参照先が欠けないよう、ファイルにある名前だけにする。
+    std::vector<std::string> s_SavedPatternNames;
+
+    constexpr std::array<std::string_view, 1> kPatternKeys = {"pattern"};
+    constexpr std::array<std::string_view, 1> kStyleKeys = {"bulletStyle"};
+    constexpr SettingNameReferences::Format kPatternReferences = {kPatternKeys, {}, "bullet_patterns.json"};
+    constexpr SettingNameReferences::Format kStyleReferences = {kStyleKeys, {}, "bullet_styles.json"};
+
+    std::vector<std::string> GetNames(const auto& items)
+    {
+        std::vector<std::string> names;
+        for (const auto& [name, item] : items)
+        {
+            names.push_back(name);
+        }
+        return names;
+    }
+
+    // 読み込みと保存の後に、ファイルにある名前で始め直す。
+    void ResetBulletNames(const BulletData& data)
+    {
+        s_PatternRenames.Reset(data.Patterns);
+        s_StyleRenames.Reset(data.Styles);
+        s_SavedPatternNames = GetNames(data.Patterns);
+    }
 
     void LoadBullets(SceneEditor& editor)
     {
         LoadDraft(editor, s_Bullets, [](BulletData& data, std::string& error)
         {
-            if (!BulletPatternLoader::LoadAll(data.Patterns, error) || !BulletStyleLoader::Load(data.Styles, error)) return false;
+            // 命中エフェクトの選択肢も新しくする。読めなくても他の項目は編集できる。
+            ImGui_CharacterEvents::LoadEventResourceNames(ImGui_CharacterEvents::GetEventResourceNames());
+            if (!BulletPatternLoader::LoadAll(data.Patterns, data.NewPattern, error) || !BulletStyleLoader::LoadAll(data.Styles, data.NewStyle, error)) return false;
 
-            // 命中エフェクトの選択肢。読めなくても他の項目は編集できる。
-            std::string ignored;
-            ParticleEffectLoader::GetEffectNames(data.EffectNames, ignored);
+            ResetBulletNames(data);
             return true;
         });
     }
 
-    std::vector<std::string> GetNames(const auto& items)
+    // 敵の編集稿にある、使うパターンの名前。
+    struct PatternUser
     {
-        std::vector<std::string> names;
-        for (const auto& item : items)
+        const char* Label;
+        bool& IsLoaded;
+        std::string& Pattern;
+    };
+    std::array<PatternUser, 3> GetPatternUsers()
+    {
+        return {{
+            {"Unsaved ranged robot", s_Ranged.IsLoaded, s_Ranged.Data.Shooting.Pattern},
+            {"Unsaved flying robot", s_Flying.IsLoaded, s_Flying.Data.Shooting.Pattern},
+            {"Unsaved boss", s_Boss.IsLoaded, s_Boss.Data.Shooting.Pattern},
+        }};
+    }
+
+    // 設定ファイルと、未保存の敵の編集稿の両方から探す。
+    std::vector<std::string> FindPatternUsers(const std::string& savedName)
+    {
+        std::vector<std::string> users = SettingNameReferences::FindFileReferences(kPatternReferences, savedName);
+        if (!users.empty()) return users;
+
+        for (const PatternUser& user : GetPatternUsers())
         {
-            names.push_back(item.Name);
+            if (user.IsLoaded && user.Pattern == savedName)
+            {
+                users.push_back(user.Label);
+            }
         }
-        return names;
+        return users;
+    }
+
+    // パターンは同じ編集稿にあるので、ファイルではなく編集稿の今の値で調べる。
+    std::vector<std::string> FindStyleUsers(const std::string& name)
+    {
+        std::vector<std::string> users = SettingNameReferences::FindFileReferences(kStyleReferences, s_StyleRenames.GetSavedName(name));
+        std::erase_if(users, [](const std::string& user) { return user.starts_with(BulletPatternLoader::kPath); });
+        for (const auto& [patternName, pattern] : s_Bullets.Data.Patterns)
+        {
+            if (pattern.BulletStyle == name)
+            {
+                users.push_back("Pattern " + patternName);
+            }
+        }
+        return users;
+    }
+
+    // 同じ編集稿にあるパターンは、その場で参照を合わせる。
+    void ApplyStyleChange(BulletData& data, const NamedList::Change& change)
+    {
+        if (change.Type == NamedList::Action::Rename)
+        {
+            for (auto& [name, pattern] : data.Patterns)
+            {
+                if (pattern.BulletStyle == change.Name)
+                {
+                    pattern.BulletStyle = change.NewName;
+                }
+            }
+            if (data.NewPattern.BulletStyle == change.Name)
+            {
+                data.NewPattern.BulletStyle = change.NewName;
+            }
+        }
+        // 初期値の外見が消えたら、残っている外見で始める。
+        if (!data.Styles.empty() && !data.Styles.contains(data.NewPattern.BulletStyle))
+        {
+            data.NewPattern.BulletStyle = data.Styles.begin()->first;
+        }
     }
 
     // ----- 型をまたいで同じ並びの区画 -----
@@ -356,7 +443,7 @@ namespace
         {
             LoadBullets(editor);
         }
-        isChanged |= SelectName("Bullet pattern", shooting.Pattern, GetNames(s_Bullets.Data.Patterns), nullptr, "一回の攻撃で撃つ弾の並び。内容は Bullets の頁で編集する。");
+        isChanged |= SelectName("Bullet pattern", shooting.Pattern, s_SavedPatternNames, nullptr, "一回の攻撃で撃つ弾の並び。内容は Bullets の頁で編集する。追加したパターンは Bullets を保存すると選べる。");
         if (ImGui::Button("Edit bullet patterns and styles"))
         {
             ImGui_GameSettings::Open(ImGui_GameSettings::Page::Bullets);
@@ -407,19 +494,44 @@ namespace
     }
     bool SaveAnimations(std::string& error) { return EnemyRobotDataLoader::SaveAnimations(s_Animations.Data, error); }
 
+    // 外見、外見の参照、パターン、パターンの参照の順に書く。
+    // 途中で書けなかったときは改名を覚えたままなので、もう一度 Save で続きから行える。
     bool SaveBullets(std::string& error)
     {
-        const bool isPatternsSaved = BulletPatternLoader::SaveAll(s_Bullets.Data.Patterns, error);
-        const bool isStylesSaved = isPatternsSaved && BulletStyleLoader::Save(s_Bullets.Data.Styles, error);
-        if (isPatternsSaved && !isStylesSaved)
+        BulletData& data = s_Bullets.Data;
+        for (const std::string& name : s_SavedPatternNames)
         {
-            error = "Patterns were saved, but styles were not: " + error;
-        }
-        if (!isStylesSaved) return false;
+            if (data.Patterns.contains(s_PatternRenames.GetCurrentName(name))) continue;
 
+            // 消したあとに、敵の頁で選ばれていないか確認する。
+            const std::vector<std::string> users = FindPatternUsers(name);
+            if (users.empty()) continue;
+
+            error = "Not saved. Deleted pattern \"" + name + "\" is still used by " + users.front() + ".";
+            return false;
+        }
+        if (!BulletStyleLoader::SaveAll(data.Styles, error)) return false;
+
+        std::vector<std::string> changedFiles;
+        if (!SettingNameReferences::RenameInFiles(kStyleReferences, s_StyleRenames.GetNames(), changedFiles, error) ||
+            !BulletPatternLoader::SaveAll(data.Patterns, error) ||
+            !SettingNameReferences::RenameInFiles(kPatternReferences, s_PatternRenames.GetNames(), changedFiles, error))
+        {
+            error = "Only part of the bullet settings is saved. Save again. " + error;
+            return false;
+        }
+
+        // 読み込み済みの値も新しい名前へ移し、後の保存で旧名へ戻らないようにする。
+        for (const PatternUser& user : GetPatternUsers())
+        {
+            user.Pattern = s_PatternRenames.GetCurrentName(user.Pattern);
+        }
+        BulletLibrary& library = Game::GetInstance()->GetBulletLibrary();
+        library.RenameStyles([](std::string& name) { name = s_StyleRenames.GetCurrentName(name); });
+        ResetBulletNames(data);
         s_Bullets.IsModified = false;
         // 外見は BulletLibrary が起動時に読む。読み直して、飛んでいる弾にもすぐ反映する。
-        return Game::GetInstance()->GetBulletLibrary().Initialize(error);
+        return library.Initialize(error);
     }
 
     template <typename T>
@@ -610,7 +722,8 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
 {
     ImGui::PushID("EnemyAnimations");
     FileAction action = DrawFileBar("File", "All robots", "assets/settings/enemy_robot_animations.json", s_Animations.IsModified, true);
-    if (!s_Animations.IsLoaded || action == FileAction::Reload)
+    const bool reloadAnimations = !s_Animations.IsLoaded || action == FileAction::Reload;
+    if (reloadAnimations)
     {
         LoadDraft(editor, s_Animations, [](EnemyRobotAnimationDefinitionSet& data, std::string& error)
         {
@@ -625,6 +738,22 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
         return;
     }
     SaveDraft(editor, s_Animations, action, SaveAnimations, "Saved enemy animations.");
+
+    using namespace ImGui_CharacterEvents;
+    EventResourceNames& resources = GetEventResourceNames();
+    if (ImGui::Button("Reload event resources") || reloadAnimations)
+    {
+        LoadEventResourceNames(resources);
+    }
+    RefreshShotNames(resources);
+    if (!resources.Error.empty()) ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "%s", resources.Error.c_str());
+    static int s_RobotFilter = 0;
+    constexpr const EnemyRobotTraits* filters[] = {
+        nullptr, &EnemyRobotMelee::kTraits, &EnemyRobotRanged::kTraits, &EnemyRobotFlying::kTraits, &EnemyRobotBoss::kTraits
+    };
+    ImGui::Combo("Show events for", &s_RobotFilter, "All robots\0Melee\0Ranged\0Flying\0Boss\0");
+    const EnemyRobotTraits* traits = filters[s_RobotFilter];
+    ImGui::TextWrapped("Display filter only. Edits affect all robots using the clip. Restart the stage after saving animation events.");
     ImGui::TextWrapped("Which animation clip each robot state plays, and when in the clip its events fire. ElectricDischarge is for the melee robot.");
     struct Row
     {
@@ -635,17 +764,19 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
     constexpr Row rows[] =
     {
         {"Idle", &EnemyRobotAnimationDefinitionSet::Idle, "Standing. Also shown while the melee robot charges."},
-        {"Walk", &EnemyRobotAnimationDefinitionSet::Walk, "Approaching the player."},
-        {"WalkBack", &EnemyRobotAnimationDefinitionSet::WalkBack, "Backing away (ranged robot)."},
+        {"Walk", &EnemyRobotAnimationDefinitionSet::Walk, "Approaching the player. Footsteps play on ground robots only."},
+        {"WalkBack", &EnemyRobotAnimationDefinitionSet::WalkBack, "Backing away. Footsteps play on ground robots only."},
         {"Run", &EnemyRobotAnimationDefinitionSet::Run, "Not chosen by the current AI."},
         {"Shoot", &EnemyRobotAnimationDefinitionSet::Shoot, "One play fires one wave of the bullet pattern."},
-        {"ElectricDischarge", &EnemyRobotAnimationDefinitionSet::ElectricDischarge, "One upper-body turn when the melee robot discharges."},
+        {"ElectricDischarge", &EnemyRobotAnimationDefinitionSet::ElectricDischarge, "Discharge for melee robots and bosses."},
         {"Damage", &EnemyRobotAnimationDefinitionSet::Damage, "Played when hit. The robot cannot act until it ends."},
         {"Death", &EnemyRobotAnimationDefinitionSet::Death, "Played at zero health. The robot is removed when it ends."},
     };
     bool isChanged = false;
     for (const Row& row : rows)
     {
+        if (traits && traits->IsMelee && row.Member == &EnemyRobotAnimationDefinitionSet::Shoot) continue;
+        if (traits && !traits->HasElectricDischarge && row.Member == &EnemyRobotAnimationDefinitionSet::ElectricDischarge) continue;
         if (!ImGui::TreeNode(row.Name)) continue;
 
         EnemyRobotAnimationDefinition& animation = s_Animations.Data.*row.Member;
@@ -653,17 +784,70 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
         isChanged |= Text("Animation file", animation.AnimationFile, "再生するクリップのファイル名。\nassets/model/samgrady_mech_low_poly/converted/ からの相対。");
         if (row.Member != &EnemyRobotAnimationDefinitionSet::ElectricDischarge)
         {
-            isChanged |= ImGui::Checkbox("Loop", &animation.IsLooping);
+            if (ImGui::Checkbox("Loop", &animation.IsLooping))
+            {
+                isChanged = true;
+                for (AnimationEventMarker& event : animation.Events)
+                {
+                    if (!animation.IsLooping) event.Repeat = AnimationEventRepeat::Once;
+                    else if (event.Name == "Footstep") event.Repeat = AnimationEventRepeat::EachLoop;
+                }
+            }
             ImGui::SetItemTooltip("終わりまで再生したら先頭へ戻って繰り返す。歩きや待機は ON、一回で終わる動作は OFF。");
         }
         isChanged |= Float("Playback speed", animation.PlaybackSpeed, 0.01f, 0.01f, 10.0f, "%.2f", "再生の倍率。1 が元の速さ。\n一回で終わる動作では、小さいほど動作が長くなり、イベントも遅く起きる。");
         isChanged |= Float("Blend seconds", animation.BlendSeconds, 0.005f, 0.0f, 5.0f, "%.3f", "前の動作からこの動作へ姿勢を混ぜて切り替える秒数。0 は即時に切り替わる。");
+        int remove = -1;
         for (std::size_t index = 0; index < animation.Events.size(); ++index)
         {
             AnimationEventMarker& event = animation.Events[index];
+            if (traits && traits->IsFlying && event.Name == "Footstep") continue;
             ImGui::PushID(static_cast<int>(index));
+            const auto kind = CharacterEvent::GetKind(event.Name);
+            const bool isCommon = kind != CharacterEvent::Kind::Invalid;
+            if (isCommon)
+            {
+                ImGui::Separator();
+                const char* preview = "";
+                for (const auto& option : kCommon)
+                {
+                    if (kind == option.Kind) preview = option.Label;
+                }
+                if (ImGui::BeginCombo("Event type", preview))
+                {
+                    if (SelectCommonType(event.Name, resources))
+                    {
+                        event.Playback = SoundPlayback::Default;
+                        isChanged = true;
+                    }
+                    ImGui::EndCombo();
+                }
+                const bool resourceChanged = DrawCommonResource(event.Name, resources);
+                isChanged |= resourceChanged;
+                const bool loopingSound = IsLoopingSound(event.Name, resources);
+                if (loopingSound && (resourceChanged || kind != CharacterEvent::Kind::Sound))
+                {
+                    event.Repeat = AnimationEventRepeat::Once;
+                    if (event.Playback == SoundPlayback::OneShot) event.Playback = SoundPlayback::Default;
+                }
+                if (CharacterEvent::GetKind(event.Name) == CharacterEvent::Kind::Sound)
+                {
+                    isChanged |= DrawSoundPlayback(event.Playback, loopingSound, SoundPlayback::UntilAnimationEnd);
+                }
+                if (animation.IsLooping)
+                {
+                    ImGui::BeginDisabled(loopingSound && event.Repeat == AnimationEventRepeat::Once);
+                    bool repeat = event.Repeat == AnimationEventRepeat::EachLoop;
+                    if (ImGui::Checkbox("Each loop", &repeat))
+                    {
+                        event.Repeat = repeat ? AnimationEventRepeat::EachLoop : AnimationEventRepeat::Once;
+                        isChanged = true;
+                    }
+                    ImGui::EndDisabled();
+                }
+            }
             float ratio = static_cast<float>(event.ClipRatio);
-            const std::string label = "Event: " + event.Name + " (clip ratio)";
+            const std::string label = isCommon ? "Clip ratio" : "Event: " + event.Name + " (clip ratio)";
             if (ImGui::SliderFloat(label.c_str(), &ratio, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp))
             {
                 event.ClipRatio = ratio;
@@ -687,7 +871,24 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
                 tip = "倒れたロボットを消す瞬間。";
             }
             ImGui::SetItemTooltip("%s", tip);
+            if (isCommon && ImGui::SmallButton("Remove event")) remove = static_cast<int>(index);
             ImGui::PopID();
+        }
+        if (remove >= 0)
+        {
+            animation.Events.erase(animation.Events.begin() + remove);
+            isChanged = true;
+        }
+        // 動作の終了や発射を決める既存の通知は置き換えず、演出だけを追加する。
+        if (ImGui::BeginCombo("Add event", "Select event type"))
+        {
+            AnimationEventMarker added;
+            if (SelectCommonType(added.Name, resources))
+            {
+                animation.Events.push_back(std::move(added));
+                isChanged = true;
+            }
+            ImGui::EndCombo();
         }
         ImGui::TreePop();
     }
@@ -727,16 +928,17 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
     bool isChanged = false;
 
     ImGui::SeparatorText("Patterns");
-    static int s_Pattern = 0;
-    static int s_Style = 0;
-    s_Pattern = std::clamp(s_Pattern, 0, static_cast<int>(data.Patterns.size()) - 1);
-    s_Style = std::clamp(s_Style, 0, static_cast<int>(data.Styles.size()) - 1);
-    if (!data.Patterns.empty())
+    const ImGui_NamedList::Rules patternRules{
+        .NewName = "NewPattern",
+        .FindUsers = [](const std::string& name) { return FindPatternUsers(s_PatternRenames.GetSavedName(name)); },
+        .Renames = &s_PatternRenames,
+    };
+    const NamedList::Change patternChange = ImGui_NamedList::DrawButtons(s_PatternList, patternRules, data.Patterns, s_SelectedPattern);
+    isChanged |= NamedList::ApplyChange(patternChange, data.Patterns, data.NewPattern, s_SelectedPattern, &s_PatternRenames);
+    if (BulletPatternSettings* selected = ImGui_NamedList::DrawList(s_PatternList, patternRules, data.Patterns, s_SelectedPattern))
     {
         ImGui::PushID("Pattern");
-        SelectIndex("Pattern", s_Pattern, data.Patterns);
-        ImGui::SetItemTooltip("編集するパターン。どの敵が使うかは、遠距離ロボットの頁の Bullet pattern で選ぶ。");
-        BulletPatternSettings& pattern = data.Patterns[static_cast<std::size_t>(s_Pattern)];
+        BulletPatternSettings& pattern = *selected;
         isChanged |= Int("Bullets per wave", pattern.Count, 1, 512, "一つの銃口が一波で同時に撃つ弾の数。王は両腕から撃つので、この 2 倍の弾が出る。");
         int shape = static_cast<int>(pattern.Shape);
         const bool isShapeChanged = ImGui::Combo("Shape", &shape, "Fan\0Cone\0");
@@ -778,12 +980,18 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
     }
 
     ImGui::SeparatorText("Styles");
-    if (!data.Styles.empty())
+    const ImGui_NamedList::Rules styleRules{
+        .NewName = "NewStyle",
+        .FindUsers = FindStyleUsers,
+        .Renames = &s_StyleRenames,
+    };
+    const NamedList::Change styleChange = ImGui_NamedList::DrawButtons(s_StyleList, styleRules, data.Styles, s_SelectedStyle);
+    isChanged |= NamedList::ApplyChange(styleChange, data.Styles, data.NewStyle, s_SelectedStyle, &s_StyleRenames);
+    ApplyStyleChange(data, styleChange);
+    if (BulletStyleSettings* selected = ImGui_NamedList::DrawList(s_StyleList, styleRules, data.Styles, s_SelectedStyle))
     {
         ImGui::PushID("Style");
-        SelectIndex("Style", s_Style, data.Styles);
-        ImGui::SetItemTooltip("編集する外見。弾は球で、中心の色・輪郭の光・内部の模様・高光を重ねて描く。");
-        BulletStyleSettings& style = data.Styles[static_cast<std::size_t>(s_Style)];
+        BulletStyleSettings& style = *selected;
         if (ImGui::Checkbox("3D sphere mesh", &style.IsSphereModel))
         {
             if (style.IsSphereModel)
@@ -824,7 +1032,7 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
             isChanged |= isDirectionChanged;
             isChanged |= Float("Shading", style.Shading, 0.01f, 0.0f, 1.0f, "%.2f", "擬似光源の陰影を中心色と模様へ掛ける割合。0 で陰影なし（平らに見える）、1 で裏側が真っ暗（立体的）。");
         }
-        isChanged |= SelectName("Hit effect", style.HitEffect, data.EffectNames, "(none)", "キャラクターや地形に当たった時に出す粒子。particles.json のエフェクト名。");
+        isChanged |= SelectName("Hit effect", style.HitEffect, ImGui_CharacterEvents::GetEventResourceNames().Effects, "(none)", "キャラクターや地形に当たった時に出す粒子。particles.json のエフェクト名。");
         ImGui::PopID();
     }
     s_Bullets.IsModified |= isChanged;
@@ -837,6 +1045,25 @@ bool ImGui_CombatSettings::IsEnemyFlyingModified() { return s_Flying.IsModified;
 bool ImGui_CombatSettings::IsEnemyBossModified() { return s_Boss.IsModified; }
 bool ImGui_CombatSettings::IsEnemyAnimationsModified() { return s_Animations.IsModified; }
 bool ImGui_CombatSettings::IsBulletsModified() { return s_Bullets.IsModified; }
+
+void ImGui_CombatSettings::VisitAnimationEventNames(const std::function<void(std::string& name)>& visit)
+{
+    using Set = EnemyRobotAnimationDefinitionSet;
+    for (const auto member : {&Set::Idle, &Set::Walk, &Set::WalkBack, &Set::Run, &Set::Shoot, &Set::ElectricDischarge, &Set::Damage, &Set::Death})
+    {
+        for (AnimationEventMarker& event : (s_Animations.Data.*member).Events) visit(event.Name);
+    }
+}
+
+void ImGui_CombatSettings::VisitEffectNames(const std::function<void(std::string& effectName)>& visit)
+{
+    VisitAnimationEventNames([&visit](std::string& name) { CharacterEvent::VisitEffectName(name, visit); });
+    for (auto& [name, style] : s_Bullets.Data.Styles)
+    {
+        visit(style.HitEffect);
+    }
+    visit(s_Bullets.Data.NewStyle.HitEffect);
+}
 
 void ImGui_CombatSettings::AddUnsaved(std::vector<ImGui_GameSettings::UnsavedItem>& items)
 {

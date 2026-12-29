@@ -38,6 +38,7 @@
         "Damaged": {},
         "Dead": {}
     },
+    "deathEffect": "RobotExplosion",
     "waiting": {
         "orbitRadius": 5.0,
         "orbitSpeed": 1.0

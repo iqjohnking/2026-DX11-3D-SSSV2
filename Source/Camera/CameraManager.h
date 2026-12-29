@@ -1,13 +1,17 @@
 ﻿#pragma once
 
+class CharacterBase;
+
 #include <memory>
 #include <optional>
+#include <string_view>
 #include "Camera/Camera.h"
 #include "Camera/FreeCameraController.h"
 #include "Camera/AreaCameraSettings.h"
 #include "Collision/AttackSettings.h"
 #include "Camera/CameraPreferences.h"
 #include "Camera/CameraShotPlayer.h"
+#include "Camera/CameraShotSettingsLoader.h"
 
 class GameplayCameraController;
 class ObjectManager;
@@ -49,6 +53,8 @@ public:
     bool IsAreaCameraMovementBasisChanged(const AreaCameraSettings& settings) const;
     /// 演出側がカメラを操作している間を除き、現在のコントローラーで視点を更新する。
     void Update(float deltaTime);
+    const CameraShotPresets& GetShotPresets() const { return m_ShotPresets; }
+    void SetShotPresets(const CameraShotPresets& presets) { m_ShotPresets = presets; }
     void SetGameplayCameraSettings(const GameplayCameraSettings& settings);
     const GameplayCameraSettings& GetGameplayCameraSettings() const { return m_GameplayCameraSettings; }
     void RequestShake(HitStrength strength);
@@ -59,10 +65,11 @@ public:
     /// worldDirection を画面へ写した向きに沿って、seconds（実時間）かけて往復しながら弱まる揺れ。被弾の揺れは止める。演出中も使える。
     void StartDirectionalShake(const DirectX::SimpleMath::Vector3& worldDirection, float amplitudeDegrees, float seconds, float cycles);
     /// 動作の運鏡を始める。計時はゲーム時間で、Game が UpdateShots で進める。
-    void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false) { m_Shots.StartShot(shot, isHeldThroughRun); }
+    void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false, const CharacterBase* owner = nullptr) { m_Shots.StartShot(shot, isHeldThroughRun, owner); }
+    void StartShotByName(std::string_view name, const CharacterBase* owner = nullptr, bool canHoldThroughRun = false);
     /// 運鏡をゲーム時間で進める。ヒットストップ中に止まるよう、実時間の Update とは分けている。
     void UpdateShots(float gameDeltaTime) { m_Shots.UpdateShots(gameDeltaTime); }
-    void ReleaseShots(CameraShotPlayer::ShotRelease release) { m_Shots.ReleaseShots(release); }
+    void ReleaseShots(CameraShotPlayer::ShotRelease release, const CharacterBase* owner = nullptr) { m_Shots.ReleaseShots(release, owner); }
     /// ゲームプレイ用カメラと主役の間を遮る物体を、設定に従って透過させる。視線がない場合は元の不透明度へ戻す。
     void UpdateOcclusion(float deltaTime);
     void SetCameraPreferences(const CameraPreferences& preferences);
@@ -107,6 +114,7 @@ private:
     float m_DirectionalShakeDegrees = 0.0f;
     float m_DirectionalShakeCycles = 0.0f;
     DirectX::SimpleMath::Vector3 m_DirectionalShakeDirection{};
+    CameraShotPresets m_ShotPresets;
     CameraShotPlayer m_Shots;
     // 値がある間は、その用途が m_Camera を動かしている。中身は入る前の視点。
     std::optional<Camera> m_SavedPhotoCamera;

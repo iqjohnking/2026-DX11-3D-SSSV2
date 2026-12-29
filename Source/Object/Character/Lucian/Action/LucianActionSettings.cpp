@@ -1,4 +1,5 @@
 ﻿#include "Object/Character/Lucian/Action/LucianActionSettings.h"
+#include "Object/Character/CharacterEvent.h"
 
 #include <algorithm>
 #include <cmath>
@@ -91,7 +92,7 @@ namespace
         {"HitboxOn", LucianActionEventKind::HitboxOn},
         {"HitboxOff", LucianActionEventKind::HitboxOff},
         {"Shockwave", LucianActionEventKind::Shockwave},
-        {"Shake", LucianActionEventKind::Shake},
+        {CharacterEvent::kShake, LucianActionEventKind::Shake},
         {"Afterimage", LucianActionEventKind::Afterimage},
         {"AirHop", LucianActionEventKind::AirHop},
     };
@@ -104,16 +105,20 @@ namespace
     };
     constexpr PrefixedEventName kPrefixedEventNames[] =
     {
-        {kLucianSoundEventPrefix, LucianActionEventKind::Sound},
         {kLucianFootstepEventPrefix, LucianActionEventKind::Footstep},
-        {kLucianEffectEventPrefix, LucianActionEventKind::Effect},
-        {kLucianCameraEventPrefix, LucianActionEventKind::Camera},
         {kLucianExpressionEventPrefix, LucianActionEventKind::Expression},
     };
 }
 
 LucianActionEventKind GetLucianActionEventKind(std::string_view name)
 {
+    switch (CharacterEvent::GetKind(name))
+    {
+    case CharacterEvent::Kind::Sound: return LucianActionEventKind::Sound;
+    case CharacterEvent::Kind::Particle: return LucianActionEventKind::Effect;
+    case CharacterEvent::Kind::Shot: return LucianActionEventKind::Camera;
+    default: break;
+    }
     for (const FixedEventName& fixed : kFixedEventNames)
     {
         if (name == fixed.Name)
@@ -146,15 +151,8 @@ std::string_view GetLucianActionEventFixedName(LucianActionEventKind kind)
 
 std::string_view GetLucianActionEventResourceName(std::string_view name)
 {
-    const LucianActionEventKind kind = GetLucianActionEventKind(name);
-    for (const PrefixedEventName& prefixed : kPrefixedEventNames)
-    {
-        if (prefixed.Kind == kind)
-        {
-            return name.substr(prefixed.Prefix.size());
-        }
-    }
-    return {};
+    if (GetLucianActionEventKind(name) == LucianActionEventKind::Invalid) return {};
+    return CharacterEvent::Resource(name);
 }
 
 bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSettings>& phases) const
@@ -170,6 +168,8 @@ bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSet
     const LucianActionEventKind kind = GetLucianActionEventKind(Name);
     if (kind == LucianActionEventKind::Invalid) return false;
     if (kind != LucianActionEventKind::Footstep && !FootstepDust.empty()) return false;
+    if (kind != LucianActionEventKind::Sound && Playback != SoundPlayback::Default) return false;
+    if (Playback == SoundPlayback::UntilAnimationEnd) return false;
 
     if (!std::isfinite(Offset.x) || !std::isfinite(Offset.y) || !std::isfinite(Offset.z)) return false;
 
@@ -270,6 +270,26 @@ std::vector<std::reference_wrapper<const LucianActionSettings>> LucianActionSett
     }
     return allActionSettings;
 }
+
+#if defined(_DEBUG)
+void LucianActionSettingsSet::VisitEffectNames(const std::function<void(std::string& effectName)>& visit)
+{
+    for (const LucianActionTable::ActionSettingsEntry& row : LucianActionTable::kActionSettings)
+    {
+        LucianActionSettings& settings = this->*row.Settings;
+        for (LucianActionEventDefinition& event : settings.Events)
+        {
+            CharacterEvent::VisitEffectName(event.Name, visit);
+            visit(event.FootstepDust);
+        }
+        for (LucianChargeLevelSettings& level : settings.ChargeLevels)
+        {
+            visit(level.RushEffect);
+        }
+    }
+    visit(DroneBeamShot.HitEffect);
+}
+#endif
 
 const LucianActionSettings* LucianActionSettingsSet::Find(LucianActionState actionState) const
 {

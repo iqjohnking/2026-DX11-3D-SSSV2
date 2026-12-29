@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <functional>
 #include <string>
 
 class LucianSettingsEditor;
@@ -36,4 +37,6 @@ namespace ImGui_LucianSettings
     bool SaveAfterimage(LucianCharacter& character, std::string& message);
     bool SaveSwordTrail(LucianCharacter& character, std::string& message);
     bool SaveSecondaryMotion(LucianCharacter& character, std::string& message);
+    /// 戦闘まわりの編集稿で選べる、particles.json のエフェクト名を渡す。書き換えても未保存の変更とは扱わない。
+    void VisitEffectNames(const std::function<void(std::string& effectName)>& visit);
 }

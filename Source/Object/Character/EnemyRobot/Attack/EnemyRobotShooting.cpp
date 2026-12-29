@@ -72,7 +72,8 @@ bool EnemyRobotShooting::Initialize(const EnemyRobotShootingSettings& shooting, 
         error = std::string(path) + ": shooting.pattern: " + error;
         return false;
     }
-    if (!m_Bullets.FindStyle(pattern.BulletStyle))
+    std::shared_ptr<BulletType> bulletType = m_Bullets.FindStyle(pattern.BulletStyle);
+    if (!bulletType)
     {
         error = std::string(BulletPatternLoader::kPath) + ".patterns." + pattern.Name + ".bulletStyle \"" +
             pattern.BulletStyle + "\" is not in the bullet styles.";
@@ -80,6 +81,7 @@ bool EnemyRobotShooting::Initialize(const EnemyRobotShootingSettings& shooting, 
     }
     m_Settings = shooting;
     m_Pattern = std::move(pattern);
+    m_BulletType = std::move(bulletType);
     return true;
 }
 
@@ -129,7 +131,6 @@ void EnemyRobotShooting::FireWaveToward(const CharacterBase& owner, std::span<co
 void EnemyRobotShooting::SpawnWave(const CharacterBase& owner, const Vector3& muzzle, const Vector3& forward, float pitch,
     bool isRailShot)
 {
-    const std::shared_ptr<BulletType> type = m_Bullets.FindStyle(m_Pattern.BulletStyle);
     const int count = m_Pattern.Count;
     const float spread = DirectX::XMConvertToRadians(m_Pattern.SpreadDegrees);
     const bool isCone = m_Pattern.Shape == BulletPatternShape::Cone;
@@ -158,7 +159,7 @@ void EnemyRobotShooting::SpawnWave(const CharacterBase& owner, const Vector3& mu
         bullet.Velocity = direction * m_Pattern.BulletSpeed;
         bullet.RemainingSeconds = m_Pattern.BulletLifetimeSeconds;
         bullet.Radius = m_Pattern.BulletRadius;
-        bullet.Type = type;
+        bullet.Type = m_BulletType;
         bullet.Intensity = m_Pattern.BulletIntensity;
         m_Bullets.Spawn(bullet);
     }

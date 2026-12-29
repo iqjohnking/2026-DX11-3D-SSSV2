@@ -1,11 +1,16 @@
 ﻿#include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
+#include "Audio/SoundDefinitionsLoader.h"
+#include "Camera/CameraShotSettingsLoader.h"
 #include "Collision/AttackSettingsLoader.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
+#include "Object/Character/CharacterEvent.h"
 
 #include "File/JsonData.h"
 #if defined(_DEBUG)
@@ -76,11 +81,24 @@ namespace
         {
             const std::string entryPath = path + "[" + std::to_string(index) + "]";
             const Json& entry = entries[index];
-            JsonData::CheckKeys(entry, {"atClipRatio", "name", "repeat"}, true, entryPath);
+            JsonData::CheckKeys(entry, {"atClipRatio", "name", "repeat", "playback"}, false, entryPath);
+            for (const char* required : {"atClipRatio", "name", "repeat"})
+            {
+                if (!entry.contains(required)) JsonData::Fail(entryPath + "." + required, "is required.");
+            }
             AnimationEventMarker marker;
             JsonData::Read(entry, "atClipRatio", marker.ClipRatio, entryPath);
             JsonData::Read(entry, "name", marker.Name, entryPath);
             JsonData::ReadEnum(entry, "repeat", marker.Repeat, {{"once", AnimationEventRepeat::Once}, {"eachLoop", AnimationEventRepeat::EachLoop}}, entryPath);
+            if (entry.contains("playback"))
+            {
+                if (CharacterEvent::GetKind(marker.Name) != CharacterEvent::Kind::Sound)
+                {
+                    JsonData::Fail(entryPath + ".playback", "is only valid for Sound events.");
+                }
+                JsonData::ReadEnum(entry, "playback", marker.Playback, {{"OneShot", SoundPlayback::OneShot},
+                    {"UntilAnimationEnd", SoundPlayback::UntilAnimationEnd}}, entryPath);
+            }
             if (marker.ClipRatio < 0.0 || marker.ClipRatio > 1.0 || marker.Name.empty())
             {
                 JsonData::Fail(entryPath, "time must be 0 to 1 and the name must not be empty.");
@@ -115,7 +133,7 @@ namespace
                 (context.ends_with(".Shoot") && (event.Name == "Shoot" || event.Name == "ShootEnd")) ||
                 (context.ends_with(".ElectricDischarge") && event.Name == "Discharge") ||
                 (context.ends_with(".Damage") && event.Name == "DamageEnd") || (context.ends_with(".Death") && event.Name == "DeathRemove");
-            if (!isValidName)
+            if (!isValidName && CharacterEvent::GetKind(event.Name) == CharacterEvent::Kind::Invalid)
             {
                 JsonData::Fail(eventContext + ".name", "unknown event for this action.");
             }
@@ -135,6 +153,8 @@ namespace
         JsonData::ReadPositive(document, "returnStuckSeconds", data.ReturnStuckSeconds, context);
         JsonData::ReadNonNegative(document, "returnArrivalDistance", data.ReturnArrivalDistance, context);
         JsonData::ReadPositive(document, "returnProgressDistance", data.ReturnProgressDistance, context);
+        JsonData::Read(document, "deathEffect", data.DeathEffect, context);
+        if (data.DeathEffect.empty()) JsonData::Fail(context + ".deathEffect", "must not be empty.");
 
         CharacterMovementSettingsLoader::Read(JsonData::Object(document, "movement", context), data.Movement, context + ".movement");
 
@@ -172,7 +192,7 @@ namespace
 
     EnemyRobotElectricAttackSettings ReadElectricAttack(const Json& object, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"triggerRange", "radius", "chargeSeconds", "activeSeconds", "recoverySeconds", "warningColor", "counterWarning", "attack"},
+        JsonData::CheckKeys(object, {"triggerRange", "radius", "chargeSeconds", "activeSeconds", "recoverySeconds", "warningColor", "counterWarning", "dischargeEffect", "attack"},
             true, context);
         EnemyRobotElectricAttackSettings settings;
         JsonData::ReadPositive(object, "triggerRange", settings.TriggerRange, context);
@@ -187,6 +207,8 @@ namespace
         JsonData::ReadColor01(object, "warningColor", settings.WarningColor, context);
         CounterWarningSettingsLoader::Read(JsonData::Object(object, "counterWarning", context), settings.CounterWarning,
             context + ".counterWarning");
+        JsonData::Read(object, "dischargeEffect", settings.DischargeEffect, context);
+        if (settings.DischargeEffect.empty()) JsonData::Fail(context + ".dischargeEffect", "must not be empty.");
         AttackSettingsLoader::Read(JsonData::Object(object, "attack", context), settings.Attack, true, context + ".attack");
         if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Melee)
         {
@@ -233,9 +255,13 @@ namespace
     EnemyRobotData DecodeMelee(const Json& document, const std::string& context)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "electricAttack", "meleeAI", "waiting"},
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "deathEffect", "rodArcEffect", "rodChargeEffect", "electricAttack", "meleeAI", "waiting"},
             true, context);
         EnemyRobotData data = ReadCharacter(document, context);
+        JsonData::Read(document, "rodArcEffect", data.RodArcEffect, context);
+        JsonData::Read(document, "rodChargeEffect", data.RodChargeEffect, context);
+        if (data.RodArcEffect.empty()) JsonData::Fail(context + ".rodArcEffect", "must not be empty.");
+        if (data.RodChargeEffect.empty()) JsonData::Fail(context + ".rodChargeEffect", "must not be empty.");
         const std::string attackContext = context + ".electricAttack";
         data.ElectricAttack = ReadElectricAttack(JsonData::Object(document, "electricAttack", context), attackContext);
         const Json& ai = JsonData::Object(document, "meleeAI", context);
@@ -286,12 +312,12 @@ namespace
         if (isFlying)
         {
             JsonData::CheckKeys(document,
-                {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "shooting", "hoverReturnSpeed", "hoverHeightAboveGround", "flightEaseRate", "tilt"}, true, context);
+                {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "deathEffect", "shooting", "hoverReturnSpeed", "hoverHeightAboveGround", "flightEaseRate", "tilt"}, true, context);
         }
         else
         {
             JsonData::CheckKeys(document,
-                {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "shooting", "waiting"}, true, context);
+                {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "deathEffect", "shooting", "waiting"}, true, context);
         }
         EnemyRobotData data = ReadCharacter(document, context);
         if (isFlying)
@@ -344,7 +370,7 @@ namespace
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "modelScale", "tint",
-            "actionDefaults", "actions", "shooting", "electricAttack", "restSeconds"}, true, context);
+            "actionDefaults", "actions", "deathEffect", "shooting", "electricAttack", "restSeconds"}, true, context);
         EnemyRobotData data = ReadCharacter(document, context);
         JsonData::ReadPositive(document, "modelScale", data.ModelScale, context);
         JsonData::Read(document, "tint", outBoss.Tint, context);
@@ -379,12 +405,47 @@ namespace
         JsonData::CheckKeys(animations, {"Idle", "Walk", "WalkBack", "Run", "Shoot", "ElectricDischarge", "Damage", "Death"}, true,
             animationsContext);
         EnemyRobotAnimationDefinitionSet result;
+        CameraShotPresets shots;
+        std::vector<SoundDefinition> sounds;
+        std::string error;
         for (const auto& [name, member] : kAnimations)
         {
             EnemyRobotAnimationDefinition& animation = result.*member;
             animation = defaults;
             ReadAnimation(JsonData::Object(animations, name, animationsContext), animation, false,
                 animationsContext + "." + name);
+            for (const AnimationEventMarker& event : animation.Events)
+            {
+                const auto kind = CharacterEvent::GetKind(event.Name);
+                if (kind == CharacterEvent::Kind::Invalid || kind == CharacterEvent::Kind::Shake) continue;
+
+                const std::string resource(CharacterEvent::Resource(event.Name));
+                const std::string path = animationsContext + "." + name + ".events." + event.Name;
+                if (kind == CharacterEvent::Kind::Sound)
+                {
+                    if (sounds.empty() && !SoundDefinitionsLoader::Load(sounds, error)) JsonData::Fail(path, error);
+                    const auto sound = std::find_if(sounds.begin(), sounds.end(),
+                        [&](const SoundDefinition& entry) { return entry.Name == resource; });
+                    if (sound == sounds.end() || sound->Settings.Category == SoundCategory::BGM)
+                    {
+                        JsonData::Fail(path, "unknown sound effect.");
+                    }
+                    if (sound->Settings.IsLooping && event.Playback == SoundPlayback::OneShot)
+                    {
+                        JsonData::Fail(path + ".playback", "OneShot cannot be used with a looping sound.");
+                    }
+                }
+                else if (kind == CharacterEvent::Kind::Particle)
+                {
+                    ParticleEffectData effect;
+                    if (!ParticleEffectLoader::Load(resource, effect, error)) JsonData::Fail(path, error);
+                }
+                else if (kind == CharacterEvent::Kind::Shot)
+                {
+                    if (shots.empty() && !CameraShotSettingsLoader::Load(shots, error)) JsonData::Fail(path, error);
+                    if (!shots.contains(resource)) JsonData::Fail(path, "unknown camera shot in camera_shots.json.");
+                }
+            }
         }
         if (result.ElectricDischarge.AnimationFile.empty())
         {
@@ -652,6 +713,8 @@ bool EnemyRobotDataLoader::SaveAnimations(const EnemyRobotAnimationDefinitionSet
             {
                 events.push_back({{"atClipRatio", JsonData::Number(static_cast<float>(event.ClipRatio))}, {"name", event.Name},
                     {"repeat", (event.Repeat == AnimationEventRepeat::Once) ? "once" : "eachLoop"}});
+                if (event.Playback == SoundPlayback::OneShot) events.back()["playback"] = "OneShot";
+                if (event.Playback == SoundPlayback::UntilAnimationEnd) events.back()["playback"] = "UntilAnimationEnd";
             }
             JsonData::WriteDiff(entry, defaults, "events", events);
         }

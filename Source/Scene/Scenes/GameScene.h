@@ -50,6 +50,7 @@ public:
         return m_Stage.TakePlaybackError();
     }
     bool PreviewCutscene(const CutsceneDefinition& definition) override;
+    void OnCutsceneRenamed(const std::string& id, const std::string& newId) override { m_Stage.RenameCutscene(id, newId); }
 #endif
     /// 演出を飛ばす暗転から明けるまではポーズさせない。ポーズ中は更新が止まり、黒が残るため。
     bool CanPause() const override { return !m_Stage.GetCutsceneSkip().IsFading(); }

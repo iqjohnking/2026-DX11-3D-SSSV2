@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -45,6 +46,12 @@ public:
     LucianSettingsEditor& GetCharacterSettingsEditor() { return m_CharacterSettingsEditor; }
     bool IsStageChangePending() const { return m_IsApplyPending || m_IsReloadPending || m_IsWaitingForReload; }
     bool SaveCutscene(const CutsceneDefinition& draft, std::string& message);
+    /// この演出を再生する規則。編集稿にない規則も、保存済みの配置に残っていれば返す。
+    std::vector<std::string> FindCutsceneUsers(const std::string& id) const;
+    /// 演出のファイルと、それを再生する規則を一緒に変える。未保存の配置には触れず、失敗したら全て元へ戻す。
+    bool RenameCutscene(const std::string& id, const std::string& newId, std::string& message);
+    /// 演出のファイルを消す。使われていないことは FindCutsceneUsers で先に確かめる。
+    bool DeleteCutscene(const std::string& id, std::string& message);
     const SceneDefinition& GetDefinition() const { return m_Definition; }
     const std::string& GetSourcePath() const { return m_SourcePath; }
     bool HasDefinition() const { return m_HasDefinition; }
@@ -70,6 +77,8 @@ public:
     void OnSceneLoadFailed(const std::string& error);
     /// 編集稿の配置で場面を作り直す。敵など、生成時にだけ設定ファイルを読むものへ保存内容を反映する。
     void RequestStageRestart() { m_IsReloadPending = m_HasDefinition; }
+    /// すべての配置の編集稿にある、particles.json のエフェクト名を渡す。書き換えても未保存の変更とは扱わない。
+    void VisitEffectNames(const std::function<void(std::string& effectName)>& visit);
     /// Game のオブジェクト更新前に、予約された読み込み・反映・保存を処理する。
     void Update(Game& game);
     bool NewStage(std::string& error);

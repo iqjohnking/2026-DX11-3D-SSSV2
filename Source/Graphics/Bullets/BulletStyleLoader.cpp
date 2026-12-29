@@ -1,5 +1,6 @@
 ﻿#include "Graphics/Bullets/BulletStyleLoader.h"
 
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -103,18 +104,20 @@ namespace
             JsonData::Fail(context + ".highlightDirection", "must not be zero.");
         }
     }
-}
 
-bool BulletStyleLoader::Load(std::vector<BulletStyleSettings>& outStyles, std::string& error)
-{
-    error.clear();
-    try
+    void CheckCount(std::size_t count)
     {
-        const std::string context = kPath;
-        const Json document = JsonData::LoadAsset(kPath);
+        if (count == 0 || count > kMaxBulletStyles)
+        {
+            JsonData::Fail(std::string(BulletStyleLoader::kPath) + ".styles", "must have 1 to " + std::to_string(kMaxBulletStyles) + " styles.");
+        }
+    }
+
+    std::vector<BulletStyleSettings> Decode(const Json& document, BulletStyleSettings& defaults)
+    {
+        const std::string context = BulletStyleLoader::kPath;
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
         JsonData::CheckKeys(document, {"formatVersion", "defaults", "styles"}, true, context);
-        BulletStyleSettings defaults;
         Json defaultValues = JsonData::Object(document, "defaults", context);
         // 初版の設定には geometry がなく、全て板状の光弾だった。
         if (!defaultValues.contains("geometry"))
@@ -123,16 +126,12 @@ bool BulletStyleLoader::Load(std::vector<BulletStyleSettings>& outStyles, std::s
         }
         ReadStyle(defaultValues, defaults, true, context + ".defaults");
         const Json& styles = JsonData::Object(document, "styles", context);
-        const std::string stylesContext = context + ".styles";
-        if (styles.empty() || styles.size() > kMaxBulletStyles)
-        {
-            JsonData::Fail(stylesContext, "must have 1 to " + std::to_string(kMaxBulletStyles) + " styles.");
-        }
+        CheckCount(styles.size());
         std::vector<BulletStyleSettings> result;
         result.reserve(styles.size());
         for (const auto& [name, value] : styles.items())
         {
-            const std::string styleContext = stylesContext + "." + name;
+            const std::string styleContext = context + ".styles." + name;
             JsonData::RequireObject(value, styleContext);
             BulletStyleSettings style = defaults;
             style.Name = name;
@@ -140,7 +139,17 @@ bool BulletStyleLoader::Load(std::vector<BulletStyleSettings>& outStyles, std::s
             Validate(style, styleContext);
             result.push_back(std::move(style));
         }
-        outStyles = std::move(result);
+        return result;
+    }
+}
+
+bool BulletStyleLoader::Load(std::vector<BulletStyleSettings>& outStyles, std::string& error)
+{
+    error.clear();
+    try
+    {
+        BulletStyleSettings defaults;
+        outStyles = Decode(JsonData::LoadAsset(kPath), defaults);
         return true;
     }
     catch (const std::exception& exception)
@@ -151,11 +160,36 @@ bool BulletStyleLoader::Load(std::vector<BulletStyleSettings>& outStyles, std::s
 }
 
 #if defined(_DEBUG)
-bool BulletStyleLoader::Save(const std::vector<BulletStyleSettings>& styles, std::string& error)
+bool BulletStyleLoader::LoadAll(std::map<std::string, BulletStyleSettings>& outStyles, BulletStyleSettings& outDefaults, std::string& error)
 {
     error.clear();
     try
     {
+        BulletStyleSettings defaults;
+        std::map<std::string, BulletStyleSettings> result;
+        for (BulletStyleSettings& style : Decode(JsonData::LoadAsset(kPath), defaults))
+        {
+            const std::string name = style.Name;
+            result.emplace(name, std::move(style));
+        }
+        outStyles = std::move(result);
+        outDefaults = std::move(defaults);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool BulletStyleLoader::SaveAll(const std::map<std::string, BulletStyleSettings>& styles, std::string& error)
+{
+    error.clear();
+    try
+    {
+        // 上限を超えて保存すると、次の起動で読み込めなくなる。
+        CheckCount(styles.size());
         const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
         nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
         auto& defaults = document["defaults"];
@@ -164,10 +198,16 @@ bool BulletStyleLoader::Save(const std::vector<BulletStyleSettings>& styles, std
             defaults["geometry"] = "orb";
         }
         constexpr const char* blendModes[] = {"opaque", "additive", "alpha"};
-        for (const BulletStyleSettings& style : styles)
+        nlohmann::ordered_json& entries = document["styles"];
+        for (auto entry = entries.begin(); entry != entries.end();)
         {
-            Validate(style, std::string(kPath) + ".styles." + style.Name);
-            nlohmann::ordered_json& entry = document["styles"][style.Name];
+            entry = styles.contains(entry.key()) ? std::next(entry) : entries.erase(entry);
+        }
+        for (const auto& [name, style] : styles)
+        {
+            Validate(style, std::string(kPath) + ".styles." + name);
+            // 全項目が defaults と同じでも、空の object として残す。
+            nlohmann::ordered_json& entry = *entries.emplace(name, nlohmann::ordered_json::object()).first;
             JsonData::WriteDiff(entry, defaults, "geometry", style.IsSphereModel ? "sphere" : "orb");
             JsonData::WriteDiff(entry, defaults, "blendMode", blendModes[static_cast<int>(style.BlendMode)]);
             JsonData::WriteDiff(entry, defaults, "coreColor", JsonData::Numbers(style.CoreColor));

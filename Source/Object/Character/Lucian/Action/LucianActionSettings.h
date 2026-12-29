@@ -69,13 +69,10 @@ struct LucianActionPhaseSettings
 enum class LucianEventTime { ActionRatio, PhaseRatio, PhaseSeconds, ClipRatio };
 using LucianEventRepeat = AnimationEventRepeat;
 
-// 動作イベントの名前の書式（設定ファイルの契約）。名前と種類の対応は LucianActionSettings.cpp の表だけが持つ。
+// 動作イベントの名前の書式（設定ファイルの契約）。共通の名前は CharacterEvent で判定する。
 // 前置き付きの名前は Sound:音名／Footstep:音名／Effect:効果名／Camera:運鏡名／Expression:表情名。
-inline constexpr std::string_view kLucianSoundEventPrefix = "Sound:";
 /// 接地時に鳴らす足音の名前に付ける前置き。
 inline constexpr std::string_view kLucianFootstepEventPrefix = "Footstep:";
-inline constexpr std::string_view kLucianEffectEventPrefix = "Effect:";
-inline constexpr std::string_view kLucianCameraEventPrefix = "Camera:";
 inline constexpr std::string_view kLucianExpressionEventPrefix = "Expression:";
 enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Expression, Shockwave, Shake, Afterimage, AirHop, Footstep };
 /// イベント名から種類を判定する。未対応の名前や、素材名のない前置きだけの入力は Invalid を返す。
@@ -104,6 +101,7 @@ struct LucianActionEventDefinition
     LucianEffectAttach Attach = LucianEffectAttach::Character;
     // Effect: を所有する Phase が終わった後も、発射を続ける秒数（Action が変わったときは続けない）。
     float LingerSeconds = 0.0f;
+    SoundPlayback Playback = SoundPlayback::Default;
 };
 
 /// 接続規則が有効な範囲。Phase がなければ動作全体、指定時はその段階の進度（0～1）を使う。
@@ -357,8 +355,6 @@ struct LucianActionSettingsSet
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;
 
-    // Camera:名前 が参照する運鏡。鍵は名前。
-    std::map<std::string, CameraShotSettings, std::less<>> CameraShots;
     // Expression:名前 が参照する表情。鍵は名前。
     std::map<std::string, LucianExpressionSettings, std::less<>> Expressions;
 
@@ -380,4 +376,8 @@ struct LucianActionSettingsSet
         }
         return nullptr;
     }
+#if defined(_DEBUG)
+    /// particles.json のエフェクト名を書いている場所をすべて渡す。書き換えてもよい。
+    void VisitEffectNames(const std::function<void(std::string& effectName)>& visit);
+#endif
 };

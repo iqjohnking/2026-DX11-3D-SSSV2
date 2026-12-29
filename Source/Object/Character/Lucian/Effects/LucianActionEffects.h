@@ -1,10 +1,14 @@
 ﻿#pragma once
 
 #include <cstdint>
+#if defined(_DEBUG)
+#include <functional>
+#endif
 #include <map>
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 #include <SimpleMath.h>
 
@@ -25,7 +29,7 @@ public:
     LucianActionEffects(LucianActionEffects&&) noexcept;
     LucianActionEffects& operator=(LucianActionEffects&&) noexcept;
 
-    /// エフェクト名ごとに、一つの動作に設定された使用箇所の最大数だけ発射元を作る。詰め寄り用の設定も数え、すべて作れた場合に置き換える。
+    /// エフェクト名と追従先ごとに、一つの動作に設定された使用箇所の最大数だけ発射元を作る。詰め寄り用の設定も数え、すべて作れた場合に置き換える。
     bool Initialize(const LucianActionSettingsSet& actionSettingsSet, std::string& error);
 
     /// starts は今フレームに始まったエフェクト、actionSerial・phaseSerial は今の Action・Phase の番号。
@@ -37,9 +41,15 @@ public:
 
     /// 接地イベントで使う発射元を取得する。粒子を出さないイベントでは nullptr。
     ParticleEffect* FindFootstepDust(const std::string& name) const;
+#if defined(_DEBUG)
+    /// 作り終えた発射元を、改名後の名前で引けるようにする。再生中の粒子はそのまま続く。
+    void RenameEffects(const std::function<void(std::string& effectName)>& rename);
+#endif
 
 private:
-    using EffectPool = std::map<std::string, std::vector<std::unique_ptr<ParticleEffect>>>;
+    // 剣の局所座標で動く粒子と、世界座標で動く粒子は発射元を共有しない。
+    using EffectKey = std::pair<std::string, LucianEffectAttach>;
+    using EffectPool = std::map<EffectKey, std::vector<std::unique_ptr<ParticleEffect>>>;
     // 使用中の効果（循環・一回きりとも）。毎フレーム位置を合わせ、所有するAction・Phaseが終わったら止めて外す。エフェクトは m_EffectPool が所有する。
     struct ActiveEffect
     {

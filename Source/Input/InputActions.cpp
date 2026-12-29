@@ -493,6 +493,7 @@ void InputActions::SetDebugShortcuts(const InputManager& input, bool isKeyboardC
     SetButton(InputAction::EditorScale, ReadGameKey(input, isKeyboardCaptured, '1'));
     SetButton(InputAction::EditorRotate, ReadGameKey(input, isKeyboardCaptured, '2'));
     SetButton(InputAction::EditorMove, ReadGameKey(input, isKeyboardCaptured, '3'));
+    SetButton(InputAction::EditorTogglePickTarget, ReadGameKey(input, isKeyboardCaptured, '4'));
     SetButton(InputAction::EditorFast, ReadBindingKey(input, isKeyboardCaptured, VK_CONTROL));
     SetButton(InputAction::ToggleGizmos, ReadKey(input, VK_F2));
     SetButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));

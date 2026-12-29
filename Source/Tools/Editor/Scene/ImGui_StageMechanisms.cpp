@@ -29,9 +29,10 @@
 #include "Scene/SceneManager.h"
 #include "Scene/SceneBase.h"
 #include "Scene/Stage/StageMechanismController.h"
+#include "Tools/Editor/Character/ImGui_CharacterEvents.h"
 #include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
-#include "Tools/ImGui_ConfirmDialog.h"
+#include "Tools/ImGui_NamedList.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 
@@ -243,6 +244,29 @@ namespace
     constexpr std::array<const char*, 2> kAutomaticCutscenes = {"stage_intro", "victory"};
     constexpr const char* kTitleCutscene = "title";
 
+    struct CutsceneNames
+    {
+        std::vector<std::string> Ids;
+
+        // Windows では大文字と小文字が違っても同じファイルを指す。
+        bool contains(const std::string& name) const
+        {
+            return std::any_of(Ids.begin(), Ids.end(), [&](const std::string& id) { return _stricmp(id.c_str(), name.c_str()) == 0; });
+        }
+    };
+    constexpr const char* kNewCutsceneName = "NewCutscene";
+    ImGui_NamedList::State s_CutsceneList;
+
+    CutsceneNames GetCutsceneNames(const SceneDefinition& stage)
+    {
+        CutsceneNames names{ImGui_StageMechanisms::ListCutscenes(stage)};
+        std::sort(names.Ids.begin(), names.Ids.end(), [](const std::string& a, const std::string& b)
+        {
+            return _stricmp(a.c_str(), b.c_str()) < 0;
+        });
+        return names;
+    }
+
     // 主役だけはステージごとの PlayerId で決まる。ほかは同じ番号を比較し、自動では置換しない。
     std::string TargetLabel(const SceneDefinition& stage, const std::string& id)
     {
@@ -352,17 +376,21 @@ namespace
         return draft.IsLoaded && draft.Definition != draft.Saved;
     }
 
+    // 場面や配置の切り替え中は、演出と参照先が食い違うのでファイルを変えない。
+    bool CanChangeFiles(const SceneEditor& editor, std::string& message)
+    {
+        const auto scenes = SceneManager::GetInstance();
+        if (scenes && !scenes->IsChangePending() && !scenes->IsLoading() && !editor.IsStageChangePending()) return true;
+
+        message = "Wait for the stage update to finish, then try again.";
+        return false;
+    }
+
     bool SaveDraft(SceneEditor& editor, const CutsceneDefinition& draft, std::string& message)
     {
         const auto& stage = editor.GetDefinition();
-        const auto scenes = SceneManager::GetInstance();
-        if (!scenes || scenes->IsChangePending() || scenes->IsLoading() || editor.IsStageChangePending())
-        {
-            message = "Wait for the stage update to finish before saving.";
-            return false;
-        }
-        if (!editor.SaveCutscene(draft, message)) return false;
-        if (SceneBase* scene = scenes->GetCurrentScene())
+        if (!CanChangeFiles(editor, message) || !editor.SaveCutscene(draft, message)) return false;
+        if (SceneBase* scene = SceneManager::GetInstance()->GetCurrentScene())
         {
             scene->OnCutsceneSaved(draft);
         }
@@ -372,24 +400,69 @@ namespace
         return true;
     }
 
-    bool CreateCutscene(const SceneDefinition& stage, std::string& id, std::string& message)
+    bool CreateCutscene(const SceneDefinition& stage, const std::string& id, std::string& message)
     {
-        const std::vector<std::string> existing = ImGui_StageMechanisms::ListCutscenes(stage);
         CutsceneDefinition cutscene;
-        cutscene.Id = MakeId("scene_", [&existing](const std::string& name) { return std::find(existing.begin(), existing.end(), name) != existing.end(); });
+        cutscene.Id = id;
         cutscene.DurationSeconds = 2.0f;
         CutsceneShot view{.BlendSeconds = 0.75f};
         GetCurrentView(view.Position, view.Target);
         cutscene.Shots = {view, {.Start = 1.25f, .BlendSeconds = 0.75f, .Type = CutsceneShot::Kind::Gameplay}};
         if (!CutsceneLoader::Save(stage, cutscene, message)) return false;
-        id = cutscene.Id;
+        const std::string path = CutsceneLoader::Path(stage, id);
+        message = "Saved " + path;
+        s_Drafts.erase(path);
         return true;
     }
 
-    // 演出を指す動作か。勝利の規則も、勝った時の演出を指す。
-    bool IsCutsceneAction(StageMechanismDefinition::Action action)
+    // ファイル名と規則を変え、開いている下書きは未保存の内容ごと新しい名前へ移す。
+    bool RenameCutscene(SceneEditor& editor, const std::string& id, const std::string& newId, std::string& message)
     {
-        return action == StageMechanismDefinition::Action::PlayCutscene || action == StageMechanismDefinition::Action::Victory;
+        if (!editor.RenameCutscene(id, newId, message)) return false;
+        const auto& stage = editor.GetDefinition();
+        const std::string newPath = CutsceneLoader::Path(stage, newId);
+        s_Drafts.erase(newPath);
+        if (auto draft = s_Drafts.extract(CutsceneLoader::Path(stage, id)); !draft.empty())
+        {
+            draft.key() = newPath;
+            draft.mapped().Saved.Id = draft.mapped().Definition.Id = newId;
+            s_Drafts.insert(std::move(draft));
+        }
+        SceneBase* scene = SceneManager::GetInstance()->GetCurrentScene();
+        if (scene && scene->GetSourcePath() == editor.GetSourcePath())
+        {
+            scene->OnCutsceneRenamed(id, newId);
+        }
+        return true;
+    }
+
+    // 一覧で確定した操作を、その場でファイルへ行う。失敗したら何も変えず、理由を s_CutsceneMessage に残す。
+    bool ApplyListChange(SceneEditor& editor, const NamedList::Change& change)
+    {
+        if (!CanChangeFiles(editor, s_CutsceneMessage)) return false;
+        const auto& stage = editor.GetDefinition();
+        switch (change.Type)
+        {
+        case NamedList::Action::Add:
+            return CreateCutscene(stage, change.NewName, s_CutsceneMessage);
+        case NamedList::Action::Duplicate:
+        {
+            // 複製も、いま画面にある未保存の内容から作る。元の下書きは残す。
+            const CutsceneDraft& source = GetDraft(stage, change.Name);
+            if (!source.IsLoaded) return false;
+            CutsceneDefinition copy = source.Definition;
+            copy.Id = change.NewName;
+            return SaveDraft(editor, copy, s_CutsceneMessage);
+        }
+        case NamedList::Action::Rename:
+            return RenameCutscene(editor, change.Name, change.NewName, s_CutsceneMessage);
+        case NamedList::Action::Delete:
+            if (!editor.DeleteCutscene(change.Name, s_CutsceneMessage)) return false;
+            s_Drafts.erase(CutsceneLoader::Path(stage, change.Name));
+            return true;
+        default:
+            return false;
+        }
     }
 
     // 演出 id ごとの、この関卡で再生する規則。
@@ -400,7 +473,7 @@ namespace
         if (!editor.HasDefinition()) return rules;
         for (const StageMechanismDefinition& rule : editor.GetDefinition().Mechanisms)
         {
-            if (IsCutsceneAction(rule.ActionType)) rules[rule.TargetId].push_back(rule.Id);
+            if (rule.IsCutsceneAction()) rules[rule.TargetId].push_back(rule.Id);
         }
         return rules;
     }
@@ -408,6 +481,13 @@ namespace
     bool IsAutomaticCutscene(const std::string& id)
     {
         return std::find(kAutomaticCutscenes.begin(), kAutomaticCutscenes.end(), id) != kAutomaticCutscenes.end();
+    }
+
+    // コードが名前で直接再生する演出なら、そのファイル名。
+    const char* FindCutsceneCodeUser(const std::string& id)
+    {
+        if (id == kTitleCutscene) return "DesertTitleScene.cpp";
+        return IsAutomaticCutscene(id) ? "StageController.cpp" : nullptr;
     }
 
     // ----- 演出の各項目（DrawCutscenePage の分頁） -----
@@ -915,7 +995,14 @@ namespace
         }
         if (ImGui::Selectable("effect"))
         {
-            CutsceneEvent event{.Start = start, .Type = CutsceneEvent::Kind::PlayEffect, .Name = "RobotElectricDischarge"};
+            CutsceneEvent event{.Start = start, .Type = CutsceneEvent::Kind::PlayEffect};
+            // 最初の一回きりのエフェクトを仮に入れる。名前は上の欄で直す。
+            const auto& effects = ImGui_CharacterEvents::GetEventResourceNames().LoopingByEffect;
+            const auto effect = std::find_if(effects.begin(), effects.end(), [](const auto& entry) { return !entry.second; });
+            if (effect != effects.end())
+            {
+                event.Name = effect->first;
+            }
             Vector3 cameraPosition;
             GetCurrentView(cameraPosition, event.Position);
             cutscene.Events.push_back(event);
@@ -936,33 +1023,30 @@ namespace
     }
 
     // ----- Cutscene Editor -----
-    void CutsceneListItem(const SceneDefinition& stage, const std::string& id)
-    {
-        const auto found = s_Drafts.find(CutsceneLoader::Path(stage, id));
-        const bool isModified = found != s_Drafts.end() && IsDraftModified(found->second);
-        ImGui::PushID(id.c_str());
-        if (ImGui::Selectable((id + (isModified ? " *" : "")).c_str(), id == s_SelectedCutscene))
-        {
-            s_SelectedCutscene = id;
-            s_CutsceneMessage.clear();
-        }
-        ImGui::PopID();
-    }
-
     // 誰が再生するかで分ける。この関卡の規則で再生するもの、程式が毎関卡・標題で再生するもの、それ以外。
-    void DrawCutsceneList(const SceneDefinition& stage, const CutsceneRules& rules)
+    void DrawCutsceneList(SceneEditor& editor)
     {
-        if (ImGui::Button("New"))
+        const ImGui_NamedList::Rules listRules{
+            .NewName = kNewCutsceneName,
+            .AddNote = "Starts from the view shown now. Play it from a stage rule with Play cutscene.",
+            .RenameNote = "Renames the file and updates the stage rules that play it now.",
+            .DeleteNote = "The file is deleted now. This cannot be undone.",
+            .FindUsers = [&editor](const std::string& id) { return editor.FindCutsceneUsers(id); },
+            .FindCodeUser = FindCutsceneCodeUser,
+        };
+        CutsceneNames names = GetCutsceneNames(editor.GetDefinition());
+        const NamedList::Change change = ImGui_NamedList::DrawButtons(s_CutsceneList, listRules, names, s_SelectedCutscene);
+        const SceneDefinition& stage = editor.GetDefinition();
+        if (change.Type != NamedList::Action::None)
         {
-            if (std::string id; CreateCutscene(stage, id, s_CutsceneMessage))
+            if (ApplyListChange(editor, change))
             {
-                s_SelectedCutscene = id;
-                s_CutsceneMessage.clear();
+                s_SelectedCutscene = change.NewName;
             }
+            // 失敗しても一覧が食い違わないよう、もう一度ファイルから読む。
+            names = GetCutsceneNames(stage);
         }
-        ImGui::SetItemTooltip("Starts from the view shown now. Play it from a stage rule with Play cutscene.");
-
-        const std::vector<std::string> ids = ImGui_StageMechanisms::ListCutscenes(stage);
+        const CutsceneRules rules = FindCutsceneRules(editor);
         enum class Group { ThisStage, Automatic, Title, Other };
         const auto groupOf = [&rules](const std::string& id)
         {
@@ -974,18 +1058,23 @@ namespace
             {Group::Automatic, "Automatic"}, {Group::Title, "Title"}, {Group::Other, "Unused"}}};
         for (const auto& [group, title] : kGroups)
         {
-            if (std::none_of(ids.begin(), ids.end(), [&](const std::string& id) { return groupOf(id) == group; })) continue;
+            if (std::none_of(names.Ids.begin(), names.Ids.end(), [&](const std::string& id) { return groupOf(id) == group; })) continue;
 
             ImGui::SeparatorText(title);
             if (group == Group::Other)
             {
                 ImGui::SetItemTooltip("Not played by a rule in this stage.");
             }
-            for (const std::string& id : ids)
+            for (const std::string& id : names.Ids)
             {
-                if (groupOf(id) == group)
+                if (groupOf(id) != group) continue;
+
+                const auto draft = s_Drafts.find(CutsceneLoader::Path(stage, id));
+                const bool isModified = draft != s_Drafts.end() && IsDraftModified(draft->second);
+                if (ImGui_NamedList::DrawRow(s_CutsceneList, listRules, id, s_SelectedCutscene, isModified))
                 {
-                    CutsceneListItem(stage, id);
+                    s_SelectedCutscene = id;
+                    s_CutsceneMessage.clear();
                 }
             }
         }
@@ -1027,7 +1116,8 @@ namespace
     {
         if (s_SelectedCutscene.empty())
         {
-            ImGui::TextDisabled("Select a cutscene on the left, or press New.");
+            ImGui::TextDisabled("Select an item to edit, or choose Add.");
+            if (!s_CutsceneMessage.empty()) ImGui::TextWrapped("%s", s_CutsceneMessage.c_str());
             return;
         }
         const std::string id = s_SelectedCutscene;
@@ -1119,38 +1209,6 @@ namespace
             ImGui::EndPopup();
         }
         ImGui::EndDisabled();
-        ImGui_SettingsBar::SameLineIfFits("Save As");
-        static std::array<char, 128> s_CopyName{};
-        if (ImGui::Button("Save As"))
-        {
-            std::snprintf(s_CopyName.data(), s_CopyName.size(), "%s_copy", id.c_str());
-            ImGui::OpenPopup("Save cutscene as");
-        }
-        if (ImGui_ConfirmDialog::Begin("Save cutscene as"))
-        {
-            ImGui::InputText("New ID", s_CopyName.data(), s_CopyName.size());
-            const std::string name = s_CopyName.data();
-            const std::string copyPath = CutsceneLoader::Path(stage, name);
-            ImGui::TextWrapped("%s", copyPath.c_str());
-            std::error_code ec;
-            const bool isInvalid = name.empty() || name.find_first_of("/\\.:*?\"<>|") != std::string::npos ||
-                std::filesystem::exists(AssetPath::ResolveFilePath(copyPath), ec) || ec || s_Drafts.contains(copyPath);
-            if (isInvalid)
-            {
-                ImGui::TextDisabled("Use a new file name without an extension.");
-            }
-            if (ImGui_ConfirmDialog::DrawButtons("Save copy", !isInvalid) == ImGui_ConfirmDialog::Result::Confirmed)
-            {
-                CutsceneDefinition copy = cutscene;
-                copy.Id = name;
-                if (SaveDraft(editor, copy, s_CutsceneMessage))
-                {
-                    s_SelectedCutscene = name;
-                    ImGui::CloseCurrentPopup();
-                }
-            }
-            ImGui::EndPopup();
-        }
         ImGui_SettingsBar::SameLineIfFits("Revert");
         ImGui::BeginDisabled(!isModified);
         if (ImGui::Button("Revert"))
@@ -1167,7 +1225,7 @@ namespace
             ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "* Unsaved");
         }
         ImGui_SettingsBar::Row("Saved to", path.c_str());
-        ImGui_SettingsBar::Row("Affects", "This stage only. Save As leaves the current rules unchanged.");
+        ImGui_SettingsBar::Row("Affects", "This stage only.");
         DrawCutscenePlayers(editor, id, rules);
         ImGui_SettingsBar::Row("Takes effect", "The next time it plays. Play previews the draft. Save cutscene writes the file.");
         if (!s_CutsceneMessage.empty()) ImGui::TextWrapped("%s", s_CutsceneMessage.c_str());
@@ -1426,7 +1484,8 @@ void ImGui_StageMechanisms::DrawRule(SceneEditor& editor)
         ImGui_SettingsBar::SameLineIfFits("New cutscene");
         if (ImGui::Button("New cutscene"))
         {
-            std::string created, error;
+            const std::string created = ImGui_NamedList::UniqueName(GetCutsceneNames(next), kNewCutsceneName);
+            std::string error;
             if (CreateCutscene(next, created, error))
             {
                 rule->TargetId = created;
@@ -1556,7 +1615,6 @@ void ImGui_StageMechanisms::DrawCutsceneEditor(SceneEditor& editor, const SceneD
     {
         DrawMarkers(editor);
     }
-    const CutsceneRules rules = FindCutsceneRules(editor);
     const bool isStacked = ImGui::GetContentRegionAvail().x < 540.0f;
     const float listHeight = std::clamp(ImGui::GetContentRegionAvail().y * 0.36f, 80.0f, 180.0f);
     if (!isStacked)
@@ -1568,7 +1626,7 @@ void ImGui_StageMechanisms::DrawCutsceneEditor(SceneEditor& editor, const SceneD
         : ImGui::BeginChild("Cutscenes", ImVec2(190.0f, 0.0f), ImGuiChildFlags_Border | ImGuiChildFlags_ResizeX, ImGuiWindowFlags_HorizontalScrollbar);
     if (isListVisible)
     {
-        DrawCutsceneList(editor.GetDefinition(), rules);
+        DrawCutsceneList(editor);
     }
     ImGui::EndChild();
     if (!isStacked)
@@ -1578,7 +1636,7 @@ void ImGui_StageMechanisms::DrawCutsceneEditor(SceneEditor& editor, const SceneD
     if (ImGui::BeginChild("Cutscene", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
     {
         ImGui_SettingsBar::PushFieldWidth();
-        DrawCutscenePage(editor, rules, objects);
+        DrawCutscenePage(editor, FindCutsceneRules(editor), objects);
         ImGui::PopItemWidth();
     }
     ImGui::EndChild();
@@ -1586,6 +1644,15 @@ void ImGui_StageMechanisms::DrawCutsceneEditor(SceneEditor& editor, const SceneD
 }
 
 // ===== 扉の項目（Object 頁から） =====
+
+void ImGui_StageMechanisms::VisitEffectNames(const std::function<void(std::string& effectName)>& visit)
+{
+    for (auto& [path, draft] : s_Drafts)
+    {
+        draft.Saved.VisitEffectNames(visit);
+        draft.Definition.VisitEffectNames(visit);
+    }
+}
 
 bool ImGui_StageMechanisms::DrawDoor(SceneObjectDefinition& object, SceneEditor& editor)
 {

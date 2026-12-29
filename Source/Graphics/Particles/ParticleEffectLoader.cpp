@@ -16,7 +16,7 @@
 namespace
 {
     using Json = nlohmann::json;
-    constexpr int kFormatVersion = 4;
+    constexpr int kFormatVersion = 8;
 
     // ----- 読み取りと検証 -----
 
@@ -69,14 +69,42 @@ namespace
         return std::isfinite(axes.x) && std::isfinite(axes.y) && std::isfinite(axes.z) && axes.x >= 0.0f && axes.y >= 0.0f && axes.z >= 0.0f;
     }
 
-    // ParticleManager::CreateEmitter が補正していた条件を、読み込み時の誤りとして扱う。
-    // 0 の spawnInterval は手動発射だけを表す有効な値。
-    void ValidateEmitterData(const ParticleEmitterData& emitter, const std::string& context)
+    void ValidateEmission(const ParticleEmitterData& emitter, const std::string& context)
     {
         const ParticleEmitterSettings& settings = emitter.Settings;
-        if (emitter.TexturePaths.empty())
+        if (settings.SpawnCountMin < 0 || settings.SpawnCountMax < settings.SpawnCountMin)
         {
-            JsonData::Fail(context + ".textures", "must not be empty.");
+            JsonData::Fail(context + ".spawnCount", "must satisfy 0 <= minimum <= maximum.");
+        }
+        if (!std::isfinite(settings.SpawnInterval) || settings.SpawnInterval < 0.0f)
+        {
+            JsonData::Fail(context + ".spawnInterval", "must be a finite, non-negative number.");
+        }
+
+        // 連続発射の判定は再生時と同じ。抽選で 0 個になる範囲も使える。
+        if (settings.HasContinuousEmission()) return;
+
+        if (settings.SpawnCountMax > 0)
+        {
+            JsonData::Fail(context + ".spawnInterval", "must exceed " +
+                std::to_string(ParticleEmitterSettings::kSpawnIntervalThreshold) + " seconds when spawnCount is positive.");
+        }
+        if (settings.SpawnInterval > 0.0f)
+        {
+            JsonData::Fail(context + ".spawnCount", "maximum must be positive when spawnInterval is set.");
+        }
+        if (emitter.BurstCount == 0)
+        {
+            JsonData::Fail(context + ".burstCount", "set a positive burstCount or enable continuous emission with spawnInterval and spawnCount.");
+        }
+    }
+
+    void ValidateTexture(const ParticleEmitterData& emitter, const std::string& context)
+    {
+        const ParticleEmitterSettings& settings = emitter.Settings;
+        if (emitter.TexturePath.empty())
+        {
+            JsonData::Fail(context + ".texture", "must not be empty.");
         }
         if (settings.AtlasColumns < 1)
         {
@@ -106,6 +134,78 @@ namespace
             JsonData::Fail(context + ".frameCount", "must be 1 to " + std::to_string(availableFrames) +
                 " (atlas frames after atlasFrameStart).");
         }
+        const bool isMesh = settings.Facing == ParticleFacing::Mesh;
+        if (isMesh == emitter.MeshPath.empty())
+        {
+            JsonData::Fail(context + ".mesh", isMesh ? "is required when facing is mesh." : "is only used when facing is mesh.");
+        }
+        const ParticleTextureMode mode = settings.TextureMode;
+        const bool isScroll = mode == ParticleTextureMode::Scroll;
+        const bool usesMultipleFrames = settings.PlaysAtlasFrames() || mode == ParticleTextureMode::Random;
+        if (usesMultipleFrames != (settings.FrameCount > 1))
+        {
+            JsonData::Fail(context + ".frameCount", usesMultipleFrames ? "must be at least 2 for Random, Once or Loop." : "must be 1 for Static or Scroll.");
+        }
+        const float maxOffset = settings.PlaysAtlasFrames() ? static_cast<float>(settings.FrameCount - 1) : 0.0f;
+        if (!std::isfinite(settings.FrameOffsetMin) || !std::isfinite(settings.FrameOffsetMax) ||
+            settings.FrameOffsetMin < 0.0f || settings.FrameOffsetMax < settings.FrameOffsetMin || settings.FrameOffsetMax > maxOffset)
+        {
+            JsonData::Fail(context + ".frameOffset", "must be between 0 and " + std::to_string(maxOffset) + ".");
+        }
+        if (mode == ParticleTextureMode::Loop)
+        {
+            if (!std::isfinite(settings.AnimationLoopSeconds) || settings.AnimationLoopSeconds <= 0.0f)
+            {
+                JsonData::Fail(context + ".animationLoopSeconds", "must be positive for Loop.");
+            }
+        }
+        else if (settings.AnimationLoopSeconds != 0.0f)
+        {
+            JsonData::Fail(context + ".animationLoopSeconds", "only used by Loop.");
+        }
+        if (!std::isfinite(settings.UvScroll.x) || !std::isfinite(settings.UvScroll.y))
+        {
+            JsonData::Fail(context + ".uvScroll", "expected finite numbers.");
+        }
+        if (!isScroll && settings.UvScroll != DirectX::SimpleMath::Vector2::Zero)
+        {
+            JsonData::Fail(context + ".uvScroll", "only used by Scroll.");
+        }
+        const bool isSingleFrame = settings.AtlasColumns == 1 && settings.AtlasRows == 1 && settings.AtlasPaddingPixels == 0;
+        if (isScroll && !isSingleFrame)
+        {
+            JsonData::Fail(context + ".textureMode", "Scroll requires atlasColumns 1, atlasRows 1 and atlasPaddingPixels 0.");
+        }
+        // モデルは自身の UV で画像を貼るため、アトラスのコマは使わない。
+        if (isMesh && !isSingleFrame)
+        {
+            JsonData::Fail(context + ".facing", "mesh requires atlasColumns 1, atlasRows 1 and atlasPaddingPixels 0.");
+        }
+        if (settings.IsAtlasRowRandom)
+        {
+            // 行の中だけでコマを進めるため、開始位置は左上、コマ数は一行に収める。
+            if (settings.AtlasFrameStart != 0)
+            {
+                JsonData::Fail(context + ".randomAtlasRow", "requires atlasFrameStart 0.");
+            }
+            if (settings.FrameCount > settings.AtlasColumns)
+            {
+                JsonData::Fail(context + ".randomAtlasRow", "requires frameCount not greater than atlasColumns.");
+            }
+            if (mode == ParticleTextureMode::Random || settings.AtlasRows < 2)
+            {
+                JsonData::Fail(context + ".randomAtlasRow", "requires multiple rows and cannot be combined with Random.");
+            }
+        }
+    }
+
+    // 初期値だけでは発射できないため、各発射元の差分を反映してから確認する。
+    void ValidateEmitterData(const ParticleEmitterData& emitter, const std::string& context)
+    {
+        ValidateEmission(emitter, context);
+        ValidateTexture(emitter, context);
+
+        const ParticleEmitterSettings& settings = emitter.Settings;
         if (settings.LifeTimeMin <= 0.0f)
         {
             JsonData::Fail(context + ".lifeTime", "minimum must be positive.");
@@ -126,14 +226,6 @@ namespace
         {
             JsonData::Fail(context + ".fade", "must satisfy 0 <= fadeInEnd <= fadeOutStart <= 1.");
         }
-        if (settings.SpawnInterval < 0.0f)
-        {
-            JsonData::Fail(context + ".spawnInterval", "must not be negative.");
-        }
-        if (settings.SpawnCountMin < 0)
-        {
-            JsonData::Fail(context + ".spawnCountMin", "must not be negative.");
-        }
         if (!IsNonNegativeAxes(settings.StartScaleAxes))
         {
             JsonData::Fail(context + ".startScaleAxes", "must be three non-negative numbers.");
@@ -142,81 +234,19 @@ namespace
         {
             JsonData::Fail(context + ".endScaleAxes", "must be three non-negative numbers.");
         }
-        const bool isMesh = settings.Facing == ParticleFacing::Mesh;
-        if (isMesh == emitter.MeshPath.empty())
-        {
-            JsonData::Fail(context + ".mesh", isMesh ? "is required when facing is mesh." : "is only used when facing is mesh.");
-        }
-        const bool isSingleFrame = settings.AtlasColumns == 1 && settings.AtlasRows == 1 && settings.AtlasPaddingPixels == 0;
-        // 画像を繰り返して流すため、アトラスのコマを切り出す発射元とは組み合わせない。
-        if (settings.UvScroll != DirectX::SimpleMath::Vector2::Zero && !isSingleFrame)
-        {
-            JsonData::Fail(context + ".uvScroll", "requires atlasColumns 1, atlasRows 1 and atlasPaddingPixels 0.");
-        }
-        // モデルは自身の UV で画像を貼るため、アトラスのコマは使わない。
-        if (isMesh && !isSingleFrame)
-        {
-            JsonData::Fail(context + ".facing", "mesh requires atlasColumns 1, atlasRows 1 and atlasPaddingPixels 0.");
-        }
-        if (!(settings.ErosionStart >= 0.0f && settings.ErosionStart <= 1.0f))
-        {
-            JsonData::Fail(context + ".erosionStart", "must be within 0..1.");
-        }
-        if (!(settings.ErosionEnd >= 0.0f && settings.ErosionEnd <= 1.0f))
-        {
-            JsonData::Fail(context + ".erosionEnd", "must be within 0..1.");
-        }
-        if (settings.IsAtlasRowRandom)
-        {
-            // 行の中だけでコマを進めるため、開始位置は左上、コマ数は一行に収める。
-            if (settings.AtlasFrameStart != 0)
-            {
-                JsonData::Fail(context + ".randomAtlasRow", "requires atlasFrameStart 0.");
-            }
-            if (settings.FrameCount > settings.AtlasColumns)
-            {
-                JsonData::Fail(context + ".randomAtlasRow", "requires frameCount not greater than atlasColumns.");
-            }
-            if (settings.IsAtlasFrameRandom)
-            {
-                JsonData::Fail(context + ".randomAtlasRow", "cannot be combined with randomAtlasFrame.");
-            }
-        }
-        // 門檻は板の頂点で渡すため、モデルの発射元では使えない。
-        if (settings.IsErosionEnabled && isMesh)
-        {
-            JsonData::Fail(context + ".erosion", "is not supported when facing is mesh.");
-        }
     }
 
     // requireAll は emitterDefaults 用。各発射元は差分だけを書く。
     void ReadEmitterData(const Json& object, ParticleEmitterData& emitter, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"textures", "burstCount", "facing", "crossRollDegrees", "triPlaneRotationDegrees", "velocityDistribution", "velocityMin", "velocityMax",
-            "speed", "lifeTime", "startScale", "endScale", "startColor", "endColor", "gravity", "rotation", "rotationSpeed",
-            "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount", "randomAtlasFrame", "randomAtlasRow", "frameOffset",
-            "textureSequence", "animationLoopSeconds", "additive", "sandTint", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
-            "spawnHeight", "spawnDelay", "fadeInEnd", "fadeOutStart", "drag", "scaleCurve", "alphaCurve", "startScaleAxes", "endScaleAxes",
-            "velocityStretch", "uvScroll", "softDistance", "erosion", "erosionStart", "erosionEnd", "erosionCurve",
-            "followGround", "followSeconds", "inheritVelocity", "mesh"}, isAllRequired, context);
-        if (object.contains("textures"))
-        {
-            const Json& textures = object.at("textures");
-            if (!textures.is_array())
-            {
-                JsonData::Fail(context + ".textures", "expected an array of paths.");
-            }
-            std::vector<std::string> paths;
-            for (const Json& path : textures)
-            {
-                if (!path.is_string() || path.get<std::string>().empty())
-                {
-                    JsonData::Fail(context + ".textures", "expected non-empty path strings.");
-                }
-                paths.push_back(path.get<std::string>());
-            }
-            emitter.TexturePaths = std::move(paths);
-        }
+        JsonData::CheckKeys(object, {
+            "burstCount", "spawnInterval", "spawnCount", "lifeTime", "spawnDelay", "spawnAxis", "spawnRadius", "spawnHeight", "maxParticles",
+            "facing", "mesh", "triPlaneRotationDegrees",
+            "velocityDistribution", "velocityMin", "velocityMax", "speed", "gravity", "drag", "followSeconds", "inheritVelocity", "followGround",
+            "startScale", "endScale", "scaleCurve", "startScaleAxes", "endScaleAxes", "useFrameAspectRatio", "velocityStretch", "rotation", "rotationSpeed",
+            "texture", "atlasColumns", "atlasRows", "atlasFrameStart", "frameCount", "atlasPaddingPixels", "textureMode", "randomAtlasRow", "frameOffset", "animationLoopSeconds", "uvScroll",
+            "startColor", "endColor", "fadeInEnd", "fadeOutStart", "alphaCurve", "additive", "softDistance", "sandTint"}, isAllRequired, context);
+        JsonData::Read(object, "texture", emitter.TexturePath, context);
         int burstCount = static_cast<int>(emitter.BurstCount);
         JsonData::Read(object, "burstCount", burstCount, context);
         if (burstCount < 0)
@@ -227,8 +257,8 @@ namespace
 
         ParticleEmitterSettings& settings = emitter.Settings;
         JsonData::ReadEnum(object, "facing", settings.Facing,
-            {{"cameraPlane", ParticleFacing::CameraPlane}, {"billboard", ParticleFacing::CameraPlane},
-            {"cross", ParticleFacing::Cross}, {"velocity", ParticleFacing::Velocity}, {"mesh", ParticleFacing::Mesh}, {"axis", ParticleFacing::Axis}, {"axisY", ParticleFacing::AxisY},
+            {{"cameraPlane", ParticleFacing::CameraPlane},
+            {"cross", ParticleFacing::Cross}, {"velocity", ParticleFacing::Velocity}, {"mesh", ParticleFacing::Mesh}, {"directional", ParticleFacing::Directional},
             {"ground", ParticleFacing::Ground}, {"triPlane", ParticleFacing::TriPlane}}, context);
         JsonData::Read(object, "mesh", emitter.MeshPath, context);
         JsonData::ReadNonNegative(object, "drag", settings.Drag, context);
@@ -239,21 +269,15 @@ namespace
         JsonData::ReadEnum(object, "alphaCurve", settings.AlphaCurve, curves, context);
         JsonData::Read(object, "startScaleAxes", settings.StartScaleAxes, context);
         JsonData::Read(object, "endScaleAxes", settings.EndScaleAxes, context);
-        JsonData::Read(object, "crossRollDegrees", settings.CrossRollDegrees, context);
         JsonData::Read(object, "triPlaneRotationDegrees", settings.TriPlaneRotationDegrees, context);
         JsonData::ReadNonNegative(object, "velocityStretch", settings.VelocityStretch, context);
         ReadVector2(object, "uvScroll", settings.UvScroll, context);
         JsonData::ReadNonNegative(object, "softDistance", settings.SoftDistance, context);
-        JsonData::Read(object, "erosion", settings.IsErosionEnabled, context);
-        JsonData::Read(object, "erosionStart", settings.ErosionStart, context);
-        JsonData::Read(object, "erosionEnd", settings.ErosionEnd, context);
-        JsonData::ReadEnum(object, "erosionCurve", settings.ErosionCurve, curves, context);
         JsonData::Read(object, "followGround", settings.IsGroundFollowEnabled, context);
         JsonData::ReadNonNegative(object, "followSeconds", settings.FollowSeconds, context);
         JsonData::ReadNonNegative(object, "inheritVelocity", settings.InheritVelocity, context);
         JsonData::ReadEnum(object, "velocityDistribution", settings.VelocityDistribution,
-            {{"AxisRange", ParticleVelocityMode::AxisRange}, {"Sphere", ParticleVelocityMode::Sphere},
-            {"Hemisphere", ParticleVelocityMode::Hemisphere}}, context);
+            {{"AxisRange", ParticleVelocityMode::AxisRange}, {"Sphere", ParticleVelocityMode::Sphere}}, context);
         JsonData::Read(object, "velocityMin", settings.VelocityMin, context);
         JsonData::Read(object, "velocityMax", settings.VelocityMax, context);
         ReadRange(object, "speed", settings.SpeedMin, settings.SpeedMax, context);
@@ -262,6 +286,8 @@ namespace
         ReadRange(object, "endScale", settings.EndScaleMin, settings.EndScaleMax, context);
         JsonData::Read(object, "startColor", settings.StartColor, context);
         JsonData::Read(object, "endColor", settings.EndColor, context);
+        JsonData::ReadEnum(object, "spawnAxis", settings.SpawnAxis,
+            {{"X", ParticleSpawnAxis::X}, {"Y", ParticleSpawnAxis::Y}, {"Z", ParticleSpawnAxis::Z}}, context);
         ReadRange(object, "spawnRadius", settings.SpawnRadiusMin, settings.SpawnRadiusMax, context);
         ReadRange(object, "spawnHeight", settings.SpawnHeightMin, settings.SpawnHeightMax, context);
         ReadRange(object, "spawnDelay", settings.SpawnDelayMin, settings.SpawnDelayMax, context);
@@ -275,10 +301,11 @@ namespace
         JsonData::Read(object, "atlasFrameStart", settings.AtlasFrameStart, context);
         JsonData::Read(object, "atlasPaddingPixels", settings.AtlasPaddingPixels, context);
         JsonData::Read(object, "frameCount", settings.FrameCount, context);
-        JsonData::Read(object, "randomAtlasFrame", settings.IsAtlasFrameRandom, context);
+        JsonData::ReadEnum(object, "textureMode", settings.TextureMode,
+            {{"Static", ParticleTextureMode::Static}, {"Random", ParticleTextureMode::Random}, {"Once", ParticleTextureMode::Once},
+            {"Loop", ParticleTextureMode::Loop}, {"Scroll", ParticleTextureMode::Scroll}}, context);
         JsonData::Read(object, "randomAtlasRow", settings.IsAtlasRowRandom, context);
         ReadRange(object, "frameOffset", settings.FrameOffsetMin, settings.FrameOffsetMax, context);
-        JsonData::Read(object, "textureSequence", settings.IsTextureSequenceEnabled, context);
         JsonData::ReadNonNegative(object, "animationLoopSeconds", settings.AnimationLoopSeconds, context);
         JsonData::Read(object, "additive", settings.IsAdditive, context);
         JsonData::Read(object, "sandTint", settings.IsSandTintEnabled, context);
@@ -300,16 +327,7 @@ namespace
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
         JsonData::CheckKeys(document, {"formatVersion", "emitterDefaults", "emitters", "effects"}, true, context);
         ParticleEmitterData defaults;
-        Json baseEmitter = JsonData::Object(document, "emitterDefaults", context);
-        // 旧ファイルに交差角がなければ、従来の角度で描く。
-        if (!baseEmitter.contains("crossRollDegrees"))
-        {
-            baseEmitter["crossRollDegrees"] = defaults.Settings.CrossRollDegrees;
-        }
-        if (!baseEmitter.contains("triPlaneRotationDegrees"))
-        {
-            baseEmitter["triPlaneRotationDegrees"] = JsonData::Numbers(defaults.Settings.TriPlaneRotationDegrees);
-        }
+        const Json& baseEmitter = JsonData::Object(document, "emitterDefaults", context);
         ReadEmitterData(baseEmitter, defaults, true, context + ".emitterDefaults");
         outDefaults = defaults;
         const Json& emitters = JsonData::Object(document, "emitters", context);
@@ -327,7 +345,7 @@ namespace
         return checkedEmitters;
     }
 
-    // 全ての発射元と、各エフェクトの構成（循環するかと発射元の並び）を読む。
+    // 全ての発射元と、各エフェクトで使う発射元の並びを読む。
     ParticleEffectLoader::Document ReadDocument(const Json& document, const std::string& context)
     {
         ParticleEffectLoader::Document result;
@@ -337,11 +355,9 @@ namespace
         {
             (void)value;
             const std::string effectContext = context + ".effects." + name;
-            // エフェクトは自身の再生方法（単発か循環か）と発射元だけを持つ。いつ始めて止めるかは呼び出し側が決める。
             const Json& effect = JsonData::Object(effects, name.c_str(), context + ".effects");
-            JsonData::CheckKeys(effect, {"loop", "emitters"}, true, effectContext);
+            JsonData::CheckKeys(effect, {"emitters"}, true, effectContext);
             ParticleEffectLoader::EffectDefinition definition;
-            JsonData::Read(effect, "loop", definition.IsLooping, effectContext);
             const Json& emitterNames = effect.at("emitters");
             if (!emitterNames.is_array() || emitterNames.empty())
             {
@@ -360,21 +376,22 @@ namespace
         return result;
     }
 
-    // 構成どおりに発射元を並べる。発射元の欠落と、循環に必要な連続発射の発射元を確認する。
+    // 構成どおりに発射元を並べ、一つでも連続発射があれば停止まで再生する。
     ParticleEffectData BuildEffectData(const ParticleEffectLoader::Document& document, const std::string& effectName, const std::string& context)
     {
-        const std::string effectContext = context + ".effects." + effectName;
         const auto effect = document.Effects.find(effectName);
         if (effect == document.Effects.end())
         {
             JsonData::Fail(context + ".effects", "\"" + effectName + "\" is missing.");
         }
+        if (effect->second.EmitterNames.empty())
+        {
+            JsonData::Fail(context + ".effects." + effectName + ".emitters", "needs at least one emitter.");
+        }
         ParticleEffectData data;
-        data.IsLooping = effect->second.IsLooping;
 #if defined(_DEBUG)
         data.DebugEffectName = effectName;
 #endif
-        bool isContinuousEmitterPresent = false;
         for (const std::string& name : effect->second.EmitterNames)
         {
             const auto found = document.Emitters.find(name);
@@ -382,13 +399,8 @@ namespace
             {
                 JsonData::Fail(context + ".emitters", "\"" + name + "\" is missing.");
             }
-            const ParticleEmitterSettings& settings = found->second.Settings;
-            isContinuousEmitterPresent = isContinuousEmitterPresent || (settings.SpawnInterval > 0.0f && settings.SpawnCountMax > 0);
+            if (found->second.Settings.HasContinuousEmission()) data.IsLooping = true;
             data.Emitters.push_back(found->second);
-        }
-        if (data.IsLooping && !isContinuousEmitterPresent)
-        {
-            JsonData::Fail(effectContext + ".loop", "requires at least one emitter with spawnInterval and spawnCountMax.");
         }
         return data;
     }
@@ -415,63 +427,71 @@ namespace
         using JsonData::Numbers;
         using JsonData::WriteDiff;
         const ParticleEmitterSettings& s = emitter.Settings;
-        constexpr const char* kFacings[] = {"cameraPlane", "cross", "velocity", "mesh", "axis", "axisY", "ground", "triPlane"};
+        constexpr const char* kSpawnAxes[] = {"X", "Y", "Z"};
+        constexpr const char* kFacings[] = {"cameraPlane", "cross", "velocity", "mesh", "directional", "ground", "triPlane"};
         constexpr const char* kCurves[] = {"linear", "easeIn", "easeOut", "smoothStep"};
-        constexpr const char* kVelocityModes[] = {"AxisRange", "Sphere", "Hemisphere"};
-        WriteDiff(entry, defaults, "textures", emitter.TexturePaths);
+        constexpr const char* kTextureModes[] = {"Static", "Random", "Once", "Loop", "Scroll"};
+        constexpr const char* kVelocityModes[] = {"AxisRange", "Sphere"};
+        // 発射
         WriteDiff(entry, defaults, "burstCount", static_cast<int>(emitter.BurstCount));
-        WriteDiff(entry, defaults, "facing", kFacings[static_cast<int>(s.Facing)]);
-        WriteDiff(entry, defaults, "crossRollDegrees", Number(s.CrossRollDegrees));
-        WriteDiff(entry, defaults, "triPlaneRotationDegrees", Numbers(s.TriPlaneRotationDegrees));
-        WriteDiff(entry, defaults, "mesh", emitter.MeshPath);
-        WriteDiff(entry, defaults, "additive", s.IsAdditive);
-        WriteDiff(entry, defaults, "sandTint", s.IsSandTintEnabled);
-        WriteDiff(entry, defaults, "atlasColumns", s.AtlasColumns);
-        WriteDiff(entry, defaults, "atlasRows", s.AtlasRows);
-        WriteDiff(entry, defaults, "atlasFrameStart", s.AtlasFrameStart);
-        WriteDiff(entry, defaults, "atlasPaddingPixels", s.AtlasPaddingPixels);
-        WriteDiff(entry, defaults, "frameCount", s.FrameCount);
-        WriteDiff(entry, defaults, "randomAtlasFrame", s.IsAtlasFrameRandom);
-        WriteDiff(entry, defaults, "randomAtlasRow", s.IsAtlasRowRandom);
-        WriteDiff(entry, defaults, "frameOffset", RangeJson(s.FrameOffsetMin, s.FrameOffsetMax));
-        WriteDiff(entry, defaults, "textureSequence", s.IsTextureSequenceEnabled);
-        WriteDiff(entry, defaults, "animationLoopSeconds", Number(s.AnimationLoopSeconds));
-        WriteDiff(entry, defaults, "useFrameAspectRatio", s.IsFrameAspectRatioUsed);
+        WriteDiff(entry, defaults, "spawnInterval", Number(s.SpawnInterval));
+        WriteDiff(entry, defaults, "spawnCount", RangeJson(s.SpawnCountMin, s.SpawnCountMax));
         WriteDiff(entry, defaults, "lifeTime", RangeJson(s.LifeTimeMin, s.LifeTimeMax));
-        WriteDiff(entry, defaults, "followGround", s.IsGroundFollowEnabled);
-        WriteDiff(entry, defaults, "followSeconds", Number(s.FollowSeconds));
-        WriteDiff(entry, defaults, "inheritVelocity", Number(s.InheritVelocity));
-        WriteDiff(entry, defaults, "startScale", RangeJson(s.StartScaleMin, s.StartScaleMax));
-        WriteDiff(entry, defaults, "endScale", RangeJson(s.EndScaleMin, s.EndScaleMax));
-        WriteDiff(entry, defaults, "startScaleAxes", Numbers(s.StartScaleAxes));
-        WriteDiff(entry, defaults, "endScaleAxes", Numbers(s.EndScaleAxes));
-        WriteDiff(entry, defaults, "scaleCurve", kCurves[static_cast<int>(s.ScaleCurve)]);
-        WriteDiff(entry, defaults, "startColor", Numbers(s.StartColor));
-        WriteDiff(entry, defaults, "endColor", Numbers(s.EndColor));
-        WriteDiff(entry, defaults, "fadeInEnd", Number(s.FadeInEnd));
-        WriteDiff(entry, defaults, "fadeOutStart", Number(s.FadeOutStart));
-        WriteDiff(entry, defaults, "alphaCurve", kCurves[static_cast<int>(s.AlphaCurve)]);
+        WriteDiff(entry, defaults, "spawnDelay", RangeJson(s.SpawnDelayMin, s.SpawnDelayMax));
+        WriteDiff(entry, defaults, "spawnAxis", kSpawnAxes[static_cast<int>(s.SpawnAxis)]);
+        WriteDiff(entry, defaults, "spawnRadius", RangeJson(s.SpawnRadiusMin, s.SpawnRadiusMax));
+        WriteDiff(entry, defaults, "spawnHeight", RangeJson(s.SpawnHeightMin, s.SpawnHeightMax));
+        WriteDiff(entry, defaults, "maxParticles", static_cast<int>(s.MaxParticles));
+
+        // 形状
+        WriteDiff(entry, defaults, "facing", kFacings[static_cast<int>(s.Facing)]);
+        WriteDiff(entry, defaults, "mesh", emitter.MeshPath);
+        WriteDiff(entry, defaults, "triPlaneRotationDegrees", Numbers(s.TriPlaneRotationDegrees));
+
+        // 移動
         WriteDiff(entry, defaults, "velocityDistribution", kVelocityModes[static_cast<int>(s.VelocityDistribution)]);
         WriteDiff(entry, defaults, "velocityMin", Numbers(s.VelocityMin));
         WriteDiff(entry, defaults, "velocityMax", Numbers(s.VelocityMax));
         WriteDiff(entry, defaults, "speed", RangeJson(s.SpeedMin, s.SpeedMax));
         WriteDiff(entry, defaults, "gravity", Number(s.Gravity));
         WriteDiff(entry, defaults, "drag", Number(s.Drag));
+        WriteDiff(entry, defaults, "followSeconds", Number(s.FollowSeconds));
+        WriteDiff(entry, defaults, "inheritVelocity", Number(s.InheritVelocity));
+        WriteDiff(entry, defaults, "followGround", s.IsGroundFollowEnabled);
+
+        // 大きさと回転
+        WriteDiff(entry, defaults, "startScale", RangeJson(s.StartScaleMin, s.StartScaleMax));
+        WriteDiff(entry, defaults, "endScale", RangeJson(s.EndScaleMin, s.EndScaleMax));
+        WriteDiff(entry, defaults, "scaleCurve", kCurves[static_cast<int>(s.ScaleCurve)]);
+        WriteDiff(entry, defaults, "startScaleAxes", Numbers(s.StartScaleAxes));
+        WriteDiff(entry, defaults, "endScaleAxes", Numbers(s.EndScaleAxes));
+        WriteDiff(entry, defaults, "useFrameAspectRatio", s.IsFrameAspectRatioUsed);
         WriteDiff(entry, defaults, "velocityStretch", Number(s.VelocityStretch));
         WriteDiff(entry, defaults, "rotation", RangeJson(s.RotationMin, s.RotationMax));
         WriteDiff(entry, defaults, "rotationSpeed", RangeJson(s.RotationSpeedMin, s.RotationSpeedMax));
-        WriteDiff(entry, defaults, "spawnInterval", Number(s.SpawnInterval));
-        WriteDiff(entry, defaults, "spawnCount", RangeJson(s.SpawnCountMin, s.SpawnCountMax));
-        WriteDiff(entry, defaults, "maxParticles", static_cast<int>(s.MaxParticles));
-        WriteDiff(entry, defaults, "spawnRadius", RangeJson(s.SpawnRadiusMin, s.SpawnRadiusMax));
-        WriteDiff(entry, defaults, "spawnHeight", RangeJson(s.SpawnHeightMin, s.SpawnHeightMax));
-        WriteDiff(entry, defaults, "spawnDelay", RangeJson(s.SpawnDelayMin, s.SpawnDelayMax));
+
+        // 画像
+        WriteDiff(entry, defaults, "texture", emitter.TexturePath);
+        WriteDiff(entry, defaults, "atlasColumns", s.AtlasColumns);
+        WriteDiff(entry, defaults, "atlasRows", s.AtlasRows);
+        WriteDiff(entry, defaults, "atlasFrameStart", s.AtlasFrameStart);
+        WriteDiff(entry, defaults, "frameCount", s.FrameCount);
+        WriteDiff(entry, defaults, "atlasPaddingPixels", s.AtlasPaddingPixels);
+        WriteDiff(entry, defaults, "textureMode", kTextureModes[static_cast<int>(s.TextureMode)]);
+        WriteDiff(entry, defaults, "randomAtlasRow", s.IsAtlasRowRandom);
+        WriteDiff(entry, defaults, "frameOffset", RangeJson(s.FrameOffsetMin, s.FrameOffsetMax));
+        WriteDiff(entry, defaults, "animationLoopSeconds", Number(s.AnimationLoopSeconds));
         WriteDiff(entry, defaults, "uvScroll", nlohmann::ordered_json::array({Number(s.UvScroll.x), Number(s.UvScroll.y)}));
+
+        // 色と合成
+        WriteDiff(entry, defaults, "startColor", Numbers(s.StartColor));
+        WriteDiff(entry, defaults, "endColor", Numbers(s.EndColor));
+        WriteDiff(entry, defaults, "fadeInEnd", Number(s.FadeInEnd));
+        WriteDiff(entry, defaults, "fadeOutStart", Number(s.FadeOutStart));
+        WriteDiff(entry, defaults, "alphaCurve", kCurves[static_cast<int>(s.AlphaCurve)]);
+        WriteDiff(entry, defaults, "additive", s.IsAdditive);
         WriteDiff(entry, defaults, "softDistance", Number(s.SoftDistance));
-        WriteDiff(entry, defaults, "erosion", s.IsErosionEnabled);
-        WriteDiff(entry, defaults, "erosionStart", Number(s.ErosionStart));
-        WriteDiff(entry, defaults, "erosionEnd", Number(s.ErosionEnd));
-        WriteDiff(entry, defaults, "erosionCurve", kCurves[static_cast<int>(s.ErosionCurve)]);
+        WriteDiff(entry, defaults, "sandTint", s.IsSandTintEnabled);
     }
 #endif
 }
@@ -517,10 +537,7 @@ bool ParticleEffectLoader::Preload(const std::string& effectName, const std::ato
     }
     for (const ParticleEmitterData& emitter : data.Emitters)
     {
-        for (const std::string& path : emitter.TexturePaths)
-        {
-            if (cancelled.load() || !resources->LoadTexture(path, error)) return false;
-        }
+        if (cancelled.load() || !resources->LoadTexture(emitter.TexturePath, error)) return false;
         if (!emitter.MeshPath.empty() && (cancelled.load() || !resources->LoadModel(emitter.MeshPath, error))) return false;
     }
     return !cancelled.load() && resources->LoadShader("shader/ParticleEffectVS.cso", "shader/ParticleEffectPS.cso", error);
@@ -549,7 +566,13 @@ bool ParticleEffectLoader::BuildEffect(const Document& document, const std::stri
     error.clear();
     try
     {
-        outData = BuildEffectData(document, effectName, kPath);
+        // 未保存の編集内容には、読み込み後に変更された値が含まれる。
+        ParticleEffectData data = BuildEffectData(document, effectName, kPath);
+        for (const ParticleEmitterData& emitter : data.Emitters)
+        {
+            ValidateEmitterData(emitter, std::string(kPath) + ".emitters." + emitter.Name);
+        }
+        outData = std::move(data);
         return true;
     }
     catch (const std::exception& exception)
@@ -586,10 +609,6 @@ bool ParticleEffectLoader::SaveDocument(const Document& document, std::string& e
         }
         for (const auto& [name, effect] : document.Effects)
         {
-            if (effect.EmitterNames.empty())
-            {
-                JsonData::Fail(std::string(kPath) + ".effects." + name + ".emitters", "needs at least one emitter.");
-            }
             BuildEffectData(document, name, kPath);
         }
         const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
@@ -599,19 +618,7 @@ bool ParticleEffectLoader::SaveDocument(const Document& document, std::string& e
         {
             JsonData::Fail(std::string(kPath) + ".formatVersion", "expected " + std::to_string(kFormatVersion) + ".");
         }
-        nlohmann::ordered_json& defaults = file["emitterDefaults"];
-        if (defaults.contains("facing") && defaults["facing"] == "billboard")
-        {
-            defaults["facing"] = "cameraPlane";
-        }
-        if (!defaults.contains("crossRollDegrees"))
-        {
-            defaults["crossRollDegrees"] = JsonData::Number(ParticleEmitterSettings{}.CrossRollDegrees);
-        }
-        if (!defaults.contains("triPlaneRotationDegrees"))
-        {
-            defaults["triPlaneRotationDegrees"] = JsonData::Numbers(ParticleEmitterSettings{}.TriPlaneRotationDegrees);
-        }
+        const nlohmann::ordered_json& defaults = file.at("emitterDefaults");
         // 文書から除かれた項目を消してから書く。残る項目はファイル内の順を保ち、新しい項目は末尾に付く。
         const auto eraseMissing = [](nlohmann::ordered_json& section, const auto& keep)
         {
@@ -628,40 +635,15 @@ bool ParticleEffectLoader::SaveDocument(const Document& document, std::string& e
         for (const auto& [name, emitter] : document.Emitters)
         {
             nlohmann::ordered_json& entry = file["emitters"][name];
-            if (!entry.is_object()) entry = nlohmann::ordered_json::object();
+            // 新しく設定した項目も編集画面の順で並べる。
+            entry = nlohmann::ordered_json::object();
             WriteEmitterData(entry, defaults, emitter);
         }
         for (const auto& [name, effect] : document.Effects)
         {
-            nlohmann::ordered_json& entry = file["effects"][name];
-            entry["loop"] = effect.IsLooping;
-            entry["emitters"] = effect.EmitterNames;
+            file["effects"][name] = {{"emitters", effect.EmitterNames}};
         }
         JsonFile::Save(path, file);
-        return true;
-    }
-    catch (const std::exception& exception)
-    {
-        error = exception.what();
-        return false;
-    }
-}
-
-bool ParticleEffectLoader::GetEffectNames(std::vector<std::string>& outNames, std::string& error)
-{
-    error.clear();
-    try
-    {
-        const std::string context = kPath;
-        const Json document = JsonData::LoadAsset(kPath);
-        JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        std::vector<std::string> names;
-        for (const auto& [name, value] : JsonData::Object(document, "effects", context).items())
-        {
-            (void)value;
-            names.push_back(name);
-        }
-        outNames = std::move(names);
         return true;
     }
     catch (const std::exception& exception)

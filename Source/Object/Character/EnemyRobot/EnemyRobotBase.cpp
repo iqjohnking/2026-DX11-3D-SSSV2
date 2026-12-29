@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "Audio/SoundManager.h"
+#include "Camera/CameraManager.h"
+#include "Object/Character/CharacterEvent.h"
 
 #include "Collision/CollisionSystem.h"
 #include "Collision/HitInfo.h"
@@ -52,6 +54,11 @@ EnemyRobotBase::EnemyRobotBase(const EnemyRobotTraits& traits, std::weak_ptr<Cha
     m_HurtColliderId = AddCollider(std::move(hurt)).GetId();
 }
 
+EnemyRobotBase::~EnemyRobotBase()
+{
+    StopAnimationEvents();
+}
+
 bool EnemyRobotBase::Initialize(std::string& error)
 {
     // 調整値は設定ファイルだけから読む。読めない場合はロボットを作成しない。
@@ -67,6 +74,21 @@ bool EnemyRobotBase::Initialize(std::string& error)
         return false;
     }
     m_AnimationDefinitions = std::move(animations);
+    for (const auto& [name, state] : kEnemyRobotAnimationNames)
+    {
+        if (!m_Traits.HasElectricDischarge && state == EnemyRobotAnimationState::ElectricDischarge) continue;
+        const auto* definition = m_AnimationDefinitions.Find(state);
+        if (!definition) continue;
+        for (const AnimationEventMarker& event : definition->Events)
+        {
+            if (CharacterEvent::GetKind(event.Name) != CharacterEvent::Kind::Particle) continue;
+            const std::string resource(CharacterEvent::Resource(event.Name));
+            if (m_EventParticles.contains(resource)) continue;
+            auto effect = ParticleEffectLoader::Create(resource, error);
+            if (!effect) return false;
+            m_EventParticles.emplace(resource, std::move(effect));
+        }
+    }
     m_Body = data.Body;
     m_ModelScale = data.ModelScale;
     m_Waiting = data.Waiting;
@@ -94,14 +116,15 @@ bool EnemyRobotBase::Initialize(std::string& error)
     if (!InitializeModelEffects(skeleton, error)) return false;
 
     ParticleEffectData explosion;
-    if (!ParticleEffectLoader::Load("RobotExplosion", explosion, error) ||
+    if (!ParticleEffectLoader::Load(data.DeathEffect, explosion, error) ||
         !m_DeathParticles.Initialize(explosion, error)) return false;
     // 行動は始めず、配置時の高さと Collider を同期する。
     OnTransformApplied();
     return true;
 }
 
-bool EnemyRobotBase::PreloadResources(const EnemyRobotTraits& traits, const std::atomic_bool& cancelled, std::string& error)
+bool EnemyRobotBase::PreloadResources(const EnemyRobotTraits& traits, const std::string& deathEffect,
+    const std::atomic_bool& cancelled, std::string& error)
 {
     if (cancelled.load()) return false;
 
@@ -129,10 +152,15 @@ bool EnemyRobotBase::PreloadResources(const EnemyRobotTraits& traits, const std:
             error = "Robot animation definition is missing.";
             return false;
         }
+        for (const AnimationEventMarker& event : animation->Events)
+        {
+            if (CharacterEvent::GetKind(event.Name) == CharacterEvent::Kind::Particle &&
+                !ParticleEffectLoader::Preload(std::string(CharacterEvent::Resource(event.Name)), cancelled, error)) return false;
+        }
         const std::string animationPath = std::string(EnemyRobotAnimationDefinitionSet::kDirectory) + animation->AnimationFile;
         if (!resources->LoadAnimationClip(traits.ModelPath, animationPath, error)) return false;
     }
-    return ParticleEffectLoader::Preload("RobotExplosion", cancelled, error);
+    return ParticleEffectLoader::Preload(deathEffect, cancelled, error);
 }
 
 bool EnemyRobotBase::SetActionSettings(const EnemyRobotActionSettingsSet& actions)
@@ -159,6 +187,7 @@ void EnemyRobotBase::SetActive(bool isActive)
         GetMovement().StopLift();
         GetMovement().StopPull();
         m_MoveSound.Stop();
+        StopAnimationEvents();
     }
 }
 
@@ -185,6 +214,7 @@ bool EnemyRobotBase::PlaceForPresentation(const Vector3& position, float yawRadi
     GetActionController().Interrupt();
     GetMovement().StopAllMovement();
     m_MoveSound.Stop();
+    StopAnimationEvents();
     Transform transform = GetWorldTransform();
     transform.SetPosition(position);
     transform.SetRotation(Vector3(0.0f, yawRadians, 0.0f));
@@ -205,6 +235,7 @@ void EnemyRobotBase::SetCombatEnabled(bool isEnabled)
     m_IsCombatEnabled = isEnabled;
     if (!isEnabled)
     {
+        StopAnimationEvents();
         GetActionController().Interrupt();
     }
 }
@@ -247,6 +278,60 @@ void EnemyRobotBase::OnTransformApplied()
     UpdateBodyAndHurtColliders();
 }
 
+void EnemyRobotBase::StopAnimationEvents()
+{
+    if (!m_EventPlaybackId) return;
+    m_EventPlaybackId = 0;
+    m_EventSounds.clear();
+    for (auto& [name, effect] : m_EventParticles) effect->Stop();
+    if (const auto cameras = CameraManager::GetInstance())
+    {
+        cameras->ReleaseShots(CameraShotPlayer::ShotRelease::All, this);
+    }
+}
+
+void EnemyRobotBase::PlayAnimationEvent(const AnimationPlaybackEvent& event)
+{
+    const auto kind = CharacterEvent::GetKind(event.Name);
+    if (kind == CharacterEvent::Kind::Invalid) return;
+    m_EventPlaybackId = event.PlaybackId;
+    const std::string resource(CharacterEvent::Resource(event.Name));
+    if (kind == CharacterEvent::Kind::Sound)
+    {
+        const auto sounds = SoundManager::GetInstance();
+        if (!sounds) return;
+        const bool isLooping = sounds->IsLooping(resource);
+        const auto playback = ResolvePlayback(event.Playback, isLooping, SoundPlayback::UntilAnimationEnd);
+        // 旧設定で各周に通知が来ても、同じ循環音を重ねない。
+        if (isLooping && std::any_of(m_EventSounds.begin(), m_EventSounds.end(),
+            [&](const auto& sound) { return sound->IsPlaying(resource); })) return;
+        if (playback == SoundPlayback::OneShot)
+        {
+            sounds->PlayOneShot(resource);
+            return;
+        }
+
+        auto source = std::make_unique<AudioSource>();
+        if (!source->Play(resource)) return;
+        std::erase_if(m_EventSounds, [](const auto& active) { return active->IsFinished(); });
+        m_EventSounds.push_back(std::move(source));
+    }
+    else if (kind == CharacterEvent::Kind::Particle)
+    {
+        const Vector3 rotation = GetWorldRotation();
+        ParticleEffect& effect = *m_EventParticles.at(resource);
+        effect.Play(GetWorldPosition(), Quaternion::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z));
+    }
+    else if (kind == CharacterEvent::Kind::Shot)
+    {
+        if (const auto cameras = CameraManager::GetInstance()) cameras->StartShotByName(resource, this);
+    }
+    else if (kind == CharacterEvent::Kind::Shake)
+    {
+        if (const auto cameras = CameraManager::GetInstance()) cameras->RequestShake(HitStrength::Medium);
+    }
+}
+
 // ===== 毎フレーム =====
 
 void EnemyRobotBase::Update(float deltaTime)
@@ -263,12 +348,18 @@ void EnemyRobotBase::Update(float deltaTime)
     m_HitFlashRemaining = std::max(0.0f, m_HitFlashRemaining - deltaTime);
     // 色は被弾時に設定済み。ここでは混合率だけを切り替える。
     m_Appearance.Parameters.Flash.w = (m_HitFlashRemaining > 0.0f) ? 1.0f : 0.0f;
+    if (m_EventPlaybackId && m_EventPlaybackId != m_Animation.GetPlaybackId()) StopAnimationEvents();
     m_Animation.Update(deltaTime);
     // 通知中に次の再生へ切り替わるため、今回のイベントだけをコピーして渡す。
     const std::span<const AnimationPlaybackEvent> triggered = m_Animation.GetTriggeredEvents();
     const std::vector<AnimationPlaybackEvent> events(triggered.begin(), triggered.end());
     for (const AnimationPlaybackEvent& event : events)
     {
+        if (m_IsCombatEnabled && event.PlaybackId == m_Animation.GetPlaybackId())
+        {
+            if (event.Kind == AnimationPlaybackEventKind::Marker) PlayAnimationEvent(event);
+            else StopAnimationEvents();
+        }
         GetActionController().OnAnimationEvent(event);
         // 行動が別の動作へ切り替えていなければ、演出の動作から待機の動作へ戻す。
         if (event.Kind == AnimationPlaybackEventKind::Finished && event.PlaybackId == m_PresentationPlaybackId &&
@@ -277,7 +368,11 @@ void EnemyRobotBase::Update(float deltaTime)
             m_Animation.TransitionTo(EnemyRobotAnimationState::Idle);
         }
     }
-    if (IsDestroyRequested()) return;
+    if (IsDestroyRequested())
+    {
+        StopAnimationEvents();
+        return;
+    }
 
     // AI 層が次の行動を選んでから、行動層が実行する。攻撃で動かされている間は、行動層が被弾のまま次の行動を断る。
     if (m_IsCombatEnabled)
@@ -289,6 +384,14 @@ void EnemyRobotBase::Update(float deltaTime)
     UpdateTilt(deltaTime);
     UpdateBodyAndHurtColliders();
 
+    if (m_EventPlaybackId && m_EventPlaybackId != m_Animation.GetPlaybackId()) StopAnimationEvents();
+    for (auto& [name, effect] : m_EventParticles)
+    {
+        if (!effect->IsEmissionEnabled()) continue;
+        const Vector3 rotation = GetWorldRotation();
+        effect->SetRotation(Quaternion::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z));
+        effect->SetPosition(GetWorldPosition());
+    }
     const ActionState state = GetActionState();
     const CharacterMovementComponent& movement = GetMovement();
     const Vector3 velocity = movement.GetVelocity();

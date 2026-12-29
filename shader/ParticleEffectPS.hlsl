@@ -15,7 +15,7 @@ cbuffer ParticleDraw : register(b11)
     float4 Tint;
     float2 UvOffset;
     float SoftDistance;
-    float ErosionEnabled;
+    float Padding0;
     float ProjectionZScale;
     float ProjectionZOffset;
     float DebugGreenEnabled;
@@ -28,7 +28,6 @@ struct PixelInput
     float4 Color : COLOR;
     float2 Uv : TEXCOORD0;
     float ViewDepth : TEXCOORD1;
-    float Erosion : TEXCOORD2;
 };
 
 float4 main(PixelInput input) : SV_TARGET
@@ -45,16 +44,7 @@ float4 main(PixelInput input) : SV_TARGET
         const float sceneViewDepth = ProjectionZOffset / min(depth - ProjectionZScale, -1.0e-6f);
         soft = saturate((sceneViewDepth - input.ViewDepth) / SoftDistance);
     }
-    if (ErosionEnabled > 0.5f)
-    {
-        // 画像の alpha を遮罩とし、門檻より上だけを不透明に描く。縁は約 1 画素で切り、地面との境も硬い線にする。
-        const float mask = sampled.a * soft;
-        color.a = input.Color.a * saturate((mask - input.Erosion) / max(fwidth(mask), 1.0e-4f));
-    }
-    else
-    {
-        color.a *= soft;
-    }
+    color.a *= soft;
     if (DebugGreenEnabled > 0.5f)
     {
         // 貼図の色を使わず、輪郭と透明な部分を残す。

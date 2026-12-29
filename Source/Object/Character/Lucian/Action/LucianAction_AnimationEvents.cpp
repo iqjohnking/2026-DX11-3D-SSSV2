@@ -211,11 +211,7 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     {
         if (m_Character.IsActionPresentationActive()) return;
 
-        // 命中の有無に関わらず、gameplayCamera の hitShake.medium と同じ揺れを起こす。
-        if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
-        {
-            cameras->RequestShake(HitStrength::Medium);
-        }
+        if (const auto cameras = CameraManager::GetInstance()) cameras->RequestShake(HitStrength::Medium);
     }
     else if (kind == LucianActionEventKind::AirHop)
     {
@@ -231,13 +227,9 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     {
         if (m_Character.IsActionPresentationActive()) return;
 
-        const auto& shots = m_Character.GetActionSettings().CameraShots;
-        const auto shot = shots.find(GetLucianActionEventResourceName(name));
-        const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
-        if (shot != shots.end() && cameras)
+        if (const auto cameras = CameraManager::GetInstance())
         {
-            const bool isHeldThroughRun = (m_ActionState == ActionState::DashForward) && shot->second.IsHeldThroughRun;
-            cameras->StartShot(shot->second, isHeldThroughRun);
+            cameras->StartShotByName(GetLucianActionEventResourceName(name), nullptr, m_ActionState == ActionState::DashForward);
         }
     }
     else if (kind == LucianActionEventKind::Expression)
@@ -258,22 +250,21 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
         if (m_Character.IsActionPresentationActive()) return;
 
         const std::string sound(GetLucianActionEventResourceName(name));
-        const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
+        const auto sounds = SoundManager::GetInstance();
         if (!sounds) return;
-
-        // 循環音は Action / Phase が所有し、一回限りの音は再生終了まで管理側が保持する。
-        if (sounds->IsLooping(sound))
-        {
-            std::unique_ptr<AudioSource> source = std::make_unique<AudioSource>();
-            if (source->Play(sound))
-            {
-                m_ActiveEventSounds.push_back({std::move(source), event.Phase.has_value()});
-            }
-        }
-        else
+        const auto loopDefault = event.Phase ? SoundPlayback::UntilPhaseEnd : SoundPlayback::UntilActionEnd;
+        const auto playback = ResolvePlayback(event.Playback, sounds->IsLooping(sound), loopDefault);
+        if (playback == SoundPlayback::OneShot)
         {
             sounds->PlayOneShot(sound);
+            return;
         }
+
+        auto source = std::make_unique<AudioSource>();
+        if (!source->Play(sound)) return;
+        // 同じ動作が続いても、再生済みの単発音を溜めない。
+        std::erase_if(m_ActiveEventSounds, [](const EventSound& active) { return active.Source->IsFinished(); });
+        m_ActiveEventSounds.push_back({std::move(source), playback == SoundPlayback::UntilPhaseEnd});
     }
 }
 

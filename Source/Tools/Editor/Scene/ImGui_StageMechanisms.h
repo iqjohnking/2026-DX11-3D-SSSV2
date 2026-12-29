@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -21,4 +22,6 @@ namespace ImGui_StageMechanisms
     void DrawCutsceneEditor(SceneEditor& editor, const SceneDefinitionApplier& objects);
     bool DrawDoor(SceneObjectDefinition& object, SceneEditor& editor);
     void DrawPlatformConversion(SceneEditor& editor, const SceneObjectDefinition& object);
+    /// 開いた演出の下書きにある、particles.json のエフェクト名をすべて渡す。書き換えても未保存の変更とは扱わない。
+    void VisitEffectNames(const std::function<void(std::string& effectName)>& visit);
 }

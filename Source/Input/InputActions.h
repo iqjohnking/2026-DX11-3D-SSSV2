@@ -43,6 +43,7 @@ enum class InputAction : int
     EditorScale,
     EditorRotate,
     EditorMove,
+    EditorTogglePickTarget,
     EditorFast,
     EditorToggleSimulation,
     EditorStepFrame,

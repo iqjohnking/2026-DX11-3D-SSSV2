@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+class CharacterBase;
+
 #include <cstdint>
 #include <vector>
 
@@ -13,11 +15,11 @@ public:
     enum class ShotRelease { All, ExceptRun, RunOnly };
 
     /// そのフレームの最初の運鏡が、それまでの運鏡を置き換える。新しい運鏡は前の最大の重みを引き継ぎ、同じフレームに始まったものは足し合わせる。
-    void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false);
+    void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false, const CharacterBase* owner = nullptr);
     /// ゲーム時間で運鏡を進める。呼ぶたびにフレームを数え、経過時間が 0 でも同じフレームの開始要求を区切る。
     void UpdateShots(float deltaTime);
     /// 維持の残りを飛ばし、今の重みから退出を始める。
-    void ReleaseShots(ShotRelease release);
+    void ReleaseShots(ShotRelease release, const CharacterBase* owner = nullptr);
     /// 働いている運鏡のずらしを重みで足し合わせたもの。
     CameraShotOffset GetShotOffset() const;
 
@@ -26,6 +28,7 @@ private:
     struct ActiveShot
     {
         CameraShotSettings Settings;
+        const CharacterBase* Owner = nullptr;
         bool IsHeldThroughRun = false;
         bool IsReleased = false;
         float Seconds = 0.0f;

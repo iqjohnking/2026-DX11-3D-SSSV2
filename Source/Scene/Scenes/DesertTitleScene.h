@@ -48,6 +48,7 @@ public:
     std::string TakePreviewError() override { return m_Cutscenes.TakePlaybackError(); }
     bool PreviewCutscene(const CutsceneDefinition& definition) override;
     void OnCutsceneSaved(const CutsceneDefinition& definition) override;
+    void RenameEffects(const std::function<void(std::string& effectName)>& rename) override { m_Shots.VisitEffectNames(rename); }
 #endif
 
 private:

@@ -13,11 +13,6 @@
 
 using namespace DirectX::SimpleMath;
 
-namespace
-{
-    constexpr const char* kDischargeEffect = "RobotElectricDischarge";
-}
-
 // ===== 準備 =====
 
 EnemyRobotElectricAttack::EnemyRobotElectricAttack(EnemyRobotBase& owner)
@@ -30,15 +25,15 @@ EnemyRobotElectricAttack::EnemyRobotElectricAttack(EnemyRobotBase& owner)
     m_ColliderId = m_Owner.AddCollider(std::move(attack)).GetId();
 }
 
-bool EnemyRobotElectricAttack::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+bool EnemyRobotElectricAttack::PreloadResources(const EnemyRobotElectricAttackSettings& settings, const std::atomic_bool& cancelled, std::string& error)
 {
-    return ParticleEffectLoader::Preload(kDischargeEffect, cancelled, error);
+    return ParticleEffectLoader::Preload(settings.DischargeEffect, cancelled, error);
 }
 
 bool EnemyRobotElectricAttack::Initialize(const EnemyRobotElectricAttackSettings& settings, std::string& error)
 {
     ParticleEffectData discharge;
-    if (!ParticleEffectLoader::Load(kDischargeEffect, discharge, error) || !m_DischargeParticles.Initialize(discharge, error)) return false;
+    if (!ParticleEffectLoader::Load(settings.DischargeEffect, discharge, error) || !m_DischargeParticles.Initialize(discharge, error)) return false;
 
     m_Settings = settings;
     return true;

@@ -24,8 +24,12 @@ EnemyRobotBoss::EnemyRobotBoss(std::weak_ptr<CharacterBase> target, BulletManage
 
 bool EnemyRobotBoss::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
-    return EnemyRobotBase::PreloadResources(kTraits, cancelled, error) &&
-        EnemyRobotElectricAttack::PreloadResources(cancelled, error);
+    EnemyRobotData data;
+    EnemyRobotShootingSettings shooting;
+    EnemyRobotBossSettings boss;
+    if (!EnemyRobotDataLoader::LoadBossCharacter(data, shooting, boss, error)) return false;
+    return EnemyRobotBase::PreloadResources(kTraits, data.DeathEffect, cancelled, error) &&
+        EnemyRobotElectricAttack::PreloadResources(data.ElectricAttack, cancelled, error);
 }
 
 bool EnemyRobotBoss::Initialize(std::string& error)

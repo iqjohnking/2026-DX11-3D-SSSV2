@@ -21,6 +21,7 @@
 #include "Graphics/Particles/ParticleEffectLoader.h"
 
 #include "Object/Character/CharacterMovementSettingsLoader.h"
+#include "Camera/CameraShotSettingsLoader.h"
 #include "Object/Character/Lucian/Action/LucianActionSettingsLoader.h"
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
 #include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
@@ -37,7 +38,8 @@ namespace
     using Json = nlohmann::json;
     // lucian_animations.json の形式。2 で混合時間を遷移設定へ移した。
     constexpr int kFormatVersion = 3;
-    constexpr int kCharacterFormatVersion = 13;
+    constexpr int kCharacterFormatVersion = 14;
+    constexpr int kAirCounterFormatVersion = 13;
     constexpr int kGroundCounterFormatVersion = 12;
     constexpr int kFootstepLegacyFormatVersion = 11;
     constexpr int kLegacyCharacterFormatVersion = 10;
@@ -670,15 +672,17 @@ namespace
             legacyCounter = JsonData::Object(document, "justEvadeAttack", context);
             document.erase("justEvadeAttack");
         }
-        else if (version != kFootstepLegacyFormatVersion && version != kGroundCounterFormatVersion)
+        else if (version != kFootstepLegacyFormatVersion && version != kGroundCounterFormatVersion && version != kAirCounterFormatVersion)
         {
             JsonData::RequireFormatVersion(document, kCharacterFormatVersion, context);
         }
         // 旧形式には表情がない。無表情のまま読み込む。
-        if (version < kCharacterFormatVersion && !document.contains("expressions"))
+        if (version < kAirCounterFormatVersion && !document.contains("expressions"))
         {
             document["expressions"] = Json::object();
         }
+        // 旧版に残る運鏡は使わず、全キャラクターが共通ファイルを参照する。
+        if (version < kCharacterFormatVersion) document.erase("cameraShots");
         LucianCharacterData data;
         std::string legacyJogDust;
         std::string legacyRunDust;
@@ -708,7 +712,7 @@ namespace
             document.erase("footContactEffects");
         }
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "hitInvincibleSeconds", "movement", "footIK", "skirt", "sword", "drone",
-            "droneHoldSway", "runLean", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "expressions", "lockOn", "justEvade", "airHeavyShockwave", "slamShockwave", "afterimage", "phantomSwords", "death"}, true, context);
+            "droneHoldSway", "runLean", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "expressions", "lockOn", "justEvade", "airHeavyShockwave", "slamShockwave", "afterimage", "phantomSwords", "death"}, true, context);
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
         {
@@ -740,7 +744,7 @@ namespace
         data.PhantomSwords = DecodePhantomSwords(JsonData::Object(document, "phantomSwords", context), context + ".phantomSwords");
         ReadLockOn(document, data, context);
         ReadDeath(document, data, context);
-        data.ActionSettings = LucianActionSettingsLoader::Read(document, legacyCounter, version == kCharacterFormatVersion, context);
+        data.ActionSettings = LucianActionSettingsLoader::Read(document, legacyCounter, version >= kAirCounterFormatVersion, context);
         // 旧形式の足音と砂ぼこりの組を、読み込み時に接地イベントへ移す。
         if (version < kGroundCounterFormatVersion)
         {
@@ -1025,6 +1029,7 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
         const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
         OrderedJson document = JsonFile::LoadOrdered(path);
         DecodeCharacter(document);
+        document.erase("cameraShots");
         LucianActionSettingsLoader::Write(document, actionSettingsSet);
         if (document.contains("footContactEffects"))
         {
@@ -1085,6 +1090,9 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
     std::vector<SoundDefinition> sounds;
     if (!SoundDefinitionsLoader::Load(sounds, error)) return false;
 
+    CameraShotPresets shots;
+    if (!CameraShotSettingsLoader::Load(shots, error)) return false;
+
     LucianSwordTrailStyleSet trailStyles;
     if (!LucianSwordTrailLoader::Load(trailStyles, error)) return false;
 
@@ -1126,6 +1134,11 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
                     error = context + "unknown " + event.Name;
                     return false;
                 }
+                if (found->Settings.IsLooping && event.Playback == SoundPlayback::OneShot)
+                {
+                    error = context + "playback OneShot cannot be used with a looping sound.";
+                    return false;
+                }
                 if (kind == LucianActionEventKind::Footstep && found->Settings.IsLooping)
                 {
                     error = context + "footstep sounds must be one-shot.";
@@ -1154,9 +1167,9 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
             }
             else if (kind == LucianActionEventKind::Camera)
             {
-                if (!actionSettingsSet.CameraShots.contains(GetLucianActionEventResourceName(event.Name)))
+                if (!shots.contains(GetLucianActionEventResourceName(event.Name)))
                 {
-                    error = context + "unknown " + event.Name + " (not in cameraShots)";
+                    error = context + "unknown " + event.Name + " (not in camera_shots.json)";
                     return false;
                 }
             }

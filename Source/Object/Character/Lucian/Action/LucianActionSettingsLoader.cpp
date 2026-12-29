@@ -76,13 +76,22 @@ namespace
         {
             const Json& entry = events[i];
             const std::string entryContext = eventsContext + "[" + std::to_string(i) + "]";
-            JsonData::CheckKeys(entry, {"name", "phase", "atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio", "repeat", "offset", "attach", "lingerSeconds", "dustEffect"}, false, entryContext);
+            JsonData::CheckKeys(entry, {"name", "phase", "atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio", "repeat", "offset", "attach", "lingerSeconds", "dustEffect", "playback"}, false, entryContext);
             if (!entry.contains("name"))
             {
                 JsonData::Fail(entryContext + ".name", "is required.");
             }
             LucianActionEventDefinition event;
             JsonData::Read(entry, "name", event.Name, entryContext);
+            if (entry.contains("playback"))
+            {
+                if (GetLucianActionEventKind(event.Name) != LucianActionEventKind::Sound)
+                {
+                    JsonData::Fail(entryContext + ".playback", "is only valid for Sound events.");
+                }
+                JsonData::ReadEnum(entry, "playback", event.Playback, {{"OneShot", SoundPlayback::OneShot},
+                    {"UntilPhaseEnd", SoundPlayback::UntilPhaseEnd}, {"UntilActionEnd", SoundPlayback::UntilActionEnd}}, entryContext);
+            }
             if (entry.contains("dustEffect"))
             {
                 if (GetLucianActionEventKind(event.Name) != LucianActionEventKind::Footstep)
@@ -347,59 +356,6 @@ namespace
         ReadActionEvents(object, actionSettings, context);
         ReadTransitions(object, "transitions", actionSettings.Transitions, context);
         ReadChargeLevels(object, actionSettings, context);
-    }
-
-    void ReadCameraShots(const Json& document, LucianActionSettingsSet& result, const std::string& context)
-    {
-        const Json& shots = JsonData::Object(document, "cameraShots", context);
-        const std::string shotsContext = context + ".cameraShots";
-        constexpr std::array kShotKeys = {"positionOffset", "lookAtOffset", "armLengthOffset", "fieldOfViewOffsetDegrees",
-            "yawOffsetDegrees", "pitchOffsetDegrees", "blendInSeconds", "blendOutSeconds",
-            "holdSeconds", "holdUntilActionEnd", "holdThroughRun"};
-        const std::span<const char* const> requiredKeys = std::span(kShotKeys).first<8>();
-        for (const auto& [name, entry] : shots.items())
-        {
-            const std::string shotContext = shotsContext + "." + name;
-            JsonData::CheckKeys(entry, kShotKeys, false, shotContext);
-            for (const char* key : requiredKeys)
-            {
-                if (!entry.contains(key))
-                {
-                    JsonData::Fail(shotContext, std::string("\"") + key + "\" is missing.");
-                }
-            }
-            CameraShotSettings shot;
-            JsonData::Read(entry, "positionOffset", shot.Offset.Position, shotContext);
-            JsonData::Read(entry, "lookAtOffset", shot.Offset.LookAt, shotContext);
-            JsonData::Read(entry, "armLengthOffset", shot.Offset.ArmLength, shotContext);
-            JsonData::Read(entry, "fieldOfViewOffsetDegrees", shot.Offset.FieldOfViewDegrees, shotContext);
-            JsonData::Read(entry, "yawOffsetDegrees", shot.Offset.YawDegrees, shotContext);
-            JsonData::Read(entry, "pitchOffsetDegrees", shot.Offset.PitchDegrees, shotContext);
-            JsonData::ReadNonNegative(entry, "blendInSeconds", shot.BlendInSeconds, shotContext);
-            JsonData::Read(entry, "holdUntilActionEnd", shot.IsHeldUntilActionEnd, shotContext);
-            JsonData::Read(entry, "holdThroughRun", shot.IsHeldThroughRun, shotContext);
-            const bool isTimed = !shot.IsHeldUntilActionEnd && !shot.IsHeldThroughRun;
-            if (isTimed && !entry.contains("holdSeconds"))
-            {
-                JsonData::Fail(shotContext, "\"holdSeconds\" is missing.");
-            }
-            float holdSeconds = 0.0f;
-            JsonData::ReadNonNegative(entry, "holdSeconds", holdSeconds, shotContext);
-            if (isTimed)
-            {
-                shot.HoldSeconds = holdSeconds;
-            }
-            JsonData::ReadNonNegative(entry, "blendOutSeconds", shot.BlendOutSeconds, shotContext);
-            if (std::abs(shot.Offset.FieldOfViewDegrees) >= 170.0f)
-            {
-                JsonData::Fail(shotContext + ".fieldOfViewOffsetDegrees", "must be between -170 and 170.");
-            }
-            if (std::abs(shot.Offset.PitchDegrees) >= 89.0f)
-            {
-                JsonData::Fail(shotContext + ".pitchOffsetDegrees", "must be between -89 and 89.");
-            }
-            result.CameraShots[name] = shot;
-        }
     }
 
     // モーフの名前がモデルにあるかは、モデルを読んだ後に LucianExpression が確かめる。
@@ -721,7 +677,6 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
         }
     }
     result.FreeTransitions = ReadFreeTransitions(document, context);
-    ReadCameraShots(document, result, context);
     ReadExpressions(document, result, context);
     if (!result.IsValid())
     {
@@ -845,6 +800,9 @@ namespace
         for (const LucianActionEventDefinition& event : value.Events)
         {
             OrderedJson entry{{"name", event.Name}};
+            if (event.Playback == SoundPlayback::OneShot) entry["playback"] = "OneShot";
+            if (event.Playback == SoundPlayback::UntilPhaseEnd) entry["playback"] = "UntilPhaseEnd";
+            if (event.Playback == SoundPlayback::UntilActionEnd) entry["playback"] = "UntilActionEnd";
             if (event.Phase)
             {
                 entry["phase"] = kPhaseNames[static_cast<int>(*event.Phase)];
@@ -952,33 +910,6 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
         {"glowColor", {JsonData::Number(beam.GlowColor.x), JsonData::Number(beam.GlowColor.y), JsonData::Number(beam.GlowColor.z)}},
         {"hitEffect", beam.HitEffect}};
     document["freeTransitions"] = WriteTransitions(actionSettingsSet.FreeTransitions);
-    OrderedJson& shots = document["cameraShots"];
-    shots = OrderedJson::object();
-    for (const auto& [name, shot] : actionSettingsSet.CameraShots)
-    {
-        const CameraShotOffset& offset = shot.Offset;
-        shots[name] = {
-            {"positionOffset", {JsonData::Number(offset.Position.x), JsonData::Number(offset.Position.y), JsonData::Number(offset.Position.z)}},
-            {"lookAtOffset", {JsonData::Number(offset.LookAt.x), JsonData::Number(offset.LookAt.y), JsonData::Number(offset.LookAt.z)}},
-            {"armLengthOffset", JsonData::Number(offset.ArmLength)},
-            {"fieldOfViewOffsetDegrees", JsonData::Number(offset.FieldOfViewDegrees)},
-            {"yawOffsetDegrees", JsonData::Number(offset.YawDegrees)},
-            {"pitchOffsetDegrees", JsonData::Number(offset.PitchDegrees)},
-            {"blendInSeconds", JsonData::Number(shot.BlendInSeconds)},
-            {"blendOutSeconds", JsonData::Number(shot.BlendOutSeconds)}};
-        if (shot.IsHeldUntilActionEnd)
-        {
-            shots[name]["holdUntilActionEnd"] = true;
-        }
-        if (shot.IsHeldThroughRun)
-        {
-            shots[name]["holdThroughRun"] = true;
-        }
-        if (!shot.IsHeldUntilActionEnd && !shot.IsHeldThroughRun)
-        {
-            shots[name]["holdSeconds"] = JsonData::Number(shot.HoldSeconds);
-        }
-    }
     OrderedJson& expressions = document["expressions"];
     expressions = OrderedJson::object();
     for (const auto& [name, expression] : actionSettingsSet.Expressions)

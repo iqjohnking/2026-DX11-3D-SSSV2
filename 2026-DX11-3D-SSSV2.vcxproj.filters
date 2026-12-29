@@ -221,6 +221,9 @@
     <ClCompile Include="Source\Tools\Editor\ImGui_GameSettings.cpp">
       <Filter>Source\Tools\Editor</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Tools\Editor\SettingNameReferences.cpp">
+      <Filter>Source\Tools\Editor</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Resource\ResourceManager.h">
@@ -362,6 +365,12 @@
       <Filter>Source\Tools\Editor</Filter>
     </ClInclude>
     <ClInclude Include="Source\Tools\Editor\ImGui_GameSettings.h">
+      <Filter>Source\Tools\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tools\Editor\NamedList.h">
+      <Filter>Source\Tools\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tools\Editor\SettingNameReferences.h">
       <Filter>Source\Tools\Editor</Filter>
     </ClInclude>
   </ItemGroup>
@@ -992,6 +1001,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Source\Object\Character\CharacterEvent.cpp">
+      <Filter>Source\Object\Character</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Object\Character\CharacterBase.cpp">
       <Filter>Source\Object\Character</Filter>
     </ClCompile>
@@ -1021,6 +1033,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Object\Character\CharacterEvent.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\CharacterBase.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
@@ -1632,7 +1647,13 @@
     <ClInclude Include="Source\Camera\GameplayCameraSettingsLoader.h">
       <Filter>Source\Camera</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Camera\CameraShotSettingsLoader.h">
+      <Filter>Source\Camera</Filter>
+    </ClInclude>
     <ClCompile Include="Source\Camera\GameplayCameraSettingsLoader.cpp">
+      <Filter>Source\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Camera\CameraShotSettingsLoader.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>
     <ClCompile Include="Source\Camera\GameplayCameraController.cpp">
@@ -2159,8 +2180,14 @@
     <ClInclude Include="Source\Tools\ImGui_ConfirmDialog.h">
       <Filter>Source\Tools</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Tools\ImGui_NamedList.h">
+      <Filter>Source\Tools</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Tools\ImGui_SettingsBar.h">
       <Filter>Source\Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tools\Editor\Character\ImGui_CharacterEvents.h">
+      <Filter>Source\Tools\Editor\Character</Filter>
     </ClInclude>
     <ClInclude Include="Source\Tools\Editor\Character\ImGui_CombatSettings.h">
       <Filter>Source\Tools\Editor\Character</Filter>
@@ -2320,6 +2347,9 @@
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
     <None Include="assets\settings\action_hints.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\camera_shots.json">
       <Filter>assets\settings</Filter>
     </None>
     <None Include="assets\settings\building_colliders.json">

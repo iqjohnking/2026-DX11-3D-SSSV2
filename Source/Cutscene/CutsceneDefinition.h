@@ -133,6 +133,21 @@ struct CutsceneDefinition
     std::vector<CutsceneFade> Fades;
     std::vector<CutsceneEvent> Events;
 
+#if defined(_DEBUG)
+    /// particles.json のエフェクト名を書いている場所をすべて渡す。書き換えてもよい。
+    template <typename Visit>
+    void VisitEffectNames(const Visit& visit)
+    {
+        for (CutsceneEvent& event : Events)
+        {
+            if (event.Type == CutsceneEvent::Kind::PlayEffect)
+            {
+                visit(event.Name);
+            }
+        }
+    }
+#endif
+
     bool operator==(const CutsceneDefinition&) const = default;
 };
 

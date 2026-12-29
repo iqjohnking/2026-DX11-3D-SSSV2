@@ -5,6 +5,7 @@
 #include "Scene/LightingBlender.h"
 #include <string>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <optional>
 #include "Graphics/Passes/PostProcess/FogSettings.h"
@@ -71,6 +72,10 @@ public:
     virtual bool PreviewCutscene(const CutsceneDefinition& definition) { (void)definition; return false; }
     /// 演出ファイルを保存した直後に呼ばれる。
     virtual void OnCutsceneSaved(const CutsceneDefinition& definition) { (void)definition; }
+    /// 演出を改名した直後、編集稿を反映する前に呼ばれる。
+    virtual void OnCutsceneRenamed(const std::string& id, const std::string& newId) { (void)id; (void)newId; }
+    /// 場面が自分で持つ演出へ、エフェクトの改名を反映する。
+    virtual void RenameEffects(const std::function<void(std::string& effectName)>& rename) { (void)rename; }
 #endif
     /// 現在の平行光源。直接書き換えた値は光源の漸変中に上書きされる。
     DirectionalLightSettings& GetDirectionalLight() { return m_Lighting.GetCurrent().Directional; }

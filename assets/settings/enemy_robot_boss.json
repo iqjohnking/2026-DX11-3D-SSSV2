@@ -41,6 +41,7 @@
         "Damaged": {},
         "Dead": {}
     },
+    "deathEffect": "RobotExplosion",
     "shooting": {
         "attackRange": 14.0,
         "retreatDistance": 0.0,
@@ -74,6 +75,7 @@
             "type": "justEvade",
             "seconds": 0.3
         },
+        "dischargeEffect": "RobotElectricDischarge",
         "attack": {
             "damage": 15,
             "type": "Melee",

@@ -30,7 +30,7 @@ public:
 
     /// 判定の球を無効の状態で持ち主へ登録する。持ち主はこの部品より長く生きる。
     explicit EnemyRobotElectricAttack(EnemyRobotBase& owner);
-    static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
+    static bool PreloadResources(const EnemyRobotElectricAttackSettings& settings, const std::atomic_bool& cancelled, std::string& error);
     /// 設定を受け取り、放電の粒子を読む。
     bool Initialize(const EnemyRobotElectricAttackSettings& settings, std::string& error);
     /// 持ち主が世界に置かれた後で呼び、地面の予告を世界へ足す。持ち主が消えると予告も自分で外れる。

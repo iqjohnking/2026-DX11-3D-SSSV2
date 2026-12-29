@@ -33,6 +33,8 @@ public:
     void PlayPendingCutscene(CutsceneSystem& cutscenes);
 #if defined(_DEBUG)
     bool HasPendingCutscene() const { return !m_PendingCutscenes.empty() || !m_RequestedVictory.empty(); }
+    /// 演出の改名を規則と待機中の要求に反映する。成立済みの規則は、名前が変わっても繰り返さない。
+    void RenameCutscene(const std::string& id, const std::string& newId);
 #endif
 
     /// id が有効な扉を指していれば true。演出は始める前にこれで確かめる。

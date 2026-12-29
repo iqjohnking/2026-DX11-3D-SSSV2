@@ -47,12 +47,13 @@ bool LucianActionEffects::Initialize(const LucianActionSettingsSet& actionSettin
     std::map<std::string, std::unique_ptr<ParticleEffect>> footstepDust;
     for (const LucianActionSettings& actionSettings : actionSettingsSet.GetAllActionSettings())
     {
-        std::map<std::string, std::size_t> countsInAction;
+        std::map<EffectKey, std::size_t> countsInAction;
         // 一つのActionの中で同じ名前を使う数だけ発射元を用意する。
-        const auto addEffect = [&](const std::string& name)
+        const auto addEffect = [&](const std::string& name, LucianEffectAttach attach)
         {
-            std::vector<std::unique_ptr<ParticleEffect>>& effects = eventEffects[name];
-            if (++countsInAction[name] <= effects.size()) return true;
+            const EffectKey key{name, attach};
+            std::vector<std::unique_ptr<ParticleEffect>>& effects = eventEffects[key];
+            if (++countsInAction[key] <= effects.size()) return true;
 
             std::unique_ptr<ParticleEffect> effect = ParticleEffectLoader::Create(name, error);
             if (!effect)
@@ -66,7 +67,7 @@ bool LucianActionEffects::Initialize(const LucianActionSettingsSet& actionSettin
         for (const LucianActionEventDefinition& event : actionSettings.Events)
         {
             if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
-                !addEffect(std::string(GetLucianActionEventResourceName(event.Name)))) return false;
+                !addEffect(std::string(GetLucianActionEventResourceName(event.Name)), event.Attach)) return false;
 
             if (!event.FootstepDust.empty() && !footstepDust.contains(event.FootstepDust))
             {
@@ -82,7 +83,7 @@ bool LucianActionEffects::Initialize(const LucianActionSettingsSet& actionSettin
         // 溜めを放した後の詰め寄りの間に出すエフェクトも、イベントと同じ発射元から出す。
         for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
         {
-            if (!level.RushEffect.empty() && !addEffect(level.RushEffect)) return false;
+            if (!level.RushEffect.empty() && !addEffect(level.RushEffect, LucianEffectAttach::Character)) return false;
         }
     }
     m_EffectPool = std::move(eventEffects);
@@ -95,6 +96,28 @@ ParticleEffect* LucianActionEffects::FindFootstepDust(const std::string& name) c
     const auto found = m_FootstepDust.find(name);
     return (found != m_FootstepDust.end()) ? found->second.get() : nullptr;
 }
+
+#if defined(_DEBUG)
+void LucianActionEffects::RenameEffects(const std::function<void(std::string& effectName)>& rename)
+{
+    EffectPool effects;
+    for (auto& [key, pool] : m_EffectPool)
+    {
+        EffectKey newKey = key;
+        rename(newKey.first);
+        effects.emplace(std::move(newKey), std::move(pool));
+    }
+    std::map<std::string, std::unique_ptr<ParticleEffect>> footstepDust;
+    for (auto& [name, effect] : m_FootstepDust)
+    {
+        std::string newName = name;
+        rename(newName);
+        footstepDust.emplace(std::move(newName), std::move(effect));
+    }
+    m_EffectPool = std::move(effects);
+    m_FootstepDust = std::move(footstepDust);
+}
+#endif
 
 // ===== 毎フレーム =====
 
@@ -122,6 +145,12 @@ void LucianActionEffects::Update(std::span<const LucianActionController::EffectS
         if (it->Effect)
         {
             it->Effect->Stop();
+            // 発射を止めた後も、最後の電弧が消えるまでは剣と一緒に動かす。
+            if (it->Attach == LucianEffectAttach::Sword && it->Effect->IsPlaying())
+            {
+                ++it;
+                continue;
+            }
         }
         it = m_ActiveEffects.erase(it);
     }
@@ -129,20 +158,9 @@ void LucianActionEffects::Update(std::span<const LucianActionController::EffectS
     // 発射の向きは主役の向き。出現範囲と初速度が主役の前後左右に沿う。
     const Vector3& rotationAngles = transform.GetRotation();
     const Quaternion characterRotation = Quaternion::CreateFromYawPitchRoll(rotationAngles.y, rotationAngles.x, rotationAngles.z);
-    // 貼り付け先ごとの発射位置と向き。剣に貼るものは、剣の最新の姿勢に追従する。
-    const auto resolvePose = [&](LucianEffectAttach attach, const Vector3& offset, Vector3& outPosition, Quaternion& outRotation)
-    {
-        if (attach == LucianEffectAttach::Sword)
-        {
-            sword.GetEffectPose(offset, outPosition, outRotation);
-            return;
-        }
-        outPosition = Vector3::Transform(offset, world);
-        outRotation = characterRotation;
-    };
     for (const LucianActionController::EffectStart& start : starts)
     {
-        const EffectPool::iterator found = m_EffectPool.find(start.EffectName);
+        const EffectPool::iterator found = m_EffectPool.find({start.EffectName, start.Attach});
         if (found == m_EffectPool.end())
         {
             continue;
@@ -164,11 +182,15 @@ void LucianActionEffects::Update(std::span<const LucianActionController::EffectS
             continue;
         }
         ParticleEffect& effect = *idleEffect;
-        Vector3 position;
-        Quaternion rotation;
-        resolvePose(start.Attach, start.Offset, position, rotation);
-        effect.SetRotation(rotation);
-        effect.Play(position);
+        if (start.Attach == LucianEffectAttach::Sword)
+        {
+            effect.SetAttachmentTransform(sword.GetEffectTransform(start.Offset));
+            effect.Play(Vector3::Zero);
+        }
+        else
+        {
+            effect.Play(Vector3::Transform(start.Offset, world), characterRotation);
+        }
         // 一回きりのエフェクトも所有者が終わるまで位置を更新し、followSeconds の発射元の粒子を主役へ追従させる。
         // 同じフレームで要求元のPhaseが終わっていれば、開始時の発射だけにする（lingerSeconds があれば続ける）。
         if (IsEffectExpired(start.ActionSerial, start.PhaseSerial, actionSerial, phaseSerial) && start.LingerSeconds <= 0.0f)
@@ -182,13 +204,15 @@ void LucianActionEffects::Update(std::span<const LucianActionController::EffectS
     }
     for (const ActiveEffect& active : m_ActiveEffects)
     {
-        if (active.Effect)
+        if (!active.Effect) continue;
+        if (active.Attach == LucianEffectAttach::Sword)
         {
-            Vector3 position;
-            Quaternion rotation;
-            resolvePose(active.Attach, active.Offset, position, rotation);
-            active.Effect->SetPosition(position);
-            active.Effect->SetRotation(rotation);
+            active.Effect->SetAttachmentTransform(sword.GetEffectTransform(active.Offset));
+        }
+        else
+        {
+            active.Effect->SetPosition(Vector3::Transform(active.Offset, world));
+            active.Effect->SetRotation(characterRotation);
         }
     }
 }
@@ -202,6 +226,7 @@ void LucianActionEffects::Stop()
         if (active.Effect)
         {
             active.Effect->Stop();
+            if (active.Attach == LucianEffectAttach::Sword) active.Effect->ClearParticles();
         }
     }
     m_ActiveEffects.clear();

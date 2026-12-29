@@ -1,9 +1,7 @@
 ﻿#pragma once
 
 #include "Object/Character/EnemyRobot/Action/EnemyRobotMeleeActionController.h"
-#include <array>
 #include <cstddef>
-#include <vector>
 
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 #include "Object/Character/EnemyRobot/AI/EnemyRobotMeleeAIController.h"
@@ -51,10 +49,8 @@ private:
     EnemyRobotMeleeAISettings m_AISettings;
     // 構築時に m_ActionController を借用するため、その後に宣言する。
     EnemyRobotMeleeAIController m_AIController;
-    static constexpr std::size_t kElectricArcSectionsPerRod = 4;
-    static constexpr std::size_t kElectricArcsPerRod = kElectricArcSectionsPerRod * 2;
-    std::array<ParticleEffect, kElectricArcsPerRod> m_LeftElectricArcs;
-    std::array<ParticleEffect, kElectricArcsPerRod> m_RightElectricArcs;
+    ParticleEffect m_LeftElectricArc;
+    ParticleEffect m_RightElectricArc;
     ParticleEffect m_LeftChargeArc;
     ParticleEffect m_RightChargeArc;
     std::size_t m_LeftArmBoneIndex = 0;

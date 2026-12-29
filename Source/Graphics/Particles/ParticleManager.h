@@ -39,8 +39,10 @@ public:
     void SetEmitterDebugEffectName(EmitterId emitter, const std::string& effectName);
     bool IsEffectDebugGreen(const std::string& effectName) const { return m_DebugGreenEffects.contains(effectName); }
     void SetEffectDebugGreen(const std::string& effectName, bool isEnabled);
+    /// 蛍光緑の指定が、エフェクトを改名した後も同じ発射元に効くようにする。
+    void RenameDebugEffects(const std::function<void(std::string& effectName)>& rename);
     /// 同名の発射元の設定と素材を差し替える。すべての準備が成功するまで、発射元を変更しない。
-    /// 位置、向き、連続発射の有効状態、エフェクトの発射元リストと loop は引き継ぐ。
+    /// 位置、向き、連続発射の有効状態、エフェクトの発射元リストは引き継ぐ。
     /// isFileReload が true なら、更新した発射元の粒子と発射間隔の累積時間を消す。対応する定義がなくなった発射元はそのまま残す。
     bool ReloadEmitterDefinitions(const std::map<std::string, ParticleEmitterData>& definitions, bool isFileReload, std::string& message);
 #endif
@@ -53,8 +55,8 @@ public:
     void SetEmitterVelocity(EmitterId emitter, const DirectX::SimpleMath::Vector3& velocity);
 
     // ===== 開始 =====
+    bool HasContinuousEmission(EmitterId emitter) const;
     void SetEmissionEnabled(EmitterId emitter, bool isEnabled);
-    void Emit(EmitterId emitter, std::size_t count);
     /// 現在の burstCount を使って発射する。生存数の上限に達する分は発射しない。
     void EmitBurst(EmitterId emitter);
 
@@ -70,7 +72,6 @@ public:
     void Shutdown();
 
     // ===== 細部 =====
-    std::size_t GetAliveParticleCount() const;
     std::size_t GetAliveParticleCount(EmitterId emitter) const;
 
 private:
@@ -85,9 +86,11 @@ private:
 #endif
         std::size_t BurstCount = 0;
         ParticleEmitterSettings Settings;
-        std::vector<std::shared_ptr<const Texture>> Textures;
+        std::shared_ptr<const Texture> Image;
         std::shared_ptr<const StaticModel> Mesh;
         DirectX::SimpleMath::Vector3 Position{};
+        // 前回の更新が終わった時の位置。連続発射の粒子を、そこから今の位置までの移動経路に散らす。
+        DirectX::SimpleMath::Vector3 PreviousPosition{};
         DirectX::SimpleMath::Quaternion Rotation = DirectX::SimpleMath::Quaternion::Identity;
         // 発射元の世界速度。InheritVelocity の割合で粒子の初速へ足す。
         DirectX::SimpleMath::Vector3 Velocity{};
@@ -106,7 +109,6 @@ private:
         bool IsAdditive = false;
         bool IsWrapped = false;
         float SoftDistance = 0.0f;
-        bool IsEroded = false;
 #if defined(_DEBUG)
         bool IsDebugGreen = false;
 #endif
@@ -118,8 +120,7 @@ private:
         DirectX::SimpleMath::Color Tint{1.0f, 1.0f, 1.0f, 1.0f};
         DirectX::SimpleMath::Vector2 UvOffset{};
         float SoftDistance = 0.0f;
-        // 1 は侵蝕あり。門檻は各頂点の Uv1.x。
-        float ErosionEnabled = 0.0f;
+        float Padding0 = 0.0f;
         // 投影行列の _33 と _43。深度バッファの値を視点からの距離へ戻す。
         float ProjectionZScale = 0.0f;
         float ProjectionZOffset = 0.0f;
@@ -131,18 +132,19 @@ private:
     {
         float DistanceSquared = 0.0f;
         const Emitter* Source = nullptr;
-        const Particle* Target = nullptr;
+        Particle* Target = nullptr;
     };
 
     // ===== 細部 =====
     bool PrepareEmitter(const ParticleEmitterData& data, Emitter& outEmitter, std::string& error);
     bool CreateDrawResources(std::string& error);
     bool IsValidEmitter(EmitterId emitter) const;
-    void SpawnParticle(Emitter& emitter);
+    void EmitFrom(Emitter& emitter, std::size_t count, const DirectX::SimpleMath::Vector3& position);
+    void SpawnParticle(Emitter& emitter, const DirectX::SimpleMath::Vector3& position);
     DirectX::SimpleMath::Vector3 GenerateVelocity(const ParticleEmitterSettings& settings);
     float RandomFloat(float minValue, float maxValue);
     int RandomInt(int minValue, int maxValue);
-    void DrawParticle(const Emitter& emitter, const Particle& particle,
+    void DrawParticle(const Emitter& emitter, Particle& particle,
         const DirectX::SimpleMath::Vector3& cameraPosition, const DirectX::SimpleMath::Matrix& view,
         const DirectX::SimpleMath::Vector3& sandTint);
     void FlushBatch();

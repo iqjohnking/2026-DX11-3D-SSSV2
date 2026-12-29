@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <format>
+#include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,10 +19,17 @@
 #include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
+#include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/PlayableCharacterBase.h"
+#include "Scene/SceneBase.h"
+#include "Scene/SceneManager.h"
+#include "Tools/Editor/Character/ImGui_CharacterEvents.h"
+#include "Tools/Editor/Character/ImGui_CombatSettings.h"
+#include "Tools/Editor/Character/ImGui_LucianSettings.h"
 #include "Tools/Editor/Rendering/ParticleEffectReferences.h"
+#include "Tools/Editor/Scene/ImGui_StageMechanisms.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
-#include "Tools/ImGui_ConfirmDialog.h"
+#include "Tools/ImGui_NamedList.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 #include "Tools/ImGui_Tooltip.h"
@@ -28,9 +38,8 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr std::array<const char*, 8> kFacings = {"cameraPlane", "cross", "velocity", "mesh", "axis", "axisY", "ground", "triPlane"};
     constexpr std::array<const char*, 4> kCurves = {"linear", "easeIn", "easeOut", "smoothStep"};
-    constexpr std::array<const char*, 3> kVelocityModes = {"AxisRange", "Sphere", "Hemisphere"};
+    constexpr std::array<const char*, 2> kVelocityModes = {"AxisRange", "Sphere"};
     constexpr ImVec4 kErrorColor{1.0f, 0.45f, 0.35f, 1.0f};
 
     // particles.json の編集稿。
@@ -41,18 +50,36 @@ namespace
     std::string s_EffectName;
     // 右下で数値を編集する発射元。選んだエフェクトに含まれるものだけ。
     std::string s_EmitterName;
-    // 保存時に設定ファイルの参照へ当てる改名（ファイル上の名前 -> 今の名前）。
-    std::map<std::string, std::string> s_PendingRenames;
-    // 参照を書き換えたあとの注意。読み直すまで出し続ける。
-    std::string s_RenameNotice;
+    // 参照先は保存時にまとめて書き換える。
+    NamedList::PendingRenames s_PendingRenames;
+    ImGui_NamedList::State s_EffectList;
     bool s_IsFocusRequested = false;
+    std::string s_RequestedEffect;
+    bool s_ResetDetailsScroll = false;
     ImGuiTextFilter s_Filter;
     bool s_HasMatch = true;
     Vector3 s_PreviewOffset{0.0f, 1.0f, 0.0f};
-    // 最後に試し再生した発射元。作り直すと前の発射は止まり、出た粒子は寿命まで残る。
+    // 試し再生だけを停止・消去できるように、ゲーム側の発射元とは分けて持つ。
+    bool s_PreviewSelected = false;
+    bool s_AutoReplay = false;
+    float s_ReplayWait = 0.0f;
+    std::weak_ptr<PlayableCharacterBase> s_PreviewPlayer;
+    std::vector<std::string> s_PreviewEmitters;
     std::unique_ptr<ParticleEffect> s_PreviewEffect;
     // 発射元ごとの確認エラー。エラーのある発射元は世界へ反映しない。
     std::map<std::string, std::string> s_EmitterErrors;
+
+    void SelectEffect(const std::string& name)
+    {
+        if (s_EffectName != name)
+        {
+            ImGui_ParticleEffects::StopPreview();
+            s_EffectName = name;
+            s_PreviewSelected = false;
+            s_EmitterName.clear();
+        }
+        s_ResetDetailsScroll = true;
+    }
 
     // ----- 編集稿とファイル -----
     bool LoadDraft(std::string& message)
@@ -60,12 +87,13 @@ namespace
         ParticleEffectLoader::Document document;
         if (!ParticleEffectLoader::LoadDocument(document, message)) return false;
 
+        ImGui_ParticleEffects::StopPreview();
+        s_PreviewSelected = false;
         s_Draft = std::move(document);
         s_EmitterErrors.clear();
         s_IsLoaded = true;
         s_IsModified = false;
-        s_PendingRenames.clear();
-        s_RenameNotice.clear();
+        s_PendingRenames.Reset(s_Draft.Effects);
         if (!s_Draft.Effects.contains(s_EffectName))
         {
             s_EffectName.clear();
@@ -103,6 +131,39 @@ namespace
         const bool isOpen = ImGui::TreeNodeEx(label, flags);
         ImGui_Tooltip::Show(description);
         return isOpen;
+    }
+
+    // 見出しと要約を分けて、値が変わっても開閉状態を保つ。
+    bool OpenModule(const char* title, const char* description, const std::string& summary, ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_None)
+    {
+        const bool open = ImGui::TreeNodeEx(title, flags | ImGuiTreeNodeFlags_SpanAvailWidth);
+        if (!open && ImGui::IsItemVisible())
+        {
+            const ImVec2 left = ImGui::GetItemRectMin();
+            const ImVec2 right = ImGui::GetItemRectMax();
+            const float start = left.x + ImGui::GetTreeNodeToLabelSpacing() + ImGui::CalcTextSize(title).x + ImGui::GetStyle().ItemSpacing.x;
+            if (right.x - start > ImGui::GetFontSize())
+            {
+                const ImVec2 size = ImGui::CalcTextSize(summary.c_str());
+                const ImVec2 pos(std::max(start, right.x - size.x), left.y + (right.y - left.y - size.y) * 0.5f);
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), pos, right, right.x, right.x, summary.c_str(), nullptr, &size);
+                ImGui::PopStyleColor();
+            }
+        }
+        ImGui_Tooltip::Show(description, summary.c_str());
+        return open;
+    }
+
+    bool OpenAdvanced(bool active, const char* description)
+    {
+        return OpenSection(active ? "Advanced (active)###Advanced" : "Advanced###Advanced", description);
+    }
+
+    std::string RangeText(float minimum, float maximum)
+    {
+        if (minimum == maximum) return std::format("{:.3g}", minimum);
+        return std::format("{:.3g}~{:.3g}", minimum, maximum);
     }
 
     // 最小値と最大値を同じ行に表示する。
@@ -172,107 +233,215 @@ namespace
         return isCommitted;
     }
 
-    // ----- 試し再生（頁の上部） -----
-    void Play(SceneEditor& editor, const PlayableCharacterBase& player)
+    // ----- 試し再生 -----
+    void PlayOnPlayer(const PlayableCharacterBase& player)
     {
+        const Transform& transform = player.GetWorldTransform();
+        const Vector3& angles = transform.GetRotation();
+        s_PreviewEffect->SetRotation(Quaternion::CreateFromYawPitchRoll(angles.y, angles.x, angles.z));
+        s_PreviewEffect->Play(Vector3::Transform(s_PreviewOffset, transform.GetMatrix()));
+        // 短い斬撃や閃光でも、一回ごとの境目が分かるようにする。
+        s_ReplayWait = 0.25f;
+    }
+
+    void StartPreview(SceneEditor& editor, const std::shared_ptr<PlayableCharacterBase>& player,
+        const std::vector<std::string>& names)
+    {
+        // 試し再生の構成だけを絞る。編集稿と共有先は変更せず、通常と同じ検証を通す。
+        ParticleEffectLoader::Document preview;
+        preview.Effects[s_EffectName].EmitterNames = names;
+        for (const std::string& name : names)
+        {
+            const auto found = s_Draft.Emitters.find(name);
+            if (found != s_Draft.Emitters.end()) preview.Emitters.emplace(*found);
+        }
         ParticleEffectData data;
         std::string error;
-        std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>();
-        if (!ParticleEffectLoader::BuildEffect(s_Draft, s_EffectName, data, error) || !effect->Initialize(data, error))
+        auto effect = std::make_unique<ParticleEffect>();
+        if (!ParticleEffectLoader::BuildEffect(preview, s_EffectName, data, error) || !effect->Initialize(data, error))
         {
+            ImGui_ParticleEffects::StopPreview();
             editor.SetMessage(error);
             return;
         }
-        // 主役の Effect イベントと同じく、向きは主役の向き、位置は主役のローカル座標。
-        const Transform& transform = player.GetWorldTransform();
-        const Vector3& angles = transform.GetRotation();
-        effect->SetRotation(Quaternion::CreateFromYawPitchRoll(angles.y, angles.x, angles.z));
-        effect->Play(Vector3::Transform(s_PreviewOffset, transform.GetMatrix()));
+        ImGui_ParticleEffects::StopPreview();
         s_PreviewEffect = std::move(effect);
-        editor.SetMessage(data.IsLooping ? "Playing " + s_EffectName + " (looping). Press Stop to end it." : "Played " + s_EffectName + ".");
+        s_PreviewPlayer = player;
+        s_PreviewEmitters = names;
+        PlayOnPlayer(*player);
     }
 
-    void DrawPreview(SceneEditor& editor, const PlayableCharacterBase* player)
+    void DrawPreview(SceneEditor& editor, const std::shared_ptr<PlayableCharacterBase>& player,
+        const std::vector<std::string>& allNames)
     {
-        // オフセットは試し再生にだけ使う。
-        ImGui::DragFloat3("Preview offset", &s_PreviewOffset.x, 0.05f, -10.0f, 10.0f, "%.2f");
-        ImGui_Tooltip::Show("試し再生の位置を Lucian を基準に指定します。前が -Z、上が +Y です。",
-            "実際の発生位置は呼び出し元が決めます。たとえば無人機の発射光は砲口から出ます。");
-        ImGui::BeginDisabled(!player);
-        if (ImGui::Button("Play on player") && player)
+        if (allNames.size() > 1)
         {
-            Play(editor, *player);
-        }
-        ImGui_Tooltip::Show("編集中の値で、選んだエフェクトを Lucian の位置で試し再生します。保存前でも確認できます。");
-        ImGui::EndDisabled();
-        if (s_PreviewEffect && s_PreviewEffect->IsEmissionEnabled())
-        {
-            ImGui::SameLine();
-            if (ImGui::Button("Stop"))
+            int mode = s_PreviewSelected ? 1 : 0;
+            ImGui::SetNextItemWidth(std::min(210.0f, ImGui::GetContentRegionAvail().x * 0.7f));
+            if (ImGui::Combo("Preview", &mode, "Full effect\0Selected emitter\0"))
             {
-                ImGui_ParticleEffects::StopPreview();
+                s_PreviewSelected = mode == 1;
             }
-            ImGui_Tooltip::Show("試し再生で粒子を追加するのを止めます。すでに出た粒子は寿命まで残ります。");
-        }
-        if (editor.IsEnabled() && !editor.IsSimulationEnabled())
-        {
-            ImGui::TextWrapped("Paused in Edit mode. Press F5 to preview.");
-        }
-    }
-
-    // ----- 発射元の各項目（DrawEmitterSettings の順） -----
-    bool DrawEmission(ParticleEmitterData& emitter, const std::string& repeatingEffects)
-    {
-        if (!OpenSection("Emission & lifetime", "粒子を出す個数、発生する位置、表示される時間を調整します。", ImGuiTreeNodeFlags_DefaultOpen))
-        {
-            return false;
-        }
-
-        ParticleEmitterSettings& s = emitter.Settings;
-        bool isChanged = false;
-        ImGui::SeparatorText("On trigger");
-        int burstCount = static_cast<int>(emitter.BurstCount);
-        if (Tooltip(ImGui::DragInt("Particles per trigger", &burstCount, 0.2f, 0, 10000, "%d", ImGuiSliderFlags_AlwaysClamp),
-            "呼び出しを受けたときや、試し再生を始めたときに一度に出す粒子の数です。繰り返す効果でも最初にこの個数を使います。"))
-        {
-            emitter.BurstCount = static_cast<std::size_t>(burstCount);
-            isChanged = true;
-        }
-        ImGui::SeparatorText("While running");
-        const bool hasRepeatingEffect = !repeatingEffects.empty();
-        if (hasRepeatingEffect)
-        {
-            ImGui::TextWrapped("Used by: %s", repeatingEffects.c_str());
+            ImGui::SetItemTooltip("試し再生だけを選択中の発射元に絞ります。共有する発射元の編集は他の効果にも反映されます。");
         }
         else
         {
-            ImGui::TextDisabled("No effect using this emitter repeats.");
+            s_PreviewSelected = false;
         }
-        ImGui::BeginDisabled(!hasRepeatingEffect);
-        isChanged |= Tooltip(ImGui::DragFloat("Repeat every (s)", &s.SpawnInterval, 0.005f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
-            "繰り返し再生中に粒子を追加する間隔です。この発射元を使う効果で Repeat emission が有効なときに使います。0 なら追加しません。");
-        isChanged |= DrawRange("Particles per repeat", s.SpawnCountMin, s.SpawnCountMax, 0.2f, 0, 10000,
-            ImGuiDataType_S32, "Min %d", "Max %d", "繰り返し再生中は、追加の発生ごとにこの範囲から粒子の数を選びます。");
-        ImGui::EndDisabled();
+        std::vector<std::string> selected;
+        if (s_PreviewSelected)
+        {
+            if (std::find(allNames.begin(), allNames.end(), s_EmitterName) == allNames.end())
+            {
+                s_EmitterName = allNames.front();
+            }
+            selected.push_back(s_EmitterName);
+            ImGui::TextWrapped("Only: %s", s_EmitterName.c_str());
+        }
+        const auto& names = s_PreviewSelected ? selected : allNames;
+        const bool paused = editor.IsEnabled() && !editor.IsSimulationEnabled();
+        const bool canPlay = player && !paused && !names.empty();
+        bool continuous = false;
+        for (const std::string& name : names)
+        {
+            const auto emitter = s_Draft.Emitters.find(name);
+            if (emitter != s_Draft.Emitters.end() && emitter->second.Settings.HasContinuousEmission())
+            {
+                continuous = true;
+                break;
+            }
+        }
 
-        ImGui::SeparatorText("Lifetime, spawn position & limit");
+        // 数値は編集中に反映される。発射元の構成や連続発射の有無が変わったときだけ作り直す。
+        const bool targetChanged = s_PreviewEmitters != names;
+        if (s_PreviewEffect && (!player || names.empty() || s_PreviewPlayer.lock() != player || (paused && targetChanged)))
+        {
+            ImGui_ParticleEffects::StopPreview();
+        }
+        if (canPlay && s_PreviewEffect)
+        {
+            if (targetChanged || s_PreviewEffect->IsEmissionEnabled() != continuous)
+            {
+                StartPreview(editor, player, names);
+            }
+            else if (!continuous && !s_PreviewEffect->IsPlaying())
+            {
+                if (!s_AutoReplay) ImGui_ParticleEffects::StopPreview();
+                else
+                {
+                    s_ReplayWait -= ImGui::GetIO().DeltaTime;
+                    if (s_ReplayWait <= 0.0f) PlayOnPlayer(*player);
+                }
+            }
+        }
+
+        ImGui::BeginDisabled(!canPlay);
+        ImGui::BeginDisabled(s_PreviewEffect != nullptr);
+        if (ImGui::Button("Play")) StartPreview(editor, player, names);
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip("編集中のエフェクトを主役の位置で再生します。");
+        ImGui_SettingsBar::SameLineIfFits("Restart");
+        if (ImGui::Button("Restart")) StartPreview(editor, player, names);
+        ImGui::SetItemTooltip("試し再生の粒子だけを消して、最初から再生します。");
+        ImGui::EndDisabled();
+        ImGui_SettingsBar::SameLineIfFits("Stop");
+        ImGui::BeginDisabled(!s_PreviewEffect);
+        if (ImGui::Button("Stop")) ImGui_ParticleEffects::StopPreview();
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip("試し再生と自動リプレイを止め、試し再生の粒子だけを消します。");
+        if (!continuous)
+        {
+            ImGui_SettingsBar::SameLineIfFits("[ ] Auto replay");
+            ImGui::BeginDisabled(!canPlay);
+            ImGui::Checkbox("Auto replay", &s_AutoReplay);
+            ImGui::EndDisabled();
+            ImGui::SetItemTooltip("Play で開始し、最後の粒子が消えた後にもう一度再生します。保存されません。");
+        }
+        if (paused) ImGui::TextWrapped("Paused in Edit mode. Press F5 to preview.");
+        else if (!player) ImGui::TextDisabled("Preview requires a player.");
+    }
+
+    // ----- 発射元の各設定 -----
+
+    bool DrawEmission(ParticleEmitterData& emitter)
+    {
+        ParticleEmitterSettings& s = emitter.Settings;
+        bool isChanged = false;
+        enum class Mode { Burst, Continuous, Both };
+        constexpr std::array<const char*, 3> kModes = {"Burst", "Continuous", "Burst + Continuous"};
+        Mode mode = Mode::Burst;
+        if (s.HasContinuousEmission())
+        {
+            mode = emitter.BurstCount > 0 ? Mode::Both : Mode::Continuous;
+        }
+        std::string summary;
+        if (emitter.BurstCount > 0) summary = std::format("Burst {}", emitter.BurstCount);
+        if (s.HasContinuousEmission())
+        {
+            if (!summary.empty()) summary += " + ";
+            if (s.SpawnCountMin == s.SpawnCountMax) summary += std::format("Repeat {}", s.SpawnCountMax);
+            else summary += std::format("Repeat {}~{}", s.SpawnCountMin, s.SpawnCountMax);
+            summary += std::format(" / {:.3g}s", s.SpawnInterval);
+        }
+        summary += " | Life " + RangeText(s.LifeTimeMin, s.LifeTimeMax) + "s";
+        if (!OpenModule("Emission", "粒子を出す個数、間隔、寿命と表示までの待ち時間を調整します。", summary, ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            return false;
+        }
+        if (EnumCombo("Emission mode", mode, kModes,
+            "最初の一回、繰り返し、または両方を選びます。繰り返す発射元があれば、効果は停止するまで続きます。"))
+        {
+            if (mode == Mode::Continuous) emitter.BurstCount = 0;
+            else if (emitter.BurstCount == 0) emitter.BurstCount = 1;
+            if (mode == Mode::Burst)
+            {
+                s.SpawnInterval = 0.0f;
+                s.SpawnCountMin = 0;
+                s.SpawnCountMax = 0;
+            }
+            else
+            {
+                if (s.SpawnInterval <= ParticleEmitterSettings::kSpawnIntervalThreshold) s.SpawnInterval = 0.1f;
+                if (s.SpawnCountMax == 0) s.SpawnCountMin = s.SpawnCountMax = 1;
+            }
+            isChanged = true;
+        }
+        if (mode != Mode::Continuous)
+        {
+            int burstCount = static_cast<int>(emitter.BurstCount);
+            if (Tooltip(ImGui::DragInt("Particles per trigger", &burstCount, 0.2f, 1, 10000, "%d", ImGuiSliderFlags_AlwaysClamp),
+                "呼び出しを受けたときや、試し再生を始めたときに一度に出す粒子の数です。繰り返す効果でも最初にこの個数を使います。"))
+            {
+                emitter.BurstCount = static_cast<std::size_t>(burstCount);
+                isChanged = true;
+            }
+        }
+        if (mode != Mode::Burst)
+        {
+            isChanged |= Tooltip(ImGui::DragFloat("Repeat every (s)", &s.SpawnInterval, 0.005f, 0.001f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+                "繰り返し発射の間隔です。");
+            isChanged |= DrawRange("Particles per repeat", s.SpawnCountMin, s.SpawnCountMax, 0.2f, 0, 10000,
+                ImGuiDataType_S32, "Min %d", "Max %d", "発射ごとにこの範囲から個数を選びます。繰り返しを止めるには Burst を選びます。");
+            if (s.SpawnCountMax == 0) s.SpawnCountMax = 1;
+        }
+        ImGui::SeparatorText("Lifetime");
         isChanged |= FloatRange("Lifetime (s)", s.LifeTimeMin, s.LifeTimeMax, 0.005f, 0.001f, 60.0f,
             "粒子が現れてから消えるまでの秒数です。この間に色や大きさが変化します。");
         isChanged |= FloatRange("Start delay (s)", s.SpawnDelayMin, s.SpawnDelayMax, 0.005f, 0.0f, 10.0f,
             "発生の指示を受けてから粒子が現れるまでの待ち時間です。寿命には含みません。");
-        isChanged |= FloatRange("Spawn radius", s.SpawnRadiusMin, s.SpawnRadiusMax, 0.01f, 0.0f, 100.0f,
-            "発生元を中心に、ローカル XZ 平面で粒子を散らす半径です。");
-        isChanged |= FloatRange("Spawn height", s.SpawnHeightMin, s.SpawnHeightMax, 0.01f, -100.0f, 100.0f,
-            "発生元のローカル Y 方向にずらす距離です。");
-        int maxParticles = static_cast<int>(s.MaxParticles);
-        if (Tooltip(ImGui::DragInt("Particle limit", &maxParticles, 0.5f, 1, 100000, "%d", ImGuiSliderFlags_AlwaysClamp),
-            "同じ発生元から同時に出せる粒子の上限です。表示を待っている粒子も含みます。空きがなければ新しい粒子は出ません。"))
+        if (OpenAdvanced(s.MaxParticles != s_Draft.EmitterDefaults.Settings.MaxParticles, "表示待ちを含む粒子数の上限です。"))
         {
-            s.MaxParticles = static_cast<std::size_t>(maxParticles);
-            isChanged = true;
+            int maxParticles = static_cast<int>(s.MaxParticles);
+            if (Tooltip(ImGui::DragInt("Max particles", &maxParticles, 0.5f, 1, 100000, "%d", ImGuiSliderFlags_AlwaysClamp),
+                "同じ発生元から同時に出せる粒子の上限です。表示を待っている粒子も含みます。空きがなければ新しい粒子は出ません。"))
+            {
+                s.MaxParticles = static_cast<std::size_t>(maxParticles);
+                isChanged = true;
+            }
+            ImGui::TreePop();
         }
         if (emitter.BurstCount > s.MaxParticles ||
-            (hasRepeatingEffect && s.SpawnInterval > 0.0f && s.SpawnCountMax > maxParticles))
+            (mode != Mode::Burst && s.SpawnCountMax > static_cast<int>(s.MaxParticles)))
         {
             ImGui::TextWrapped("One emission can exceed the particle limit.");
             ImGui_Tooltip::Show("一度に出す数が上限を超える設定です。実際の発生数は、上限までの空きに収まる数になります。");
@@ -281,9 +450,11 @@ namespace
         return isChanged;
     }
 
-    bool DrawColorAndFade(ParticleEmitterSettings& s)
+    bool DrawColorAndBlending(ParticleEmitterSettings& s)
     {
-        if (!OpenSection("Color & fading", "色の変化と、透明度が変わるタイミングを調整します。"))
+        const std::string summary = std::format("{} | Alpha {:.3g}", s.IsAdditive ? "Additive" : "Alpha blend", s.StartColor.w);
+        if (!OpenModule("Color & Blending", "色、透明度、背景との合成、輪郭を調整します。",
+            s.FadeOutStart < 1.0f ? summary + std::format(" -> {:.3g}", s.EndColor.w) : summary))
         {
             return false;
         }
@@ -300,8 +471,6 @@ namespace
         ImGui_Tooltip::Show("0 は透明、1 は不透明です。開始値と終了値は次に出る粒子から反映されます。");
         isChanged |= Tooltip(ImGui::SliderFloat("Start alpha", &s.StartColor.w, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
             "フェードインが終わったときの不透明度です。Fade-in end が 0% なら、現れたときからこの値になります。");
-        isChanged |= Tooltip(ImGui::SliderFloat("End alpha", &s.EndColor.w, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
-            "フェードアウトで向かう不透明度です。Fade-out start が 100% のときは、この値へは変化しません。");
 
         float fadeInPercent = s.FadeInEnd * 100.0f;
         float fadeOutPercent = s.FadeOutStart * 100.0f;
@@ -318,21 +487,38 @@ namespace
             isChanged = true;
         }
 
-        const bool canFadeOut = s.FadeOutStart < 1.0f && s.StartColor.w != s.EndColor.w;
-        ImGui::BeginDisabled(!canFadeOut);
-        isChanged |= EnumCombo("Fade-out curve", s.AlphaCurve, kCurves,
-            "フェードアウトの進み方です。開始と終了の Alpha が同じ場合や、Fade-out start が 100% の場合は効果がありません。\n"
-            "linear：一定の速さ\neaseIn：変化がゆっくり始まる\neaseOut：初めに大きく変わる\n"
-            "smoothStep：始めと終わりがゆるやか");
-        ImGui::EndDisabled();
+        if (s.FadeOutStart < 1.0f)
+        {
+            isChanged |= Tooltip(ImGui::SliderFloat("End alpha", &s.EndColor.w, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+                "フェードアウトで向かう不透明度です。Fade-out start が 100% のときは、この値へは変化しません。");
+        }
+        ImGui::SeparatorText("Blending");
+        isChanged |= Tooltip(ImGui::Checkbox("Additive blend", &s.IsAdditive),
+            "背景に明るさを足します。炎や火花などの発光に向いています。オフにすると通常の半透明合成になります。");
+        const bool canFade = s.FadeOutStart < 1.0f && s.StartColor.w != s.EndColor.w;
+        const bool active = (canFade && s.AlphaCurve != ParticleCurve::Linear) || s.SoftDistance > 0.0f || s.IsSandTintEnabled;
+        if (OpenAdvanced(active, "フェードアウトの曲線、境界のぼかし、砂の色を調整します。"))
+        {
+            if (canFade)
+            {
+                isChanged |= EnumCombo("Fade-out curve", s.AlphaCurve, kCurves,
+                    "フェードアウトの進み方です。開始と終了の Alpha が同じ場合や、Fade-out start が 100% の場合は効果がありません。\n"
+                    "linear：一定の速さ\neaseIn：変化がゆっくり始まる\neaseOut：初めに大きく変わる\n"
+                    "smoothStep：始めと終わりがゆるやか");
+            }
+            isChanged |= Tooltip(ImGui::DragFloat("Soft edge distance", &s.SoftDistance, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
+                "壁や床との距離がこの値より近い部分を薄くして、交差線を目立ちにくくします。ワールド単位で、0 で無効です。");
+            isChanged |= Tooltip(ImGui::Checkbox("Apply sand tint", &s.IsSandTintEnabled),
+                "日没に合わせて砂粒に夜の色を掛けます。色は Sunset で調整します。");
+            ImGui::TreePop();
+        }
         ImGui::TreePop();
         return isChanged;
     }
 
-    bool DrawSizeEndpoint(const char* title, Vector3& baseScale, float& minScale, float& maxScale, ParticleFacing facing)
+    bool DrawAxisScale(const char* title, Vector3& baseScale, ParticleFacing facing)
     {
         ImGui::PushID(title);
-        ImGui::SeparatorText(title);
         const float rowWidth = ImGui::CalcItemWidth();
         const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
         const bool hasThreeAxes = facing == ParticleFacing::Mesh || facing == ParticleFacing::TriPlane;
@@ -359,40 +545,77 @@ namespace
             isChanged |= Tooltip(ImGui::DragFloat(labels[axis], axes[axis], 0.01f, 0.0f, 100.0f, formats[axis], ImGuiSliderFlags_AlwaysClamp), baseHelp);
             ImGui::SameLine(0.0f, gap);
         }
-        ImGui::TextUnformatted("Base scale");
+        ImGui::TextUnformatted(title);
         ImGui_Tooltip::Show(baseHelp);
-
-        isChanged |= FloatRange("Random multiplier", minScale, maxScale, 0.01f, 0.0f, 100.0f,
-            "最小値と最大値の間から、粒子ごとに倍率を 1 つ選び、基準の大きさに掛けます。"
-            "両方を 1.0 にすると、基準の大きさをそのまま使います。");
         ImGui::PopID();
         return isChanged;
     }
 
-    bool DrawSize(ParticleEmitterSettings& s)
+    // 表示だけ度に変換し、編集していない値には丸め誤差を持ち込まない。
+    bool AngleRange(const char* label, float& minRadians, float& maxRadians, float speed, float limitRadians, const char* help)
     {
-        if (!OpenSection("Size", "粒子が現れたときと消えるときの大きさを調整します。各時点の大きさは、基準の大きさに抽選した倍率を掛けて決まります。"))
+        const float limit = DirectX::XMConvertToDegrees(limitRadians);
+        float low = DirectX::XMConvertToDegrees(minRadians);
+        float high = DirectX::XMConvertToDegrees(maxRadians);
+        if (!FloatRange(label, low, high, speed, -limit, limit, help)) return false;
+
+        if (low != DirectX::XMConvertToDegrees(minRadians)) minRadians = DirectX::XMConvertToRadians(low);
+        if (high != DirectX::XMConvertToDegrees(maxRadians)) maxRadians = DirectX::XMConvertToRadians(high);
+        return true;
+    }
+
+    bool DrawSizeAndRotation(ParticleEmitterSettings& s)
+    {
+        const bool isMesh = s.Facing == ParticleFacing::Mesh;
+        const bool usesZ = isMesh || s.Facing == ParticleFacing::TriPlane;
+        const bool hasAxisScale = s.StartScaleAxes != Vector3::One || s.EndScaleAxes != Vector3::One;
+        const auto sizeText = [usesZ, hasAxisScale](float minimum, float maximum, const Vector3& axes)
+        {
+            if (!hasAxisScale || minimum != maximum) return RangeText(minimum, maximum);
+            if (usesZ) return std::format("{:.3g}x{:.3g}x{:.3g}", minimum * axes.x, minimum * axes.y, minimum * axes.z);
+            return std::format("{:.3g}x{:.3g}", minimum * axes.x, minimum * axes.y);
+        };
+        const std::string summary = sizeText(s.StartScaleMin, s.StartScaleMax, s.StartScaleAxes) + " -> " +
+            sizeText(s.EndScaleMin, s.EndScaleMax, s.EndScaleAxes);
+        if (!OpenModule("Size & Rotation", "大きさと回転を調整します。範囲を指定した場合は軸に掛ける倍率を表示します。", summary))
         {
             return false;
         }
 
-        const bool isMesh = s.Facing == ParticleFacing::Mesh;
-        bool isChanged = DrawSizeEndpoint("At spawn", s.StartScaleAxes, s.StartScaleMin, s.StartScaleMax, s.Facing);
-        isChanged |= DrawSizeEndpoint("At end of life", s.EndScaleAxes, s.EndScaleMin, s.EndScaleMax, s.Facing);
+        bool isChanged = FloatRange("Start size", s.StartScaleMin, s.StartScaleMax, 0.01f, 0.0f, 100.0f,
+            "発生時の大きさをこの範囲から選びます。各軸の倍率は Axis scale で指定します。");
+        isChanged |= FloatRange("End size", s.EndScaleMin, s.EndScaleMax, 0.01f, 0.0f, 100.0f,
+            "消えるときの大きさを発生時とは別に選びます。");
         ImGui::Spacing();
-        isChanged |= EnumCombo("Size change curve", s.ScaleCurve, kCurves,
-            "発生してから消えるまで、大きさが変化する速さを調整します。\nlinear：一定の速さ\n"
-            "easeIn：変化がゆっくり始まる\neaseOut：初めに大きく変わる\nsmoothStep：始めと終わりがゆるやか");
-        if (!isMesh)
+        if (s.StartScaleMin != s.StartScaleMax || s.EndScaleMin != s.EndScaleMax || s.StartScaleMin != s.EndScaleMin ||
+            s.StartScaleAxes.x != s.EndScaleAxes.x || s.StartScaleAxes.y != s.EndScaleAxes.y ||
+            (usesZ && s.StartScaleAxes.z != s.EndScaleAxes.z))
         {
-            ImGui::SeparatorText("Size modifiers");
-            isChanged |= Tooltip(ImGui::Checkbox("Height x image ratio", &s.IsFrameAspectRatioUsed),
-                "各板の画像の縦方向に、表示中のコマの高さ ÷ 幅を掛けます。横方向の長さはそのままです。");
-            if (s.Facing == ParticleFacing::Velocity || s.Facing == ParticleFacing::Ground)
+            isChanged |= EnumCombo("Size change curve", s.ScaleCurve, kCurves,
+                "発生してから消えるまで、大きさが変化する速さを調整します。\nlinear：一定の速さ\n"
+                "easeIn：変化がゆっくり始まる\neaseOut：初めに大きく変わる\nsmoothStep：始めと終わりがゆるやか");
+        }
+        if (s.Facing == ParticleFacing::Velocity || s.Facing == ParticleFacing::Ground)
+        {
+            isChanged |= Tooltip(ImGui::DragFloat("Extra length from speed", &s.VelocityStretch, 0.001f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+                "速さ 1 ワールド単位／秒あたり、板の長さに加える量です。ground では水平の速さを使います。");
+        }
+        ImGui::SeparatorText("Rotation");
+        isChanged |= AngleRange("Start angle (deg)", s.RotationMin, s.RotationMax, 0.5f, 6.3f,
+            "現れたときの角度です。板ポリゴンは面の中で、モデルは Y 軸回りに回転します。");
+        isChanged |= AngleRange("Spin rate (deg/s)", s.RotationSpeedMin, s.RotationSpeedMax, 2.0f, 100.0f,
+            "1 秒あたりに回転する角度です。負の値にすると逆向きに回転します。");
+        if (OpenAdvanced(hasAxisScale || (!isMesh && s.IsFrameAspectRatioUsed), "各軸の倍率と画像の縦横比を設定します。"))
+        {
+            ImGui::SeparatorText("Axis scale");
+            isChanged |= DrawAxisScale("At spawn", s.StartScaleAxes, s.Facing);
+            isChanged |= DrawAxisScale("At end", s.EndScaleAxes, s.Facing);
+            if (!isMesh)
             {
-                isChanged |= Tooltip(ImGui::DragFloat("Extra length from speed", &s.VelocityStretch, 0.001f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
-                    "速さ 1 ワールド単位／秒あたり、板の長さに加える量です。ground では水平の速さを使います。");
+                isChanged |= Tooltip(ImGui::Checkbox("Height x image ratio", &s.IsFrameAspectRatioUsed),
+                    "各板の画像の縦方向に、表示中のコマの高さ ÷ 幅を掛けます。横方向の長さはそのままです。");
             }
+            ImGui::TreePop();
         }
         ImGui::TreePop();
         return isChanged;
@@ -400,7 +623,10 @@ namespace
 
     bool DrawMotion(ParticleEmitterSettings& s)
     {
-        if (!OpenSection("Movement & rotation", "飛ぶ方向や速度、重力、発生元への追従、回転を調整します。"))
+        std::string summary = kVelocityModes[static_cast<int>(s.VelocityDistribution)];
+        if (s.Gravity != 0.0f) summary += std::format(" | Gravity {:.3g}", s.Gravity);
+        if (s.Drag != 0.0f) summary += std::format(" | Drag {:.3g}", s.Drag);
+        if (!OpenModule("Movement", "初速、重力、抵抗、発生元や地面への追従を調整します。", summary))
         {
             return false;
         }
@@ -408,7 +634,7 @@ namespace
         bool isChanged = false;
         isChanged |= EnumCombo("Velocity mode", s.VelocityDistribution, kVelocityModes,
             "初速の決め方です。\nAxisRange：X・Y・Z ごとに範囲から選ぶ\n"
-            "Sphere：全方向から選ぶ\nHemisphere：ローカル +Y 側の半球から選ぶ");
+            "Sphere：全方向から選ぶ");
         if (s.VelocityDistribution == ParticleVelocityMode::AxisRange)
         {
             ImGui::SeparatorText("Initial velocity (units/s)");
@@ -429,421 +655,433 @@ namespace
             "下向きの加速度です。負の値にすると上向きに加速します。単位はワールド単位／秒²です。");
         isChanged |= Tooltip(ImGui::DragFloat("Drag", &s.Drag, 0.05f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
             "速度の減り方です。0 ならこの設定による減速がなく、値が大きいほど早く減速します。");
-        isChanged |= Tooltip(ImGui::DragFloat("Follow source (s)", &s.FollowSeconds, 0.005f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
-            "粒子が発生元の位置の変化についていく秒数です。0 なら発生元が移動しても、出た粒子にはその移動を足しません。");
-        isChanged |= FloatRange("Start angle (rad)", s.RotationMin, s.RotationMax, 0.01f, -6.3f, 6.3f,
-            "現れたときの角度です。板ポリゴンは面の中で、モデルは Y 軸回りに回転します。");
-        isChanged |= FloatRange("Spin rate (rad/s)", s.RotationSpeedMin, s.RotationSpeedMax, 0.05f, -100.0f, 100.0f,
-            "1 秒あたりに回転する角度です。負の値にすると逆向きに回転します。");
+        if (OpenAdvanced(s.FollowSeconds > 0.0f || s.InheritVelocity > 0.0f || s.IsGroundFollowEnabled,
+            "発生元から受け取る速度、発生元と地面への追従を設定します。"))
+        {
+            isChanged |= Tooltip(ImGui::DragFloat("Follow source (s)", &s.FollowSeconds, 0.005f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+                "粒子が発生元の位置の変化についていく秒数です。0 なら発生元が移動しても、出た粒子にはその移動を足しません。");
+            isChanged |= Tooltip(ImGui::DragFloat("Inherit velocity", &s.InheritVelocity, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
+                "発生元に与えられた速度を初速へ足す割合です。命中した相手の吹き飛びや、天気の風などが対象です。0 なら足さず、1 ならそのまま足します。");
+            isChanged |= Tooltip(ImGui::Checkbox("Follow ground height", &s.IsGroundFollowEnabled),
+                "地面の起伏に沿って粒子の高さを合わせます。骨などに貼り付けて使うエフェクトには効きません。");
+            ImGui::TreePop();
+        }
         ImGui::TreePop();
         return isChanged;
     }
 
-    bool DrawShapeAndTexture(ParticleEmitterData& emitter)
+    // 形状は編集用。保存済みの半径と高さから判定し、種類を選び直したときだけ範囲を変える。
+    enum class SpawnShape { Point, Line, Circle, Ring, Cylinder };
+
+    SpawnShape GetSpawnShape(const ParticleEmitterSettings& s)
     {
-        if (!OpenSection("Shape & textures", "板ポリゴンやモデルの向きと、使う画像を選びます。"))
+        const bool hasLength = s.SpawnHeightMin != s.SpawnHeightMax;
+        if (s.SpawnRadiusMax == 0.0f) return hasLength ? SpawnShape::Line : SpawnShape::Point;
+        if (hasLength) return SpawnShape::Cylinder;
+        return s.SpawnRadiusMin > 0.0f ? SpawnShape::Ring : SpawnShape::Circle;
+    }
+
+    void SetSpawnShape(ParticleEmitterSettings& s, SpawnShape shape)
+    {
+        if (shape == SpawnShape::Point || shape == SpawnShape::Line)
+        {
+            s.SpawnRadiusMin = s.SpawnRadiusMax = 0.0f;
+        }
+        else
+        {
+            if (s.SpawnRadiusMax == 0.0f) s.SpawnRadiusMax = 0.5f;
+            if (shape == SpawnShape::Circle) s.SpawnRadiusMin = 0.0f;
+            if (shape == SpawnShape::Ring && s.SpawnRadiusMin == 0.0f) s.SpawnRadiusMin = s.SpawnRadiusMax;
+        }
+        if (shape == SpawnShape::Line || shape == SpawnShape::Cylinder)
+        {
+            if (s.SpawnHeightMin == s.SpawnHeightMax)
+            {
+                if (s.SpawnHeightMin <= 99.0f) s.SpawnHeightMax += 1.0f;
+                else s.SpawnHeightMin -= 1.0f;
+            }
+        }
+        else
+        {
+            s.SpawnHeightMax = s.SpawnHeightMin;
+        }
+    }
+
+    bool DrawShape(ParticleEmitterSettings& s)
+    {
+        constexpr std::array<const char*, 5> kShapes = {"Point", "Line", "Circle", "Ring", "Cylinder"};
+        constexpr std::array<const char*, 3> kAxes = {"X", "Y", "Z"};
+        SpawnShape shape = GetSpawnShape(s);
+        std::string summary = kShapes[static_cast<int>(shape)];
+        if (shape != SpawnShape::Point || s.SpawnHeightMin != 0.0f)
+        {
+            summary += std::format(" | Axis {}", kAxes[static_cast<int>(s.SpawnAxis)]);
+        }
+        if (s.SpawnRadiusMax > 0.0f) summary += " | R " + RangeText(s.SpawnRadiusMin, s.SpawnRadiusMax);
+        if (s.SpawnHeightMin != 0.0f || s.SpawnHeightMax != 0.0f)
+        {
+            summary += " | H " + RangeText(s.SpawnHeightMin, s.SpawnHeightMax);
+        }
+        if (!OpenModule("Shape", "発生元を基準に、粒子が生まれる範囲を設定します。", summary)) return false;
+
+        bool isChanged = EnumCombo("Shape type", shape, kShapes,
+            "点、線分、円内、円環、円柱から選びます。半径と高さの範囲に応じて種類が変わります。");
+        if (isChanged) SetSpawnShape(s, shape);
+        if (shape != SpawnShape::Point || s.SpawnHeightMin != 0.0f)
+        {
+            isChanged |= EnumCombo("Spawn axis", s.SpawnAxis, kAxes,
+                "高さを取るローカル軸です。半径はその軸に垂直な面で指定します。初速度や画像の向きは変わりません。");
+        }
+
+        if (shape == SpawnShape::Circle)
+        {
+            isChanged |= Tooltip(ImGui::DragFloat("Radius", &s.SpawnRadiusMax, 0.01f, 0.0f, 100.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+                "中心から指定した半径までの距離を抽選します。");
+        }
+        else if (shape == SpawnShape::Ring || shape == SpawnShape::Cylinder)
+        {
+            isChanged |= FloatRange("Radius", s.SpawnRadiusMin, s.SpawnRadiusMax, 0.01f, 0.0f, 100.0f,
+                "内半径と外半径を指定します。同じ値にすると円周上に発生します。");
+        }
+        if (shape == SpawnShape::Line || shape == SpawnShape::Cylinder)
+        {
+            isChanged |= FloatRange("Height", s.SpawnHeightMin, s.SpawnHeightMax, 0.01f, -100.0f, 100.0f,
+                "選んだ軸に沿った始点と終点です。");
+        }
+        else if (Tooltip(ImGui::DragFloat("Height offset", &s.SpawnHeightMin, 0.01f, -100.0f, 100.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+            "発生位置を選んだ軸に沿ってずらします。"))
+        {
+            s.SpawnHeightMax = s.SpawnHeightMin;
+            isChanged = true;
+        }
+        ImGui::TreePop();
+        return isChanged;
+    }
+
+    bool DrawRenderer(ParticleEmitterData& emitter)
+    {
+        ParticleEmitterSettings& s = emitter.Settings;
+        constexpr ParticleFacing kRenderers[] = {ParticleFacing::CameraPlane, ParticleFacing::Cross, ParticleFacing::TriPlane, ParticleFacing::Mesh};
+        constexpr ParticleFacing kDirections[] = {ParticleFacing::CameraPlane, ParticleFacing::Directional, ParticleFacing::Velocity, ParticleFacing::Ground};
+        int renderer = 0;
+        int direction = 0;
+        switch (s.Facing)
+        {
+        case ParticleFacing::Cross: renderer = 1; break;
+        case ParticleFacing::TriPlane: renderer = 2; break;
+        case ParticleFacing::Mesh: renderer = 3; break;
+        case ParticleFacing::Directional: direction = 1; break;
+        case ParticleFacing::Velocity: direction = 2; break;
+        case ParticleFacing::Ground: direction = 3; break;
+        case ParticleFacing::CameraPlane: break;
+        }
+        constexpr const char* kRendererNames[] = {"Billboard", "Cross", "Tri-plane", "Mesh"};
+        constexpr const char* kDirectionNames[] = {"Screen plane", "Directional", "Velocity", "Ground"};
+        std::string summary = kRendererNames[renderer];
+        if (renderer == 0) summary += std::string(" | ") + kDirectionNames[direction];
+        if (!OpenModule("Renderer", "板の枚数と向き、または 3D モデルを選びます。", summary))
         {
             return false;
         }
-
-        ParticleEmitterSettings& s = emitter.Settings;
-        bool isChanged = false;
-        if (EnumCombo("Particle shape", s.Facing, kFacings,
-            "cameraPlane：カメラの平面と平行な板\ncross：直角に交差する 2 枚の板\nvelocity：移動方向に長い、カメラを向く板\n"
-            "mesh：指定した 3D モデル\naxis／axisY：発生時のローカル +X／+Y に長さをそろえた板\n"
-            "ground：水平に寝かせ、移動方向に長さをそろえた板\ntriPlane：XY・XZ・YZ 平面に置いた、直角に交差する 3 枚の板"))
+        bool isChanged = Tooltip(ImGui::Combo("Render type", &renderer, kRendererNames, IM_ARRAYSIZE(kRendererNames)),
+            "板 1 枚、直交する 2 枚、直交する 3 枚、3D モデルから選びます。");
+        if (isChanged)
         {
-            if (s.Facing != ParticleFacing::Mesh)
+            s.Facing = kRenderers[renderer];
+            if (s.Facing != ParticleFacing::Mesh) emitter.MeshPath.clear();
+        }
+        if (renderer == 0)
+        {
+            if (Tooltip(ImGui::Combo("Facing", &direction, kDirectionNames, IM_ARRAYSIZE(kDirectionNames)),
+                "画面と平行、発射方向を画面に投影した角度に合わせる、速度に沿う、地面に寝かせる、のいずれかです。地面への追従は Movement で設定します。"))
             {
-                emitter.MeshPath.clear();
+                s.Facing = kDirections[direction];
+                isChanged = true;
             }
-            isChanged = true;
         }
         if (s.Facing == ParticleFacing::Mesh)
         {
             isChanged |= EditPath("Model file", emitter.MeshPath,
                 "使う 3D モデルのパスです。モデルの UV を使うため、アトラスは 1×1、余白は 0 にします。");
         }
-        if (s.Facing == ParticleFacing::Cross)
-        {
-            isChanged |= Tooltip(ImGui::DragFloat("Cross roll (deg)", &s.CrossRollDegrees, 0.5f, -180.0f, 180.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp),
-                "2 枚の板が交わる線を軸に、板をまとめて回します。板は互いに直角のままです。");
-        }
         else if (s.Facing == ParticleFacing::TriPlane)
         {
             isChanged |= Tooltip(ImGui::DragFloat3("XYZ rotation (deg)", &s.TriPlaneRotationDegrees.x, 0.5f, -180.0f, 180.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp),
                 "発生時の向きを基準に、ローカル X・Y・Z 軸まわりの角度を左から指定します。3 枚の板は直角のまま一緒に回ります。");
         }
-        ImGui::SeparatorText("Image list");
-        ImGui_Tooltip::Show("粒子に使う画像を並べます。Sequential playback を有効にすると、寿命に合わせて順番に切り替わります。");
-        for (std::size_t index = 0; index < emitter.TexturePaths.size(); ++index)
-        {
-            ImGui::PushID(static_cast<int>(index));
-            isChanged |= EditPath("Image file", emitter.TexturePaths[index],
-                "使う画像のパスです。複数ある場合、通常は粒子ごとに 1 枚を選びます。Sequential playback を有効にすると順番に切り替わります。");
-            ImGui::PopID();
-        }
-        if (ImGui::Button("Add image"))
-        {
-            emitter.TexturePaths.push_back(emitter.TexturePaths.empty() ? std::string() : emitter.TexturePaths.back());
-            isChanged = true;
-        }
-        ImGui_Tooltip::Show("画像欄を 1 行増やします。追加した行は最後の画像と同じパスから編集できます。");
-        ImGui::SameLine();
-        ImGui::BeginDisabled(emitter.TexturePaths.size() <= 1);
-        if (ImGui::Button("Remove last image"))
-        {
-            emitter.TexturePaths.pop_back();
-            isChanged = true;
-        }
-        ImGui_Tooltip::Show("最後の画像をリストから外します。画像は最低 1 枚必要です。");
-        ImGui::EndDisabled();
-        const bool canSwitchImages = emitter.TexturePaths.size() > 1;
-        const bool canSequenceCells = s.Facing != ParticleFacing::Mesh && s.FrameCount > 1 && !s.IsAtlasFrameRandom;
-        ImGui::BeginDisabled(!canSwitchImages && !canSequenceCells);
-        isChanged |= Tooltip(ImGui::Checkbox("Sequential playback", &s.IsTextureSequenceEnabled),
-            "複数の画像を粒子の寿命に合わせて順番に切り替えます。複数のコマを再生する場合は、各コマの表示時間も均等にします。"
-            "設定できるのは、複数の画像を使うか、アトラスのコマを再生するときです。");
-        ImGui::EndDisabled();
         ImGui::TreePop();
         return isChanged;
     }
 
-    bool DrawTextureAnimation(ParticleEmitterSettings& s)
+    bool DrawTexture(ParticleEmitterData& emitter)
     {
-        if (!OpenSection("Texture animation", "画像を分けたコマの再生と、画像のスクロールを調整します。"))
+        ParticleEmitterSettings& s = emitter.Settings;
+        using Mode = ParticleTextureMode;
+        Mode& mode = s.TextureMode;
+        const bool isMesh = s.Facing == ParticleFacing::Mesh;
+        const bool hasGrid = s.AtlasColumns > 1 || s.AtlasRows > 1 || s.AtlasPaddingPixels > 0;
+        std::array<const char*, 5> modes = {"Static", "Random", "Once", "Loop", "Scroll"};
+        const std::string file = emitter.TexturePath.substr(emitter.TexturePath.find_last_of("/\\") + 1);
+        const std::string summary = std::format("{} | {}", modes[static_cast<int>(mode)], file);
+        if (!OpenModule("Texture & Animation", "画像、アトラスの再生、UV スクロールを調整します。", summary))
         {
             return false;
         }
 
-        bool isChanged = false;
-        const bool isMesh = s.Facing == ParticleFacing::Mesh;
-        const bool hasAtlasGrid = s.AtlasColumns != 1 || s.AtlasRows != 1 || s.AtlasPaddingPixels != 0;
-        ImGui::SeparatorText("Atlas cells");
-        ImGui_Tooltip::Show("1 枚の画像を格子状に分けて使います。画像リストの切り替えとは別に、各画像の中でコマが変わります。");
+        bool isChanged = EditPath("Image file", emitter.TexturePath, "粒子に使う画像のパスです。");
+        if (hasGrid) modes[static_cast<int>(Mode::Scroll)] = "Scroll (reset atlas)";
+
+        // モデルは自分の UV を使う。板から切り替えた直後も Static に戻せるようにする。
+        bool modeChanged = false;
         if (isMesh)
         {
-            ImGui::TextWrapped("Mesh uses its own UV. Atlas requires 1 x 1 with no inset.");
-            ImGui_Tooltip::Show("モデルは自身の UV を使います。アトラスを使っていた発射元は 1×1、余白なしに戻してください。");
+            if (hasGrid)
+            {
+                ImGui::TextWrapped("Mesh uses its own UV. Reset the atlas or change the renderer back.");
+                modeChanged = ImGui::Button("Reset atlas for mesh");
+                if (modeChanged) mode = Mode::Static;
+            }
+            else
+            {
+                int meshMode = mode == Mode::Scroll ? 1 : 0;
+                modeChanged = ImGui::Combo("Texture mode", &meshMode, "Static\0Scroll\0");
+                if (modeChanged) mode = meshMode == 1 ? Mode::Scroll : Mode::Static;
+            }
         }
-        // モデルに切り替えた直後も、残ったアトラスの値を画面で直せるようにする。
-        if (!isMesh || hasAtlasGrid || s.AtlasFrameStart != 0 || s.FrameCount != 1)
+        else
         {
+            modeChanged = EnumCombo("Texture mode", mode, modes,
+                "Static は固定、Random は粒子ごとに 1 コマ、Once は寿命中に一周、Loop は繰り返しです。"
+                "Scroll に切り替えると分割と余白をリセットします。");
+        }
+        if (modeChanged)
+        {
+            if (!s.PlaysAtlasFrames()) s.FrameOffsetMin = s.FrameOffsetMax = 0.0f;
+            if (mode == Mode::Loop)
+            {
+                if (s.AnimationLoopSeconds <= 0.0f) s.AnimationLoopSeconds = 1.0f;
+            }
+            else s.AnimationLoopSeconds = 0.0f;
+
+            if (mode == Mode::Scroll || isMesh)
+            {
+                s.AtlasColumns = s.AtlasRows = 1;
+                s.AtlasFrameStart = s.AtlasPaddingPixels = 0;
+            }
+            if (mode == Mode::Scroll)
+            {
+                if (s.UvScroll == Vector2::Zero) s.UvScroll = Vector2(0.0f, 1.0f);
+            }
+            else s.UvScroll = Vector2::Zero;
+
+            if (mode == Mode::Static || mode == Mode::Scroll)
+            {
+                s.FrameCount = 1;
+                s.IsAtlasRowRandom = false;
+            }
+            else
+            {
+                if (mode == Mode::Random) s.IsAtlasRowRandom = false;
+                if (s.AtlasColumns == 1 && s.AtlasRows == 1) s.AtlasColumns = 2;
+                // ランダムに行を選ぶ場合は、選んだ行の中だけで再生する。
+                if (s.AtlasColumns < 2) s.IsAtlasRowRandom = false;
+                const int available = s.IsAtlasRowRandom ? s.AtlasColumns : s.AtlasColumns * s.AtlasRows;
+                if (s.AtlasFrameStart > available - 2) s.AtlasFrameStart = 0;
+                if (s.FrameCount == 1) s.FrameCount = available - s.AtlasFrameStart;
+            }
+            isChanged = true;
+        }
+        if (mode == Mode::Scroll)
+        {
+            isChanged |= Tooltip(ImGui::DragFloat2("UV per second", &s.UvScroll.x, 0.01f, -100.0f, 100.0f, "%.3f"),
+                "1 秒あたりに画像をずらす UV の量です。端まで進むと画像は繰り返します。"
+                "U と V の両方を 0 にするとスクロールが止まります。");
+        }
+        else if (!isMesh)
+        {
+            ImGui::SeparatorText("Atlas cells");
+            ImGui_Tooltip::Show("1 枚の画像を格子状に分けて使います。");
             isChanged |= Tooltip(ImGui::DragInt("Atlas columns", &s.AtlasColumns, 0.1f, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp),
                 "画像をコマに分けるとき、横に並んでいるコマの数です。");
             isChanged |= Tooltip(ImGui::DragInt("Atlas rows", &s.AtlasRows, 0.1f, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp),
                 "画像をコマに分けるとき、縦に並んでいるコマの数です。");
-            isChanged |= Tooltip(ImGui::DragInt("First frame", &s.AtlasFrameStart, 0.1f, 0, 4095, "%d", ImGuiSliderFlags_AlwaysClamp),
-                "使い始めるコマの番号です。左上を 0 とし、左から右、上の行から下の行へ数えます。");
-            isChanged |= Tooltip(ImGui::DragInt("Frames to use", &s.FrameCount, 0.1f, 1, 4096, "%d", ImGuiSliderFlags_AlwaysClamp),
-                "最初のコマから連続して使うコマ数です。");
+            if (s.AtlasFrameStart != 0 || (!s.IsAtlasRowRandom && (s.AtlasColumns > 1 || s.AtlasRows > 1)))
+            {
+                isChanged |= Tooltip(ImGui::DragInt("First frame", &s.AtlasFrameStart, 0.1f, 0, 4095, "%d", ImGuiSliderFlags_AlwaysClamp),
+                    "使い始めるコマの番号です。左上を 0 とし、左から右、上の行から下の行へ数えます。"
+                    "Pick one random row を使う間は 0 に固定です。");
+            }
+            if (mode != Mode::Static)
+            {
+                isChanged |= Tooltip(ImGui::DragInt("Frames to use", &s.FrameCount, 0.1f, 2, 4096, "%d", ImGuiSliderFlags_AlwaysClamp),
+                    "最初のコマから連続して使うコマ数です。");
+            }
             isChanged |= Tooltip(ImGui::DragInt("Frame inset (px)", &s.AtlasPaddingPixels, 0.1f, 0, 256, "%d", ImGuiSliderFlags_AlwaysClamp),
                 "隣のコマの色がにじまないように、各コマの端から内側へ避けるピクセル数です。");
-        }
-        if (!isMesh)
-        {
-            ImGui::BeginDisabled(s.FrameCount <= 1);
-            isChanged |= Tooltip(ImGui::Checkbox("Pick one random frame", &s.IsAtlasFrameRandom),
-                "使うコマが複数あるとき、各粒子が 1 コマを選びます。選んだコマは寿命の間は変わりません。");
-            ImGui::BeginDisabled(s.IsAtlasFrameRandom);
-            isChanged |= FloatRange("Frame offset", s.FrameOffsetMin, s.FrameOffsetMax, 0.05f, 0.0f, 4096.0f,
-                "再生を何コマ先から始めるかを指定します。コマが 1 枚だけの場合や、ランダムに選んだ 1 枚を表示する場合は使いません。");
-            isChanged |= Tooltip(ImGui::DragFloat("Atlas loop (s)", &s.AnimationLoopSeconds, 0.005f, 0.0f, 60.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
-                "格子のコマが一周する秒数です。0 なら寿命全体で一度再生します。画像リストの切り替え間隔には影響しません。");
-            ImGui::EndDisabled();
-            ImGui::EndDisabled();
-        }
-
-        ImGui::SeparatorText("UV scroll");
-        const bool canScroll = s.AtlasColumns == 1 && s.AtlasRows == 1 && s.AtlasPaddingPixels == 0;
-        const bool hasScroll = s.UvScroll != Vector2::Zero;
-        if (!canScroll)
-        {
-            ImGui::TextWrapped("UV scroll requires a 1 x 1 atlas with no inset.");
-        }
-        // アトラスの設定を変えたときも、残っているスクロール値は 0 に戻せるようにする。
-        ImGui::BeginDisabled(!canScroll && !hasScroll);
-        isChanged |= Tooltip(ImGui::DragFloat2("UV per second", &s.UvScroll.x, 0.01f, -100.0f, 100.0f, "%.3f"),
-            "1 秒あたりに画像をずらす UV の量です。端まで進むと画像は繰り返します。"
-            "アトラスを分割する場合は、U と V の両方を 0 にしてください。");
-        ImGui::EndDisabled();
-        ImGui::TreePop();
-        return isChanged;
-    }
-
-    bool DrawRendering(ParticleEmitterSettings& s)
-    {
-        if (!OpenSection("Blending & edges", "背景との重ね方や、壁や床と重なる部分、粒子が消えるときの輪郭を調整します。"))
-        {
-            return false;
-        }
-
-        bool isChanged = false;
-        isChanged |= Tooltip(ImGui::Checkbox("Night sand tint", &s.IsSandTintEnabled),
-            "日没に合わせて砂粒に夜の色を掛けます。色は Sunset で調整します。");
-        isChanged |= Tooltip(ImGui::Checkbox("Additive blend", &s.IsAdditive),
-            "背景に明るさを足します。炎や火花などの発光に向いています。オフにすると通常の半透明合成になります。");
-        isChanged |= Tooltip(ImGui::DragFloat("Soft edge distance", &s.SoftDistance, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-            "壁や床との距離がこの値より近い部分を薄くして、交差線を目立ちにくくします。ワールド単位で、0 で無効です。");
-        // モデルの発射元では輪郭の切り抜きを使えない。
-        if (s.Facing != ParticleFacing::Mesh)
-        {
-            isChanged |= Tooltip(ImGui::Checkbox("Cut away texture", &s.IsErosionEnabled),
-                "画像の透明度を基準に、薄い部分から切り抜きます。消えるときに輪郭をはっきり残したい場合に使います。");
-            if (s.IsErosionEnabled)
+            const bool canPickRow = s.AtlasRows > 1 && s.AtlasFrameStart == 0 && s.FrameCount <= s.AtlasColumns && mode != Mode::Random;
+            if (s.IsAtlasRowRandom && !canPickRow)
             {
-                isChanged |= Tooltip(ImGui::SliderFloat("Start cutoff", &s.ErosionStart, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-                    "現れたときの切り抜きのしきい値です。0 なら元の輪郭を使います。");
-                isChanged |= Tooltip(ImGui::SliderFloat("End cutoff", &s.ErosionEnd, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-                    "寿命の終わりの切り抜きのしきい値です。1 に近づくほど残る部分が減ります。");
+                s.IsAtlasRowRandom = false;
+                isChanged = true;
+            }
+            if (canPickRow)
+            {
+                isChanged |= Tooltip(ImGui::Checkbox("Pick one random row", &s.IsAtlasRowRandom),
+                    "各粒子がアトラスの行を 1 つ選び、その行の中でコマを再生します。行ごとに違う見た目を並べた画像に使います。\n"
+                    "使えるのは、行が複数あり、First frame が 0、Frames to use が Atlas columns 以下で、Random 以外のときです。");
+            }
+            if (s.PlaysAtlasFrames())
+            {
+                const float maxOffset = static_cast<float>(s.FrameCount - 1);
+                s.FrameOffsetMin = std::min(s.FrameOffsetMin, maxOffset);
+                s.FrameOffsetMax = std::min(s.FrameOffsetMax, maxOffset);
+                isChanged |= FloatRange("Frame offset", s.FrameOffsetMin, s.FrameOffsetMax, 0.05f, 0.0f, maxOffset,
+                    "再生を何コマ先から始めるかを指定します。コマが 1 枚だけの場合や、ランダムに選んだ 1 枚を表示する場合は使いません。");
+            }
+            if (mode == Mode::Loop)
+            {
+                isChanged |= Tooltip(ImGui::DragFloat("Loop duration (s)", &s.AnimationLoopSeconds, 0.005f, 0.001f, 60.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+                    "アトラスのコマが一周する秒数です。");
             }
         }
         ImGui::TreePop();
         return isChanged;
     }
 
-    bool DrawEmitterSettings(ParticleEmitterData& emitter, const std::string& repeatingEffects)
+    bool DrawEmitterSettings(ParticleEmitterData& emitter)
     {
         ImGui::Indent();
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
-        bool isChanged = DrawEmission(emitter, repeatingEffects);
-        isChanged |= DrawColorAndFade(emitter.Settings);
-        isChanged |= DrawSize(emitter.Settings);
+        bool isChanged = DrawEmission(emitter);
+        isChanged |= DrawShape(emitter.Settings);
+        isChanged |= DrawRenderer(emitter);
         isChanged |= DrawMotion(emitter.Settings);
-        isChanged |= DrawShapeAndTexture(emitter);
-        isChanged |= DrawTextureAnimation(emitter.Settings);
-        isChanged |= DrawRendering(emitter.Settings);
+        isChanged |= DrawSizeAndRotation(emitter.Settings);
+        isChanged |= DrawTexture(emitter);
+        isChanged |= DrawColorAndBlending(emitter.Settings);
         ImGui::PopItemWidth();
         ImGui::Unindent();
         return isChanged;
     }
 
-    // ----- 構成の編集（エフェクトと発射元の追加・削除・改名） -----
-    // 名前を入力させる操作。確定するまで編集稿は変えない。
-    enum class NameAction { NewEffect, RenameEffect, CopyEmitter, BlankEmitter };
-    struct NameRequest
-    {
-        NameAction Action = NameAction::NewEffect;
-        // RenameEffect では元のエフェクト名、CopyEmitter では複製元の発射元名。
-        std::string Source;
-        std::array<char, 64> Buffer{};
-        std::string Error;
-        bool IsOpenRequested = false;
-    };
-    NameRequest s_NameRequest;
-    // 削除の確認。開いた時点の参照先を見せる。
-    std::vector<std::string> s_DeleteReferences;
-    bool s_IsDeleteRequested = false;
+    // ----- 発射元の追加 -----
+    // 確定するまで編集稿は変えない。
+    ImGui_NamedList::NameInput s_EmitterNameInput;
+    // 複製元の発射元。空なら白紙から作る。
+    std::string s_EmitterSource;
 
-    // 名前はファイルの鍵とイベント文字列に使うので、英数字と _ に限る。
-    bool IsValidName(const std::string& name)
+    void RequestEmitterName(const std::string& source, const std::string& initialName)
     {
-        return !name.empty() && std::all_of(name.begin(), name.end(),
-            [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; });
+        s_EmitterSource = source;
+        const bool isCopy = !source.empty();
+        ImGui_NamedList::OpenNameInput(s_EmitterNameInput, isCopy ? "Copy emitter" : "New blank emitter", isCopy ? "Copy" : "Create",
+            ImGui_NamedList::UniqueName(s_Draft.Emitters, initialName));
     }
 
-    template <typename Map>
-    std::string UniqueName(const Map& names, const std::string& base)
+    void DrawEmitterNamePopup()
     {
-        if (!names.contains(base)) return base;
-        for (int number = 2;; ++number)
+        const std::optional<std::string> name = ImGui_NamedList::DrawNameInput(s_EmitterNameInput, nullptr, [](const std::string& input)
         {
-            const std::string candidate = base + std::to_string(number);
-            if (!names.contains(candidate)) return candidate;
-        }
-    }
+            return std::string(s_Draft.Emitters.contains(input) ? "That name is already used." : "");
+        });
+        if (!name) return;
 
-    void RequestName(NameAction action, const std::string& source, const std::string& initialName)
-    {
-        s_NameRequest = NameRequest{};
-        s_NameRequest.Action = action;
-        s_NameRequest.Source = source;
-        std::snprintf(s_NameRequest.Buffer.data(), s_NameRequest.Buffer.size(), "%s", initialName.c_str());
-        s_NameRequest.IsOpenRequested = true;
-    }
-
-    // 保存前に改名を重ねても、ファイル上の名前から最後の名前への 1 組にまとめる。
-    void RecordRename(const std::string& from, const std::string& to)
-    {
-        const auto chained = std::find_if(s_PendingRenames.begin(), s_PendingRenames.end(),
-            [&](const auto& rename) { return rename.second == from; });
-        if (chained == s_PendingRenames.end())
+        ParticleEmitterData emitter = s_Draft.EmitterDefaults;
+        if (!s_EmitterSource.empty())
         {
-            s_PendingRenames[from] = to;
-        }
-        else if (chained->first == to)
-        {
-            s_PendingRenames.erase(chained);
+            emitter = s_Draft.Emitters.at(s_EmitterSource);
         }
         else
         {
-            chained->second = to;
+            // 白紙でも、すぐ試し再生で見えるよう画像と個数だけ入れる。
+            emitter.TexturePath = "assets/texture/particle/soft_glow.png";
+            emitter.BurstCount = 8;
         }
-    }
-
-    // 未保存の改名があれば、設定ファイルに書かれている方の名前を返す。
-    std::string FileNameOf(const std::string& effectName)
-    {
-        for (const auto& [fileName, currentName] : s_PendingRenames)
-        {
-            if (currentName == effectName) return fileName;
-        }
-        return effectName;
-    }
-
-    bool ApplyNameRequest()
-    {
-        const std::string name = s_NameRequest.Buffer.data();
-        const bool isEffect = s_NameRequest.Action == NameAction::NewEffect || s_NameRequest.Action == NameAction::RenameEffect;
-        if (!IsValidName(name))
-        {
-            s_NameRequest.Error = "Use letters, digits and _ only.";
-            return false;
-        }
-        if (isEffect ? s_Draft.Effects.contains(name) : s_Draft.Emitters.contains(name))
-        {
-            s_NameRequest.Error = "That name is already used.";
-            return false;
-        }
-        switch (s_NameRequest.Action)
-        {
-        case NameAction::NewEffect:
-            s_Draft.Effects.emplace(name, ParticleEffectLoader::EffectDefinition{});
-            s_EffectName = name;
-            s_EmitterName.clear();
-            break;
-        case NameAction::RenameEffect:
-        {
-            auto node = s_Draft.Effects.extract(s_NameRequest.Source);
-            node.key() = name;
-            s_Draft.Effects.insert(std::move(node));
-            RecordRename(s_NameRequest.Source, name);
-            s_EffectName = name;
-            break;
-        }
-        case NameAction::CopyEmitter:
-        case NameAction::BlankEmitter:
-        {
-            ParticleEmitterData emitter = s_Draft.EmitterDefaults;
-            if (s_NameRequest.Action == NameAction::CopyEmitter)
-            {
-                emitter = s_Draft.Emitters.at(s_NameRequest.Source);
-            }
-            else
-            {
-                // 白紙でも、すぐ試し再生で見えるよう画像と個数だけ入れる。
-                emitter.TexturePaths = {"assets/texture/particle/soft_glow.png"};
-                emitter.BurstCount = 8;
-            }
-            emitter.Name = name;
-            s_Draft.Emitters.emplace(name, std::move(emitter));
-            s_Draft.Effects.at(s_EffectName).EmitterNames.push_back(name);
-            s_EmitterName = name;
-            break;
-        }
-        }
+        emitter.Name = *name;
+        s_Draft.Emitters.emplace(*name, std::move(emitter));
+        s_Draft.Effects.at(s_EffectName).EmitterNames.push_back(*name);
+        s_EmitterName = *name;
         s_IsModified = true;
-        return true;
     }
 
-    void DrawNamePopup()
+    // 複製したエフェクトの数値を変えても元に影響しないよう、発射元も複製して付け替える。
+    void CopyEmitters(const std::string& sourceEffect, const std::string& newEffect)
     {
-        constexpr std::array<const char*, 4> kTitles = {"New effect###ParticleName", "Rename effect###ParticleName",
-            "Copy emitter###ParticleName", "New blank emitter###ParticleName"};
-        constexpr std::array<const char*, 4> kConfirmLabels = {"Create", "Rename", "Copy", "Create"};
-        const std::size_t actionIndex = static_cast<std::size_t>(s_NameRequest.Action);
-        if (std::exchange(s_NameRequest.IsOpenRequested, false))
+        for (std::string& emitterName : s_Draft.Effects.at(newEffect).EmitterNames)
         {
-            ImGui::OpenPopup(kTitles[actionIndex]);
-        }
-        if (!ImGui_ConfirmDialog::Begin(kTitles[actionIndex])) return;
+            const auto source = s_Draft.Emitters.find(emitterName);
+            if (source == s_Draft.Emitters.end()) continue;
 
-        if (s_NameRequest.Action == NameAction::RenameEffect)
-        {
-            ImGui::TextDisabled("References in lucian.json and stage files are updated when you Save.");
+            ParticleEmitterData emitter = source->second;
+            // 元のエフェクト名で始まる発射元は、その部分だけを新しい名前にする。
+            const std::string baseName = emitterName.starts_with(sourceEffect)
+                ? newEffect + emitterName.substr(sourceEffect.size())
+                : emitterName + "Copy";
+            emitterName = ImGui_NamedList::UniqueName(s_Draft.Emitters, baseName);
+            emitter.Name = emitterName;
+            s_Draft.Emitters.emplace(emitterName, std::move(emitter));
         }
-        if (ImGui::IsWindowAppearing())
-        {
-            ImGui::SetKeyboardFocusHere();
-        }
-        ImGui::InputText("Name", s_NameRequest.Buffer.data(), s_NameRequest.Buffer.size());
-        if (!s_NameRequest.Error.empty())
-        {
-            ImGui::TextColored(kErrorColor, "%s", s_NameRequest.Error.c_str());
-        }
-        if (ImGui_ConfirmDialog::DrawButtons(kConfirmLabels[actionIndex]) == ImGui_ConfirmDialog::Result::Confirmed && ApplyNameRequest())
-        {
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
     }
 
-    void DrawDeletePopup()
-    {
-        constexpr const char* kPopup = "Delete effect?###ParticleDelete";
-        if (std::exchange(s_IsDeleteRequested, false))
-        {
-            ImGui::OpenPopup(kPopup);
-        }
-        if (!ImGui_ConfirmDialog::Begin(kPopup)) return;
+    // ----- 使っている場所 -----
+    using EffectNameVisitor = std::function<void(std::string& effectName)>;
 
-        ImGui::Text("Delete \"%s\"?", s_EffectName.c_str());
-        if (s_DeleteReferences.empty())
+    // エフェクト名を持つ、ほかの画面の編集稿。
+    struct EffectNameDraft
+    {
+        const char* Label;
+        void (*Visit)(SceneEditor& editor, const EffectNameVisitor& visit);
+    };
+    constexpr std::array<EffectNameDraft, 5> kEffectNameDrafts = {{
+        {"Unsaved Lucian actions", [](SceneEditor& editor, const EffectNameVisitor& visit) { editor.GetCharacterSettingsEditor().ActionSettings.VisitEffectNames(visit); }},
+        {"Unsaved Lucian foot contact effects", [](SceneEditor&, const EffectNameVisitor& visit) { ImGui_LucianSettings::VisitEffectNames(visit); }},
+        {"Unsaved enemy animations or bullets", [](SceneEditor&, const EffectNameVisitor& visit) { ImGui_CombatSettings::VisitEffectNames(visit); }},
+        {"Unsaved cutscene", [](SceneEditor&, const EffectNameVisitor& visit) { ImGui_StageMechanisms::VisitEffectNames(visit); }},
+        {"Unsaved stage", [](SceneEditor& editor, const EffectNameVisitor& visit) { editor.VisitEffectNames(visit); }},
+    }};
+
+    // 設定ファイルと、未保存の編集稿の両方から探す。
+    std::vector<std::string> FindEffectUsers(SceneEditor& editor, const std::string& savedName)
+    {
+        std::vector<std::string> users = ParticleEffectReferences::FindFileReferences(savedName);
+        if (!users.empty()) return users;
+
+        for (const EffectNameDraft& draft : kEffectNameDrafts)
         {
-            ImGui::TextDisabled("No settings file uses this effect.");
-        }
-        else
-        {
-            ImGui::TextColored(kErrorColor, "These settings still use it and will fail to load until changed:");
-            for (const std::string& reference : s_DeleteReferences)
+            bool isUsed = false;
+            draft.Visit(editor, [&](std::string& name) { isUsed |= name == savedName; });
+            if (isUsed)
             {
-                ImGui::BulletText("%s", reference.c_str());
+                users.push_back(draft.Label);
             }
         }
-        ImGui::TextDisabled("Its emitters stay in the file and show under Unused emitters.");
-        if (ImGui_ConfirmDialog::DrawButtons("Delete") == ImGui_ConfirmDialog::Result::Confirmed)
+        return users;
+    }
+
+    // 読み込み済みの値も新しい名前へ移す。後の保存で旧名へ戻らず、実行中の主役と演出もそのまま再生できる。
+    void RenameLoadedEffects(SceneEditor& editor, Game& game)
+    {
+        const EffectNameVisitor rename = [](std::string& name) { name = s_PendingRenames.GetCurrentName(name); };
+        for (const EffectNameDraft& draft : kEffectNameDrafts)
         {
-            s_Draft.Effects.erase(s_EffectName);
-            // 未保存の改名は取り消す。参照はファイル上の名前のまま残る。
-            std::erase_if(s_PendingRenames, [](const auto& rename) { return rename.second == s_EffectName; });
-            s_EffectName.clear();
-            s_EmitterName.clear();
-            s_IsModified = true;
-            ImGui::CloseCurrentPopup();
+            draft.Visit(editor, rename);
         }
-        ImGui::EndPopup();
+        SceneDefinitionApplier& objects = game.GetSceneDefinitionApplier();
+        objects.RenameEffects(rename);
+        if (SceneBase* scene = SceneManager::GetInstance()->GetCurrentScene())
+        {
+            scene->RenameEffects(rename);
+        }
+        if (const auto player = std::dynamic_pointer_cast<LucianCharacter>(objects.GetPlayer()))
+        {
+            player->RenameEffects(rename);
+        }
+        ParticleManager::GetInstance()->RenameDebugEffects(rename);
     }
 
     // ----- 左：エフェクト一覧 -----
-    void DrawEffectList()
+    void DrawUnusedEmitters()
     {
-        if (ImGui::Button("+ New effect"))
-        {
-            RequestName(NameAction::NewEffect, "", UniqueName(s_Draft.Effects, "NewEffect"));
-        }
-        ImGui_Tooltip::Show("空のエフェクトを作ります。右の Add emitter で発射元を加えます。",
-            "保存後は lucian.json の Effect:名前 や hitEffect などに名前を書けば使えます。");
-        ImGui::Separator();
-        for (const auto& [name, effect] : s_Draft.Effects)
-        {
-            (void)effect;
-            if (!s_Filter.PassFilter(name.c_str())) continue;
-            s_HasMatch = true;
-
-            const char* codeUser = ParticleEffectReferences::FindCodeUser(name);
-            const std::string label = name + (codeUser ? "  [code]" : "");
-            if (ImGui::Selectable(label.c_str(), name == s_EffectName) && name != s_EffectName)
-            {
-                s_EffectName = name;
-                s_EmitterName.clear();
-            }
-            if (codeUser)
-            {
-                ImGui::SetItemTooltip("Called by name from %s. It cannot be renamed or deleted.", codeUser);
-            }
-        }
-
-
         // どのエフェクトにも入っていない発射元。自動では消さない。
         std::vector<std::string> unused;
         for (const auto& [name, emitter] : s_Draft.Emitters)
@@ -873,6 +1111,50 @@ namespace
             ImGui::TextUnformatted(name.c_str());
             ImGui::PopID();
         }
+    }
+
+    void DrawEffectList(SceneEditor& editor)
+    {
+        const ImGui_NamedList::Rules rules{
+            .NewName = "NewEffect",
+            .DeleteNote = "Its emitters stay in the file and show under Unused emitters.",
+            .FindUsers = [&editor](const std::string& name) { return FindEffectUsers(editor, s_PendingRenames.GetSavedName(name)); },
+            .FindCodeUser = ParticleEffectReferences::FindCodeUser,
+            .Renames = &s_PendingRenames,
+        };
+        const NamedList::Change change = ImGui_NamedList::DrawButtons(s_EffectList, rules, s_Draft.Effects, s_EffectName);
+        if (NamedList::ApplyChange(change, s_Draft.Effects, {}, s_EffectName, &s_PendingRenames))
+        {
+            s_IsModified = true;
+            ImGui_ParticleEffects::StopPreview();
+            if (change.Type == NamedList::Action::Duplicate)
+            {
+                CopyEmitters(change.Name, change.NewName);
+            }
+            if (change.Type != NamedList::Action::Rename)
+            {
+                s_PreviewSelected = false;
+                s_EmitterName.clear();
+                s_ResetDetailsScroll = true;
+            }
+            // 新しい名前が検索で隠れないようにする。
+            if (!s_Filter.PassFilter(s_EffectName.c_str())) s_Filter.Clear();
+        }
+        ImGui::Separator();
+        if (ImGui::BeginChild("Names", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
+        {
+            for (const auto& [name, effect] : s_Draft.Effects)
+            {
+                if (!s_Filter.PassFilter(name.c_str())) continue;
+                s_HasMatch = true;
+                if (ImGui_NamedList::DrawRow(s_EffectList, rules, name, s_EffectName))
+                {
+                    SelectEffect(name);
+                }
+            }
+            DrawUnusedEmitters();
+        }
+        ImGui::EndChild();
     }
 
     // ----- 右：選んだエフェクトの構成 -----
@@ -907,7 +1189,7 @@ namespace
                 (void)emitter;
                 if (ImGui::MenuItem(name.c_str()))
                 {
-                    RequestName(NameAction::CopyEmitter, name, UniqueName(s_Draft.Emitters, name + "Copy"));
+                    RequestEmitterName(name, name + "Copy");
                 }
             }
             ImGui::EndMenu();
@@ -931,7 +1213,7 @@ namespace
         }
         if (ImGui::MenuItem("Blank"))
         {
-            RequestName(NameAction::BlankEmitter, "", UniqueName(s_Draft.Emitters, s_EffectName + "Emitter"));
+            RequestEmitterName("", s_EffectName + "Emitter");
         }
         ImGui::EndPopup();
     }
@@ -997,50 +1279,20 @@ namespace
         DrawAddEmitterMenu(effect);
     }
 
-    void DrawEffect(SceneEditor& editor, const PlayableCharacterBase* player)
+    void DrawEffectDetails(ParticleEffectLoader::EffectDefinition& effect)
     {
-        const auto effect = s_Draft.Effects.find(s_EffectName);
-        if (effect == s_Draft.Effects.end())
+        if (ImGui::TreeNode("Preview options"))
         {
-            ImGui::TextDisabled("Choose an effect on the left, or create one.");
-            return;
-        }
-
-        ImGui::TextUnformatted(s_EffectName.c_str());
-        const char* codeUser = ParticleEffectReferences::FindCodeUser(s_EffectName);
-        ImGui::SameLine();
-        ImGui::BeginDisabled(codeUser != nullptr);
-        if (ImGui::SmallButton("Rename"))
-        {
-            RequestName(NameAction::RenameEffect, s_EffectName, s_EffectName);
-        }
-        ImGui::SameLine();
-        if (ImGui::SmallButton("Delete"))
-        {
-            s_DeleteReferences = ParticleEffectReferences::FindFileReferences(FileNameOf(s_EffectName));
-            s_IsDeleteRequested = true;
-        }
-        ImGui::EndDisabled();
-        if (codeUser)
-        {
-            ImGui::SameLine();
-            ImGui::TextDisabled("(called by %s)", codeUser);
-        }
-
-        ImGui::SeparatorText("Preview");
-        DrawPreview(editor, player);
-        const std::shared_ptr<ParticleManager> particles = ParticleManager::GetInstance();
-        bool isDebugGreen = particles->IsEffectDebugGreen(s_EffectName);
-        if (Tooltip(ImGui::Checkbox("Fluorescent green (debug)", &isDebugGreen),
-            "選んだエフェクトを蛍光緑で描きます。プレビューとゲーム中の粒子に反映され、設定ファイルには保存されません。"))
-        {
-            particles->SetEffectDebugGreen(s_EffectName, isDebugGreen);
-        }
-        if (Tooltip(ImGui::Checkbox("Repeat emission", &effect->second.IsLooping),
-            "停止するまで粒子の発生を繰り返します。発射元に繰り返し間隔と個数の設定が必要です。\n"
-            "試し再生にはすぐ反映され、ステージ内ですでに動いている発生元にはステージを入り直すと反映されます。"))
-        {
-            s_IsModified = true;
+            ImGui::DragFloat3("Preview offset", &s_PreviewOffset.x, 0.05f, -10.0f, 10.0f, "%.2f");
+            ImGui_Tooltip::Show("主役を基準にした試し再生の位置です。前が -Z、上が +Y です。");
+            const std::shared_ptr<ParticleManager> particles = ParticleManager::GetInstance();
+            bool isDebugGreen = particles->IsEffectDebugGreen(s_EffectName);
+            if (Tooltip(ImGui::Checkbox("Fluorescent green (debug)", &isDebugGreen),
+                "選んだエフェクトを蛍光緑で描きます。プレビューとゲーム中の粒子に反映され、設定ファイルには保存されません。"))
+            {
+                particles->SetEffectDebugGreen(s_EffectName, isDebugGreen);
+            }
+            ImGui::TreePop();
         }
         if (s_EffectName == "DroneMuzzle")
         {
@@ -1048,9 +1300,9 @@ namespace
             ImGui_Tooltip::Show("無人機が弾を発射するたびに呼び出す効果です。粒子数はこの画面で、射撃間隔は lucian.json の intervalSeconds で調整します。");
         }
 
-        DrawComposition(effect->second);
+        DrawComposition(effect);
 
-        const std::vector<std::string>& names = effect->second.EmitterNames;
+        const std::vector<std::string>& names = effect.EmitterNames;
         const auto emitter = s_Draft.Emitters.find(s_EmitterName);
         if (std::find(names.begin(), names.end(), s_EmitterName) == names.end() || emitter == s_Draft.Emitters.end())
         {
@@ -1062,15 +1314,7 @@ namespace
         {
             ImGui::TextWrapped("Shared with: %s", owners.c_str());
         }
-        std::string repeatingEffects;
-        for (const auto& [ownerName, owner] : s_Draft.Effects)
-        {
-            if (owner.IsLooping && std::find(owner.EmitterNames.begin(), owner.EmitterNames.end(), s_EmitterName) != owner.EmitterNames.end())
-            {
-                repeatingEffects += (repeatingEffects.empty() ? "" : ", ") + ownerName;
-            }
-        }
-        if (DrawEmitterSettings(emitter->second, repeatingEffects))
+        if (DrawEmitterSettings(emitter->second))
         {
             ApplyEmitterSettings(emitter->second);
         }
@@ -1080,45 +1324,92 @@ namespace
         }
     }
 
-    // 保存と、保存後の参照の書き換え。
-    // 保存できたら true。参照の書き換えの失敗は message に書くだけで、保存そのものは済んでいる。
-    bool SaveDraft(std::string& message)
+    void DrawEffect(SceneEditor& editor, const std::shared_ptr<PlayableCharacterBase>& player)
     {
+        const auto effect = s_Draft.Effects.find(s_EffectName);
+        if (effect == s_Draft.Effects.end())
+        {
+            ImGui::TextDisabled("Choose or create an effect.");
+            return;
+        }
+
+        ImGui::TextUnformatted(s_EffectName.c_str());
+        if (const char* codeUser = ParticleEffectReferences::FindCodeUser(s_EffectName))
+        {
+            ImGui::TextWrapped("Used by name in %s. It cannot be renamed or deleted.", codeUser);
+        }
+
+        const auto& names = effect->second.EmitterNames;
+        if (names.size() == 1) s_EmitterName = names.front();
+        DrawPreview(editor, player, names);
+        ImGui::Separator();
+        if (std::exchange(s_ResetDetailsScroll, false)) ImGui::SetNextWindowScroll(ImVec2(0.0f, 0.0f));
+        if (ImGui::BeginChild("Details", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
+        {
+            ImGui_SettingsBar::PushFieldWidth();
+            DrawEffectDetails(effect->second);
+            ImGui::PopItemWidth();
+        }
+        ImGui::EndChild();
+    }
+
+    // 消したエフェクトが、消したあとに使われていないか確認する。
+    bool CheckDeletedEffects(SceneEditor& editor, std::string& error)
+    {
+        ParticleEffectLoader::Document saved;
+        if (!ParticleEffectLoader::LoadDocument(saved, error)) return false;
+        for (const auto& [name, effect] : saved.Effects)
+        {
+            if (s_Draft.Effects.contains(s_PendingRenames.GetCurrentName(name))) continue;
+
+            const std::vector<std::string> users = FindEffectUsers(editor, name);
+            if (users.empty()) continue;
+
+            error = "Not saved. Deleted effect \"" + name + "\" is still used by " + users.front() + ".";
+            return false;
+        }
+        return true;
+    }
+
+    // 保存してから、改名したエフェクトの参照先を書き換える。
+    // 参照先を書き換えられなかったときは改名を覚えたまま未保存に戻し、もう一度 Save で続きから行う。
+    bool SaveDraft(SceneEditor& editor, Game& game, std::string& message)
+    {
+        if (!CheckDeletedEffects(editor, message)) return false;
         if (!ParticleEffectLoader::SaveDocument(s_Draft, message)) return false;
 
-        s_IsModified = false;
         message = "Saved particle effects.";
-        if (s_PendingRenames.empty()) return true;
-
-        std::vector<std::string> changedFiles;
-        std::string error;
-        const bool isRenamed = ParticleEffectReferences::RenameInFiles(s_PendingRenames, changedFiles, error);
-        s_PendingRenames.clear();
-        if (!isRenamed)
+        if (!s_PendingRenames.IsEmpty())
         {
-            message += " Updating references failed: " + error;
-            return true;
+            std::vector<std::string> changedFiles;
+            std::string error;
+            if (!ParticleEffectReferences::RenameInFiles(s_PendingRenames.GetNames(), changedFiles, error))
+            {
+                s_IsModified = true;
+                message = "The renamed effects are saved, but the settings that use them are not updated. Save again. " + error;
+                return false;
+            }
+            RenameLoadedEffects(editor, game);
+            for (const std::string& file : changedFiles)
+            {
+                message += (file == changedFiles.front() ? " Updated the names in " : ", ") + file;
+            }
         }
-        if (changedFiles.empty()) return true;
-
-        std::string files;
-        for (const std::string& file : changedFiles)
-        {
-            files += (files.empty() ? "" : ", ") + file;
-        }
-        // 読み込み済みの Lucian・敵・ステージの値は旧名のまま。そこから保存すると旧名に戻る。
-        s_RenameNotice = "Renamed references in " + files +
-            ". Restart the game before saving Lucian, enemy or stage settings, or they will write the old name back.";
+        s_PendingRenames.Reset(s_Draft.Effects);
+        s_IsModified = false;
+        // ほかの画面の選択肢にも、増減と改名をすぐ出す。
+        ImGui_CharacterEvents::LoadEventResourceNames(ImGui_CharacterEvents::GetEventResourceNames());
         return true;
     }
 }
 
 // ===== 外部からの要求 =====
 
-void ImGui_ParticleEffects::Open()
+void ImGui_ParticleEffects::Open(const std::string& effectName)
 {
     ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::ParticleEffects) = true;
     s_IsFocusRequested = true;
+    s_RequestedEffect = effectName;
 }
 
 // ===== 毎フレーム =====
@@ -1126,10 +1417,15 @@ void ImGui_ParticleEffects::Open()
 void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
 {
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::ParticleEffects);
-    if (!isOpen) return;
+    if (!isOpen)
+    {
+        StopPreview();
+        return;
+    }
 
     if (std::exchange(s_IsFocusRequested, false))
     {
+        ImGui::SetNextWindowCollapsed(false);
         ImGui::SetNextWindowFocus();
     }
     // 保存済みの配置にこの窓がまだないときは、Game Settings と同じ場所の分頁にする。
@@ -1141,6 +1437,7 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
     if (!ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::ParticleEffects), &isOpen, ImGuiWindowFlags_HorizontalScrollbar))
     {
         ImGui::End();
+        if (!isOpen) StopPreview();
         return;
     }
 
@@ -1148,7 +1445,7 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
     const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Particles", "All particle effects", ParticleEffectLoader::kPath, ImGui_SettingsBar::kLive, s_IsModified);
     if (action == ImGui_SettingsBar::Action::Save)
     {
-        SaveDraft(message);
+        SaveDraft(editor, game, message);
     }
     // 読み直しは編集稿を捨ててファイルの内容に戻し、世界の発射元にも当てる（文字で直した分も入る）。
     if (action == ImGui_SettingsBar::Action::Reload || !s_IsLoadAttempted)
@@ -1159,6 +1456,23 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
             ParticleManager::GetInstance()->ReloadEmitterDefinitions(s_Draft.Emitters, true, message);
         }
     }
+    // 動作イベントはファイル上の名前を持つ。未保存の改名があれば編集稿の名前へ移動する。
+    if (s_IsLoaded && !s_RequestedEffect.empty())
+    {
+        const std::string target = s_PendingRenames.GetCurrentName(s_RequestedEffect);
+        if (s_Draft.Effects.contains(target))
+        {
+            if (!s_Filter.PassFilter(target.c_str())) s_Filter.Clear();
+            SelectEffect(target);
+            s_EffectList.IsScrollRequested = true;
+        }
+        else
+        {
+            SelectEffect("");
+            message = "Effect not found in the current draft: " + s_RequestedEffect;
+        }
+        s_RequestedEffect.clear();
+    }
     if (!message.empty())
     {
         editor.SetMessage(message);
@@ -1166,10 +1480,6 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
     ImGui::TextWrapped("Emitter values apply immediately. Effect changes apply after Save.");
     ImGui_Tooltip::Show("発射元の数値は、同じ発射元で作った世界の発射元にすぐ反映されます。",
         "エフェクトの追加・改名・削除と発射元の増減は、Save で particles.json に書いたあと、作り直した発生元から使われます。");
-    if (!s_RenameNotice.empty())
-    {
-        ImGui::TextColored(kErrorColor, "%s", s_RenameNotice.c_str());
-    }
     if (!editor.GetMessage().empty())
     {
         ImGui::TextWrapped("%s", editor.GetMessage().c_str());
@@ -1189,12 +1499,12 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
         ImGui::SetNextWindowSizeConstraints(ImVec2(150.0f, 0.0f), ImVec2(ImGui::GetContentRegionAvail().x - 280.0f, FLT_MAX));
     }
     const bool isListVisible = isStacked
-        ? ImGui::BeginChild("EffectsCompact", ImVec2(0.0f, listHeight), ImGuiChildFlags_Border, ImGuiWindowFlags_HorizontalScrollbar)
-        : ImGui::BeginChild("Effects", ImVec2(230.0f, 0.0f), ImGuiChildFlags_Border | ImGuiChildFlags_ResizeX, ImGuiWindowFlags_HorizontalScrollbar);
+        ? ImGui::BeginChild("EffectsCompact", ImVec2(0.0f, listHeight), ImGuiChildFlags_Border)
+        : ImGui::BeginChild("Effects", ImVec2(230.0f, 0.0f), ImGuiChildFlags_Border | ImGuiChildFlags_ResizeX);
     if (isListVisible)
     {
         s_HasMatch = false;
-        DrawEffectList();
+        DrawEffectList(editor);
     }
     ImGui::EndChild();
     if (!isStacked)
@@ -1203,20 +1513,22 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, Game& game)
     }
     if (ImGui::BeginChild("Effect", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
     {
-        const std::shared_ptr<PlayableCharacterBase> player = game.GetSceneDefinitionApplier().GetPlayer();
-        ImGui_SettingsBar::PushFieldWidth();
-        DrawEffect(editor, player.get());
-        ImGui::PopItemWidth();
+        DrawEffect(editor, game.GetSceneDefinitionApplier().GetPlayer());
     }
     ImGui::EndChild();
-    DrawNamePopup();
-    DrawDeletePopup();
+    DrawEmitterNamePopup();
     ImGui::End();
+    if (!isOpen) StopPreview();
 }
 
 void ImGui_ParticleEffects::StopPreview()
 {
+    if (!s_PreviewEffect) return;
+    s_PreviewEffect->ClearParticles();
     s_PreviewEffect.reset();
+    s_PreviewPlayer.reset();
+    s_PreviewEmitters.clear();
+    s_ReplayWait = 0.0f;
 }
 
 bool ImGui_ParticleEffects::IsModified()

@@ -172,6 +172,12 @@ public:
     LucianAfterimages* GetAfterimages() { return m_Afterimages.get(); }
     /// 編集対象の剣の軌跡を取得する。参照できる軌跡がなければ nullptr。
     std::shared_ptr<LucianSwordTrail> GetSwordTrail() const { return m_Sword.GetTrail(); }
+    /// エフェクトの改名を、使用中の動作設定と作り終えた発射元へ反映する。動作は中断しない。
+    void RenameEffects(const std::function<void(std::string& effectName)>& rename)
+    {
+        m_ActionSettings.VisitEffectNames(rename);
+        m_ActionEffects.RenameEffects(rename);
+    }
     /// 現在の設定を編集稿の初期値に使う。
     LucianRenderingSettings GetRenderingSettings() const;
     const CameraInteractionSettings& GetDroneBulletCameraInteraction() const { return m_Drone.GetBulletCameraInteraction(); }

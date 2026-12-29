@@ -61,6 +61,7 @@ public:
     void OmitIntro() { m_IsIntroOmitted = true; }
     std::string TakePlaybackError() { return m_Cutscenes.TakePlaybackError(); }
     bool PreviewCutscene(const CutsceneDefinition& definition);
+    void RenameCutscene(const std::string& id, const std::string& newId) { m_Mechanisms.RenameCutscene(id, newId); }
 #endif
     bool IsGameplayActive() const { return m_Outcome == Outcome::Playing && !m_Cutscenes.IsPlaying(); }
     /// 演出中も世界は動かし続ける。敗北・勝利の確認待ちでは止める。

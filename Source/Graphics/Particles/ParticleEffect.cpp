@@ -39,7 +39,6 @@ bool ParticleEffect::Initialize(const ParticleEffectData& data, std::string& err
     // 全発射元の作成が成功してから、以前の発射元を置き換える。
     Shutdown();
     m_EmitterIds = std::move(nextIds);
-    m_IsLooping = data.IsLooping;
     return true;
 }
 
@@ -120,10 +119,24 @@ void ParticleEffect::SetEmissionEnabled(bool isEnabled)
 void ParticleEffect::Play(const DirectX::SimpleMath::Vector3& position)
 {
     EmitAt(position);
-    if (m_IsLooping)
+    SetEmissionEnabled(IsLooping());
+}
+
+void ParticleEffect::Play(const DirectX::SimpleMath::Vector3& position, const DirectX::SimpleMath::Quaternion& rotation)
+{
+    SetRotation(rotation);
+    Play(position);
+}
+
+bool ParticleEffect::IsLooping() const
+{
+    // 編集で発射方法が変わるので、初期化時の値を保持しない。
+    const std::shared_ptr<ParticleManager> manager = ParticleManager::GetInstance();
+    for (const ParticleManager::EmitterId id : m_EmitterIds)
     {
-        SetEmissionEnabled(true);
+        if (manager->HasContinuousEmission(id)) return true;
     }
+    return false;
 }
 
 // ===== 終了 =====

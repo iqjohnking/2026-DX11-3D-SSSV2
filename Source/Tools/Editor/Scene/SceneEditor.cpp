@@ -1,10 +1,13 @@
 ﻿#include "Tools/Editor/Scene/SceneEditor.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <exception>
+#include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "Core/Game.h"
@@ -25,9 +28,19 @@
 
 #include "Tools/Editor/Scene/SceneDefinitionWriter.h"
 #include "Tools/Editor/Scene/ImGui_SceneEditor.h"
+#include "Tools/Editor/SettingNameReferences.h"
 
 namespace
 {
+    // 配置ファイルの規則が演出の ID を書く鍵。扉を指すときは数値なので、名前とは一致しない。
+    constexpr std::array<std::string_view, 1> kCutsceneKeys = {"targetId"};
+
+    // 演出の ID は、同じフォルダーの配置だけで通じる。
+    std::string GetStageFolder(const std::string& stagePath)
+    {
+        return stagePath.substr(0, stagePath.find_last_of("/\\"));
+    }
+
     // rendering.json の保存前後に、他の層が持つ outline・lucian 区画も確かめる。
     void ValidateOtherRenderingSections(const nlohmann::json& document)
     {
@@ -164,6 +177,118 @@ bool SceneEditor::SaveCutscene(const CutsceneDefinition& draft, std::string& mes
     m_Definition.PreparedCutscenes.insert_or_assign(draft.Id, checked);
     m_SavedCutscene = std::move(checked);
     return true;
+}
+
+std::vector<std::string> SceneEditor::FindCutsceneUsers(const std::string& id) const
+{
+    std::vector<std::string> users;
+    for (const StageMechanismDefinition& rule : m_Definition.Mechanisms)
+    {
+        if (rule.IsCutsceneAction() && rule.TargetId == id)
+        {
+            users.push_back("Rule " + rule.Id);
+        }
+    }
+    if (!users.empty()) return users;
+
+    // 編集稿で規則を外しても、保存するまでは配置ファイルが演出を指している。
+    const std::string folder = GetStageFolder(m_Definition.StagePath);
+    for (const std::string& reference : SettingNameReferences::FindFileReferences({.Keys = kCutsceneKeys, .Folder = folder}, id))
+    {
+        users.push_back(reference + " (save the stage first)");
+    }
+    return users;
+}
+
+bool SceneEditor::RenameCutscene(const std::string& id, const std::string& newId, std::string& message)
+{
+    const std::string newPath = CutsceneLoader::Path(m_Definition, newId);
+    const std::filesystem::path oldFile = AssetPath::ResolveFilePath(CutsceneLoader::Path(m_Definition, id));
+    const std::filesystem::path newFile = AssetPath::ResolveFilePath(newPath);
+    std::error_code fileError;
+    // rename は既存のファイルを置き換えるため、先に確かめる。
+    if (std::filesystem::exists(newFile, fileError) || fileError)
+    {
+        message = newPath + " already exists.";
+        return false;
+    }
+    std::filesystem::rename(oldFile, newFile, fileError);
+    if (fileError)
+    {
+        message = "Could not rename the file to " + newPath + ".";
+        return false;
+    }
+
+    const std::string folder = GetStageFolder(m_Definition.StagePath);
+    const SettingNameReferences::Format references = {.Keys = kCutsceneKeys, .Folder = folder};
+    std::vector<std::string> changedFiles;
+    if (SettingNameReferences::RenameInFiles(references, {{id, newId}}, changedFiles, message))
+    {
+        SceneDefinition next = m_Definition;
+        for (StageMechanismDefinition& rule : next.Mechanisms)
+        {
+            if (rule.IsCutsceneAction() && rule.TargetId == id)
+            {
+                rule.TargetId = newId;
+            }
+        }
+        // 保存済みの配置と編集稿の両方が、新しい名前で読めるときだけ確定する。
+        SceneDefinition saved;
+        const bool wasModified = m_IsModified;
+        if (SceneDefinitionLoader::Load(m_Definition.StagePath, saved, message) && SetDefinition(next, true, message))
+        {
+            // 規則の名前はファイルにも書いたので、未保存の変更は増えていない。
+            m_IsModified = wasModified;
+            message = "Renamed to " + newPath + ".";
+            for (const std::string& file : changedFiles)
+            {
+                message += " Updated " + file + ".";
+            }
+            return true;
+        }
+        std::string restoreError;
+        if (!SettingNameReferences::RenameInFiles(references, {{newId, id}}, changedFiles, restoreError))
+        {
+            message += " " + restoreError;
+        }
+    }
+    std::filesystem::rename(newFile, oldFile, fileError);
+    if (fileError)
+    {
+        message += " Could not restore the file name from " + newPath + ".";
+    }
+    return false;
+}
+
+bool SceneEditor::DeleteCutscene(const std::string& id, std::string& message)
+{
+    const std::string path = CutsceneLoader::Path(m_Definition, id);
+    std::error_code error;
+    if (!std::filesystem::remove(AssetPath::ResolveFilePath(path), error))
+    {
+        message = "Could not delete " + path + ".";
+        return false;
+    }
+    m_Definition.PreparedCutscenes.erase(id);
+    message = "Deleted " + path + ".";
+    return true;
+}
+
+void SceneEditor::VisitEffectNames(const std::function<void(std::string& effectName)>& visit)
+{
+    m_Definition.VisitEffectNames(visit);
+    for (auto& [path, draft] : m_StageDrafts)
+    {
+        draft.VisitEffectNames(visit);
+    }
+    for (SceneDefinition& draft : m_UntitledStageDrafts)
+    {
+        draft.VisitEffectNames(visit);
+    }
+    if (m_SavedCutscene)
+    {
+        m_SavedCutscene->VisitEffectNames(visit);
+    }
 }
 
 void SceneEditor::SetLucianSettings(const LucianRenderingSettings& settings)

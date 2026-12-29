@@ -1,5 +1,6 @@
 ﻿#include "Object/Bullet/Definition/BulletPatternLoader.h"
 
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -98,24 +99,26 @@ bool BulletPatternLoader::Load(const std::string& name, BulletPatternSettings& o
 }
 
 #if defined(_DEBUG)
-bool BulletPatternLoader::LoadAll(std::vector<BulletPatternSettings>& outPatterns, std::string& error)
+bool BulletPatternLoader::LoadAll(std::map<std::string, BulletPatternSettings>& outPatterns, BulletPatternSettings& outDefaults, std::string& error)
 {
     error.clear();
     try
     {
         const std::string context = kPath;
-        // 手書きの並びのまま一覧に出すため、順序を保つ文書で名前を集める。
-        const nlohmann::ordered_json document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(kPath));
-        std::vector<BulletPatternSettings> result;
-        for (const auto& [name, value] : document.at("patterns").items())
+        const Json document = JsonData::LoadAsset(kPath);
+        BulletPatternSettings defaults;
+        ReadPattern(JsonData::Object(document, "defaults", context), defaults, true, context + ".defaults");
+        std::map<std::string, BulletPatternSettings> result;
+        for (const auto& [name, value] : JsonData::Object(document, "patterns", context).items())
         {
             (void)value;
             BulletPatternSettings pattern;
             if (!Load(name, pattern, error)) return false;
 
-            result.push_back(std::move(pattern));
+            result.emplace(name, std::move(pattern));
         }
         outPatterns = std::move(result);
+        outDefaults = std::move(defaults);
         return true;
     }
     catch (const std::exception& exception)
@@ -125,7 +128,7 @@ bool BulletPatternLoader::LoadAll(std::vector<BulletPatternSettings>& outPattern
     }
 }
 
-bool BulletPatternLoader::SaveAll(const std::vector<BulletPatternSettings>& patterns, std::string& error)
+bool BulletPatternLoader::SaveAll(const std::map<std::string, BulletPatternSettings>& patterns, std::string& error)
 {
     error.clear();
     try
@@ -133,10 +136,16 @@ bool BulletPatternLoader::SaveAll(const std::vector<BulletPatternSettings>& patt
         const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
         nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
         const nlohmann::ordered_json defaults = document["defaults"];
-        for (const BulletPatternSettings& pattern : patterns)
+        nlohmann::ordered_json& entries = document["patterns"];
+        for (auto entry = entries.begin(); entry != entries.end();)
         {
-            Validate(pattern, std::string(kPath) + ".patterns." + pattern.Name);
-            nlohmann::ordered_json& entry = document["patterns"][pattern.Name];
+            entry = patterns.contains(entry.key()) ? std::next(entry) : entries.erase(entry);
+        }
+        for (const auto& [name, pattern] : patterns)
+        {
+            Validate(pattern, std::string(kPath) + ".patterns." + name);
+            // 全項目が defaults と同じでも、空の object として残す。
+            nlohmann::ordered_json& entry = *entries.emplace(name, nlohmann::ordered_json::object()).first;
             JsonData::WriteDiff(entry, defaults, "count", pattern.Count);
             JsonData::WriteDiff(entry, defaults, "shape", (pattern.Shape == BulletPatternShape::Fan) ? "fan" : "cone");
             JsonData::WriteDiff(entry, defaults, "spreadDegrees", JsonData::Number(pattern.SpreadDegrees));

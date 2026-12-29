@@ -181,6 +181,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Input\ControlBindings.cpp" />
     <ClCompile Include="Source\Input\InputActions.cpp" />
     <ClCompile Include="Source\Object\ObjectManager.cpp" />
+    <ClCompile Include="Source\Object\Character\CharacterEvent.cpp" />
     <ClCompile Include="Source\Object\Character\CharacterBase.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotBase.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotMelee.cpp" />
@@ -250,6 +251,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Scenes\GameScene.h" />
     <ClInclude Include="Source\Scene\Scenes\ResultScene.h" />
     <ClInclude Include="Source\Object\ObjectBase.h" />
+    <ClInclude Include="Source\Object\Character\CharacterEvent.h" />
     <ClInclude Include="Source\Object\Character\CharacterBase.h" />
     <ClInclude Include="Source\Object\Character\CharacterFaction.h" />
     <ClInclude Include="Source\Object\Character\CharacterWeight.h" />
@@ -986,7 +988,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Camera\AreaCameraSettings.h" />
     <ClInclude Include="Source\Camera\GameplayCameraSettings.h" />
     <ClInclude Include="Source\Camera\GameplayCameraSettingsLoader.h" />
+    <ClInclude Include="Source\Camera\CameraShotSettingsLoader.h" />
     <ClCompile Include="Source\Camera\GameplayCameraSettingsLoader.cpp" />
+    <ClCompile Include="Source\Camera\CameraShotSettingsLoader.cpp" />
     <ClInclude Include="Source\Scene\Definition\SceneDefinition.h" />
     <ClInclude Include="Source\Scene\Definition\SceneObjectType.h" />
     <ClInclude Include="Source\Scene\Definition\SceneDefinitionLoader.h" />
@@ -1033,7 +1037,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   <ItemGroup>
     <ClInclude Include="Source\Tools\ImGui_ToolLayout.h" />
     <ClInclude Include="Source\Tools\ImGui_ConfirmDialog.h" />
+    <ClInclude Include="Source\Tools\ImGui_NamedList.h" />
     <ClInclude Include="Source\Tools\ImGui_SettingsBar.h" />
+    <ClInclude Include="Source\Tools\Editor\Character\ImGui_CharacterEvents.h" />
     <ClInclude Include="Source\Tools\Editor\Character\ImGui_CombatSettings.h" />
     <ClCompile Include="Source\Tools\Editor\Character\ImGui_CombatSettings.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
@@ -1059,6 +1065,11 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Rendering\ParticleEffectReferences.h" />
     <ClCompile Include="Source\Tools\Editor\Rendering\ParticleEffectReferences.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\NamedList.h" />
+    <ClInclude Include="Source\Tools\Editor\SettingNameReferences.h" />
+    <ClCompile Include="Source\Tools\Editor\SettingNameReferences.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ShadowSettings.h" />
@@ -1106,6 +1117,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\UI\HUD\GameOverUI.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Hints.cpp" />
     <None Include="assets\settings\action_hints.json" />
+    <None Include="assets\settings\camera_shots.json" />
     <None Include="assets\settings\building_colliders.json" />
     <None Include="assets\settings\game_ui.json" />
   </ItemGroup>

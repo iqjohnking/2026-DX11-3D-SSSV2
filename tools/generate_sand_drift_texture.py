@@ -4,7 +4,7 @@
 出力: assets/texture/particle/sand_drift_atlas.png
 
 行＝見た目の種類（VARIANTS 行）、列＝時間（FRAMES 列）。particles.json の層は randomAtlasRow で粒子ごとに行を選び、
-textureSequence で寿命に合わせて列を進める。同じ形の線が並ばず、各線は流れながら形を変える。
+寿命に合わせて各列を等間隔で再生する。同じ形の線が並ばず、各線は流れながら形を変える。
 RGB は白一色で、色は粒子の startColor／endColor で付ける。alpha は長手方向へ伸ばした三次元の雑音でできた
 絹のような筋で、時間とともに前（右）へ流れて形を変える。縁と両端は連続的に 0 へ消える（硬い縁は作らない）。
 板の長手は画像の横（ground・velocity の板で速度方向へ伸びる向き）。筋は長手と平行。

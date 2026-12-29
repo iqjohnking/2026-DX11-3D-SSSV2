@@ -17,7 +17,6 @@ namespace ParticleEffectLoader
     // エフェクトの構成。発射元は名前で指す。
     struct EffectDefinition
     {
-        bool IsLooping = false;
         std::vector<std::string> EmitterNames;
     };
     // 設定ファイル全体（emitterDefaults を適用済みの発射元と、エフェクトの構成）。
@@ -42,10 +41,8 @@ namespace ParticleEffectLoader
     bool BuildEffect(const Document& document, const std::string& effectName, ParticleEffectData& outData, std::string& error);
     /// 読み込み時と同じ条件で発射元を確認する。
     bool CheckEmitterData(const ParticleEmitterData& emitter, std::string& error);
-    /// 発射元の設定を emitterDefaults との差分で保存し、エフェクトの loop と発射元リストを書く。
+    /// 発射元の設定を emitterDefaults との差分で保存し、各エフェクトの発射元リストを書く。
     /// 文書から除かれた発射元とエフェクトはファイルからも消す。
     bool SaveDocument(const Document& document, std::string& error);
-    /// 編集パネルの選択肢用。effects に並ぶエフェクト名を名前順で返す。失敗時は false と error を返し、出力を変更しない。
-    bool GetEffectNames(std::vector<std::string>& outNames, std::string& error);
 #endif
 }

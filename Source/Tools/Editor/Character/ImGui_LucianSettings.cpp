@@ -13,12 +13,10 @@
 
 #include <imgui.h>
 
-#include "Audio/SoundDefinitionsLoader.h"
-#include "Camera/CameraManager.h"
+#include "Tools/Editor/Character/ImGui_CharacterEvents.h"
 #include "Core/EnumTable.h"
 
 #include "Graphics/Device/Renderer.h"
-#include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
@@ -30,13 +28,17 @@
 #include "Tools/Editor/Character/LucianSettingsEditor.h"
 #include "Tools/Editor/Rendering/ImGui_LucianRenderingSettings.h"
 #include "Tools/Editor/Rendering/ImGui_ModelAppearance.h"
+#include "Tools/Editor/Rendering/ImGui_ParticleEffects.h"
 #include "Tools/Editor/ImGui_GameSettings.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/ImGui_NamedList.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_Tooltip.h"
 
 namespace
 {
+    using namespace ImGui_CharacterEvents;
+
     // ----- 共通の入力部品 -----
     constexpr const char* kPhaseNames[] = {"Main", "Recovery", "Rise", "Hover", "Fall", "Landing", "Charge"};
     constexpr const char* kEndNames[] = {"Animation", "Time", "Grounded", "Input", "TimeAndHold", "Hold", "SlowMotion"};
@@ -288,6 +290,8 @@ namespace
         bool IsAttack = false;
         // 地上攻撃の揮刀は、段階の前進距離と前進窓で進む。
         bool IsGroundSwing = false;
+        bool IsAirborne = false;
+        bool IsSlam = false;
         bool IsAirHeavy = false;
         bool IsAirAttack = false;
         bool IsSpin = false;
@@ -323,6 +327,10 @@ namespace
         usage.IsJumpGraceUsed = &actionSettings == &actionSettingsSet.JumpStart;
         usage.IsAttack = IsAttackActionSettings(actionSettingsSet, actionSettings);
         usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.LaunchAttack, &actionSettingsSet.SlamAttack});
+        const auto* state = FindActionStateEntry(actionSettingsSet, actionSettings);
+        usage.IsAirborne = (state && state->IsAirAction) || &actionSettings == &actionSettingsSet.AirIdle ||
+            &actionSettings == &actionSettingsSet.DoubleJump;
+        usage.IsSlam = &actionSettings == &actionSettingsSet.SlamAttack;
         usage.IsAirHeavy = &actionSettings == &actionSettingsSet.AirHeavyAttack;
         usage.IsAirAttack = IsOneOf(actionSettings, {&actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC});
         usage.IsAirDroneBeam = &actionSettings == &actionSettingsSet.AirDroneBeam;
@@ -414,72 +422,9 @@ namespace
     // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
     enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Expression, Shockwave, Shake, Afterimage, AirHop, Footstep, Invalid };
     constexpr const char* kEventKindNames[] = {
-        "Hitbox on", "Hitbox off", "Sound", "Effect: Particle", "Camera: Shot", "Expression",
-        "Hitbox: Shockwave", "Camera: Shake", "Effect: Afterimage", "Air attack hop", "Footstep"
+        "Hitbox on", "Hitbox off", "Sound", "Particle", "Camera Shot", "Expression",
+        "Hitbox: Shockwave", "Camera Shake", "Afterimage", "Air attack hop", "Footstep"
     };
-
-    // SE の名前とエフェクト名・ループ設定は、初回と再読込ボタンでだけ読む。
-    struct EventResourceNames
-    {
-        std::vector<std::string> Sounds;
-        std::vector<std::string> OneShotSounds;
-        std::vector<std::string> Effects;
-        std::map<std::string, bool, std::less<>> LoopingByEffect;
-        // lucian.json の cameraShots と expressions の名前。編集中の設定から毎回作り直す。
-        std::vector<std::string> CameraShots;
-        std::vector<std::string> Expressions;
-        std::string Error;
-        bool IsLoaded = false;
-    };
-
-    void LoadEventResourceNames(EventResourceNames& names)
-    {
-        names = {};
-        names.IsLoaded = true;
-        std::string error;
-        std::vector<SoundDefinition> sounds;
-        if (SoundDefinitionsLoader::Load(sounds, error))
-        {
-            for (const SoundDefinition& sound : sounds)
-            {
-                if (sound.Settings.Category != SoundCategory::BGM)
-                {
-                    names.Sounds.push_back(sound.Name);
-                    if (!sound.Settings.IsLooping)
-                    {
-                        names.OneShotSounds.push_back(sound.Name);
-                    }
-                }
-            }
-        }
-        else
-        {
-            names.Error = "sounds.json: " + error;
-        }
-        ParticleEffectLoader::Document particles;
-        if (ParticleEffectLoader::LoadDocument(particles, error))
-        {
-            for (const auto& [name, effect] : particles.Effects)
-            {
-                names.Effects.push_back(name);
-                names.LoopingByEffect.emplace(name, effect.IsLooping);
-            }
-        }
-        else
-        {
-            names.Error += (names.Error.empty() ? "" : "\n") + std::string("particles.json: ") + error;
-        }
-    }
-
-    EventResourceNames& GetEventResourceNames()
-    {
-        static EventResourceNames s_Names;
-        if (!s_Names.IsLoaded)
-        {
-            LoadEventResourceNames(s_Names);
-        }
-        return s_Names;
-    }
 
     // 名前の判定は LucianActionSettings の共用関数。ここは選択肢の並びに合わせた種類へ読み替えるだけ。
     EventKind GetEventKind(const std::string& name)
@@ -508,48 +453,52 @@ namespace
         case EventKind::HitboxOn: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOn));
         case EventKind::HitboxOff: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOff));
         case EventKind::Shockwave: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Shockwave));
-        case EventKind::Shake: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Shake));
         case EventKind::Afterimage: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Afterimage));
         case EventKind::AirHop: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::AirHop));
-        case EventKind::Sound: return std::string(kLucianSoundEventPrefix) + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());
+        case EventKind::Sound: return std::string(CharacterEvent::kSound) + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());
         case EventKind::Footstep: return std::string(kLucianFootstepEventPrefix) + (resources.OneShotSounds.empty() ? std::string() : resources.OneShotSounds.front());
-        case EventKind::Camera: return std::string(kLucianCameraEventPrefix) + (resources.CameraShots.empty() ? std::string() : resources.CameraShots.front());
         case EventKind::Expression: return std::string(kLucianExpressionEventPrefix) + (resources.Expressions.empty() ? std::string() : resources.Expressions.front());
-        default: return std::string(kLucianEffectEventPrefix) + (resources.Effects.empty() ? std::string() : resources.Effects.front());
+        default: return {};
         }
     }
 
-    // 判定は攻撃動作の揮刀中だけ開くため、攻撃以外の動作では Hitbox を選択肢に出さない（既存の値は表示して警告する）。
-    bool SelectEventKind(LucianActionEventDefinition& event, bool isAttack, const EventResourceNames& resources)
+    bool SupportsEvent(EventKind kind, const FieldUsage& usage)
+    {
+        switch (kind)
+        {
+        case EventKind::HitboxOn:
+        case EventKind::HitboxOff: return usage.IsAttack;
+        case EventKind::Shockwave: return usage.IsAirHeavy || usage.IsSlam;
+        case EventKind::AirHop: return usage.IsAirAttack || usage.IsAirDroneBeam;
+        case EventKind::Footstep: return !usage.IsAirborne;
+        default: return true;
+        }
+    }
+
+    bool SelectEventKind(LucianActionEventDefinition& event, const FieldUsage& usage, const EventResourceNames& resources)
     {
         const EventKind kind = GetEventKind(event.Name);
-        const std::string comboPreviewText = (kind == EventKind::Invalid) ? "Invalid: " + event.Name : kEventKindNames[static_cast<int>(kind)];
-        bool isChanged = false;
-        if (ImGui::BeginCombo("Event type", comboPreviewText.c_str()))
+        const std::string preview = kind == EventKind::Invalid ? "Invalid: " + event.Name : kEventKindNames[static_cast<int>(kind)];
+        if (!ImGui::BeginCombo("Event type", preview.c_str())) return false;
+
+        ImGui::SeparatorText("Common");
+        bool isChanged = SelectCommonType(event.Name, resources);
+        ImGui::SeparatorText("Lucian");
+        for (EventKind option : {EventKind::Expression, EventKind::Afterimage, EventKind::Footstep,
+            EventKind::HitboxOn, EventKind::HitboxOff, EventKind::Shockwave, EventKind::AirHop})
         {
-            for (int index = 0; index < static_cast<int>(std::size(kEventKindNames)); ++index)
+            if (!SupportsEvent(option, usage)) continue;
+            if (ImGui::Selectable(kEventKindNames[static_cast<int>(option)], option == kind) && option != kind)
             {
-                const EventKind option = static_cast<EventKind>(index);
-                const bool isHitbox = option == EventKind::HitboxOn || option == EventKind::HitboxOff || option == EventKind::Shockwave;
-                if (isHitbox && !isAttack && option != kind)
-                {
-                    continue;
-                }
-                if (ImGui::Selectable(kEventKindNames[index], option == kind) && option != kind)
-                {
-                    event.Name = MakeDefaultEventName(option, resources);
-                    if (option != EventKind::Footstep)
-                    {
-                        event.FootstepDust.clear();
-                    }
-                    if (option != EventKind::Effect)
-                    {
-                        event.Offset = DirectX::SimpleMath::Vector3::Zero;
-                    }
-                    isChanged = true;
-                }
+                event.Name = MakeDefaultEventName(option, resources);
+                isChanged = true;
             }
-            ImGui::EndCombo();
+        }
+        ImGui::EndCombo();
+        if (isChanged)
+        {
+            if (GetEventKind(event.Name) != EventKind::Footstep) event.FootstepDust.clear();
+            if (GetEventKind(event.Name) != EventKind::Effect) event.Offset = DirectX::SimpleMath::Vector3::Zero;
         }
         return isChanged;
     }
@@ -577,40 +526,7 @@ namespace
         return isChanged;
     }
 
-    // Sound:／Effect: の後ろの名前を、設定ファイルにある名前から選ぶ。設定ファイルにない名前は missing と表示する。
-    bool SelectEventResource(const char* label, std::string_view prefix, std::string& eventName, const std::vector<std::string>& names)
-    {
-        const std::string currentResourceName(GetLucianActionEventResourceName(eventName));
-        const bool isKnown = std::find(names.begin(), names.end(), currentResourceName) != names.end();
-        std::string comboPreviewText = currentResourceName;
-        if (!isKnown)
-        {
-            if (currentResourceName.empty())
-            {
-                comboPreviewText = "Select";
-            }
-            else
-            {
-                comboPreviewText = currentResourceName + " (missing)";
-            }
-        }
-        bool isChanged = false;
-        if (ImGui::BeginCombo(label, comboPreviewText.c_str()))
-        {
-            for (const std::string& name : names)
-            {
-                if (ImGui::Selectable(name.c_str(), name == currentResourceName))
-                {
-                    eventName = std::string(prefix) + name;
-                    isChanged = true;
-                }
-            }
-            ImGui::EndCombo();
-        }
-        return isChanged;
-    }
-
-    // 運鏡・表情の設定へ移るボタン。押した時は outEventToEdit にイベントの名前を入れる。
+    // 表情の設定へ移るボタン。押した時は outEventToEdit にイベントの名前を入れる。
     void DrawEditPresetButton(const char* label, bool isPresetFound, const std::string& eventName, std::string& outEventToEdit)
     {
         ImGui::BeginDisabled(!isPresetFound);
@@ -622,23 +538,19 @@ namespace
         ImGui::SetItemTooltip("Jump to the shared preset used by this event.");
     }
 
-    bool DrawEvents(LucianActionSettings& actionSettings, bool isAttack,
+    bool DrawEvents(LucianActionSettings& actionSettings, const FieldUsage& usage,
         const LucianActionSettingsSet& actionSettingsSet, std::string& outEventToEdit)
     {
         if (!ImGui::CollapsingHeader("Events")) return false;
 
         ImGui::PushID("Events");
         EventResourceNames& resources = GetEventResourceNames();
-        // 読み直すと一覧が全て空になるので、下で運鏡と表情を入れる前に行う。
+        // 読み直すと一覧が全て空になるので、下で表情を入れる前に行う。
         if (ImGui::Button("Reload sound / effect lists"))
         {
             LoadEventResourceNames(resources);
         }
-        resources.CameraShots.clear();
-        for (const auto& [name, shot] : actionSettingsSet.CameraShots)
-        {
-            resources.CameraShots.push_back(name);
-        }
+        RefreshShotNames(resources);
         resources.Expressions.clear();
         for (const auto& [name, expression] : actionSettingsSet.Expressions)
         {
@@ -654,27 +566,41 @@ namespace
         {
             ImGui::PushID(static_cast<int>(index));
             LucianActionEventDefinition& event = actionSettings.Events[index];
-            isChanged |= SelectEventKind(event, isAttack, resources);
+            const bool typeChanged = SelectEventKind(event, usage, resources);
             const EventKind kind = GetEventKind(event.Name);
-            if (kind == EventKind::Sound)
+            const bool resourceChanged = DrawCommonResource(event.Name, resources);
+            const bool loopingSound = IsLoopingSound(event.Name, resources);
+            if (typeChanged) event.Playback = SoundPlayback::Default;
+            if (typeChanged || resourceChanged)
             {
-                isChanged |= SelectEventResource("Sound", kLucianSoundEventPrefix, event.Name, resources.Sounds);
+                isChanged = true;
+                if (loopingSound)
+                {
+                    event.Repeat = LucianEventRepeat::Once;
+                    if (event.Playback == SoundPlayback::OneShot) event.Playback = SoundPlayback::Default;
+                }
             }
-            else if (kind == EventKind::Footstep)
+            if (!SupportsEvent(kind, usage))
+            {
+                ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "This event is not supported by this action.");
+            }
+            if (kind == EventKind::Footstep)
             {
                 isChanged |= SelectEventResource("Footstep sound", kLucianFootstepEventPrefix, event.Name, resources.OneShotSounds);
                 isChanged |= SelectFootContactEffect("Footstep dust", event.FootstepDust, resources);
             }
             else if (kind == EventKind::Effect)
             {
-                isChanged |= SelectEventResource("Particle", kLucianEffectEventPrefix, event.Name, resources.Effects);
                 ImGui::SetItemTooltip("このイベントで再生するパーティクルを選びます。");
-            }
-            else if (kind == EventKind::Camera)
-            {
-                isChanged |= SelectEventResource("Camera shot", kLucianCameraEventPrefix, event.Name, resources.CameraShots);
-                DrawEditPresetButton("Edit shot", actionSettingsSet.CameraShots.contains(GetLucianActionEventResourceName(event.Name)),
-                    event.Name, outEventToEdit);
+                const std::string_view effectName = GetLucianActionEventResourceName(event.Name);
+                ImGui_SettingsBar::SameLineIfFits("Edit Effect");
+                ImGui::BeginDisabled(effectName.empty());
+                if (ImGui::SmallButton("Edit Effect"))
+                {
+                    ImGui_ParticleEffects::Open(std::string(effectName));
+                }
+                ImGui::EndDisabled();
+                ImGui::SetItemTooltip("このイベントが使う共通のパーティクル設定を開きます。");
             }
             else if (kind == EventKind::Expression)
             {
@@ -685,10 +611,6 @@ namespace
             else if (kind == EventKind::Invalid)
             {
                 ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "Unknown event name. Choose an event type.");
-            }
-            else if (!isAttack)
-            {
-                ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "Hitbox events have no effect outside attack actions.");
             }
             else if (kind == EventKind::HitboxOn && (event.Phase == LucianPhase::Recovery || event.Phase == LucianPhase::Landing))
             {
@@ -714,6 +636,11 @@ namespace
             {
                 isChanged |= SelectPhase("Phase", event.Phase, actionSettings, false);
             }
+            if (kind == EventKind::Sound)
+            {
+                const auto loopDefault = event.Phase ? SoundPlayback::UntilPhaseEnd : SoundPlayback::UntilActionEnd;
+                isChanged |= DrawSoundPlayback(event.Playback, loopingSound, loopDefault);
+            }
             constexpr const char* labels[] = {"atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio"};
             if (event.TimeBasis == LucianEventTime::PhaseSeconds)
             {
@@ -725,12 +652,14 @@ namespace
             }
             if (event.TimeBasis == LucianEventTime::ClipRatio)
             {
+                ImGui::BeginDisabled(loopingSound && event.Repeat == LucianEventRepeat::Once);
                 int repeat = static_cast<int>(event.Repeat);
                 if (ImGui::Combo("Repeat", &repeat, "Once\0Each loop\0"))
                 {
                     event.Repeat = static_cast<LucianEventRepeat>(repeat);
                     isChanged = true;
                 }
+                ImGui::EndDisabled();
                 ImGui::TextDisabled("Full clip position; start / hold do not rescale it.");
             }
             if (kind == EventKind::Effect)
@@ -787,7 +716,7 @@ namespace
         if (ImGui::Button("Add event"))
         {
             LucianActionEventDefinition& added = actionSettings.Events.emplace_back();
-            added.Name = MakeDefaultEventName(isAttack ? EventKind::HitboxOn : EventKind::Sound, resources);
+            added.Name = MakeDefaultEventName(usage.IsAttack ? EventKind::HitboxOn : EventKind::Sound, resources);
             isChanged = true;
         }
         ImGui::TextWrapped("Hitbox on/off control a hit window. Hitbox: Shockwave checks an area for one frame. "
@@ -931,194 +860,51 @@ namespace
         return isChanged;
     }
 
-    // 全動作で共用する設定（運鏡・表情）の見出しを開く。イベントから移ってきた時は、開いてそこまで送る。
-    bool BeginSharedPresets(const char* label, bool isJumpRequested)
+    // 表情の一覧。編集する表情を借用で返し、選択がなければ nullptr。
+    // イベントも同じ編集稿にあるので、改名はその場で参照へ反映する。
+    LucianExpressionSettings* DrawExpressionList(LucianActionSettingsSet& actionSettingsSet, const std::string& nameToEdit, bool& outIsChanged)
     {
-        if (isJumpRequested)
+        static std::string s_SelectedName;
+        static ImGui_NamedList::State s_List;
+        auto& expressions = actionSettingsSet.Expressions;
+        if (!nameToEdit.empty())
         {
-            ImGui::SetNextItemOpen(true);
+            s_SelectedName = nameToEdit;
+            s_List.IsScrollRequested = true;
         }
-        if (!ImGui::CollapsingHeader(label)) return false;
-
-        if (isJumpRequested)
-        {
-            ImGui::SetScrollHereY(0.0f);
-        }
-        return true;
-    }
-
-    struct SharedPresetSelection
-    {
-        std::string Name;
-        std::string NewName;
-    };
-
-    // 共用設定の一覧と、追加・改名・削除。編集する項目を借用で返し、選択がなければ nullptr。
-    // 名前を変えると、参照しているイベントの名前も書き換える。
-    template <class T>
-    T* DrawSharedPresetList(std::map<std::string, T, std::less<>>& presets, std::string_view eventPrefix, const T& newPreset,
-        LucianActionSettingsSet& actionSettingsSet, const std::string& nameToEdit, SharedPresetSelection& selection, bool& outIsChanged)
-    {
-        using Iterator = typename std::map<std::string, T, std::less<>>::iterator;
-        const bool isJumpRequested = !nameToEdit.empty();
-        if (isJumpRequested)
-        {
-            selection.Name = nameToEdit;
-        }
-        if (ImGui::BeginListBox("##Presets", ImVec2(-FLT_MIN, 5.0f * ImGui::GetTextLineHeightWithSpacing())))
-        {
-            for (const auto& [name, preset] : presets)
+        const ImGui_NamedList::Rules rules{
+            .NewName = "NewExpression",
+            .FindUsers = [&actionSettingsSet](const std::string& name)
             {
-                if (ImGui::Selectable(name.c_str(), name == selection.Name))
+                std::vector<std::string> users;
+                for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
                 {
-                    selection.Name = name;
+                    const std::vector<LucianActionEventDefinition>& events = (actionSettingsSet.*row.Settings).Events;
+                    const bool isUsed = std::any_of(events.begin(), events.end(), [&name](const LucianActionEventDefinition& event)
+                    {
+                        return event.Name == std::string(kLucianExpressionEventPrefix) + name;
+                    });
+                    if (isUsed) users.push_back(row.Name);
                 }
-                if (isJumpRequested && name == nameToEdit)
-                {
-                    ImGui::SetScrollHereY(0.5f);
-                }
-            }
-            ImGui::EndListBox();
-        }
-        Text("Name", selection.NewName);
-        const bool isNewNameFree = !selection.NewName.empty() && !presets.contains(selection.NewName);
-        const Iterator selected = presets.find(selection.Name);
-        ImGui::BeginDisabled(!isNewNameFree);
-        if (ImGui::Button("Add"))
+                return users;
+            },
+        };
+        const NamedList::Change change = ImGui_NamedList::DrawButtons(s_List, rules, expressions, s_SelectedName);
+        outIsChanged |= NamedList::ApplyChange(change, expressions, LucianExpressionSettings{{}, 0.1f, 0.2f}, s_SelectedName);
+        if (change.Type == NamedList::Action::Rename)
         {
-            presets[selection.NewName] = newPreset;
-            selection.Name = selection.NewName;
-            outIsChanged = true;
-        }
-        ImGui::SameLine();
-        ImGui::BeginDisabled(selected == presets.end());
-        if (ImGui::Button("Rename selected") && selected != presets.end())
-        {
-            const std::string oldEventName = std::string(eventPrefix) + selection.Name;
             for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
             {
                 for (LucianActionEventDefinition& event : (actionSettingsSet.*row.Settings).Events)
                 {
-                    if (event.Name == oldEventName)
+                    if (event.Name == std::string(kLucianExpressionEventPrefix) + change.Name)
                     {
-                        event.Name = std::string(eventPrefix) + selection.NewName;
+                        event.Name = std::string(kLucianExpressionEventPrefix) + change.NewName;
                     }
                 }
             }
-            auto node = presets.extract(selected);
-            node.key() = selection.NewName;
-            presets.insert(std::move(node));
-            selection.Name = selection.NewName;
-            outIsChanged = true;
         }
-        ImGui::EndDisabled();
-        ImGui::EndDisabled();
-
-        const Iterator current = presets.find(selection.Name);
-        if (current == presets.end())
-        {
-            ImGui::TextDisabled("Select an entry to edit, or type a name and Add.");
-            return nullptr;
-        }
-        // 参照中の設定を消すと保存できなくなるため、使っているイベントがある間は消せない。
-        const std::string eventName = std::string(eventPrefix) + current->first;
-        int useCount = 0;
-        for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
-        {
-            const std::vector<LucianActionEventDefinition>& events = (actionSettingsSet.*row.Settings).Events;
-            useCount += static_cast<int>(std::count_if(events.begin(), events.end(),
-                [&eventName](const LucianActionEventDefinition& event) { return event.Name == eventName; }));
-        }
-        ImGui::BeginDisabled(useCount > 0);
-        const bool isRemoved = ImGui::Button("Remove selected");
-        ImGui::EndDisabled();
-        if (useCount > 0)
-        {
-            ImGui::SameLine();
-            ImGui::TextDisabled("Used by %d event(s)", useCount);
-        }
-        if (isRemoved)
-        {
-            presets.erase(current);
-            selection.Name.clear();
-            outIsChanged = true;
-            return nullptr;
-        }
-        ImGui::Text("Editing: %s", current->first.c_str());
-        return &current->second;
-    }
-
-    // eventToEdit が kind のイベントなら、その設定の名前を返す。それ以外は空。
-    std::string GetPresetToEdit(const std::string& eventToEdit, LucianActionEventKind kind)
-    {
-        if (GetLucianActionEventKind(eventToEdit) != kind) return {};
-
-        return std::string(GetLucianActionEventResourceName(eventToEdit));
-    }
-
-    bool DrawCameraShots(LucianActionSettingsSet& actionSettingsSet, const std::string& eventToEdit)
-    {
-        const std::string shotToEdit = GetPresetToEdit(eventToEdit, LucianActionEventKind::Camera);
-        if (!BeginSharedPresets("Camera shots", !shotToEdit.empty())) return false;
-
-        ImGui::PushID("CameraShots");
-        ImGui::TextWrapped("Create and preview shared camera shots here. Use a Camera: Shot event to choose when a shot plays.");
-        static SharedPresetSelection s_Selection;
-        bool isChanged = false;
-        CameraShotSettings* selected = DrawSharedPresetList(actionSettingsSet.CameraShots, kLucianCameraEventPrefix,
-            CameraShotSettings{{}, 0.15f, 0.5f, false, 0.3f}, actionSettingsSet, shotToEdit, s_Selection, isChanged);
-        if (!selected)
-        {
-            ImGui::PopID();
-            return isChanged;
-        }
-
-        CameraShotSettings& shot = *selected;
-        ImGui::SeparatorText("Timing (game seconds)");
-        isChanged |= Number("Blend in seconds", shot.BlendInSeconds);
-        if (shot.IsHeldThroughRun)
-        {
-            ImGui::TextUnformatted("Hold through run");
-        }
-        else
-        {
-            isChanged |= ImGui::Checkbox("Hold until action ends", &shot.IsHeldUntilActionEnd);
-            ImGui::SetItemTooltip("Keeps the shot until the action ends (e.g. the just-evade slow motion).");
-            if (!shot.IsHeldUntilActionEnd)
-            {
-                isChanged |= Number("Hold seconds", shot.HoldSeconds);
-            }
-        }
-        isChanged |= Number("Blend out seconds", shot.BlendOutSeconds);
-        ImGui::SetItemTooltip("When the action ends or is interrupted, the rest of the hold is skipped and the blend out starts.");
-        ImGui::SeparatorText("Framing");
-        isChanged |= Number("Arm length offset", shot.Offset.ArmLength);
-        ImGui::SetItemTooltip("Negative moves the camera closer.");
-        isChanged |= Number("FOV offset (deg)", shot.Offset.FieldOfViewDegrees);
-        isChanged |= Number("Yaw offset (deg)", shot.Offset.YawDegrees);
-        isChanged |= Number("Pitch offset (deg)", shot.Offset.PitchDegrees);
-        ImGui::SetItemTooltip("Positive raises the camera to look down.");
-        ImGui::SeparatorText("Offsets (x: camera right, y: world up, z: horizontal forward)");
-        isChanged |= ImGui::InputFloat3("Position offset", &shot.Offset.Position.x, "%.3f");
-        ImGui::SetItemTooltip("Moves the camera; it keeps looking at the same point. Not pushed out of walls.");
-        isChanged |= ImGui::InputFloat3("Look-at offset", &shot.Offset.LookAt.x, "%.3f");
-        // 読み込み時の範囲に収め、下書きが保存できない値にならないようにする。
-        shot.BlendInSeconds = std::max(shot.BlendInSeconds, 0.0f);
-        shot.HoldSeconds = std::max(shot.HoldSeconds, 0.0f);
-        shot.BlendOutSeconds = std::max(shot.BlendOutSeconds, 0.0f);
-        shot.Offset.FieldOfViewDegrees = std::clamp(shot.Offset.FieldOfViewDegrees, -169.0f, 169.0f);
-        shot.Offset.PitchDegrees = std::clamp(shot.Offset.PitchDegrees, -88.0f, 88.0f);
-        if (ImGui::Button("Preview"))
-        {
-            if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
-            {
-                cameras->StartShot(shot);
-            }
-        }
-        ImGui::SameLine();
-        ImGui::TextDisabled("Plays this draft now (3D free camera only). Ending the current action ends it early.");
-        ImGui::PopID();
-        return isChanged;
+        return ImGui_NamedList::DrawList(s_List, rules, expressions, s_SelectedName);
     }
 
     // モーフごとの重み。0 にしたモーフは設定から外す。
@@ -1150,17 +936,25 @@ namespace
         return isChanged;
     }
 
+    // 全動作で共用する表情。eventToEdit が表情のイベントなら、見出しを開いてその表情まで送る。
     bool DrawExpressions(LucianActionSettingsSet& actionSettingsSet, const std::string& eventToEdit, LucianExpression& face)
     {
-        const std::string expressionToEdit = GetPresetToEdit(eventToEdit, LucianActionEventKind::Expression);
-        if (!BeginSharedPresets("Expressions", !expressionToEdit.empty())) return false;
+        std::string expressionToEdit;
+        if (GetLucianActionEventKind(eventToEdit) == LucianActionEventKind::Expression)
+        {
+            expressionToEdit = GetLucianActionEventResourceName(eventToEdit);
+            ImGui::SetNextItemOpen(true);
+        }
+        if (!ImGui::CollapsingHeader("Expressions")) return false;
 
+        if (!expressionToEdit.empty())
+        {
+            ImGui::SetScrollHereY(0.0f);
+        }
         ImGui::PushID("Expressions");
         ImGui::TextWrapped("Create shared expressions here. Use an Expression event to choose when a face starts; it returns to neutral when the action ends.");
-        static SharedPresetSelection s_Selection;
         bool isChanged = false;
-        LucianExpressionSettings* selected = DrawSharedPresetList(actionSettingsSet.Expressions, kLucianExpressionEventPrefix,
-            LucianExpressionSettings{{}, 0.1f, 0.2f}, actionSettingsSet, expressionToEdit, s_Selection, isChanged);
+        LucianExpressionSettings* selected = DrawExpressionList(actionSettingsSet, expressionToEdit, isChanged);
         if (!selected)
         {
             ImGui::PopID();
@@ -1529,7 +1323,6 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     }
     LucianActionSettings& actionSettings = editor.ActionSettings.*kActionSettings[s_SelectedActionIndex].Settings;
     const FieldUsage usage = GetFieldUsage(editor.ActionSettings, actionSettings);
-    const bool isAttack = usage.IsAttack;
     bool isChanged = DrawPhases(actionSettings, usage);
     if (&actionSettings == &editor.ActionSettings.JustEvadeAttack &&
         ImGui::CollapsingHeader("Counterattack lift", ImGuiTreeNodeFlags_DefaultOpen))
@@ -1704,7 +1497,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         ImGui::TextWrapped("Only Hold phases use charge levels. Minimum times must be positive and increasing.");
     }
     std::string eventToEdit;
-    isChanged |= DrawEvents(actionSettings, isAttack, editor.ActionSettings, eventToEdit);
+    isChanged |= DrawEvents(actionSettings, usage, editor.ActionSettings, eventToEdit);
     if (ImGui::CollapsingHeader("Action transitions"))
     {
         ImGui::PushID("Transitions");
@@ -1727,7 +1520,6 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= DrawTransitions(editor.ActionSettings.FreeTransitions, nullptr);
         ImGui::PopID();
     }
-    isChanged |= DrawCameraShots(editor.ActionSettings, eventToEdit);
     isChanged |= DrawExpressions(editor.ActionSettings, eventToEdit, character.GetExpression());
     if (isChanged)
     {
@@ -2146,4 +1938,10 @@ bool ImGui_LucianSettings::SaveCombat(std::string& message)
     s_IsLucianCombatModified = false;
     s_LucianCombatMessage = "Saved. Restart the stage to apply.";
     return true;
+}
+
+void ImGui_LucianSettings::VisitEffectNames(const std::function<void(std::string& effectName)>& visit)
+{
+    visit(s_LucianCombat.FootContactEffects.Landing);
+    visit(s_LucianCombat.FootContactEffects.Dash);
 }

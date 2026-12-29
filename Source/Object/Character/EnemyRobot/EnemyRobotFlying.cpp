@@ -19,7 +19,10 @@ EnemyRobotFlying::EnemyRobotFlying(std::weak_ptr<CharacterBase> target, BulletMa
 
 bool EnemyRobotFlying::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
-    return EnemyRobotBase::PreloadResources(kTraits, cancelled, error);
+    EnemyRobotData data;
+    EnemyRobotShootingSettings shooting;
+    if (!EnemyRobotDataLoader::LoadRangedCharacter(data, shooting, error, true)) return false;
+    return EnemyRobotBase::PreloadResources(kTraits, data.DeathEffect, cancelled, error);
 }
 
 void EnemyRobotFlying::AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> areaBounds, std::optional<float> flyingHeight)

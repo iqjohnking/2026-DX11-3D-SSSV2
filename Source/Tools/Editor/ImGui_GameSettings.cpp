@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -29,6 +30,8 @@
 #include "Graphics/Passes/FootprintSettingsLoader.h"
 #include "Scene/SceneFlow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
+#include "Object/Character/CharacterEvent.h"
+#include "Object/Character/Lucian/Action/LucianActionTable.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Tools/Editor/Character/ImGui_CombatSettings.h"
 #include "Tools/Editor/Character/ImGui_LucianAnimationEditor.h"
@@ -41,6 +44,7 @@
 #include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_ConfirmDialog.h"
+#include "Tools/ImGui_NamedList.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 
@@ -314,6 +318,167 @@ namespace
             scenes->SetTransitionSettings(settings);
             s_IsTransitionModified = true;
         }
+    }
+
+    // 再生中の運鏡には触れず、保存または再読込した設定を次の開始時から使う。
+    CameraShotPresets s_ShotDraft;
+    bool s_IsShotModified = false;
+    std::string s_ShotToEdit;
+    std::string s_SelectedShot;
+    ImGui_NamedList::State s_ShotList;
+    // イベントの参照は保存時にまとめて書き換える。
+    NamedList::PendingRenames s_ShotRenames;
+
+    template <typename Visit>
+    void VisitLucianEventNames(LucianActionSettingsSet& settings, Visit visit)
+    {
+        for (const LucianActionTable::ActionSettingsEntry& row : LucianActionTable::kActionSettings)
+        {
+            for (LucianActionEventDefinition& event : (settings.*row.Settings).Events) visit(event.Name);
+        }
+    }
+
+    // 読み込み済みの値も新しい名前へ移し、後の保存で旧名へ戻らないようにする。
+    void RenameLoadedShotEvents(SceneEditor& editor, Game& game)
+    {
+        const auto rename = [](std::string& eventName)
+        {
+            if (CharacterEvent::GetKind(eventName) != CharacterEvent::Kind::Shot) return;
+            eventName = std::string(CharacterEvent::kShot) + s_ShotRenames.GetCurrentName(std::string(CharacterEvent::Resource(eventName)));
+        };
+        VisitLucianEventNames(editor.GetCharacterSettingsEditor().ActionSettings, rename);
+        ImGui_CombatSettings::VisitAnimationEventNames(rename);
+        if (LucianCharacter* player = FindPlayer(game))
+        {
+            LucianActionSettingsSet settings = player->GetActionSettings();
+            VisitLucianEventNames(settings, rename);
+            player->SetActionSettings(settings);
+        }
+    }
+
+    // 保存済みのイベントと、未保存の編集稿のイベントの両方から使用箇所を探す。
+    std::vector<std::string> FindShotUsers(SceneEditor& editor, const std::string& name)
+    {
+        const std::string savedName = s_ShotRenames.GetSavedName(name);
+        std::vector<std::string> users;
+        std::string error;
+        if (!CameraShotSettingsLoader::FindUsers(savedName, users, error)) return {error};
+        if (!users.empty()) return users;
+
+        const std::string eventName = std::string(CharacterEvent::kShot) + savedName;
+        VisitLucianEventNames(editor.GetCharacterSettingsEditor().ActionSettings, [&](const std::string& event)
+        {
+            if (event == eventName) users.push_back("unsaved Lucian actions");
+        });
+        ImGui_CombatSettings::VisitAnimationEventNames([&](const std::string& event)
+        {
+            if (event == eventName) users.push_back("unsaved enemy animations");
+        });
+        return users;
+    }
+
+    bool SaveCameraShots(SceneEditor& editor, Game& game, std::string& message)
+    {
+        if (!CameraShotSettingsLoader::Save(s_ShotDraft, s_ShotRenames.GetNames(), message)) return false;
+        CameraManager::GetInstance()->SetShotPresets(s_ShotDraft);
+        if (!s_ShotRenames.IsEmpty())
+        {
+            RenameLoadedShotEvents(editor, game);
+        }
+        s_ShotRenames.Reset(s_ShotDraft);
+        s_IsShotModified = false;
+        message = "Saved camera shots.";
+        return true;
+    }
+
+    void DrawCameraShots(SceneEditor& editor, Game& game)
+    {
+        const auto cameras = CameraManager::GetInstance();
+        if (!s_IsShotModified && (ImGui::IsWindowAppearing() || s_ShotDraft.empty()))
+        {
+            s_ShotDraft = cameras->GetShotPresets();
+            s_ShotRenames.Reset(s_ShotDraft);
+        }
+        const BarAction action = ImGui_SettingsBar::Draw("CameraShots", "All characters", CameraShotSettingsLoader::kPath,
+            "Save or reload to update the next shot.", s_IsShotModified);
+        std::string message;
+        if (action == BarAction::Save) SaveCameraShots(editor, game, message);
+        if (action == BarAction::Reload && CameraShotSettingsLoader::Load(s_ShotDraft, message))
+        {
+            cameras->SetShotPresets(s_ShotDraft);
+            s_ShotRenames.Reset(s_ShotDraft);
+            s_IsShotModified = false;
+            message = "Reloaded camera shots.";
+        }
+        if (!message.empty()) editor.SetMessage(message);
+        if (!s_ShotToEdit.empty())
+        {
+            // 改名を保存するまで、イベントは旧名のまま開いてくる。
+            s_SelectedShot = s_ShotRenames.GetCurrentName(std::exchange(s_ShotToEdit, {}));
+            s_ShotList.IsScrollRequested = true;
+            ImGui::SetScrollY(0.0f);
+        }
+        const ImGui_NamedList::Rules rules{
+            .NewName = "NewShot",
+            .FindUsers = [&editor](const std::string& name) { return FindShotUsers(editor, name); },
+            .Renames = &s_ShotRenames,
+        };
+        const NamedList::Change change = ImGui_NamedList::DrawButtons(s_ShotList, rules, s_ShotDraft, s_SelectedShot);
+        s_IsShotModified |= NamedList::ApplyChange(change, s_ShotDraft,
+            CameraShotSettings{{}, 0.15f, 0.5f, false, 0.3f}, s_SelectedShot, &s_ShotRenames);
+        ImGui::TextWrapped("Saving a rename also updates the events that use it. Restart the stage to update running enemies.");
+        CameraShotSettings* selected = ImGui_NamedList::DrawList(s_ShotList, rules, s_ShotDraft, s_SelectedShot);
+        if (!selected) return;
+
+        CameraShotSettings& shot = *selected;
+        const auto Number = [](const char* label, float& value)
+        {
+            return ImGui::InputFloat(label, &value, 0.01f, 0.1f, "%.4f");
+        };
+        bool isChanged = false;
+        ImGui::SeparatorText("Timing (game seconds)");
+        isChanged |= Number("Blend in seconds", shot.BlendInSeconds);
+        if (ImGui::Checkbox("Hold through run", &shot.IsHeldThroughRun))
+        {
+            if (shot.IsHeldThroughRun) shot.IsHeldUntilActionEnd = false;
+            isChanged = true;
+        }
+        ImGui::SetItemTooltip("Extends Lucian's forward dash shot through the following run.");
+        if (!shot.IsHeldThroughRun)
+        {
+            isChanged |= ImGui::Checkbox("Hold until action ends", &shot.IsHeldUntilActionEnd);
+            ImGui::SetItemTooltip("Keeps the shot until the action ends (e.g. the just-evade slow motion).");
+            if (!shot.IsHeldUntilActionEnd)
+            {
+                isChanged |= Number("Hold seconds", shot.HoldSeconds);
+            }
+        }
+        isChanged |= Number("Blend out seconds", shot.BlendOutSeconds);
+        ImGui::SetItemTooltip("When the action ends or is interrupted, the rest of the hold is skipped and the blend out starts.");
+        ImGui::SeparatorText("Framing");
+        isChanged |= Number("Arm length offset", shot.Offset.ArmLength);
+        ImGui::SetItemTooltip("Negative moves the camera closer.");
+        isChanged |= Number("FOV offset (deg)", shot.Offset.FieldOfViewDegrees);
+        isChanged |= Number("Yaw offset (deg)", shot.Offset.YawDegrees);
+        isChanged |= Number("Pitch offset (deg)", shot.Offset.PitchDegrees);
+        ImGui::SetItemTooltip("Positive raises the camera to look down.");
+        ImGui::SeparatorText("Offsets (x: camera right, y: world up, z: horizontal forward)");
+        isChanged |= ImGui::InputFloat3("Position offset", &shot.Offset.Position.x, "%.3f");
+        ImGui::SetItemTooltip("Moves the camera; it keeps looking at the same point. Not pushed out of walls.");
+        isChanged |= ImGui::InputFloat3("Look-at offset", &shot.Offset.LookAt.x, "%.3f");
+        // 読み込み時の範囲に収め、下書きが保存できない値にならないようにする。
+        shot.BlendInSeconds = std::max(shot.BlendInSeconds, 0.0f);
+        shot.HoldSeconds = std::max(shot.HoldSeconds, 0.0f);
+        shot.BlendOutSeconds = std::max(shot.BlendOutSeconds, 0.0f);
+        shot.Offset.FieldOfViewDegrees = std::clamp(shot.Offset.FieldOfViewDegrees, -169.0f, 169.0f);
+        shot.Offset.PitchDegrees = std::clamp(shot.Offset.PitchDegrees, -88.0f, 88.0f);
+        if (ImGui::Button("Preview"))
+        {
+            cameras->StartShot(shot);
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("Plays this draft now (3D free camera only). Ending the current action ends it early.");
+        s_IsShotModified |= isChanged;
     }
 
     // 受撃の揺れ、遮蔽の淡化、自動旋回の頁。どれも gameplay_camera.json に入るので、Save はまとめて書く。
@@ -1019,6 +1184,7 @@ namespace
         }
         if (Category("Camera"))
         {
+            PageItem(Page::CameraShots, "Camera Shots", "camera shot preset action event framing fov preview", s_IsShotModified);
             PageItem(Page::LockOnCamera, "Lock-on camera", "lock on target framing arm acquire release distance assist look up drone",
                 ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::CameraAutoTurn, "Auto turn", "camera auto turn rotate follow behind move direction speed delay yaw",
@@ -1113,6 +1279,7 @@ namespace
             [](std::string& m) { return SwordKillFeedbackSettingsLoader::Save(SwordKillFeedback::Settings, m); }));
         if (s_IsJustEvadeModified) items.push_back(FlagItem("Just evade", s_IsJustEvadeModified,
             [](std::string& m) { return JustEvadeFeedbackSettingsLoader::Save(JustEvadeFeedback::Settings, m); }));
+        if (s_IsShotModified) items.push_back({"Camera Shots", [&editor, &game](std::string& m) { return SaveCameraShots(editor, game, m); }});
         if (s_IsGameplayCameraModified) items.push_back(FlagItem("Hit camera shake, occlusion fade & auto turn", s_IsGameplayCameraModified,
             [](std::string& m)
             {
@@ -1189,6 +1356,7 @@ namespace
         case Page::JustEvadeEffects: DrawJustEvadeFeedback(editor, game); break;
         case Page::Drone: ImGui_LucianSettings::DrawDrone(editor); break;
         case Page::LockOnCamera: ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::LockOn); break;
+        case Page::CameraShots: DrawCameraShots(editor, game); break;
         case Page::CameraAutoTurn: DrawGameplayCamera(editor, game, Page::CameraAutoTurn); break;
         case Page::CameraOcclusion: DrawGameplayCamera(editor, game, Page::CameraOcclusion); break;
         case Page::Rendering: DrawRendering(editor, game, false); break;
@@ -1210,6 +1378,12 @@ void ImGui_GameSettings::Open(Page page)
         s_Filter.Clear();
         s_Page = page;
     }
+}
+
+void ImGui_GameSettings::OpenCameraShot(const std::string& name)
+{
+    s_ShotToEdit = name;
+    Open(Page::CameraShots);
 }
 
 void ImGui_GameSettings::FocusOutline(SceneObjectType type)
