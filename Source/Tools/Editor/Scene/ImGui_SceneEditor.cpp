@@ -451,6 +451,7 @@ namespace
         const bool isSearching = s_Filter.IsActive();
         std::vector<std::string> visible;
         std::string clicked;
+        bool isSnapRequested = false;
         bool isDuplicating = false;
         std::uint64_t removeFolder = 0;
         const SceneObjectDefinition* target = isLocating ? definition.FindObject(current.Id) : nullptr;
@@ -531,9 +532,29 @@ namespace
                     editor.RenameObject(object.Id, name);
                 }
                 MoveMenu(editor, selectedIds);
+                ImGui::Separator();
+                ScenePlacementTool& placement = editor.GetPlacementTool();
+                const bool isEnabled = editor.IsEnabled();
+                if (ImGui::MenuItem("Move with Mouse", nullptr, false, isEnabled))
+                {
+                    placement.BeginSelectionMove(editor);
+                }
+                if (ImGui::MenuItem("Snap to Grid", nullptr, false, isEnabled && placement.CanSnapToGrid()))
+                {
+                    isSnapRequested = true;
+                }
+                ImGui::SetItemTooltip("Uses Snap XZ and Snap Y in Editor Tools (F1).");
+                ImGui::Separator();
                 if (ImGui::MenuItem("Duplicate selection"))
                 {
                     isDuplicating = true;
+                }
+                if (selectedIds.size() == 1 && object.Type != SceneObjectType::Lucian)
+                {
+                    if (ImGui::MenuItem("Place Copies", nullptr, false, isEnabled))
+                    {
+                        placement.BeginCopyPlacement(editor, object);
+                    }
                 }
                 ImGui::EndPopup();
             }
@@ -735,6 +756,10 @@ namespace
             }
             editor.SelectObjects(selectedIds, clicked);
             editor.AcknowledgeSelection();
+        }
+        if (isSnapRequested)
+        {
+            editor.GetPlacementTool().SnapSelectionToGrid(editor);
         }
         if (isDuplicating)
         {
@@ -1594,7 +1619,6 @@ namespace
             ImGui::TextWrapped("Y rotation only: an object or its child must stay upright.");
         }
         ImGui::TextWrapped("Rotation and scale apply around the group center.");
-        editor.GetPlacementTool().DrawSelectionControls(editor);
         ImGui::SeparatorText("Manage");
         ImGui::BeginDisabled(hasPlayer);
         if (ImGui::Button("Duplicate selection"))
@@ -1720,7 +1744,6 @@ namespace
             scaleMode = ImGui_Transform::ScaleMode::UniformXZ;
         }
         isChanged |= ImGui_Transform::Draw(object.InitialTransform, !editor.CanTiltSelection(), scaleMode);
-        editor.GetPlacementTool().DrawSelectionControls(editor);
 
         // ----- 形状 -----
         ImGui::SeparatorText("Original Size");

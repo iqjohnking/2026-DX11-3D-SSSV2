@@ -21,6 +21,8 @@ public:
     void BeginAreaPlacement();
     void SelectMoveTool() { m_Mode = Mode::Move; }
     void BeginPlacement(SceneObjectType type, int buildingIndex = 1);
+    void BeginSelectionMove(const SceneEditor& editor);
+    void BeginCopyPlacement(const SceneEditor& editor, const SceneObjectDefinition& object);
     bool BeginRailCorner(const std::string& areaId, const std::string& pathId,
         const std::vector<DirectX::SimpleMath::Vector3>& points, std::size_t cornerIndex);
 
@@ -30,7 +32,8 @@ public:
     /// 配置全体の設定（模擬・格子・吸着）。左の Scene Contents に出す。
     void DrawControls(SceneEditor& editor);
     static DirectX::SimpleMath::Vector3 GetSelectionCenter(const SceneEditor& editor);
-    void DrawSelectionControls(SceneEditor& editor);
+    bool CanSnapToGrid() const { return m_IsSnapXZ || m_IsSnapY; }
+    void SnapSelectionToGrid(SceneEditor& editor) const;
     void DrawRailCornerControls(SceneEditor& editor);
 
     // ===== 終了 =====

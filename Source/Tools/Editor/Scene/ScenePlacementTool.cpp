@@ -604,6 +604,22 @@ void ScenePlacementTool::BeginPlacement(SceneObjectType type, int buildingIndex)
     m_Operation = Operation::Place;
 }
 
+void ScenePlacementTool::BeginSelectionMove(const SceneEditor& editor)
+{
+    Reset();
+    m_MovingIds = editor.GetSelectedObjectIds();
+    m_BaseHeight = GetSelectionBounds(editor).Min.y;
+    m_Operation = Operation::Move;
+}
+
+void ScenePlacementTool::BeginCopyPlacement(const SceneEditor& editor, const SceneObjectDefinition& object)
+{
+    Reset();
+    m_Template = object;
+    m_BaseHeight = GetSelectionBounds(editor).Min.y;
+    m_Operation = Operation::Place;
+}
+
 bool ScenePlacementTool::BeginRailCorner(const std::string& areaId, const std::string& pathId,
     const std::vector<Vector3>& points, std::size_t cornerIndex)
 {
@@ -881,8 +897,14 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
         ImGui::DragFloat("Scale step", &m_ScaleStep, 0.01f, 0.01f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::DragFloat("Grid spacing", &m_GridSpacing, 0.1f, 0.1f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::DragFloat("Placement base Y", &m_BaseHeight, 0.1f, -10000.0f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::BeginDisabled(editor.GetSelectedObjectIds().empty());
+        if (ImGui::Button("Use selected height"))
+        {
+            m_BaseHeight = GetSelectionBounds(editor).Min.y;
+        }
+        ImGui::EndDisabled();
         ImGui::TextWrapped("Placement uses this horizontal plane, not the surface under the cursor. "
-            "The base snaps to grid Y. Dragging snaps distances. Snap selected aligns the world origin.");
+            "The base snaps to grid Y. Dragging snaps distances. Snap to Grid aligns the selection in world space using Snap XZ and Snap Y.");
         ImGui::TreePop();
     }
     if (ImGui::Button("Return to selection"))
@@ -891,56 +913,13 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
     }
 }
 
-// 選択物だけに効く操作。物件頁の Transform の下に一列で出す。
-void ScenePlacementTool::DrawSelectionControls(SceneEditor& editor)
+void ScenePlacementTool::SnapSelectionToGrid(SceneEditor& editor) const
 {
-    const EditorSelection& selection = editor.GetSelection();
-    const SceneObjectDefinition* found = (selection.Type == EditorSelection::Kind::Object) ?
-        editor.GetDefinition().FindObject(selection.Id) : nullptr;
-    const std::optional<SceneObjectDefinition> snapshot = found ? std::optional<SceneObjectDefinition>(*found) : std::nullopt;
-    const SceneObjectDefinition* selected = snapshot.has_value() ? &snapshot.value() : nullptr;
-    const float selectedBaseHeight = selected ? GetSelectionBounds(editor).Min.y : 0.0f;
-    ImGui::BeginDisabled(!selected || !editor.IsEnabled());
-    if (ImGui::Button("Move selected with mouse") && selected)
-    {
-        Reset();
-        m_MovingIds = editor.GetSelectedObjectIds();
-        m_BaseHeight = selectedBaseHeight;
-        m_Operation = Operation::Move;
-    }
-    ImGui_SettingsBar::SameLineIfFits("Use selected height");
-    if (ImGui::Button("Use selected height") && selected)
-    {
-        m_BaseHeight = selectedBaseHeight;
-    }
-    const bool isXZ = ImGui::Button("Snap selected XZ");
-    ImGui_SettingsBar::SameLineIfFits("Snap selected Y");
-    const bool isY = ImGui::Button("Snap selected Y");
-    ImGui_SettingsBar::SameLineIfFits("Snap selected XYZ");
-    const bool isXYZ = ImGui::Button("Snap selected XYZ");
-    if (selected && (isXZ || isY || isXYZ))
-    {
-        const Vector3 origin = GetSelectionCenter(editor);
-        const Vector3 position = SnapPosition(origin, isXZ || isXYZ, isY || isXYZ);
-        std::string error;
-        editor.TransformSelection(origin, position - origin, {}, 1.0f, error);
-        editor.SetMessage(error);
-    }
-    ImGui::EndDisabled();
-    if (editor.GetSelectedObjectIds().size() > 1) return;
-    ImGui::BeginDisabled(!selected || selected->Type == SceneObjectType::Lucian || !editor.IsEnabled());
-    if (ImGui::Button("Place copies of selected") && selected && selected->Type != SceneObjectType::Lucian)
-    {
-        Reset();
-        m_Template = *selected;
-        m_BaseHeight = selectedBaseHeight;
-        m_Operation = Operation::Place;
-    }
-    ImGui::EndDisabled();
-    if (!editor.IsEnabled())
-    {
-        ImGui::SetItemTooltip("Press F1 to use placement tools.");
-    }
+    const Vector3 origin = GetSelectionCenter(editor);
+    const Vector3 position = SnapPosition(origin, m_IsSnapXZ, m_IsSnapY);
+    std::string error;
+    editor.TransformSelection(origin, position - origin, {}, 1.0f, error);
+    editor.SetMessage(error);
 }
 
 void ScenePlacementTool::DrawRailCornerControls(SceneEditor& editor)
