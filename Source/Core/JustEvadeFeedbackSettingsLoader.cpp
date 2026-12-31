@@ -13,7 +13,8 @@ namespace
 {
     using Json = nlohmann::json;
     constexpr int kFormatVersion = 1;
-    constexpr std::initializer_list<const char*> kKeys = {"formatVersion", "blurFadeSeconds", "blurStrength", "rippleSeconds", "rippleRadius", "rippleWidth", "rippleStrength"};
+    constexpr std::initializer_list<const char*> kKeys = {"formatVersion", "blurFadeSeconds", "blurStrength", "rippleSeconds", "rippleRadius", "rippleWidth", "rippleStrength",
+        "warpHitStopSeconds", "counterBlurOutSeconds"};
 
     void ReadRange(const Json& document, const char* key, float& value, float max)
     {
@@ -36,6 +37,8 @@ namespace
         ReadRange(document, "rippleRadius", settings.RippleRadius, 3.0f);
         ReadRange(document, "rippleWidth", settings.RippleWidth, 1.0f);
         ReadRange(document, "rippleStrength", settings.RippleStrength, 0.2f);
+        ReadRange(document, "warpHitStopSeconds", settings.WarpHitStopSeconds, 0.5f);
+        ReadRange(document, "counterBlurOutSeconds", settings.CounterBlurOutSeconds, 1.0f);
         return settings;
     }
 }
@@ -68,6 +71,8 @@ bool JustEvadeFeedbackSettingsLoader::Save(const JustEvadeFeedbackSettings& sett
         document["rippleRadius"] = JsonData::Number(settings.RippleRadius);
         document["rippleWidth"] = JsonData::Number(settings.RippleWidth);
         document["rippleStrength"] = JsonData::Number(settings.RippleStrength);
+        document["warpHitStopSeconds"] = JsonData::Number(settings.WarpHitStopSeconds);
+        document["counterBlurOutSeconds"] = JsonData::Number(settings.CounterBlurOutSeconds);
         Decode(Json(document));
         JsonFile::Save(path, document);
         message = std::string("Saved ") + kPath;

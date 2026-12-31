@@ -40,5 +40,6 @@ struct Bullet
     AttackSettings Attack{};
     CharacterFaction Faction = CharacterFaction::Neutral;
     ColliderId AttackId = 0;
+    std::uint64_t ShooterId = 0;
     bool IsCharacterHit = false; // 地形より手前でキャラクターに当たった。地形の命中特效を重ねない。
 };

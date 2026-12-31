@@ -33,6 +33,7 @@
 #include "Scene/SceneManager.h"
 #include "Object/Character/CharacterEvent.h"
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
+#include "Object/Character/Lucian/Data/LucianDataLoader.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Tools/Editor/Character/ImGui_CombatSettings.h"
 #include "Tools/Editor/Character/ImGui_LucianAnimationEditor.h"
@@ -132,40 +133,24 @@ namespace
         }
     }
 
-    // 精密回避の波紋とスロー中の放射ぼかし。スローの長さと速さは主役の設定が持つ。
-    void DrawJustEvadeFeedback(SceneEditor& editor, Game& game)
+    void DrawJustEvadeFeedback()
     {
-        ImGui::SeparatorText("Screen");
-        std::string message;
-        const BarAction action = ImGui_SettingsBar::Draw("JustEvade", "Just evade screen effects", JustEvadeFeedbackSettingsLoader::kPath, ImGui_SettingsBar::kLive, s_IsJustEvadeModified);
-        if (action == BarAction::Save && JustEvadeFeedbackSettingsLoader::Save(JustEvadeFeedback::Settings, message))
-        {
-            s_IsJustEvadeModified = false;
-        }
-        if (action == BarAction::Reload && JustEvadeFeedbackSettingsLoader::Load(JustEvadeFeedback::Settings, message))
-        {
-            s_IsJustEvadeModified = false;
-            message = "Reloaded just evade settings.";
-        }
-        if (!message.empty())
-        {
-            editor.SetMessage(message);
-        }
         JustEvadeFeedbackSettings& settings = JustEvadeFeedback::Settings;
         bool isChanged = false;
         isChanged |= ImGui::DragFloat("Slow motion radial blur", &settings.BlurStrength, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Blur in (sec)", &settings.BlurFadeSeconds, 0.005f, 0.0f, 3.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Blur out (sec)", &settings.CounterBlurOutSeconds, 0.005f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Ripple width", &settings.RippleWidth, 0.005f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
         isChanged |= ImGui::DragFloat("Ripple strength", &settings.RippleStrength, 0.001f, 0.0f, 0.2f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
         isChanged |= ImGui::DragFloat("Ripple radius", &settings.RippleRadius, 0.01f, 0.0f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("Final radius as a ratio of the screen height.");
         isChanged |= ImGui::DragFloat("Ripple time (sec)", &settings.RippleSeconds, 0.01f, 0.0f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SeparatorText("Just evade counters (light / ground heavy / air heavy)");
+        isChanged |= ImGui::DragFloat("Light hit stop (sec, 0 = default)", &settings.WarpHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
         if (isChanged)
         {
             s_IsJustEvadeModified = true;
         }
-        ImGui::Spacing();
-        ImGui::SeparatorText("Afterimage");
-        ImGui::TextDisabled("Started by the Afterimage event of an action (currently only JustEvade).");
-        WithPlayer(game, [](LucianCharacter& player) { ImGui_LucianSettings::DrawAfterimage(player); });
     }
 
     // 主役の被弾の反応（画面の乱れ・HUD の揺れ・倒れた後の停止）。無敵の長さは主役の設定が持つ。
@@ -326,6 +311,20 @@ namespace
     // 再生中の運鏡には触れず、保存または再読込した設定を次の開始時から使う。
     CameraShotPresets s_ShotDraft;
     bool s_IsShotModified = false;
+    std::string s_ModifiedEvadeShot;
+    bool s_IsEvadePlayerModified = false;
+    LucianJustEvadeSettings s_Evade;
+    LucianAfterimageSettings s_Afterimage;
+
+    bool IsEvadeModified()
+    {
+        return s_IsEvadePlayerModified || s_IsJustEvadeModified || !s_ModifiedEvadeShot.empty();
+    }
+
+    bool AreShotsModified()
+    {
+        return s_IsShotModified || !s_ModifiedEvadeShot.empty();
+    }
     std::string s_ShotToEdit;
     std::string s_SelectedShot;
     ImGui_NamedList::State s_ShotList;
@@ -416,20 +415,301 @@ namespace
         }
         s_ShotRenames.Reset(s_ShotDraft);
         s_IsShotModified = false;
+        s_ModifiedEvadeShot.clear();
         message = "Saved camera shots.";
         return true;
+    }
+
+    void PrepareShotDraft()
+    {
+        if (AreShotsModified() || (!ImGui::IsWindowAppearing() && !s_ShotDraft.empty())) return;
+        s_ShotDraft = CameraManager::GetInstance()->GetShotPresets();
+        s_ShotRenames.Reset(s_ShotDraft);
+    }
+
+    std::string JustEvadeShotName(const LucianActionSettingsSet& actions)
+    {
+        for (const LucianActionEventDefinition& event : actions.JustEvade.Events)
+        {
+            if (event.TimeBasis == LucianEventTime::ClipRatio || event.Time != 0.0f) continue;
+            if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Camera)
+            {
+                return std::string(GetLucianActionEventResourceName(event.Name));
+            }
+        }
+        return {};
+    }
+
+    void ApplyEvadeShot(const std::string& name, const CameraShotSettings& shot)
+    {
+        // 他の運鏡の下書きは反映しない。改名の保存まではイベントが旧名を使う。
+        const auto cameras = CameraManager::GetInstance();
+        CameraShotPresets presets = cameras->GetShotPresets();
+        presets.insert_or_assign(name, shot);
+        cameras->SetShotPresets(presets);
+        if (!s_ModifiedEvadeShot.empty() && s_ModifiedEvadeShot != name)
+        {
+            s_IsShotModified = true;
+        }
+        s_ModifiedEvadeShot = name;
+    }
+
+    bool DrawShotFields(CameraShotSettings& shot, const LucianCharacter* player, bool isEvadePage)
+    {
+        const auto Number = [](const char* label, float& value)
+        {
+            return ImGui::InputFloat(label, &value, 0.01f, 0.1f, "%.4f");
+        };
+        bool isChanged = false;
+        ImGui::SeparatorText("Timing");
+        isChanged |= ImGui::Checkbox("Use real seconds", &shot.IsRealTime);
+        ImGui::SetItemTooltip("Ignores slow motion. Hit stop still pauses the shot.");
+        isChanged |= ImGui::Checkbox("Blend from zero", &shot.IsBlendedFromZero);
+        ImGui::SetItemTooltip("Start at zero weight even when replacing another shot.");
+        isChanged |= Number("Blend in seconds", shot.BlendInSeconds);
+        if (ImGui::Checkbox("Hold through run", &shot.IsHeldThroughRun))
+        {
+            if (shot.IsHeldThroughRun) shot.IsHeldUntilActionEnd = false;
+            isChanged = true;
+        }
+        ImGui::SetItemTooltip("Extends Lucian's forward dash shot through the following run.");
+        if (!shot.IsHeldThroughRun)
+        {
+            isChanged |= ImGui::Checkbox("Hold until action ends", &shot.IsHeldUntilActionEnd);
+            ImGui::SetItemTooltip("Keeps the shot until the action ends (e.g. the just-evade slow motion).");
+            if (!shot.IsHeldUntilActionEnd)
+            {
+                isChanged |= Number("Hold seconds", shot.HoldSeconds);
+            }
+        }
+        isChanged |= Number("Blend out seconds", shot.BlendOutSeconds);
+        ImGui::SetItemTooltip("When the action ends or is interrupted, the rest of the hold is skipped and the blend out starts.");
+        ImGui::SeparatorText("Framing");
+        int mode = shot.CharacterRelative.has_value() ? 1 : 0;
+        if (ImGui::Combo("Mode", &mode, "Offset\0Character Relative\0"))
+        {
+            if (mode == 1)
+            {
+                const Camera& camera = CameraManager::GetInstance()->GetCamera();
+                Vector3 direction = camera.GetTarget() - camera.GetPosition();
+                direction.y = 0.0f;
+                const float originY = player ? player->GetWorldPosition().y : 0.0f;
+                auto& view = shot.CharacterRelative.emplace();
+                view.Distance = std::max(direction.Length(), 0.01f);
+                view.Height = camera.GetPosition().y - originY;
+                view.LookAtHeight = camera.GetTarget().y - originY;
+                view.FieldOfViewDegrees = std::clamp(DirectX::XMConvertToDegrees(camera.GetFieldOfView()), 1.0f, 169.0f);
+            }
+            else
+            {
+                shot.CharacterRelative.reset();
+            }
+            isChanged = true;
+        }
+        isChanged |= ImGui::DragFloat("Roll (deg)", &shot.Offset.RollDegrees, 0.25f, -180.0f, 180.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Positive rotates the picture clockwise. Negative rotates it counterclockwise.");
+        if (shot.CharacterRelative.has_value())
+        {
+            auto& view = *shot.CharacterRelative;
+            int direction = view.IsTargetAxisEnabled ? 1 : 0;
+            if (ImGui::Combo("Direction", &direction, "Current Camera\0Target Axis\0"))
+            {
+                view.IsTargetAxisEnabled = direction == 1;
+                isChanged = true;
+            }
+            if (view.IsTargetAxisEnabled)
+            {
+                isChanged |= ImGui::SliderFloat("Axis angle (deg)", &view.AxisAngleDegrees, 0.0f, 90.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("Uses the side closest to the starting camera. Zero is directly behind the player.");
+                isChanged |= ImGui::SliderFloat("Target ratio", &view.TargetRatio, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("Horizontal focus: 0 = player, 0.5 = midpoint, 1 = target.");
+                ImGui::TextWrapped("Preview uses the locked enemy. Without a target the starting camera yaw is kept.");
+            }
+            ImGui::TextWrapped("Heights are relative to the player's feet.");
+            isChanged |= Number("Horizontal distance (m)", view.Distance);
+            isChanged |= Number("Camera height (m)", view.Height);
+            isChanged |= Number("Look-at height (m)", view.LookAtHeight);
+            isChanged |= ImGui::DragFloat("FOV (deg)", &view.FieldOfViewDegrees, 0.25f, 1.0f, 169.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            view.Distance = std::max(view.Distance, 0.01f);
+        }
+        else
+        {
+            isChanged |= Number("Arm length offset", shot.Offset.ArmLength);
+            ImGui::SetItemTooltip("Negative moves the camera closer.");
+            isChanged |= Number("FOV offset (deg)", shot.Offset.FieldOfViewDegrees);
+            isChanged |= Number("Yaw offset (deg)", shot.Offset.YawDegrees);
+            isChanged |= Number("Pitch offset (deg)", shot.Offset.PitchDegrees);
+            ImGui::SetItemTooltip("Positive raises the camera to look down.");
+            isChanged |= ImGui::SliderFloat("FOV reduction", &shot.Offset.FieldOfViewReduction, 0.0f, 0.9f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            isChanged |= ImGui::SliderFloat("Target focus", &shot.Offset.TargetFocus, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("Frame the midpoint between the player and the attack target or locked enemy.");
+            ImGui::SeparatorText("Offsets (x: camera right, y: world up, z: horizontal forward)");
+            isChanged |= ImGui::InputFloat3("Position offset", &shot.Offset.Position.x, "%.3f");
+            ImGui::SetItemTooltip("Moves the camera; it keeps looking at the same point. Not pushed out of walls.");
+            isChanged |= ImGui::InputFloat3("Look-at offset", &shot.Offset.LookAt.x, "%.3f");
+        }
+        ImGui::SeparatorText("Shake on start");
+        isChanged |= ImGui::DragFloat("Amplitude (deg)", &shot.Shake.AmplitudeDegrees, 0.01f, 0.0f, 89.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= Number("Duration (real sec)", shot.Shake.DurationSeconds);
+        isChanged |= Number("Cycles", shot.Shake.Cycles);
+        ImGui::TextDisabled("Set amplitude to zero to disable shake.");
+        shot.Shake.DurationSeconds = std::max(shot.Shake.DurationSeconds, 0.0f);
+        shot.Shake.Cycles = std::max(shot.Shake.Cycles, 0.0f);
+        // 読み込み時の範囲に収め、下書きが保存できない値にならないようにする。
+        shot.BlendInSeconds = std::max(shot.BlendInSeconds, 0.0f);
+        shot.HoldSeconds = std::max(shot.HoldSeconds, 0.0f);
+        shot.BlendOutSeconds = std::max(shot.BlendOutSeconds, 0.0f);
+        shot.Offset.FieldOfViewDegrees = std::clamp(shot.Offset.FieldOfViewDegrees, -169.0f, 169.0f);
+        shot.Offset.PitchDegrees = std::clamp(shot.Offset.PitchDegrees, -88.0f, 88.0f);
+        if (ImGui::Button("Preview"))
+        {
+            CameraShotSettings preview = shot;
+            if (preview.IsHeldUntilActionEnd && isEvadePage)
+            {
+                preview.IsHeldUntilActionEnd = false;
+                preview.HoldSeconds = std::max(0.0f, s_Evade.SlowSeconds - preview.BlendInSeconds);
+            }
+            CameraManager::GetInstance()->StartShot(preview);
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("Plays this draft now (3D free camera only). Ending the current action ends it early.");
+        return isChanged;
+    }
+
+    bool SaveJustEvade(std::string& message)
+    {
+        if (!s_ModifiedEvadeShot.empty())
+        {
+            CameraShotPresets saved;
+            if (!CameraShotSettingsLoader::Load(saved, message)) return false;
+            const auto draft = s_ShotDraft.find(s_ShotRenames.GetCurrentName(s_ModifiedEvadeShot));
+            const auto target = saved.find(s_ModifiedEvadeShot);
+            if (draft == s_ShotDraft.end() || target == saved.end())
+            {
+                message = "Missing camera shot: " + s_ModifiedEvadeShot;
+                return false;
+            }
+            target->second = draft->second;
+            if (!CameraShotSettingsLoader::Save(saved, message)) return false;
+            s_ModifiedEvadeShot.clear();
+        }
+        if (s_IsEvadePlayerModified && !LucianDataLoader::SaveJustEvadeSettings(s_Evade, s_Afterimage, message)) return false;
+        s_IsEvadePlayerModified = false;
+        if (s_IsJustEvadeModified && !JustEvadeFeedbackSettingsLoader::Save(JustEvadeFeedback::Settings, message)) return false;
+        s_IsJustEvadeModified = false;
+        message = "Saved Just Evade.";
+        return true;
+    }
+
+    bool ReloadJustEvade(const std::string& name, std::string& message)
+    {
+        // 全部読めてから反映し、他の頁の未保存の値は残す。
+        LucianCharacterData data;
+        JustEvadeFeedbackSettings feedback;
+        CameraShotPresets shots;
+        if (!LucianDataLoader::LoadCharacter(data, message) ||
+            !JustEvadeFeedbackSettingsLoader::Load(feedback, message) ||
+            !CameraShotSettingsLoader::Load(shots, message)) return false;
+
+        if (!name.empty())
+        {
+            const auto saved = shots.find(name);
+            const auto draft = s_ShotDraft.find(s_ShotRenames.GetCurrentName(name));
+            if (saved == shots.end() || draft == s_ShotDraft.end())
+            {
+                message = "Missing camera shot: " + name;
+                return false;
+            }
+            draft->second = saved->second;
+            ApplyEvadeShot(name, saved->second);
+            s_ModifiedEvadeShot.clear();
+        }
+        s_Evade = data.JustEvade;
+        s_Afterimage = data.Afterimage;
+        JustEvadeFeedback::Settings = feedback;
+        s_IsEvadePlayerModified = false;
+        s_IsJustEvadeModified = false;
+        message = "Reloaded Just Evade.";
+        return true;
+    }
+
+    void DrawJustEvade(SceneEditor& editor, Game& game)
+    {
+        static bool s_IsLoaded = false;
+        static std::string s_SavedShotName;
+        std::string message;
+        if (!s_IsLoaded)
+        {
+            LucianCharacterData data;
+            if (!LucianDataLoader::LoadCharacter(data, message))
+            {
+                ImGui::TextWrapped("%s", message.c_str());
+                return;
+            }
+            s_Evade = data.JustEvade;
+            s_Afterimage = data.Afterimage;
+            s_SavedShotName = JustEvadeShotName(data.ActionSettings);
+            s_IsLoaded = true;
+        }
+        PrepareShotDraft();
+        LucianCharacter* player = FindPlayer(game);
+        const std::string name = player ? JustEvadeShotName(player->GetActionSettings()) : s_SavedShotName;
+        const BarAction action = ImGui_SettingsBar::Draw("JustEvade", "Just Evade",
+            "lucian.json / camera_shots.json / just_evade_feedback.json", ImGui_SettingsBar::kLive, IsEvadeModified());
+        if (action == BarAction::Save) SaveJustEvade(message);
+        if (action == BarAction::Reload) ReloadJustEvade(name, message);
+        if (!message.empty()) editor.SetMessage(message);
+        ImGui::TextDisabled("Changes apply to the next Just Evade. No stage restart needed.");
+
+        ImGui::SeparatorText("Detection");
+        bool isChanged = ImGui::DragFloat("Detection radius scale", &s_Evade.RadiusScale, 0.01f, 0.01f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::Checkbox("Ignore evaded attack", &s_Evade.IsEvadedAttackIgnored);
+        isChanged |= ImGui::DragFloat("Post invincibility (sec)", &s_Evade.PostInvincibilitySeconds, 0.01f, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Message duration (sec)", &s_Evade.MessageSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SeparatorText("Slow Motion");
+        isChanged |= ImGui::DragFloat("Slow time scale", &s_Evade.SlowTimeScale, 0.01f, 0.01f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Slow duration (sec)", &s_Evade.SlowSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        if (ImGui::CollapsingHeader("Camera Shot", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            const auto shot = s_ShotDraft.find(s_ShotRenames.GetCurrentName(name));
+            if (shot != s_ShotDraft.end())
+            {
+                ImGui::Text("Shared preset: %s", shot->first.c_str());
+                if (DrawShotFields(shot->second, player, true))
+                {
+                    ApplyEvadeShot(name, shot->second);
+                }
+            }
+            else
+            {
+                ImGui::TextDisabled("No camera shot found at the start of JustEvade.");
+            }
+        }
+        if (ImGui::CollapsingHeader("Post Effect & Counter Attack", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            DrawJustEvadeFeedback();
+        }
+        if (ImGui::CollapsingHeader("Afterimage"))
+        {
+            isChanged |= ImGui_LucianSettings::DrawAfterimage(s_Afterimage);
+        }
+        s_IsEvadePlayerModified |= isChanged;
+        if (player)
+        {
+            player->SetJustEvadeSettings(s_Evade);
+            if (LucianAfterimages* afterimages = player->GetAfterimages())
+            {
+                afterimages->SetPlaybackSettings(s_Afterimage);
+            }
+        }
     }
 
     void DrawCameraShots(SceneEditor& editor, Game& game)
     {
         const auto cameras = CameraManager::GetInstance();
-        if (!s_IsShotModified && (ImGui::IsWindowAppearing() || s_ShotDraft.empty()))
-        {
-            s_ShotDraft = cameras->GetShotPresets();
-            s_ShotRenames.Reset(s_ShotDraft);
-        }
+        PrepareShotDraft();
         const BarAction action = ImGui_SettingsBar::Draw("CameraShots", "All characters", CameraShotSettingsLoader::kPath,
-            "Save or reload to update the next shot.", s_IsShotModified);
+            "Just Evade updates live. Save or reload other shots to apply.", AreShotsModified());
         std::string message;
         if (action == BarAction::Save) SaveCameraShots(editor, game, message);
         if (action == BarAction::Reload && CameraShotSettingsLoader::Load(s_ShotDraft, message))
@@ -437,6 +717,7 @@ namespace
             cameras->SetShotPresets(s_ShotDraft);
             s_ShotRenames.Reset(s_ShotDraft);
             s_IsShotModified = false;
+            s_ModifiedEvadeShot.clear();
             message = "Reloaded camera shots.";
         }
         if (!message.empty()) editor.SetMessage(message);
@@ -459,55 +740,17 @@ namespace
         CameraShotSettings* selected = ImGui_NamedList::DrawList(s_ShotList, rules, s_ShotDraft, s_SelectedShot);
         if (!selected) return;
 
-        CameraShotSettings& shot = *selected;
-        const auto Number = [](const char* label, float& value)
+        const LucianCharacter* player = FindPlayer(game);
+        if (!DrawShotFields(*selected, player, false)) return;
+        const std::string name = s_ShotRenames.GetSavedName(s_SelectedShot);
+        if (player && name == JustEvadeShotName(player->GetActionSettings()))
         {
-            return ImGui::InputFloat(label, &value, 0.01f, 0.1f, "%.4f");
-        };
-        bool isChanged = false;
-        ImGui::SeparatorText("Timing (game seconds)");
-        isChanged |= Number("Blend in seconds", shot.BlendInSeconds);
-        if (ImGui::Checkbox("Hold through run", &shot.IsHeldThroughRun))
-        {
-            if (shot.IsHeldThroughRun) shot.IsHeldUntilActionEnd = false;
-            isChanged = true;
+            ApplyEvadeShot(name, *selected);
         }
-        ImGui::SetItemTooltip("Extends Lucian's forward dash shot through the following run.");
-        if (!shot.IsHeldThroughRun)
+        else
         {
-            isChanged |= ImGui::Checkbox("Hold until action ends", &shot.IsHeldUntilActionEnd);
-            ImGui::SetItemTooltip("Keeps the shot until the action ends (e.g. the just-evade slow motion).");
-            if (!shot.IsHeldUntilActionEnd)
-            {
-                isChanged |= Number("Hold seconds", shot.HoldSeconds);
-            }
+            s_IsShotModified = true;
         }
-        isChanged |= Number("Blend out seconds", shot.BlendOutSeconds);
-        ImGui::SetItemTooltip("When the action ends or is interrupted, the rest of the hold is skipped and the blend out starts.");
-        ImGui::SeparatorText("Framing");
-        isChanged |= Number("Arm length offset", shot.Offset.ArmLength);
-        ImGui::SetItemTooltip("Negative moves the camera closer.");
-        isChanged |= Number("FOV offset (deg)", shot.Offset.FieldOfViewDegrees);
-        isChanged |= Number("Yaw offset (deg)", shot.Offset.YawDegrees);
-        isChanged |= Number("Pitch offset (deg)", shot.Offset.PitchDegrees);
-        ImGui::SetItemTooltip("Positive raises the camera to look down.");
-        ImGui::SeparatorText("Offsets (x: camera right, y: world up, z: horizontal forward)");
-        isChanged |= ImGui::InputFloat3("Position offset", &shot.Offset.Position.x, "%.3f");
-        ImGui::SetItemTooltip("Moves the camera; it keeps looking at the same point. Not pushed out of walls.");
-        isChanged |= ImGui::InputFloat3("Look-at offset", &shot.Offset.LookAt.x, "%.3f");
-        // 読み込み時の範囲に収め、下書きが保存できない値にならないようにする。
-        shot.BlendInSeconds = std::max(shot.BlendInSeconds, 0.0f);
-        shot.HoldSeconds = std::max(shot.HoldSeconds, 0.0f);
-        shot.BlendOutSeconds = std::max(shot.BlendOutSeconds, 0.0f);
-        shot.Offset.FieldOfViewDegrees = std::clamp(shot.Offset.FieldOfViewDegrees, -169.0f, 169.0f);
-        shot.Offset.PitchDegrees = std::clamp(shot.Offset.PitchDegrees, -88.0f, 88.0f);
-        if (ImGui::Button("Preview"))
-        {
-            cameras->StartShot(shot);
-        }
-        ImGui::SameLine();
-        ImGui::TextDisabled("Plays this draft now (3D free camera only). Ending the current action ends it early.");
-        s_IsShotModified |= isChanged;
     }
 
     // 受撃の揺れ、遮蔽の淡化、自動旋回の頁。どれも gameplay_camera.json に入るので、Save はまとめて書く。
@@ -1140,8 +1383,7 @@ namespace
     {
         if (Category("Player"))
         {
-            PageItem(Page::JustEvade, "Just evade", "lucian dodge evade slow motion detection radius time scale",
-                ImGui_LucianSettings::IsCombatModified());
+            PageItem(Page::JustEvade, "Just Evade", "lucian dodge evade slow motion detection radius time scale invincibility shake character relative target axis angle ratio ripple radial blur clone afterimage warp slash roll camera fov hit stop", IsEvadeModified());
             PageItem(Page::LucianFootsteps, "Footsteps & foot IK", "lucian foot contact effect landing dash dust ik sole pelvis",
                 ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::LucianAppearance, "Appearance", "lucian look face sdf shadow dither fade outline",
@@ -1207,13 +1449,11 @@ namespace
             PageItem(Page::PlayerHit, "Player hit & defeat", "player hit glitch tear color split hud shake invincible death defeated freeze dolly zoom",
                 s_IsPlayerHitModified || ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::SwordKill, "Sword kill", "sword kill radial blur swing shake", s_IsSwordKillModified);
-            PageItem(Page::JustEvadeEffects, "Just evade effects", "just evade ripple radial blur clone afterimage",
-                s_IsJustEvadeModified || ImGui_LucianSettings::IsAfterimageModified());
             ImGui::TreePop();
         }
         if (Category("Camera"))
         {
-            PageItem(Page::CameraShots, "Camera Shots", "camera shot preset action event framing fov preview", s_IsShotModified);
+            PageItem(Page::CameraShots, "Camera Shots", "camera shot preset action event framing fov preview roll warp slash focus", AreShotsModified());
             PageItem(Page::LockOnCamera, "Lock-on camera", "lock on target framing arm acquire release distance assist look up drone",
                 ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::CameraAutoTurn, "Auto turn", "camera auto turn rotate follow behind move direction speed delay yaw",
@@ -1266,7 +1506,7 @@ namespace
         std::vector<ImGui_GameSettings::UnsavedItem> items;
         if (ImGui_LucianSettings::IsCombatModified())
         {
-            items.push_back({"Footsteps, lock-on camera, hit invincibility & just evade (lucian.json)", ImGui_LucianSettings::SaveCombat});
+            items.push_back({"Footsteps, lock-on camera & hit invincibility (lucian.json)", ImGui_LucianSettings::SaveCombat});
         }
         if (editor.IsLucianModified() && editor.IsLucianLoaded())
         {
@@ -1279,10 +1519,6 @@ namespace
         // 主役から直接読む頁。主役がいないと編集もできないので、いないときは載せない。
         if (LucianCharacter* player = FindPlayer(game))
         {
-            if (ImGui_LucianSettings::IsAfterimageModified())
-            {
-                items.push_back({"Afterimage", [player](std::string& m) { return ImGui_LucianSettings::SaveAfterimage(*player, m); }});
-            }
             if (ImGui_LucianSettings::IsSwordTrailModified())
             {
                 items.push_back({"Sword trail", [player](std::string& m) { return ImGui_LucianSettings::SaveSwordTrail(*player, m); }});
@@ -1306,8 +1542,7 @@ namespace
             [](std::string& m) { return PlayerHitFeedbackSettingsLoader::Save(PlayerHitFeedback::Settings, m); }));
         if (s_IsSwordKillModified) items.push_back(FlagItem("Sword kill", s_IsSwordKillModified,
             [](std::string& m) { return SwordKillFeedbackSettingsLoader::Save(SwordKillFeedback::Settings, m); }));
-        if (s_IsJustEvadeModified) items.push_back(FlagItem("Just evade", s_IsJustEvadeModified,
-            [](std::string& m) { return JustEvadeFeedbackSettingsLoader::Save(JustEvadeFeedback::Settings, m); }));
+        if (IsEvadeModified()) items.push_back({"Just Evade", SaveJustEvade});
         if (s_IsShotModified) items.push_back({"Camera Shots", [&editor, &game](std::string& m) { return SaveCameraShots(editor, game, m); }});
         if (s_IsGameplayCameraModified) items.push_back(FlagItem("Hit camera shake, occlusion fade & auto turn", s_IsGameplayCameraModified,
             [](std::string& m)
@@ -1381,8 +1616,7 @@ namespace
         case Page::HitVibration: DrawHitVibration(editor); break;
         case Page::PlayerHit: DrawPlayerHitFeedback(editor, game); break;
         case Page::SwordKill: DrawSwordKillFeedback(editor); break;
-        case Page::JustEvade: ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::JustEvade); break;
-        case Page::JustEvadeEffects: DrawJustEvadeFeedback(editor, game); break;
+        case Page::JustEvade: DrawJustEvade(editor, game); break;
         case Page::Drone: ImGui_LucianSettings::DrawDrone(editor); break;
         case Page::LockOnCamera: ImGui_LucianSettings::DrawCombat(editor, FindPlayer(game), ImGui_LucianSettings::CombatPage::LockOn); break;
         case Page::CameraShots: DrawCameraShots(editor, game); break;

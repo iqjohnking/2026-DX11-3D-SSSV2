@@ -60,6 +60,7 @@ void BulletManager::Update(float deltaTime)
         }
         CollisionSystem::SweptAttack sweep;
         sweep.Id = bullet.AttackId;
+        sweep.ShooterId = bullet.ShooterId;
         sweep.Path = trace;
         sweep.Radius = bullet.GetWorldRadius();
         sweep.IsHitStage = isHitStage;

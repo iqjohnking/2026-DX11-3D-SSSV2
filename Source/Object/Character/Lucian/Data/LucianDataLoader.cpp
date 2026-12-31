@@ -879,7 +879,7 @@ bool LucianDataLoader::SaveDroneBulletCameraInteraction(const CameraInteractionS
     catch (const std::exception& exception) { error = exception.what(); return false; }
 }
 
-bool LucianDataLoader::SaveAfterimagePlayback(const LucianAfterimageSettings& settings, std::string& error)
+bool LucianDataLoader::SaveJustEvadeSettings(const LucianJustEvadeSettings& evade, const LucianAfterimageSettings& settings, std::string& error)
 {
     error.clear();
     try
@@ -887,6 +887,13 @@ bool LucianDataLoader::SaveAfterimagePlayback(const LucianAfterimageSettings& se
         const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
         OrderedJson document = JsonFile::LoadOrdered(path);
         DecodeCharacter(document);
+        OrderedJson& just = document["justEvade"];
+        just["radiusScale"] = JsonData::Number(evade.RadiusScale);
+        just["messageSeconds"] = JsonData::Number(evade.MessageSeconds);
+        just["slowTimeScale"] = JsonData::Number(evade.SlowTimeScale);
+        just["slowSeconds"] = JsonData::Number(evade.SlowSeconds);
+        just["ignoreEvadedAttack"] = evade.IsEvadedAttackIgnored;
+        just["postInvincibilitySeconds"] = JsonData::Number(evade.PostInvincibilitySeconds);
         OrderedJson& afterimage = document["afterimage"];
         afterimage.erase("seconds");
         afterimage["distance"] = JsonData::Number(settings.Distance);
@@ -977,13 +984,6 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         foot["rotationWeight"] = JsonData::Number(data.FootIK.RotationWeight);
         foot["maxPelvisDrop"] = JsonData::Number(data.FootIK.MaxPelvisDrop);
         foot["pelvisDropRatePerSecond"] = JsonData::Number(data.FootIK.PelvisDropRatePerSecond);
-        OrderedJson& just = document["justEvade"];
-        just["radiusScale"] = JsonData::Number(data.JustEvade.RadiusScale);
-        just["messageSeconds"] = JsonData::Number(data.JustEvade.MessageSeconds);
-        just["slowTimeScale"] = JsonData::Number(data.JustEvade.SlowTimeScale);
-        just["slowSeconds"] = JsonData::Number(data.JustEvade.SlowSeconds);
-        just["ignoreEvadedAttack"] = data.JustEvade.IsEvadedAttackIgnored;
-        just["postInvincibilitySeconds"] = JsonData::Number(data.JustEvade.PostInvincibilitySeconds);
         OrderedJson& lock = document["lockOn"];
         lock["acquireDistance"] = JsonData::Number(data.LockOn.AcquireDistance);
         lock["releaseDistance"] = JsonData::Number(data.LockOn.ReleaseDistance);

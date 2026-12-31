@@ -22,7 +22,8 @@ namespace
         const std::string shotsContext = context + ".cameraShots";
         constexpr std::array kShotKeys = {"positionOffset", "lookAtOffset", "armLengthOffset", "fieldOfViewOffsetDegrees",
             "yawOffsetDegrees", "pitchOffsetDegrees", "blendInSeconds", "blendOutSeconds",
-            "holdSeconds", "holdUntilActionEnd", "holdThroughRun"};
+            "holdSeconds", "holdUntilActionEnd", "holdThroughRun", "rollDegrees", "fieldOfViewReduction",
+            "targetFocus", "isRealTime", "isBlendedFromZero", "characterRelative", "shake"};
         const std::span<const char* const> requiredKeys = std::span(kShotKeys).first<8>();
         for (const auto& [name, entry] : shots.items())
         {
@@ -37,12 +38,86 @@ namespace
                 }
             }
             CameraShotSettings shot;
+            if (entry.contains("characterRelative"))
+            {
+                const auto& view = JsonData::Object(entry, "characterRelative", shotContext);
+                const std::string path = shotContext + ".characterRelative";
+                if (view.contains("direction"))
+                {
+                    JsonData::CheckKeys(view, {"distance", "height", "lookAtHeight", "fieldOfViewDegrees",
+                        "direction", "axisAngleDegrees", "targetRatio"}, true, path);
+                }
+                else
+                {
+                    JsonData::CheckKeys(view, {"distance", "height", "lookAtHeight", "fieldOfViewDegrees"}, true, path);
+                }
+                auto& relative = shot.CharacterRelative.emplace();
+                JsonData::ReadPositive(view, "distance", relative.Distance, path);
+                JsonData::Read(view, "height", relative.Height, path);
+                JsonData::Read(view, "lookAtHeight", relative.LookAtHeight, path);
+                JsonData::ReadPositive(view, "fieldOfViewDegrees", relative.FieldOfViewDegrees, path);
+                std::string direction = "CurrentCamera";
+                JsonData::Read(view, "direction", direction, path);
+                if (direction != "CurrentCamera" && direction != "TargetAxis")
+                {
+                    JsonData::Fail(path + ".direction", "expected CurrentCamera or TargetAxis.");
+                }
+                relative.IsTargetAxisEnabled = direction == "TargetAxis";
+                JsonData::ReadNonNegative(view, "axisAngleDegrees", relative.AxisAngleDegrees, path);
+                JsonData::ReadNonNegative(view, "targetRatio", relative.TargetRatio, path);
+                if (relative.AxisAngleDegrees > 90.0f)
+                {
+                    JsonData::Fail(path + ".axisAngleDegrees", "must be at most 90.");
+                }
+                if (relative.TargetRatio > 1.0f)
+                {
+                    JsonData::Fail(path + ".targetRatio", "must be at most 1.");
+                }
+                if (relative.Distance < 0.01f)
+                {
+                    JsonData::Fail(path + ".distance", "must be at least 0.01.");
+                }
+                if (relative.FieldOfViewDegrees < 1.0f || relative.FieldOfViewDegrees > 169.0f)
+                {
+                    JsonData::Fail(path + ".fieldOfViewDegrees", "must be between 1 and 169.");
+                }
+            }
+            if (entry.contains("shake"))
+            {
+                const auto& shake = JsonData::Object(entry, "shake", shotContext);
+                const std::string path = shotContext + ".shake";
+                JsonData::CheckKeys(shake, {"amplitudeDegrees", "durationSeconds", "cycles"}, true, path);
+                JsonData::ReadNonNegative(shake, "amplitudeDegrees", shot.Shake.AmplitudeDegrees, path);
+                JsonData::ReadNonNegative(shake, "durationSeconds", shot.Shake.DurationSeconds, path);
+                JsonData::ReadNonNegative(shake, "cycles", shot.Shake.Cycles, path);
+                if (shot.Shake.AmplitudeDegrees > 89.0f)
+                {
+                    JsonData::Fail(path + ".amplitudeDegrees", "must be at most 89.");
+                }
+            }
             JsonData::Read(entry, "positionOffset", shot.Offset.Position, shotContext);
             JsonData::Read(entry, "lookAtOffset", shot.Offset.LookAt, shotContext);
             JsonData::Read(entry, "armLengthOffset", shot.Offset.ArmLength, shotContext);
             JsonData::Read(entry, "fieldOfViewOffsetDegrees", shot.Offset.FieldOfViewDegrees, shotContext);
             JsonData::Read(entry, "yawOffsetDegrees", shot.Offset.YawDegrees, shotContext);
             JsonData::Read(entry, "pitchOffsetDegrees", shot.Offset.PitchDegrees, shotContext);
+            JsonData::Read(entry, "rollDegrees", shot.Offset.RollDegrees, shotContext);
+            JsonData::ReadNonNegative(entry, "fieldOfViewReduction", shot.Offset.FieldOfViewReduction, shotContext);
+            JsonData::ReadNonNegative(entry, "targetFocus", shot.Offset.TargetFocus, shotContext);
+            JsonData::Read(entry, "isRealTime", shot.IsRealTime, shotContext);
+            JsonData::Read(entry, "isBlendedFromZero", shot.IsBlendedFromZero, shotContext);
+            if (std::abs(shot.Offset.RollDegrees) > 180.0f)
+            {
+                JsonData::Fail(shotContext + ".rollDegrees", "must be between -180 and 180.");
+            }
+            if (shot.Offset.FieldOfViewReduction > 0.9f)
+            {
+                JsonData::Fail(shotContext + ".fieldOfViewReduction", "must be at most 0.9.");
+            }
+            if (shot.Offset.TargetFocus > 1.0f)
+            {
+                JsonData::Fail(shotContext + ".targetFocus", "must be at most 1.");
+            }
             JsonData::ReadNonNegative(entry, "blendInSeconds", shot.BlendInSeconds, shotContext);
             JsonData::Read(entry, "holdUntilActionEnd", shot.IsHeldUntilActionEnd, shotContext);
             JsonData::Read(entry, "holdThroughRun", shot.IsHeldThroughRun, shotContext);
@@ -109,6 +184,45 @@ bool CameraShotSettingsLoader::Save(const CameraShotPresets& presets, std::strin
                 {"pitchOffsetDegrees", JsonData::Number(offset.PitchDegrees)},
                 {"blendInSeconds", JsonData::Number(shot.BlendInSeconds)},
                 {"blendOutSeconds", JsonData::Number(shot.BlendOutSeconds)}};
+            if (shot.CharacterRelative.has_value())
+            {
+                const auto& view = *shot.CharacterRelative;
+                shots[name]["characterRelative"] = {
+                    {"distance", JsonData::Number(view.Distance)},
+                    {"height", JsonData::Number(view.Height)},
+                    {"lookAtHeight", JsonData::Number(view.LookAtHeight)},
+                    {"fieldOfViewDegrees", JsonData::Number(view.FieldOfViewDegrees)},
+                    {"direction", view.IsTargetAxisEnabled ? "TargetAxis" : "CurrentCamera"},
+                    {"axisAngleDegrees", JsonData::Number(view.AxisAngleDegrees)},
+                    {"targetRatio", JsonData::Number(view.TargetRatio)}};
+            }
+            if (shot.Shake.AmplitudeDegrees != 0.0f || shot.Shake.DurationSeconds != 0.0f || shot.Shake.Cycles != 0.0f)
+            {
+                shots[name]["shake"] = {
+                    {"amplitudeDegrees", JsonData::Number(shot.Shake.AmplitudeDegrees)},
+                    {"durationSeconds", JsonData::Number(shot.Shake.DurationSeconds)},
+                    {"cycles", JsonData::Number(shot.Shake.Cycles)}};
+            }
+            if (offset.RollDegrees != 0.0f)
+            {
+                shots[name]["rollDegrees"] = JsonData::Number(offset.RollDegrees);
+            }
+            if (offset.FieldOfViewReduction != 0.0f)
+            {
+                shots[name]["fieldOfViewReduction"] = JsonData::Number(offset.FieldOfViewReduction);
+            }
+            if (offset.TargetFocus != 0.0f)
+            {
+                shots[name]["targetFocus"] = JsonData::Number(offset.TargetFocus);
+            }
+            if (shot.IsRealTime)
+            {
+                shots[name]["isRealTime"] = true;
+            }
+            if (shot.IsBlendedFromZero)
+            {
+                shots[name]["isBlendedFromZero"] = true;
+            }
             if (shot.IsHeldUntilActionEnd)
             {
                 shots[name]["holdUntilActionEnd"] = true;

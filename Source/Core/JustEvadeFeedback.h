@@ -17,6 +17,9 @@ struct JustEvadeFeedbackSettings
     float RippleRadius = 0.0f;
     float RippleWidth = 0.0f;
     float RippleStrength = 0.0f;
+    // 通常攻撃で追撃する時の演出。時間はすべて実時間。
+    float WarpHitStopSeconds = 0.0f;
+    float CounterBlurOutSeconds = 0.0f;
 };
 
 /// 精密回避の成功時の波紋と、スロー中の放射ぼかしを実時間で進める。

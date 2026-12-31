@@ -17,6 +17,10 @@
         "Light": {
             "lifetimeSeconds": 0.18
         },
+        "WarpSlash": {
+            "brightnessGain": 1.4,
+            "addedLight": 0.6
+        },
         "Medium": {},
         "Heavy": {
             "lifetimeSeconds": 0.15

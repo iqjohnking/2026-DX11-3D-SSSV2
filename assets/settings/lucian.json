@@ -774,16 +774,6 @@
             },
             "events": [
                 {
-                    "name": "Sound:JustEvadeAttack",
-                    "phase": "Main",
-                    "atPhaseSeconds": 0.0
-                },
-                {
-                    "name": "Camera:JustEvadeAttackPull",
-                    "phase": "Main",
-                    "atPhaseSeconds": 0.0
-                },
-                {
                     "name": "HitboxOn",
                     "phase": "Main",
                     "atPhaseSeconds": 0.22
@@ -892,16 +882,6 @@
                 "strength": "Light"
             },
             "events": [
-                {
-                    "name": "Sound:JustEvadeAttack",
-                    "phase": "Main",
-                    "atPhaseSeconds": 0.0
-                },
-                {
-                    "name": "Camera:JustEvadeAttackPull",
-                    "phase": "Main",
-                    "atPhaseSeconds": 0.0
-                },
                 {
                     "name": "HitboxOn",
                     "phase": "Main",

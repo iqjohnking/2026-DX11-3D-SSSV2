@@ -44,6 +44,7 @@ public:
     {
         ColliderId Id = 0;
         std::uint64_t OwnerObjectId = 0; // 集合外の弾は 0。
+        std::uint64_t ShooterId = 0; // 発射者が消えても弾の判定は残す。
         Segment Path{};
         float Radius = 0.0f;
         // 提出側が移動を止めるために RaycastStage で求めた結果を渡す。

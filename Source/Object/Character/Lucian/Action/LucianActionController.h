@@ -103,6 +103,7 @@ public:
 
     // ===== 細部 =====
     std::span<const Event> GetTriggeredEvents() const { return m_TriggeredEvents; }
+    bool IsWarpSlashActive() const { return m_IsWarpSlashActive; }
     bool IsSlowMotionActive() const { return m_SlowMotionRemainingSeconds > 0.0f; }
     std::span<const EffectStart> GetStartedEffects() const { return m_StartedEffects; }
     /// Actionのイベントを終えるたびに変わる番号。Action全体に属する循環エフェクトは、この番号が変わったら止める。
@@ -334,6 +335,7 @@ private:
 
     // 精密回避と反撃（LucianAction_JustEvade.cpp／LucianAction_JustEvadeAttack.cpp）。
     bool BeginJustEvade();
+    void FaceJustEvadeTarget();
     bool BeginJustEvadeAttack();
     bool BeginAirJustEvadeAttack();
     void UpdateAirJustEvadeAttack(const Input& input);
@@ -492,7 +494,9 @@ private:
     bool m_WasJustEvadeAirborne = false;
     bool m_HasStartedAirCounterSlashes = false;
     std::uint64_t m_JustEvadeAttackerId = 0;
+    std::uint64_t m_HeavyCounterTargetId = 0;
     DirectX::SimpleMath::Vector3 m_JustEvadeWarpDirection{};
+    bool m_IsWarpSlashActive = false;
     float m_SlowMotionRemainingSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 m_DashDirection{};
     // 回避開始時の水平速度。踏み込みの間にこの速度から 0 へ落とす。

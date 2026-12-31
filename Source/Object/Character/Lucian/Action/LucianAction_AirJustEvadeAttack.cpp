@@ -15,6 +15,7 @@ bool LucianActionController::BeginAirJustEvadeAttack()
 
     StopSlowMotion();
     InitializeActionState(ActionState::AirJustEvadeAttack);
+    FaceJustEvadeTarget();
     ResetForActionStart();
     m_HasRunIntent = false;
     m_HasStartedAirCounterSlashes = false;

@@ -5,5 +5,7 @@
     "rippleSeconds": 0.45,
     "rippleRadius": 1.1,
     "rippleWidth": 0.1,
-    "rippleStrength": 0.06
+    "rippleStrength": 0.06,
+    "warpHitStopSeconds": 0.0,
+    "counterBlurOutSeconds": 0.06
 }

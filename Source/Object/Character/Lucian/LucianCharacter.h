@@ -182,6 +182,7 @@ public:
     LucianRenderingSettings GetRenderingSettings() const;
     const CameraInteractionSettings& GetDroneBulletCameraInteraction() const { return m_Drone.GetBulletCameraInteraction(); }
     void SetDroneBulletCameraInteraction(const CameraInteractionSettings& settings) { m_Drone.SetBulletCameraInteraction(settings); }
+    void SetJustEvadeSettings(const LucianJustEvadeSettings& settings) { m_JustEvadeSettings = settings; }
     void SetHitInvincibleSeconds(float seconds) { m_HitInvincibleSeconds = seconds; }
     void SetDroneAimCameraFollowEnabled(bool isEnabled) { m_Drone.SetAimCameraFollowEnabled(isEnabled); }
     bool IsDroneHoverEnabled() const { return m_Drone.IsHoverEnabled(); }
@@ -262,9 +263,10 @@ private:
 
     // ===== 精密回避 =====
     bool IsJustEvading() const;
-    bool HasJustEvadeCounterTarget(bool isAirCounter) const;
+    bool CanCounterJustEvadeTarget(CharacterBase& enemy, bool isAirCounter) const;
     /// 追撃で手前へ移れる敵。届く敵がいなければ nullptr。
-    const CharacterBase* FindJustEvadeWarpTarget(std::uint64_t attackerId) const;
+    enum class EvadeTarget { LockFirst, AttackerFirst, Exact };
+    CharacterBase* FindJustEvadeTarget(std::uint64_t targetId, EvadeTarget priority) const;
     bool IsEvadedAttack(ColliderId id, std::uint32_t activation) const;
     /// 生きていて AI が動いている敵のうち、Lucian を見ているか追っているものがいれば交戦中。
     bool IsEngaged() const;
@@ -312,6 +314,7 @@ private:
     // ----- 精密回避・無敵 -----
     LucianJustEvadeSettings m_JustEvadeSettings{};
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;
+    std::uint64_t m_LastCounterSoundActionId = 0;
     // 精密回避した攻撃。同じ判定の同じ発動からは、回避を再び起こさず、設定により被弾もしない。交戦が終わったら消す。
     struct EvadedAttack
     {

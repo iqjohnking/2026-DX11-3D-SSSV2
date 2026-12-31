@@ -41,7 +41,7 @@ namespace
 
 bool LucianActionController::BeginJustEvadeWarp()
 {
-    const CharacterBase* target = m_Character.FindJustEvadeWarpTarget(m_JustEvadeAttackerId);
+    const CharacterBase* target = m_Character.FindJustEvadeTarget(m_JustEvadeAttackerId, LucianCharacter::EvadeTarget::LockFirst);
     if (!target) return false;
 
     const CharacterMovementComponent& movement = m_Character.GetMovement();

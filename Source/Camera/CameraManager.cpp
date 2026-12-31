@@ -197,7 +197,7 @@ void CameraManager::UpdateOcclusion(float deltaTime)
             const Vector3 start = collider.capsule.StartPoint;
             const Vector3 end = collider.capsule.EndPoint;
             const Vector3 center = (start + end) * 0.5f;
-            const Vector3 cameraPosition = m_Camera.GetPosition();
+            const Vector3 cameraPosition = GetRenderCamera().GetPosition();
             rays = {{{cameraPosition, start}, {cameraPosition, center}, {cameraPosition, end}}};
             segments = rays;
             break;
@@ -356,6 +356,25 @@ Camera CameraManager::GetRenderCamera() const
         camera.SetView(target + back * scale, target);
         camera.SetPerspective(fieldOfView, m_Camera.GetNearPlane(), m_Camera.GetFarPlane());
     }
+    if (IsGameplayCameraActive())
+    {
+        if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock())
+        {
+            if (m_Shots.ApplyCharacterRelative(camera, player->GetWorldPosition()) && m_AreaCameraSettings.Arm.IsCollisionEnabled)
+            {
+                const Vector3 target = camera.GetTarget();
+                const Vector3 back = camera.GetPosition() - target;
+                float hitT = 0.0f;
+                if (CameraCollisionQuery::RaycastCameraBlock(*m_Objects, {target, camera.GetPosition()}, hitT, player.get()))
+                {
+                    const float distance = back.Length();
+                    const float safe = std::max(camera.GetNearPlane(), distance * hitT - m_AreaCameraSettings.Arm.CollisionMargin);
+                    camera.SetView(target + back * std::min(1.0f, safe / distance), target);
+                }
+            }
+            m_Shots.ApplyRenderOffsets(camera, *player);
+        }
+    }
     // 振りの向きの揺れ：向きを画面の左右・上下へ写し、その線の上で往復させる。
     if (m_DirectionalShakeSeconds > 0.0f)
     {
@@ -438,12 +457,36 @@ bool CameraManager::IsAreaCameraMovementBasisChanged(const AreaCameraSettings& s
         settings.PositionYaw != m_AreaCameraSettings.PositionYaw;
 }
 
-void CameraManager::StartShotByName(std::string_view name, const CharacterBase* owner, bool canHoldThroughRun)
+void CameraManager::StartShot(const CameraShotSettings& shot, bool isHeldThroughRun, const CharacterBase* owner,
+    std::optional<Vector3> focusTarget)
+{
+    const Camera current = shot.CharacterRelative.has_value() ? GetRenderCamera() : m_Camera;
+    const auto player = m_Player.lock();
+    if (player && shot.CharacterRelative.has_value() && shot.CharacterRelative->IsTargetAxisEnabled && !focusTarget.has_value())
+    {
+        if (!owner)
+        {
+            focusTarget = player->GetLockOnTargetPosition();
+        }
+        else if (owner != player.get())
+        {
+            focusTarget = owner->GetWorldPosition();
+        }
+    }
+    m_Shots.StartShot(shot, current, player.get(), isHeldThroughRun, owner, focusTarget);
+    if (shot.Shake.Cycles > 0.0f)
+    {
+        StartDirectionalShake(Vector3::Up, shot.Shake.AmplitudeDegrees, shot.Shake.DurationSeconds, shot.Shake.Cycles);
+    }
+}
+
+void CameraManager::StartShotByName(std::string_view name, const CharacterBase* owner, bool canHoldThroughRun,
+    std::optional<Vector3> focusTarget)
 {
     const auto shot = m_ShotPresets.find(name);
     if (shot == m_ShotPresets.end()) return;
 
-    StartShot(shot->second, canHoldThroughRun && shot->second.IsHeldThroughRun, owner);
+    StartShot(shot->second, canHoldThroughRun && shot->second.IsHeldThroughRun, owner, focusTarget);
 }
 
 // 揺れを予約し、同じフレームでは最も強い要求を使う。

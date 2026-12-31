@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <SimpleMath.h>
 
 /// ロック中のカメラ移動と構図。調整値は所有キャラクターの JSON から受け取る。
@@ -26,7 +27,7 @@ struct CameraLockFramingSettings
     float UnlockLookSpeed = 0.0f;
 };
 
-/// 動作の特殊運鏡が通常の構図へ足す量。キャラクターが混合の重みを掛けてから渡す。
+/// 動作の特殊運鏡が通常の構図へ足す量。CameraShotPlayer が混合の重みを掛けてから渡す。
 /// Position と LookAt は別々に加える。x はカメラの右、y はワールドの上、z は視線を水平に投影した前方。
 /// Pitch は正でカメラが上がって見下ろす。
 struct CameraShotOffset
@@ -37,21 +38,10 @@ struct CameraShotOffset
     float FieldOfViewDegrees = 0.0f;
     float YawDegrees = 0.0f;
     float PitchDegrees = 0.0f;
-};
-
-/// 動作が始める運鏡。ゲーム時間で進み、混合はどちらも smoothstep。
-/// 維持時間が過ぎるか動作が終わると退出する。退出が 0 秒なら次の運鏡更新で重みが 0 になる。
-/// 前方回避からそのまま走る場合、IsHeldThroughRun の運鏡は走行終了まで保つ。
-struct CameraShotSettings
-{
-    CameraShotOffset Offset;
-    float BlendInSeconds = 0.0f;
-    float HoldSeconds = 0.0f;
-    // true なら HoldSeconds を使わず、Action が終わるまで維持する（精密回避のスローなど、長さが別の設定で決まる動作向け）。
-    bool IsHeldUntilActionEnd = false;
-    float BlendOutSeconds = 0.0f;
-    // 前方回避で開始した運鏡を、接続した走行が終わるまで維持する。
-    bool IsHeldThroughRun = false;
+    // 描画時だけ加える。正で画面が時計回りに傾く。
+    float RollDegrees = 0.0f;
+    float FieldOfViewReduction = 0.0f;
+    float TargetFocus = 0.0f;
 };
 
 /// Medium と Heavy の命中で使う描画用カメラの揺れ。
@@ -67,6 +57,36 @@ struct CameraShakeSettings
 
     Profile Medium{};
     Profile Heavy{};
+};
+
+/// 動作が始める運鏡。既定はゲーム時間で、混合はどちらも smoothstep。
+/// 維持時間が過ぎるか動作が終わると退出する。退出が 0 秒なら次の運鏡更新で重みが 0 になる。
+/// 前方回避からそのまま走る場合、IsHeldThroughRun の運鏡は走行終了まで保つ。
+struct CameraShotSettings
+{
+    CameraShotOffset Offset;
+    float BlendInSeconds = 0.0f;
+    float HoldSeconds = 0.0f;
+    // true なら HoldSeconds を使わず、Action が終わるまで維持する（精密回避のスローなど、長さが別の設定で決まる動作向け）。
+    bool IsHeldUntilActionEnd = false;
+    float BlendOutSeconds = 0.0f;
+    // 前方回避で開始した運鏡を、接続した走行が終わるまで維持する。
+    bool IsHeldThroughRun = false;
+    bool IsRealTime = false;
+    bool IsBlendedFromZero = false;
+
+    struct RelativeView
+    {
+        float Distance = 0.0f;
+        float Height = 0.0f;
+        float LookAtHeight = 0.0f;
+        bool IsTargetAxisEnabled = false;
+        float AxisAngleDegrees = 0.0f;
+        float TargetRatio = 0.0f;
+        float FieldOfViewDegrees = 0.0f;
+    };
+    std::optional<RelativeView> CharacterRelative;
+    CameraShakeSettings::Profile Shake{};
 };
 
 /// 遮蔽で淡化する物体の分類。分類ごとに淡化の見た目を持つ。淡化するかどうかは物体ごとの設定で決める。

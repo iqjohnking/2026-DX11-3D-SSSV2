@@ -156,6 +156,7 @@ void EnemyRobotShooting::SpawnWave(const CharacterBase& owner, const Vector3& mu
         bullet.Pose.SetWorldPosition(muzzle);
         bullet.Attack = m_Settings.Attack;
         bullet.Faction = owner.GetFaction();
+        bullet.ShooterId = owner.GetId();
         bullet.Velocity = direction * m_Pattern.BulletSpeed;
         bullet.RemainingSeconds = m_Pattern.BulletLifetimeSeconds;
         bullet.Radius = m_Pattern.BulletRadius;

@@ -985,7 +985,6 @@ namespace
 
     // ----- Afterimage -----
     // 一覧の未保存印でも使うので、関数の外に置く。
-    bool s_IsAfterimageModified = false;
     bool s_IsSwordTrailModified = false;
 
     bool DrawAfterimageCurve(LucianAfterimageSettings& settings)
@@ -1122,9 +1121,8 @@ namespace
 
 void ImGui_LucianSettings::DrawCombat(SceneEditor& editor, LucianCharacter* player, CombatPage page)
 {
-    // 四つの頁は lucian.json の同じ編集稿を共有する。どの頁の Save も四頁分をまとめて書く。
     const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("LucianCombat", "Player", LucianDataLoader::kCharacterPath, ImGui_SettingsBar::kOnRestart, s_IsLucianCombatModified);
-    ImGui::TextDisabled("Footsteps & foot IK, Lock-on camera, Player hit & defeat and Just evade share one draft: Save writes all four.");
+    ImGui::TextDisabled("Footsteps & foot IK, Lock-on camera and Player hit & defeat share one draft.");
     if (!s_IsLucianCombatLoaded || action == ImGui_SettingsBar::Action::Reload)
     {
         LucianCharacterData loaded;
@@ -1230,13 +1228,6 @@ void ImGui_LucianSettings::DrawCombat(SceneEditor& editor, LucianCharacter* play
     {
         isChanged |= ImGui::DragFloat("Invincible time (sec)", &s_LucianCombat.HitInvincibleSeconds, 0.01f, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("After a medium or heavy hit. Applies immediately.");
-    }
-    else
-    {
-        isChanged |= ImGui::DragFloat("Detection radius scale", &s_LucianCombat.JustEvade.RadiusScale, 0.01f, 0.01f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Slow time scale", &s_LucianCombat.JustEvade.SlowTimeScale, 0.01f, 0.01f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Slow duration (sec)", &s_LucianCombat.JustEvade.SlowSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Message duration (sec)", &s_LucianCombat.JustEvade.MessageSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
     }
     ImGui::PopID();
     if (player)
@@ -1583,46 +1574,8 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     ImGui::PopID();
 }
 
-void ImGui_LucianSettings::DrawAfterimage(LucianCharacter& character)
+bool ImGui_LucianSettings::DrawAfterimage(LucianAfterimageSettings& settings)
 {
-    LucianAfterimages* afterimages = character.GetAfterimages();
-    if (!afterimages) return;
-    static std::uint64_t s_CharacterId = 0;
-    bool& s_IsModified = s_IsAfterimageModified;
-    static LucianAfterimageSettings s_Draft{};
-    static std::string s_Message;
-    if (s_CharacterId != character.GetId())
-    {
-        s_CharacterId = character.GetId();
-        if (s_IsModified)
-        {
-            afterimages->SetPlaybackSettings(s_Draft);
-        }
-    }
-    LucianAfterimageSettings settings = afterimages->GetSettings();
-    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Afterimage", "Player", LucianDataLoader::kCharacterPath, ImGui_SettingsBar::kLive, s_IsModified);
-    if (action == ImGui_SettingsBar::Action::Save && LucianDataLoader::SaveAfterimagePlayback(settings, s_Message))
-    {
-        s_IsModified = false;
-        s_Message = "Saved afterimage playback.";
-    }
-    if (action == ImGui_SettingsBar::Action::Reload)
-    {
-        LucianCharacterData data;
-        if (LucianDataLoader::LoadCharacter(data, s_Message))
-        {
-            afterimages->SetPlaybackSettings(data.Afterimage);
-            settings = afterimages->GetSettings();
-            s_IsModified = false;
-            s_Message = "Reloaded afterimage playback.";
-        }
-    }
-    if (!s_Message.empty())
-    {
-        ImGui::TextWrapped("%s", s_Message.c_str());
-    }
-    ImGui::BeginChild("Afterimage settings", ImVec2(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
-    ImGui::TextWrapped("分身は飛び出したあと、その場で止まり、最後に消えます。");
     bool isChanged = ImGui::DragFloat("飛び出す距離", &settings.Distance, 0.01f, 0.001f, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("主役から各分身の停止位置までの距離です。Ctrl + クリックで直接入力できます。");
     if (ImGui::BeginTable("Afterimage timing", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
@@ -1658,14 +1611,7 @@ void ImGui_LucianSettings::DrawAfterimage(LucianCharacter& character)
     {
         isChanged |= DrawAfterimageCurve(settings);
     }
-    if (isChanged)
-    {
-        afterimages->SetPlaybackSettings(settings);
-        s_Draft = settings;
-        s_IsModified = true;
-        s_Message.clear();
-    }
-    ImGui::EndChild();
+    return isChanged;
 }
 
 void ImGui_LucianSettings::DrawSwordTrail(LucianCharacter& character)
@@ -1898,20 +1844,10 @@ bool ImGui_LucianSettings::IsCombatModified()
     return s_IsLucianCombatModified;
 }
 
-bool ImGui_LucianSettings::IsAfterimageModified() { return s_IsAfterimageModified; }
 
 bool ImGui_LucianSettings::IsSwordTrailModified() { return s_IsSwordTrailModified; }
 
 bool ImGui_LucianSettings::IsSecondaryMotionModified() { return s_IsSecondaryMotionModified; }
-
-bool ImGui_LucianSettings::SaveAfterimage(LucianCharacter& character, std::string& message)
-{
-    LucianAfterimages* afterimages = character.GetAfterimages();
-    if (!afterimages || !LucianDataLoader::SaveAfterimagePlayback(afterimages->GetSettings(), message)) return false;
-
-    s_IsAfterimageModified = false;
-    return true;
-}
 
 bool ImGui_LucianSettings::SaveSwordTrail(LucianCharacter& character, std::string& message)
 {

@@ -469,6 +469,7 @@ void CollisionSystem::AddSweptPairs(const std::vector<Entry>& entries, const std
             attack.shape = ColliderShape::Sphere;
             attack.type = ColliderType::Hitbox;
             attack.Attack = sweep.Attack;
+            attack.ShooterId = sweep.ShooterId;
             attack.sphere = {Vector3::Lerp(sweep.Path.StartPoint, sweep.Path.EndPoint, hitT), sweep.Radius};
             m_Pairs.push_back({sweep.OwnerObjectId, target.Object, sweep.Id, target.Id, attack, target.Shape,
                 target.Shape.IsTrigger(), false, false, true, hitT});

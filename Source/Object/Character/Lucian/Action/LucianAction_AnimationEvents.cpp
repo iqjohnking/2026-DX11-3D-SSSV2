@@ -249,6 +249,9 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     {
         if (m_Character.IsActionPresentationActive()) return;
 
+        // 追撃は剣が当たった時だけ鳴らす。
+        if (m_IsWarpSlashActive) return;
+
         const std::string sound(GetLucianActionEventResourceName(name));
         const auto sounds = SoundManager::GetInstance();
         if (!sounds) return;

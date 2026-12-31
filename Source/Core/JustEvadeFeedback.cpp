@@ -15,7 +15,8 @@ void JustEvadeFeedback::Tick(float realDeltaTime, bool isSlowMotion)
 {
     if (!std::isfinite(realDeltaTime) || realDeltaTime < 0.0f) return;
 
-    const float step = (Settings.BlurFadeSeconds > 0.0f) ? realDeltaTime / Settings.BlurFadeSeconds : 1.0f;
+    const float duration = isSlowMotion ? Settings.BlurFadeSeconds : Settings.CounterBlurOutSeconds;
+    const float step = duration > 0.0f ? realDeltaTime / duration : 1.0f;
     s_BlurAmount = std::clamp(s_BlurAmount + (isSlowMotion ? step : -step), 0.0f, 1.0f);
     if (s_RippleElapsedSeconds >= 0.0f)
     {

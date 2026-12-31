@@ -7,6 +7,20 @@
 
 // ===== 開始 =====
 
+void LucianActionController::FaceJustEvadeTarget()
+{
+    const CharacterBase* target = m_Character.FindJustEvadeTarget(m_HeavyCounterTargetId, LucianCharacter::EvadeTarget::Exact);
+    if (!target) return;
+
+    auto direction = target->GetWorldPosition() - m_Character.GetWorldPosition();
+    direction.y = 0.0f;
+    direction = m_Character.GetMovement().ConstrainAreaDirection(direction);
+    if (HasDirection(direction))
+    {
+        FaceSpinExit(direction);
+    }
+}
+
 bool LucianActionController::BeginJustEvade()
 {
     if (!BeginActionAnimation(ActionState::JustEvade)) return false;

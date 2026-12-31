@@ -72,8 +72,10 @@ void LucianActionController::NotifyJustEvade(std::uint64_t attackerId)
 {
     m_IsJustEvadeRequested = true;
     m_JustEvadeAttackerId = attackerId;
+    CharacterBase* target = m_Character.FindJustEvadeTarget(attackerId, LucianCharacter::EvadeTarget::AttackerFirst);
+    m_HeavyCounterTargetId = target ? target->GetId() : 0;
     // 成功した瞬間に決め、敵があとから入っても反撃を有効にしない。
-    m_CanCounterFromJustEvade = m_Character.HasJustEvadeCounterTarget(IsAirAction(m_ActionState));
+    m_CanCounterFromJustEvade = target && m_Character.CanCounterJustEvadeTarget(*target, IsAirAction(m_ActionState));
     m_SlowMotionRemainingSeconds = m_Character.m_JustEvadeSettings.SlowSeconds;
     m_TriggeredEvents.push_back({m_ActionState, m_ActionPhase, "JustEvade"});
 }
@@ -127,6 +129,10 @@ void LucianActionController::HandleInput(const Input& input, float gameDeltaTime
             }
         }
         m_IsJustEvadeRequested = false;
+        if (m_ActionState != ActionState::JustEvade)
+        {
+            StopSlowMotion();
+        }
     }
     // 派生の長押しは、スロー中も実際にボタンを押した長さで判定する。
     UpdateTransitionHoldSeconds(input, realDeltaTime);
@@ -283,6 +289,10 @@ void LucianActionController::ClearBufferedAction()
 // ノックバック中は CanHandleActionInput が入力を拒否するため、終わるまで新しいActionは始まらない。
 void LucianActionController::OnKnockback()
 {
+    if (m_IsJustEvadeRequested)
+    {
+        StopSlowMotion();
+    }
     m_IsJustEvadeRequested = false;
     m_Character.m_AnimationController.CancelEarlyTransition();
     FinishAction();
@@ -531,10 +541,16 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     {
     // 離地直後は地上跳躍を優先し、跳躍後は二段ジャンプを使える。
     case ActionState::JustEvade: return m_IsJustEvadeRequested;
-    case ActionState::JustEvadeAttack: return m_ActionState == ActionState::JustEvade && m_CanCounterFromJustEvade && !m_WasJustEvadeAirborne;
-    case ActionState::AirJustEvadeAttack: return m_ActionState == ActionState::JustEvade && m_CanCounterFromJustEvade && m_WasJustEvadeAirborne &&
-        !m_Character.m_ActionSettings.AirJustEvadeAttack.Phases.empty();
-    case ActionState::JustEvadeWarp: return m_ActionState == ActionState::JustEvade && m_Character.FindJustEvadeWarpTarget(m_JustEvadeAttackerId);
+    case ActionState::JustEvadeAttack:
+    case ActionState::AirJustEvadeAttack:
+        if (!m_CanCounterFromJustEvade) return false;
+        if ((targetState == ActionState::AirJustEvadeAttack) != m_WasJustEvadeAirborne) return false;
+        if (m_WasJustEvadeAirborne && m_Character.m_ActionSettings.AirJustEvadeAttack.Phases.empty()) return false;
+        if (m_ActionState != ActionState::JustEvade || m_HeavyCounterTargetId == 0) return false;
+        return m_Character.FindJustEvadeTarget(m_HeavyCounterTargetId, LucianCharacter::EvadeTarget::Exact) != nullptr;
+    case ActionState::JustEvadeWarp:
+        if (m_ActionState != ActionState::JustEvade) return false;
+        return m_Character.FindJustEvadeTarget(m_JustEvadeAttackerId, LucianCharacter::EvadeTarget::LockFirst) != nullptr;
     case ActionState::Run: return isGrounded && HasDirection(direction);
     case ActionState::JumpStart: return isGrounded || m_JumpGraceRemainingSeconds > 0.0f;
     // ノックバック中は CanHandleActionInput が拒否するため、空中ジャンプの回数も消費しない。
@@ -717,6 +733,9 @@ void LucianActionController::InitializeActionState(ActionState actionState)
     {
         m_CanCounterFromJustEvade = false;
     }
+    // 密着時は移動を省く。開始時の音イベントより先に追撃を区別する。
+    const bool isFromEvade = m_ActionState == ActionState::JustEvade || m_ActionState == ActionState::JustEvadeWarp;
+    m_IsWarpSlashActive = isFromEvade && (actionState == ActionState::AttackA || actionState == ActionState::AirAttack);
     m_ActionState = actionState;
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(actionState);
     if (settings && !settings->Phases.empty())
@@ -1083,8 +1102,10 @@ std::optional<std::size_t> LucianActionController::FindReleasedChargeLevel(const
 // 次のActionへの切り替え、自然終了と中断、死亡のどれでも通る。Actionごとの後始末はここへ加える。
 void LucianActionController::EndCurrentAction(LiftedEnemies liftedEnemies)
 {
+    m_IsWarpSlashActive = false;
     switch (m_ActionState)
     {
+    case ActionState::JustEvade: StopSlowMotion(); break;
     case ActionState::JustEvadeAttack: EndJustEvadeAttack(liftedEnemies); break;
     case ActionState::AirJustEvadeAttack: m_Character.m_PhantomSwords.End(m_Character.m_Sword); break;
     case ActionState::JustEvadeWarp: EndJustEvadeWarp(); break;

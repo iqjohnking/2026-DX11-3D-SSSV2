@@ -64,11 +64,13 @@ public:
     void StartDollyZoom(float seconds, float fieldOfViewScale);
     /// worldDirection を画面へ写した向きに沿って、seconds（実時間）かけて往復しながら弱まる揺れ。被弾の揺れは止める。演出中も使える。
     void StartDirectionalShake(const DirectX::SimpleMath::Vector3& worldDirection, float amplitudeDegrees, float seconds, float cycles);
-    /// 動作の運鏡を始める。計時はゲーム時間で、Game が UpdateShots で進める。
-    void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false, const CharacterBase* owner = nullptr) { m_Shots.StartShot(shot, isHeldThroughRun, owner); }
-    void StartShotByName(std::string_view name, const CharacterBase* owner = nullptr, bool canHoldThroughRun = false);
-    /// 運鏡をゲーム時間で進める。ヒットストップ中に止まるよう、実時間の Update とは分けている。
-    void UpdateShots(float gameDeltaTime) { m_Shots.UpdateShots(gameDeltaTime); }
+    /// 動作の運鏡を始める。Game が UpdateShots で進める。
+    void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false, const CharacterBase* owner = nullptr,
+        std::optional<DirectX::SimpleMath::Vector3> focusTarget = std::nullopt);
+    void StartShotByName(std::string_view name, const CharacterBase* owner = nullptr, bool canHoldThroughRun = false,
+        std::optional<DirectX::SimpleMath::Vector3> focusTarget = std::nullopt);
+    /// ヒットストップ中はどちらの時計も止める。
+    void UpdateShots(float gameDeltaTime, float realDeltaTime) { m_Shots.UpdateShots(gameDeltaTime, realDeltaTime); }
     void ReleaseShots(CameraShotPlayer::ShotRelease release, const CharacterBase* owner = nullptr) { m_Shots.ReleaseShots(release, owner); }
     /// ゲームプレイ用カメラと主役の間を遮る物体を、設定に従って透過させる。視線がない場合は元の不透明度へ戻す。
     void UpdateOcclusion(float deltaTime);

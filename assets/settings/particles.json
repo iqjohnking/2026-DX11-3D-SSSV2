@@ -1636,6 +1636,29 @@
             "alphaCurve": "easeIn",
             "additive": true
         },
+        "WarpTrailGlow": {
+            "burstCount": 1,
+            "spawnInterval": 0.004,
+            "spawnCount": 1,
+            "lifeTime": 0.16,
+            "maxParticles": 48,
+            "startScale": 0.6,
+            "endScale": 0.08,
+            "texture": "assets/texture/particle/soft_glow.png",
+            "startColor": [
+                0.45,
+                0.8,
+                1.0,
+                0.68
+            ],
+            "endColor": [
+                0.25,
+                0.55,
+                1.0,
+                0.0
+            ],
+            "additive": true
+        },
         "WarpFlashGlow": {
             "burstCount": 1,
             "lifeTime": 0.3,
@@ -1853,6 +1876,11 @@
         "HeavyChargeFull": {
             "emitters": [
                 "HeavyChargeFullFlash"
+            ]
+        },
+        "WarpTrail": {
+            "emitters": [
+                "WarpTrailGlow"
             ]
         },
         "WarpFlash": {

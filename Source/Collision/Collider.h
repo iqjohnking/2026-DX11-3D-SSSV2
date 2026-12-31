@@ -56,6 +56,7 @@ struct Collider
     AttackSettings Attack; // type が Hitbox の場合に使う。
     /// 同じ Collider で攻撃を出し直すたびに持ち主が一つ増やす。受け側が同じ判定の別の攻撃を見分けるのに使う。
     std::uint32_t Activation = 0;
+    std::uint64_t ShooterId = 0;
 
     CollisionBoundingSphere sphere{};
     BoundingCapsule capsule{};

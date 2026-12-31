@@ -17,6 +17,7 @@ bool LucianActionController::BeginJustEvadeAttack()
     StopSlowMotion();
 
     InitializeActionState(ActionState::JustEvadeAttack);
+    FaceJustEvadeTarget();
     ResetForActionStart();
     m_HasRunIntent = false;
     EnterSwordAttack(Vector3::Zero);

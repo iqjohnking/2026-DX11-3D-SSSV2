@@ -914,8 +914,8 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
                 // 全オブジェクトを更新してから衝突を通知し、キャラクターの重なりを解いて、最後に削除待ちのオブジェクトを解放する。
                 m_CollisionSystem->BeginFrame();
                 m_CharacterBodyPush.BeginFrame(*m_ObjectManager);
-                // 運鏡はゲーム時間で進める。オブジェクトの更新より先に進め、このフレームのイベントが始めた運鏡は次のフレームから重みを持つ。
-                m_CameraManager->UpdateShots(gameDeltaTime);
+                // 運鏡ごとに使う時計を選ぶ。オブジェクトの更新より先に進め、このフレームのイベントが始めた運鏡は次のフレームから重みを持つ。
+                m_CameraManager->UpdateShots(gameDeltaTime, worldRealDeltaTime);
                 m_ObjectManager->Update(gameDeltaTime, worldRealDeltaTime);
                 // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
                 m_Bullets->Update(gameDeltaTime);
