@@ -455,6 +455,22 @@ namespace
         return isChanged;
     }
 
+    // 命中直前の十字の予告。
+    bool DrawCounterWarning(CounterWarningSettings& warning)
+    {
+        constexpr const char* kCounterWarningTypes[] = {"Just evade", "Just parry"};
+        bool isChanged = false;
+        int type = static_cast<int>(warning.Type);
+        if (ImGui::Combo("Counter warning", &type, kCounterWarningTypes, 2))
+        {
+            warning.Type = static_cast<CounterWarningType>(type);
+            isChanged = true;
+        }
+        ImGui::SetItemTooltip("命中直前の十字の予告で勧める対処。精密回避と弾きで十字の色が変わる（色は game_ui.json）。");
+        isChanged |= Float("Counter warning seconds", warning.Seconds, 0.01f, 0.01f, 5.0f, "%.2f", "命中の何秒前から十字の予告と警告音を出すか。");
+        return isChanged;
+    }
+
     // 近戦と王の放電。
     bool DrawElectricAttack(EnemyRobotElectricAttackSettings& electric)
     {
@@ -468,18 +484,29 @@ namespace
         const bool isColorChanged = ImGui::ColorEdit4("Warning color", &electric.WarningColor.x);
         ImGui::SetItemTooltip("充電中に地面へ出す警告円の色と不透明度（各 0～1）。");
         isChanged |= isColorChanged;
-        constexpr const char* kCounterWarningTypes[] = {"Just evade", "Just parry"};
-        int counterWarningType = static_cast<int>(electric.CounterWarning.Type);
-        if (ImGui::Combo("Counter warning", &counterWarningType, kCounterWarningTypes, 2))
-        {
-            electric.CounterWarning.Type = static_cast<CounterWarningType>(counterWarningType);
-            isChanged = true;
-        }
-        ImGui::SetItemTooltip("命中直前の十字の予告で勧める対処。精密回避と弾きで十字の色が変わる（色は game_ui.json）。");
-        isChanged |= Float("Counter warning seconds", electric.CounterWarning.Seconds, 0.01f, 0.01f, 5.0f, "%.2f", "命中の何秒前から十字の予告と警告音を出すか。");
+        isChanged |= DrawCounterWarning(electric.CounterWarning);
         ImGui::TextDisabled("What a hit does to the player:");
         ImGui::PushID("ElectricAttack");
         isChanged |= DrawAttack(electric.Attack);
+        ImGui::PopID();
+        return isChanged;
+    }
+
+    // 近戦の跳び蹴り。溜めの長さと当たる時刻は Enemy animations の JumpKick の通知で決める。
+    bool DrawJumpKick(EnemyRobotJumpKickSettings& kick)
+    {
+        ImGui::SeparatorText("Jump kick");
+        ImGui::TextDisabled("Used when the player is too far for the electric attack. Its timing is in Enemy animations > JumpKick.");
+        bool isChanged = Float("Min range", kick.MinRange, 0.05f, 0.01f, kick.MaxRange - 0.01f, "%.2f", "標的がこれより近いと跳び蹴りを使わず、歩いて近づいて放電する。");
+        isChanged |= Float("Max range", kick.MaxRange, 0.05f, kick.MinRange + 0.01f, kick.MoveDistance + kick.HitForward + kick.HitRadius, "%.2f", "標的がこの距離まで近づくと跳び蹴りを使う。Move distance に足の届く長さを足した距離まで。");
+        isChanged |= Float("Move distance", kick.MoveDistance, 0.05f, 0.01f, 100.0f, "%.2f", "跳んで進む距離の上限。標的の位置は跳び越さない。足場の縁を越える時は自動で短くなる。");
+        isChanged |= Float("Jump height", kick.JumpHeight, 0.01f, 0.01f, 100.0f, "%.2f", "足元が上がる高さ。高いほど空中にいる時間も長くなり、同じ距離をゆっくり進む。");
+        isChanged |= Float("Kick recovery seconds", kick.RecoverySeconds, 0.01f, 0.01f, 60.0f, "%.2f", "着地してから次に動けるまでの秒数。主役が反撃できる隙になる。");
+        isChanged |= Float("Kick cooldown seconds", kick.CooldownSeconds, 0.05f, 0.0f, 600.0f, "%.2f", "蹴り始めてから、次に跳び蹴りを使えるまでの秒数。この間は歩いて近づいて放電する。");
+        ImGui::PushID("JumpKick");
+        isChanged |= DrawCounterWarning(kick.CounterWarning);
+        ImGui::TextDisabled("What a hit does to the player:");
+        isChanged |= DrawAttack(kick.Attack);
         ImGui::PopID();
         return isChanged;
     }
@@ -566,7 +593,7 @@ void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
     }
     EnemyRobotData& data = s_Melee.Data;
     SaveDraft(editor, s_Melee, action, SaveMelee, "Saved melee robot settings.");
-    ImGui::TextWrapped("The melee robot walks toward the player. When the player is close enough it stops, charges, and discharges electricity in a sphere around itself.");
+    ImGui::TextWrapped("The melee robot walks toward the player. From a distance it may jump forward and kick. When the player is close enough it stops, charges, and discharges electricity in a sphere around itself.");
     bool isChanged = DrawBody(data);
 
     ImGui::SeparatorText("Movement");
@@ -580,6 +607,7 @@ void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
         ImGui::TreePop();
     }
 
+    isChanged |= DrawJumpKick(data.JumpKick);
     isChanged |= DrawElectricAttack(data.ElectricAttack);
     s_Melee.IsModified |= isChanged;
     ImGui::PopID();
@@ -754,10 +782,10 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
     ImGui::Combo("Show events for", &s_RobotFilter, "All robots\0Melee\0Ranged\0Flying\0Boss\0");
     const EnemyRobotTraits* traits = filters[s_RobotFilter];
     ImGui::TextWrapped("Display filter only. Edits affect all robots using the clip. Restart the stage after saving animation events.");
-    ImGui::TextWrapped("Which animation clip each robot state plays, and when in the clip its events fire. ElectricDischarge is for the melee robot.");
+    ImGui::TextWrapped("Which animation clip each robot state plays, and when in the clip its events fire. ElectricDischarge and JumpKick are only for robots that have those attacks.");
     struct Row
     {
-        const char* Name;
+        const char* Name; // FindEnemyRobotAnimationState が受け付ける名前。
         EnemyRobotAnimationDefinition EnemyRobotAnimationDefinitionSet::* Member;
         const char* Description;
     };
@@ -769,6 +797,8 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
         {"Run", &EnemyRobotAnimationDefinitionSet::Run, "Not chosen by the current AI."},
         {"Shoot", &EnemyRobotAnimationDefinitionSet::Shoot, "One play fires one wave of the bullet pattern."},
         {"ElectricDischarge", &EnemyRobotAnimationDefinitionSet::ElectricDischarge, "Discharge for melee robots and bosses."},
+        {"JumpKick", &EnemyRobotAnimationDefinitionSet::JumpKick, "Melee robot only. Crouch, take off, and kick. The last pose is held until it lands."},
+        {"JumpKickLand", &EnemyRobotAnimationDefinitionSet::JumpKickLand, "Melee robot only. Starts when the jump kick touches the ground."},
         {"Damage", &EnemyRobotAnimationDefinitionSet::Damage, "Played when hit. The robot cannot act until it ends."},
         {"Death", &EnemyRobotAnimationDefinitionSet::Death, "Played at zero health. The robot is removed when it ends."},
     };
@@ -776,13 +806,15 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
     for (const Row& row : rows)
     {
         if (traits && traits->IsMelee && row.Member == &EnemyRobotAnimationDefinitionSet::Shoot) continue;
-        if (traits && !traits->HasElectricDischarge && row.Member == &EnemyRobotAnimationDefinitionSet::ElectricDischarge) continue;
+        if (traits && !traits->HasAnimation(*FindEnemyRobotAnimationState(row.Name))) continue;
         if (!ImGui::TreeNode(row.Name)) continue;
 
         EnemyRobotAnimationDefinition& animation = s_Animations.Data.*row.Member;
         ImGui::TextDisabled("%s", row.Description);
         isChanged |= Text("Animation file", animation.AnimationFile, "再生するクリップのファイル名。\nassets/model/samgrady_mech_low_poly/converted/ からの相対。");
-        if (row.Member != &EnemyRobotAnimationDefinitionSet::ElectricDischarge)
+        const bool isAlwaysOneShot = row.Member == &EnemyRobotAnimationDefinitionSet::ElectricDischarge ||
+            row.Member == &EnemyRobotAnimationDefinitionSet::JumpKick || row.Member == &EnemyRobotAnimationDefinitionSet::JumpKickLand;
+        if (!isAlwaysOneShot)
         {
             if (ImGui::Checkbox("Loop", &animation.IsLooping))
             {
@@ -861,6 +893,18 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
             else if (event.Name == "ShootEnd")
             {
                 tip = "射撃動作が終わり、次の行動（次の波か移動）へ移れる瞬間。1 より小さくすると動作の終わりを切り上げる。";
+            }
+            else if (event.Name == "Takeoff")
+            {
+                tip = "足が地面を離れて前へ跳ぶ瞬間。ここまでが溜めになる。KickStart より前に置く。";
+            }
+            else if (event.Name == "KickStart")
+            {
+                tip = "足先の当たり判定が出る瞬間。足が伸び切る少し前に合わせる。";
+            }
+            else if (event.Name == "KickEnd")
+            {
+                tip = "足先の当たり判定が消える瞬間。先に着地した時はそこで消える。";
             }
             else if (event.Name == "DamageEnd")
             {
@@ -1049,7 +1093,8 @@ bool ImGui_CombatSettings::IsBulletsModified() { return s_Bullets.IsModified; }
 void ImGui_CombatSettings::VisitAnimationEventNames(const std::function<void(std::string& name)>& visit)
 {
     using Set = EnemyRobotAnimationDefinitionSet;
-    for (const auto member : {&Set::Idle, &Set::Walk, &Set::WalkBack, &Set::Run, &Set::Shoot, &Set::ElectricDischarge, &Set::Damage, &Set::Death})
+    for (const auto member : {&Set::Idle, &Set::Walk, &Set::WalkBack, &Set::Run, &Set::Shoot, &Set::ElectricDischarge,
+        &Set::JumpKick, &Set::JumpKickLand, &Set::Damage, &Set::Death})
     {
         for (AnimationEventMarker& event : (s_Animations.Data.*member).Events) visit(event.Name);
     }

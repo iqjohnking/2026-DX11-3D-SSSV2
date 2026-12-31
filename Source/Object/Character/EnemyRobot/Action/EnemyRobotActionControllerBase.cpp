@@ -8,6 +8,16 @@
 using namespace DirectX::SimpleMath;
 using Animation = EnemyRobotAnimationState;
 
+namespace
+{
+    // 終わるまで他の行動に替えない状態。
+    bool IsAttack(EnemyRobotActionState state)
+    {
+        return state == EnemyRobotActionState::Shoot || state == EnemyRobotActionState::ElectricAttack ||
+            state == EnemyRobotActionState::JumpKick;
+    }
+}
+
 // ===== 準備 =====
 
 EnemyRobotActionControllerBase::EnemyRobotActionControllerBase(EnemyRobotBase& character)
@@ -24,6 +34,7 @@ void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision,
     // どの型も自分では区域から出ない。攻撃で飛ばされている間は、移動側がこの速度を使わない。
     request.HorizontalVelocity = m_Character.LimitVelocityToArea(velocity, deltaTime);
     request.VerticalVelocity = GetVerticalVelocity(deltaTime);
+    request.IsJumpRequested = IsJumpRequested();
     m_Character.GetMovement().Update(m_Character, collision, request, deltaTime);
 }
 
@@ -31,7 +42,7 @@ void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision,
 
 bool EnemyRobotActionControllerBase::TryStart(State state)
 {
-    if (!m_Character.IsAlive() || m_State == State::Dead || m_State == State::Shoot || m_State == State::ElectricAttack) return false;
+    if (!m_Character.IsAlive() || m_State == State::Dead || IsAttack(m_State)) return false;
 
     // 被弾中は硬直が解けるまで次の行動を受け付けない。
     if (m_State == State::Damaged && !CanFinishDamage()) return false;
@@ -39,7 +50,7 @@ bool EnemyRobotActionControllerBase::TryStart(State state)
     // 被弾と死亡は体力側の通知だけから開始する。
     if (state == State::Damaged || state == State::Dead) return false;
 
-    if ((state == State::Shoot || state == State::ElectricAttack) && !CanStartAttack(state)) return false;
+    if (IsAttack(state) && !CanStartAttack(state)) return false;
 
     if (state != m_State)
     {
@@ -110,7 +121,9 @@ void EnemyRobotActionControllerBase::EnterState(State state)
     case State::WalkBack: animation.TransitionTo(Animation::WalkBack); break;
     case State::Run: animation.TransitionTo(Animation::Run); break;
     case State::Shoot: animation.TransitionTo(Animation::Shoot); break;
-    case State::ElectricAttack: break;
+    // 専用の行動層が受け持つ。
+    case State::ElectricAttack:
+    case State::JumpKick: break;
     case State::Damaged: animation.TransitionTo(Animation::Damage, true); break;
     case State::Dead:
         m_Character.GetMovement().StopHorizontalMovement();
@@ -150,7 +163,8 @@ Vector3 EnemyRobotActionControllerBase::UpdateState(float deltaTime)
         }
         return Vector3::Zero;
     }
-    case State::ElectricAttack: return Vector3::Zero;
+    case State::ElectricAttack:
+    case State::JumpKick: return Vector3::Zero;
     case State::Damaged:
         // AI 層からの要求がなくても、硬直が解けたら待機へ戻る。
         if (CanFinishDamage())

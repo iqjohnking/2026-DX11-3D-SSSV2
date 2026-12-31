@@ -48,7 +48,7 @@ void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, co
     // 見えていれば今の位置、見失った後は最後に見た位置を行き先にする。
     const Vector3 goal = *m_Memory.GetPosition();
     m_Action.SetMoveTarget(goal);
-    if (TryAttack(sight)) return;
+    if (TryAttack(collision, sight)) return;
     if (UpdateRest(settings, deltaTime)) return;
     UpdateMovement(collision, settings, sight, goal, current, deltaTime);
 }
@@ -57,11 +57,16 @@ void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, co
 
 bool EnemyRobotMeleeAIController::UpdateOngoingAttack(State current)
 {
-    if (current != State::ElectricAttack && current != State::Damaged && current != State::Dead &&
-        m_Character.GetMovement().IsGrounded()) return false;
+    const bool isAttacking = current == State::ElectricAttack || current == State::JumpKick;
+    if (!isAttacking && current != State::Damaged && current != State::Dead && m_Character.GetMovement().IsGrounded()) return false;
 
-    // 放電か被弾で順番を手放し、しばらく次を取らない。
-    if (current == State::ElectricAttack || current == State::Damaged)
+    // 跳び蹴りの溜めの間は、動く標的を向き続ける。
+    if (current == State::JumpKick)
+    {
+        m_Action.SetMoveTarget(FindEnemyTargetPosition(m_Character, EnemyTargetPoint::Feet));
+    }
+    // 攻撃か被弾で順番を手放し、しばらく次を取らない。
+    if (isAttacking || current == State::Damaged)
     {
         m_HasTurn = false;
         m_IsEngaging = false;
@@ -107,17 +112,25 @@ void EnemyRobotMeleeAIController::UpdateTurn(const EnemyTargetSight& sight, floa
 
 // ===== 出手 =====
 
-bool EnemyRobotMeleeAIController::TryAttack(const EnemyTargetSight& sight)
+bool EnemyRobotMeleeAIController::TryAttack(const StageCollisionData& collision, const EnemyTargetSight& sight)
 {
-    if (!sight.IsSeen || !IsTargetInElectricRange(*sight.Position)) return false;
+    if (!sight.IsSeen) return false;
 
-    // 壁越しには放電しない。
+    State attack = State::ElectricAttack;
+    if (!IsTargetInElectricRange(*sight.Position))
+    {
+        const EnemyRobotJumpKick& jumpKick = m_Character.GetJumpKick();
+        if (!m_IsEngaging || !jumpKick.CanStart() || !jumpKick.CanReach(collision, *sight.Position)) return false;
+
+        attack = State::JumpKick;
+    }
+    // 壁越しには攻撃しない。
     Segment trace;
     trace.StartPoint = m_Character.GetBodyCenter();
     trace.EndPoint = *sight.Position;
     trace.EndPoint.y = trace.StartPoint.y;
     float hitT = 1.0f;
-    if (CollisionSystem::GetInstance()->RaycastStage(trace, hitT) || !m_Action.TryStart(State::ElectricAttack)) return false;
+    if (CollisionSystem::GetInstance()->RaycastStage(trace, hitT) || !m_Action.TryStart(attack)) return false;
 
     Reset();
     return true;

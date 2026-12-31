@@ -169,10 +169,7 @@ void EnemyRobotElectricAttack::UpdatePresentation()
         if (const std::optional<EnemyBase::CounterWarning> warning = GetCounterWarning())
         {
             m_HasPlayedCounterWarning = true;
-            if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
-            {
-                sounds->PlayOneShot((warning->Type == CounterWarningType::JustParry) ? "JustParryWarning" : "JustEvadeWarning");
-            }
+            EnemyRobotBase::PlayCounterWarningSound(warning->Type);
         }
     }
     const std::optional<float> chargeProgress = GetChargeProgress();

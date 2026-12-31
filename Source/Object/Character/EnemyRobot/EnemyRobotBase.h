@@ -33,12 +33,22 @@ struct EnemyRobotTraits
     const char* ModelPath = "";
     /// 放電の動作を読む。
     bool HasElectricDischarge = false;
+    /// 跳び蹴りの動作を読む。
+    bool HasJumpKick = false;
     /// 地面を歩かず、浮いて移動する。
     bool IsFlying = false;
     /// 出手の順番を近戦の組で数える。false なら射撃の組。
     bool IsMelee = false;
     /// 標的に気付くと頭上に印を出し、近くの仲間と知らせ合う（EnemyAlertSign）。
     bool HasAlertSign = false;
+
+    /// この型が持つ動作か。持たない動作は素材を読まない。
+    bool HasAnimation(EnemyRobotAnimationState state) const
+    {
+        if (state == EnemyRobotAnimationState::ElectricDischarge) return HasElectricDischarge;
+        if (state == EnemyRobotAnimationState::JumpKick || state == EnemyRobotAnimationState::JumpKickLand) return HasJumpKick;
+        return true;
+    }
 };
 
 /// 標的を見失った後に戻る場所と、そこで向く水平の単位方向。
@@ -125,6 +135,8 @@ public:
     bool PlaceForPresentation(const DirectX::SimpleMath::Vector3& position, float yawRadians);
     /// 爆発して世界から消える。死亡動作の終わりか、演出が呼ぶ。
     void Explode();
+    /// 命中直前の予告の音。対処の種類で鳴らし分ける。
+    static void PlayCounterWarningSound(CounterWarningType type);
     /// 足元から体の高さの半分だけ上の位置。
     DirectX::SimpleMath::Vector3 GetBodyCenter() const;
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);

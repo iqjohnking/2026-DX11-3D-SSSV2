@@ -46,10 +46,12 @@ protected:
     void ChangeState(State state);
     // 各状態の開始・毎フレーム・終了の処理。UpdateState は水平速度を返す。
     virtual void EnterState(State state);
-    DirectX::SimpleMath::Vector3 UpdateState(float deltaTime);
+    virtual DirectX::SimpleMath::Vector3 UpdateState(float deltaTime);
     virtual void ExitState(State state);
     /// 上下の速度。空なら重力に任せる。浮く型が高さを保つのに使う。
     virtual std::optional<float> GetVerticalVelocity(float deltaTime) const { (void)deltaTime; return std::nullopt; }
+    /// このフレームに地面から跳ぶか。初速は移動の設定の JumpVelocity。
+    virtual bool IsJumpRequested() const { return false; }
     /// 被弾の硬直が解けたか。既定では、動かされ終えて着地するまで待つ。
     virtual bool CanFinishDamage() const;
     /// 移動の最高速を、型ごとの加減速で制限する。既定ではそのまま。

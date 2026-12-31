@@ -49,6 +49,20 @@
                 {"atClipRatio": 0.33333333, "name": "Discharge", "repeat": "once"}
             ]
         },
+        "JumpKick": {
+            "animationFile": "jump_kick.fbx",
+            "playbackSpeed": 1.0,
+            "events": [
+                {"atClipRatio": 0.53571429, "name": "Takeoff", "repeat": "once"},
+                {"atClipRatio": 0.71428571, "name": "KickStart", "repeat": "once"},
+                {"atClipRatio": 0.89285714, "name": "KickEnd", "repeat": "once"}
+            ]
+        },
+        "JumpKickLand": {
+            "animationFile": "jump_kick_land.fbx",
+            "playbackSpeed": 1.0,
+            "blendSeconds": 0.04
+        },
         "Damage": {
             "animationFile": "damage_.fbx",
             "events": [

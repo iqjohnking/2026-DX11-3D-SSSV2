@@ -60,6 +60,35 @@
     },
     "rodArcEffect": "RobotElectricArc",
     "rodChargeEffect": "RobotElectricCharge",
+    "jumpKick": {
+        "minRange": 1.8,
+        "maxRange": 3.6,
+        "moveDistance": 3.0,
+        "jumpHeight": 0.6,
+        "recoverySeconds": 0.8,
+        "cooldownSeconds": 6.0,
+        "hitForward": 0.85,
+        "hitHeight": 0.55,
+        "hitRadius": 0.4,
+        "counterWarning": {
+            "type": "justEvade",
+            "seconds": 0.3
+        },
+        "attack": {
+            "damage": 10,
+            "type": "Melee",
+            "strength": "Medium",
+            "knockbackSpeed": 6.0,
+            "launchSpeed": 0.0,
+            "airPopUpHeight": 0.0,
+            "airPopUpSeconds": 0.0,
+            "airSlamSpeed": 0.0,
+            "knockbackSeconds": 0.22,
+            "shakeDistance": 0.0,
+            "shakeSeconds": 0.0,
+            "hitStopSeconds": 0.0
+        }
+    },
     "electricAttack": {
         "triggerRange": 1.5,
         "radius": 2.0,

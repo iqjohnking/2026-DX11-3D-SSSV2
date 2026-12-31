@@ -6,15 +6,17 @@
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 #include "Object/Character/EnemyRobot/AI/EnemyRobotMeleeAIController.h"
 #include "Object/Character/EnemyRobot/Attack/EnemyRobotElectricAttack.h"
+#include "Object/Character/EnemyRobot/Attack/EnemyRobotJumpKick.h"
 
 /// 標的へ近づく近戦ロボット。設定ファイルは assets/settings/enemy_robot.json。
-/// 放電は EnemyRobotElectricAttack に任せ、ここは両腕の電極に散る火花だけを持つ。
+/// 放電は EnemyRobotElectricAttack、跳び蹴りは EnemyRobotJumpKick に任せ、ここは両腕の電極に散る火花だけを持つ。
 class EnemyRobotMelee final : public EnemyRobotBase
 {
 public:
     static constexpr EnemyRobotTraits kTraits{
         .ModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee_electric.fbx",
         .HasElectricDischarge = true,
+        .HasJumpKick = true,
         .IsMelee = true,
         .HasAlertSign = true};
 
@@ -23,13 +25,17 @@ public:
 
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttack.GetSettings(); }
+    const EnemyRobotJumpKick& GetJumpKick() const { return m_JumpKick; }
     bool Initialize(std::string& error) override;
-    bool IsJustEvadeAttackStart(ColliderId attackId) const override { return m_ElectricAttack.IsJustEvadeStart(attackId); }
+    bool IsJustEvadeAttackStart(ColliderId attackId) const override
+    {
+        return m_ElectricAttack.IsJustEvadeStart(attackId) || m_JumpKick.IsJustEvadeStart(attackId);
+    }
     void SetActive(bool isActive) override;
     void Update(float deltaTime) override;
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider) override;
-    std::optional<CounterWarning> GetCounterWarning() const override { return m_ElectricAttack.GetCounterWarning(); }
+    std::optional<CounterWarning> GetCounterWarning() const override;
 
 protected:
     EnemyRobotMeleeActionController& GetActionController() override { return m_ActionController; }
@@ -44,7 +50,8 @@ private:
     void UpdateElectricArcs();
     void SetElectricChargeArcsEnabled(bool isEnabled);
     EnemyRobotElectricAttack m_ElectricAttack;
-    // m_ElectricAttack を借用するため、その後に宣言する。
+    EnemyRobotJumpKick m_JumpKick;
+    // m_ElectricAttack と m_JumpKick を借用するため、その後に宣言する。
     EnemyRobotMeleeActionController m_ActionController;
     EnemyRobotMeleeAISettings m_AISettings;
     // 構築時に m_ActionController を借用するため、その後に宣言する。

@@ -18,6 +18,7 @@ struct EnemyRobotAnimationDefinition
 
 /// 各動作の素材・表示定義を値で保持する。イベント位置はクリップ内の 0～1。
 /// 射撃中に Shoot を受け取ると弾の発射処理を呼ぶ。ShootEnd と DamageEnd は各動作の終了に使う。
+/// 跳び蹴りは Takeoff で踏み切り、KickStart から KickEnd まで足先の判定を開く。
 /// DeathRemove は死亡時の削除を予約する。
 struct EnemyRobotAnimationDefinitionSet
 {
@@ -29,6 +30,8 @@ struct EnemyRobotAnimationDefinitionSet
     EnemyRobotAnimationDefinition Run;
     EnemyRobotAnimationDefinition Shoot;
     EnemyRobotAnimationDefinition ElectricDischarge;
+    EnemyRobotAnimationDefinition JumpKick;
+    EnemyRobotAnimationDefinition JumpKickLand;
     EnemyRobotAnimationDefinition Damage;
     EnemyRobotAnimationDefinition Death;
 
@@ -43,6 +46,8 @@ struct EnemyRobotAnimationDefinitionSet
         case EnemyRobotAnimationState::Run: return &Run;
         case EnemyRobotAnimationState::Shoot: return &Shoot;
         case EnemyRobotAnimationState::ElectricDischarge: return &ElectricDischarge;
+        case EnemyRobotAnimationState::JumpKick: return &JumpKick;
+        case EnemyRobotAnimationState::JumpKickLand: return &JumpKickLand;
         case EnemyRobotAnimationState::Damage: return &Damage;
         case EnemyRobotAnimationState::Death: return &Death;
         default: return nullptr;

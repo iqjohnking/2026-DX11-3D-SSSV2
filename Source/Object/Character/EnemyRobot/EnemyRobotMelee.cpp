@@ -34,8 +34,8 @@ namespace
 // ===== 初期化 =====
 
 EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
-    : EnemyRobotBase(kTraits, std::move(target)), m_ElectricAttack(*this), m_ActionController(*this, m_ElectricAttack),
-    m_AIController(*this, GetActionController(), GetTargetMemory())
+    : EnemyRobotBase(kTraits, std::move(target)), m_ElectricAttack(*this), m_JumpKick(*this),
+    m_ActionController(*this, m_ElectricAttack, m_JumpKick), m_AIController(*this, GetActionController(), GetTargetMemory())
 {
 }
 
@@ -77,6 +77,7 @@ void EnemyRobotMelee::SetActive(bool isActive)
         m_RightElectricArc.ClearParticles();
         m_AIController.Reset();
         GetActionController().CancelElectricAttack();
+        GetActionController().CancelJumpKick();
         m_ElectricAttack.Reset();
     }
 }
@@ -86,7 +87,7 @@ void EnemyRobotMelee::SetActive(bool isActive)
 bool EnemyRobotMelee::IsEngaging() const
 {
     const ActionState state = GetActionState();
-    if (state == ActionState::ElectricAttack) return true;
+    if (state == ActionState::ElectricAttack || state == ActionState::JumpKick) return true;
 
     return state != ActionState::Damaged && state != ActionState::Dead && m_AIController.IsEngaging();
 }
@@ -94,12 +95,20 @@ bool EnemyRobotMelee::IsEngaging() const
 void EnemyRobotMelee::Update(float deltaTime)
 {
     m_ElectricAttack.BeginFrame(deltaTime);
+    m_JumpKick.BeginFrame();
     EnemyRobotBase::Update(deltaTime);
     if (std::isfinite(deltaTime) && deltaTime >= 0.0f && IsAlive())
     {
         UpdateElectricArcs();
     }
     m_ElectricAttack.UpdatePresentation();
+    m_JumpKick.UpdatePresentation();
+}
+
+std::optional<EnemyBase::CounterWarning> EnemyRobotMelee::GetCounterWarning() const
+{
+    const std::optional<CounterWarning> electric = m_ElectricAttack.GetCounterWarning();
+    return electric ? electric : m_JumpKick.GetCounterWarning();
 }
 
 // ===== 細部 =====
@@ -123,6 +132,7 @@ bool EnemyRobotMelee::InitializeVariant(EnemyRobotData& outData, std::string& er
     if (!EnemyRobotDataLoader::LoadCharacter(EnemyRobotDataLoader::kCharacterPath, outData, error)) return false;
 
     m_AISettings = outData.MeleeAI;
+    m_JumpKick.Initialize(outData.JumpKick);
     if (!m_ElectricAttack.Initialize(outData.ElectricAttack, error)) return false;
     if (!InitializeRodEffects(outData.RodArcEffect, m_LeftElectricArc, m_RightElectricArc, error)) return false;
     return InitializeRodEffects(outData.RodChargeEffect, m_LeftChargeArc, m_RightChargeArc, error);
@@ -173,11 +183,14 @@ void EnemyRobotMelee::OnDeath()
 void EnemyRobotMelee::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
 {
     m_ElectricAttack.ResolveCollisions(events, responses);
+    m_JumpKick.ResolveCollisions(events, responses);
 }
 
 void EnemyRobotMelee::OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider)
 {
-    m_ElectricAttack.OnCollision(other, ownColliderId, ownCollider, otherCollider, FindHitTarget(other, ownCollider, otherCollider));
+    CharacterBase* target = FindHitTarget(other, ownCollider, otherCollider);
+    m_ElectricAttack.OnCollision(other, ownColliderId, ownCollider, otherCollider, target);
+    m_JumpKick.OnCollision(ownColliderId, ownCollider, otherCollider, target);
 }
 
 void EnemyRobotMelee::UpdateAI(float deltaTime)

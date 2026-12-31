@@ -1880,9 +1880,10 @@ namespace
             ImGui::SeparatorText("Runtime only: selected enemy");
             // 演出から敵を指揮できるか確かめる。AI が動いていれば次の判断で上書きされる。
             using ActionState = EnemyRobotBase::ActionState;
-            static constexpr std::array<std::pair<ActionState, const char*>, 5> kActions{{
+            static constexpr std::array<std::pair<ActionState, const char*>, 6> kActions{{
                 {ActionState::Idle, "Idle"}, {ActionState::Walk, "Walk"}, {ActionState::Run, "Run"},
-                {ActionState::Shoot, "Shoot"}, {ActionState::ElectricAttack, "Electric attack"}}};
+                {ActionState::Shoot, "Shoot"}, {ActionState::ElectricAttack, "Electric attack"},
+                {ActionState::JumpKick, "Jump kick"}}};
             static int s_ActionIndex = 0;
             ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);
             ImGui::Combo("##EnemyAction", &s_ActionIndex, [](void*, int index) { return kActions[index].second; }, nullptr, static_cast<int>(kActions.size()));
@@ -1892,7 +1893,7 @@ namespace
                 const bool isStarted = game.GetEnemies().Command(id, kActions[s_ActionIndex].first);
                 editor.SetMessage(isStarted ? "" : "This enemy cannot start that action now.");
             }
-            ImGui_Tooltip::Show("EnemyManager 経由でこの敵に行動を始めさせます。遠距離型は Shoot、近接型は Electric attack が攻撃です。");
+            ImGui_Tooltip::Show("EnemyManager 経由でこの敵に行動を始めさせます。遠距離型は Shoot、近接型は Electric attack と Jump kick が攻撃です。");
         }
         if (const std::shared_ptr<ObjectBase> live = game.GetSceneDefinitionApplier().FindObject(id))
         {

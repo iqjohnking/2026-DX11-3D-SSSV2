@@ -76,7 +76,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     m_AnimationDefinitions = std::move(animations);
     for (const auto& [name, state] : kEnemyRobotAnimationNames)
     {
-        if (!m_Traits.HasElectricDischarge && state == EnemyRobotAnimationState::ElectricDischarge) continue;
+        if (!m_Traits.HasAnimation(state)) continue;
         const auto* definition = m_AnimationDefinitions.Find(state);
         if (!definition) continue;
         for (const AnimationEventMarker& event : definition->Events)
@@ -111,7 +111,8 @@ bool EnemyRobotBase::Initialize(std::string& error)
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
 
     const Skeleton& skeleton = m_Model->GetSkeleton();
-    if (!m_Animation.Initialize(m_Traits.ModelPath, skeleton, m_AnimationDefinitions, m_Traits.HasElectricDischarge, error)) return false;
+    if (!m_Animation.Initialize(m_Traits.ModelPath, skeleton, m_AnimationDefinitions,
+        m_Traits.HasElectricDischarge, m_Traits.HasJumpKick, error)) return false;
 
     if (!InitializeModelEffects(skeleton, error)) return false;
 
@@ -139,11 +140,9 @@ bool EnemyRobotBase::PreloadResources(const EnemyRobotTraits& traits, const std:
     }
     if (!resources->LoadSkinnedModel(traits.ModelPath, error) || cancelled.load()) return false;
     if (!resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
-    for (EnemyRobotAnimationState state : {EnemyRobotAnimationState::Idle, EnemyRobotAnimationState::Walk,
-        EnemyRobotAnimationState::WalkBack, EnemyRobotAnimationState::Run, EnemyRobotAnimationState::Shoot,
-        EnemyRobotAnimationState::ElectricDischarge, EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
+    for (const auto& [name, state] : kEnemyRobotAnimationNames)
     {
-        if (!traits.HasElectricDischarge && state == EnemyRobotAnimationState::ElectricDischarge) continue;
+        if (!traits.HasAnimation(state)) continue;
         if (cancelled.load()) return false;
 
         const EnemyRobotAnimationDefinition* animation = animations.Find(state);
@@ -651,6 +650,14 @@ void EnemyRobotBase::Explode()
         sounds->PlayOneShot("RobotExplosion");
     }
     ObjectManager::GetInstance()->Remove(*this);
+}
+
+void EnemyRobotBase::PlayCounterWarningSound(CounterWarningType type)
+{
+    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+    {
+        sounds->PlayOneShot((type == CounterWarningType::JustParry) ? "JustParryWarning" : "JustEvadeWarning");
+    }
 }
 
 Vector3 EnemyRobotBase::GetBodyCenter() const

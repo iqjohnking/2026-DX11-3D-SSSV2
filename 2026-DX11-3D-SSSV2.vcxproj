@@ -190,6 +190,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotBossActionController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotBossAIController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotElectricAttack.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotJumpKick.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotFlying.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotFlyingActionController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotShooting.cpp" />
@@ -267,6 +268,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotBossActionController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotBossAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotElectricAttack.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotJumpKick.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotFlying.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotFlyingActionController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotShooting.h" />

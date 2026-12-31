@@ -72,6 +72,27 @@ struct EnemyRobotElectricAttackSettings
     AttackSettings Attack{};
 };
 
+/// 近戦の跳び蹴り。距離はワールド単位。溜めと蹴りの時刻は動作の通知（Takeoff・KickStart・KickEnd）で決める。
+struct EnemyRobotJumpKickSettings
+{
+    // 標的までの水平距離がこの範囲なら使う。
+    float MinRange = 0.0f;
+    float MaxRange = 0.0f;
+    // 跳ぶ距離の上限と、足元が上がる高さ。
+    float MoveDistance = 0.0f;
+    float JumpHeight = 0.0f;
+    // 着地してから動けるまでの秒数。
+    float RecoverySeconds = 0.0f;
+    // 蹴り始めてから、次に蹴れるまでの秒数。
+    float CooldownSeconds = 0.0f;
+    // 足先の判定の球。位置は足元から正面と上へ測る。
+    float HitForward = 0.0f;
+    float HitHeight = 0.0f;
+    float HitRadius = 0.0f;
+    CounterWarningSettings CounterWarning{};
+    AttackSettings Attack{};
+};
+
 /// 近戦の局所回避。距離と時間の調整値は JSON だけから読む。
 struct EnemyRobotMeleeAISettings
 {
@@ -117,6 +138,7 @@ struct EnemyRobotData
     // 爆発して消えるときのエフェクト（particles.json の effects）。
     std::string DeathEffect;
     EnemyRobotElectricAttackSettings ElectricAttack{};
+    EnemyRobotJumpKickSettings JumpKick{};
     EnemyRobotMeleeAISettings MeleeAI{};
     // 近接型の電極に付ける常時発生と充電時のエフェクト。
     std::string RodArcEffect;

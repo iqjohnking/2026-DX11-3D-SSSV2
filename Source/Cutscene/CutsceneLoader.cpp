@@ -405,7 +405,7 @@ bool CutsceneLoader::CanLand(const SceneObjectDefinition& object)
 bool CutsceneLoader::SupportsAnimation(const SceneObjectDefinition& object, EnemyRobotAnimationState state)
 {
     const auto* traits = Traits(object.Type);
-    return traits && (state != EnemyRobotAnimationState::ElectricDischarge || traits->HasElectricDischarge);
+    return traits && traits->HasAnimation(state);
 }
 
 std::string CutsceneLoader::Path(const SceneDefinition& stage, const std::string& id)

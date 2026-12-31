@@ -41,7 +41,7 @@ namespace
     }};
 
     using AnimationMember = EnemyRobotAnimationDefinition EnemyRobotAnimationDefinitionSet::*;
-    constexpr std::array<std::pair<const char*, AnimationMember>, 8> kAnimations =
+    constexpr std::array<std::pair<const char*, AnimationMember>, 10> kAnimations =
     {{
         {"Idle", &EnemyRobotAnimationDefinitionSet::Idle},
         {"Walk", &EnemyRobotAnimationDefinitionSet::Walk},
@@ -49,6 +49,8 @@ namespace
         {"Run", &EnemyRobotAnimationDefinitionSet::Run},
         {"Shoot", &EnemyRobotAnimationDefinitionSet::Shoot},
         {"ElectricDischarge", &EnemyRobotAnimationDefinitionSet::ElectricDischarge},
+        {"JumpKick", &EnemyRobotAnimationDefinitionSet::JumpKick},
+        {"JumpKickLand", &EnemyRobotAnimationDefinitionSet::JumpKickLand},
         {"Damage", &EnemyRobotAnimationDefinitionSet::Damage},
         {"Death", &EnemyRobotAnimationDefinitionSet::Death},
     }};
@@ -132,6 +134,7 @@ namespace
             const bool isValidName = ((context.ends_with(".Walk") || context.ends_with(".WalkBack")) && event.Name == "Footstep") ||
                 (context.ends_with(".Shoot") && (event.Name == "Shoot" || event.Name == "ShootEnd")) ||
                 (context.ends_with(".ElectricDischarge") && event.Name == "Discharge") ||
+                (context.ends_with(".JumpKick") && (event.Name == "Takeoff" || event.Name == "KickStart" || event.Name == "KickEnd")) ||
                 (context.ends_with(".Damage") && event.Name == "DamageEnd") || (context.ends_with(".Death") && event.Name == "DeathRemove");
             if (!isValidName && CharacterEvent::GetKind(event.Name) == CharacterEvent::Kind::Invalid)
             {
@@ -217,6 +220,66 @@ namespace
         return settings;
     }
 
+    EnemyRobotJumpKickSettings ReadJumpKick(const Json& object, const std::string& context)
+    {
+        JsonData::CheckKeys(object, {"minRange", "maxRange", "moveDistance", "jumpHeight", "recoverySeconds", "cooldownSeconds",
+            "hitForward", "hitHeight", "hitRadius", "counterWarning", "attack"}, true, context);
+        EnemyRobotJumpKickSettings settings;
+        JsonData::ReadPositive(object, "minRange", settings.MinRange, context);
+        JsonData::ReadPositive(object, "maxRange", settings.MaxRange, context);
+        JsonData::ReadPositive(object, "moveDistance", settings.MoveDistance, context);
+        JsonData::ReadPositive(object, "jumpHeight", settings.JumpHeight, context);
+        JsonData::ReadPositive(object, "recoverySeconds", settings.RecoverySeconds, context);
+        JsonData::ReadNonNegative(object, "cooldownSeconds", settings.CooldownSeconds, context);
+        JsonData::ReadPositive(object, "hitForward", settings.HitForward, context);
+        JsonData::ReadPositive(object, "hitHeight", settings.HitHeight, context);
+        JsonData::ReadPositive(object, "hitRadius", settings.HitRadius, context);
+        if (settings.MinRange >= settings.MaxRange)
+        {
+            JsonData::Fail(context + ".minRange", "must be less than maxRange.");
+        }
+        // 一番遠くから跳んでも足が届くこと。
+        if (settings.MaxRange > settings.MoveDistance + settings.HitForward + settings.HitRadius)
+        {
+            JsonData::Fail(context + ".maxRange", "must not exceed moveDistance + hitForward + hitRadius.");
+        }
+        CounterWarningSettingsLoader::Read(JsonData::Object(object, "counterWarning", context), settings.CounterWarning,
+            context + ".counterWarning");
+        AttackSettingsLoader::Read(JsonData::Object(object, "attack", context), settings.Attack, true, context + ".attack");
+        if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Melee)
+        {
+            JsonData::Fail(context + ".attack", "must be valid with type Melee.");
+        }
+        return settings;
+    }
+
+    // 踏み切り、蹴り始め、蹴り終わりが一つずつ、この順に並ぶこと。
+    void CheckJumpKickEvents(const EnemyRobotAnimationDefinition& animation, const std::string& context)
+    {
+        double previousRatio = -1.0;
+        for (const char* name : {"Takeoff", "KickStart", "KickEnd"})
+        {
+            const auto isNamed = [name](const AnimationEventMarker& event) { return event.Name == name; };
+            if (std::ranges::count_if(animation.Events, isNamed) != 1)
+            {
+                JsonData::Fail(context + ".events", std::string("requires exactly one ") + name + ".");
+            }
+            const double ratio = std::ranges::find_if(animation.Events, isNamed)->ClipRatio;
+            if (ratio <= previousRatio)
+            {
+                JsonData::Fail(context + ".events", "Takeoff, KickStart and KickEnd must be in this order.");
+            }
+            previousRatio = ratio;
+        }
+    }
+
+    // 専用の行動が終わりを待つ動作は、素材を持ち、繰り返さないこと。
+    void CheckOneShotAnimation(const EnemyRobotAnimationDefinition& animation, const std::string& context)
+    {
+        if (animation.AnimationFile.empty()) JsonData::Fail(context + ".animationFile", "must not be empty.");
+        if (animation.IsLooping) JsonData::Fail(context + ".loop", "must be false.");
+    }
+
     EnemyRobotShootingSettings ReadShooting(const Json& object, const std::string& context)
     {
         JsonData::CheckKeys(object, {"attackRange", "retreatDistance", "cooldownSeconds", "aimTolerance",
@@ -255,7 +318,7 @@ namespace
     EnemyRobotData DecodeMelee(const Json& document, const std::string& context)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "deathEffect", "rodArcEffect", "rodChargeEffect", "electricAttack", "meleeAI", "waiting"},
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "deathEffect", "rodArcEffect", "rodChargeEffect", "electricAttack", "jumpKick", "meleeAI", "waiting"},
             true, context);
         EnemyRobotData data = ReadCharacter(document, context);
         JsonData::Read(document, "rodArcEffect", data.RodArcEffect, context);
@@ -264,6 +327,13 @@ namespace
         if (data.RodChargeEffect.empty()) JsonData::Fail(context + ".rodChargeEffect", "must not be empty.");
         const std::string attackContext = context + ".electricAttack";
         data.ElectricAttack = ReadElectricAttack(JsonData::Object(document, "electricAttack", context), attackContext);
+        data.JumpKick = ReadJumpKick(JsonData::Object(document, "jumpKick", context), context + ".jumpKick");
+        if (data.Movement.Gravity >= 0.0f)
+        {
+            JsonData::Fail(context + ".movement.gravity", "must be negative to land after jumpKick.");
+        }
+        // 重力に逆らって、ちょうど jumpHeight まで上がる初速。
+        data.Movement.JumpVelocity = std::sqrt(-2.0f * data.Movement.Gravity * data.JumpKick.JumpHeight);
         const Json& ai = JsonData::Object(document, "meleeAI", context);
         const std::string aiContext = context + ".meleeAI";
         JsonData::CheckKeys(ai, {"probeDistance", "candidateAngleDegrees", "directionHoldSeconds", "detourTimeoutSeconds", "wallApproachSeconds", "stuckSeconds", "progressDistance", "retrySeconds", "threatIntervalSeconds", "groundProbeHeight", "maxDropHeight"}, true, aiContext);
@@ -402,7 +472,7 @@ namespace
         ReadAnimation(JsonData::Object(document, "defaults", context), defaults, true, context + ".defaults");
         const Json& animations = JsonData::Object(document, "animations", context);
         const std::string animationsContext = context + ".animations";
-        JsonData::CheckKeys(animations, {"Idle", "Walk", "WalkBack", "Run", "Shoot", "ElectricDischarge", "Damage", "Death"}, true,
+        JsonData::CheckKeys(animations, {"Idle", "Walk", "WalkBack", "Run", "Shoot", "ElectricDischarge", "JumpKick", "JumpKickLand", "Damage", "Death"}, true,
             animationsContext);
         EnemyRobotAnimationDefinitionSet result;
         CameraShotPresets shots;
@@ -447,14 +517,10 @@ namespace
                 }
             }
         }
-        if (result.ElectricDischarge.AnimationFile.empty())
-        {
-            JsonData::Fail(animationsContext + ".ElectricDischarge.animationFile", "must not be empty.");
-        }
-        if (result.ElectricDischarge.IsLooping)
-        {
-            JsonData::Fail(animationsContext + ".ElectricDischarge.loop", "must be false.");
-        }
+        CheckOneShotAnimation(result.ElectricDischarge, animationsContext + ".ElectricDischarge");
+        CheckOneShotAnimation(result.JumpKick, animationsContext + ".JumpKick");
+        CheckOneShotAnimation(result.JumpKickLand, animationsContext + ".JumpKickLand");
+        CheckJumpKickEvents(result.JumpKick, animationsContext + ".JumpKick");
         return result;
     }
 }
@@ -588,6 +654,21 @@ namespace
         AttackSettingsLoader::Write(electric["attack"], attack.Attack);
     }
 
+    void WriteJumpKick(OrderedJson& kick, const EnemyRobotJumpKickSettings& settings)
+    {
+        kick["minRange"] = JsonData::Number(settings.MinRange);
+        kick["maxRange"] = JsonData::Number(settings.MaxRange);
+        kick["moveDistance"] = JsonData::Number(settings.MoveDistance);
+        kick["jumpHeight"] = JsonData::Number(settings.JumpHeight);
+        kick["recoverySeconds"] = JsonData::Number(settings.RecoverySeconds);
+        kick["cooldownSeconds"] = JsonData::Number(settings.CooldownSeconds);
+        kick["hitForward"] = JsonData::Number(settings.HitForward);
+        kick["hitHeight"] = JsonData::Number(settings.HitHeight);
+        kick["hitRadius"] = JsonData::Number(settings.HitRadius);
+        CounterWarningSettingsLoader::Write(kick["counterWarning"], settings.CounterWarning);
+        AttackSettingsLoader::Write(kick["attack"], settings.Attack);
+    }
+
     // ファイルは度。ラジアンから戻した端数（29.999998 など）を残さない。
     double Degrees(float radians)
     {
@@ -604,6 +685,7 @@ bool EnemyRobotDataLoader::SaveCharacter(const EnemyRobotData& data, std::string
         OrderedJson document = JsonFile::LoadOrdered(path);
         WriteCharacter(document, data);
         WriteElectricAttack(document["electricAttack"], data.ElectricAttack);
+        WriteJumpKick(document["jumpKick"], data.JumpKick);
         DecodeMelee(document, kCharacterPath);
         JsonFile::Save(path, document);
         return true;

@@ -5,8 +5,8 @@
 #include <utility>
 
 /// 行動の状態と、表示するアニメーションを別々に管理する。
-enum class EnemyRobotActionState { Idle, Walk, WalkBack, Run, Shoot, ElectricAttack, Damaged, Dead };
-enum class EnemyRobotAnimationState { Idle, Walk, WalkBack, Run, Shoot, ElectricDischarge, Damage, Death };
+enum class EnemyRobotActionState { Idle, Walk, WalkBack, Run, Shoot, ElectricAttack, JumpKick, Damaged, Dead };
+enum class EnemyRobotAnimationState { Idle, Walk, WalkBack, Run, Shoot, ElectricDischarge, JumpKick, JumpKickLand, Damage, Death };
 
 /// 演出が名前で動作を指すときに使う。名前は enemy_robot_animations.json の animations の鍵と同じ。
 inline constexpr std::pair<std::string_view, EnemyRobotAnimationState> kEnemyRobotAnimationNames[] =
@@ -14,6 +14,7 @@ inline constexpr std::pair<std::string_view, EnemyRobotAnimationState> kEnemyRob
     {"Idle", EnemyRobotAnimationState::Idle}, {"Walk", EnemyRobotAnimationState::Walk},
     {"WalkBack", EnemyRobotAnimationState::WalkBack}, {"Run", EnemyRobotAnimationState::Run},
     {"Shoot", EnemyRobotAnimationState::Shoot}, {"ElectricDischarge", EnemyRobotAnimationState::ElectricDischarge},
+    {"JumpKick", EnemyRobotAnimationState::JumpKick}, {"JumpKickLand", EnemyRobotAnimationState::JumpKickLand},
     {"Damage", EnemyRobotAnimationState::Damage}, {"Death", EnemyRobotAnimationState::Death},
 };
 

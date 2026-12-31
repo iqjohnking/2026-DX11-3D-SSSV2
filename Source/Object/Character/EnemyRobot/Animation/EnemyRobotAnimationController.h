@@ -10,11 +10,11 @@ public:
     using State = EnemyRobotAnimationState;
     /// skeleton は所有者の共有モデルが保持し、このコントローラーより長く生存する。
     bool Initialize(const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimationDefinitionSet& settings,
-        bool hasElectricDischarge, std::string& error);
+        bool hasElectricDischarge, bool hasJumpKick, std::string& error);
     void Update(float deltaTime) { m_Animator.Update(deltaTime); }
     void TransitionTo(State state, bool isRestart = false);
     State GetState() const { return m_State; }
-    /// 状態の素材を読んであるか。放電は持たない型がある。
+    /// 状態の素材を読んであるか。放電と跳び蹴りは持たない型がある。
     bool HasClip(State state) const { return FindClip(state) != nullptr; }
     AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }
     std::span<const AnimationPlaybackEvent> GetTriggeredEvents() const { return m_Animator.GetTriggeredEvents(); }
@@ -31,6 +31,8 @@ private:
     std::shared_ptr<const AnimationClip> m_RunClip;
     std::shared_ptr<const AnimationClip> m_ShootClip;
     std::shared_ptr<const AnimationClip> m_ElectricDischargeClip;
+    std::shared_ptr<const AnimationClip> m_JumpKickClip;
+    std::shared_ptr<const AnimationClip> m_JumpKickLandClip;
     std::shared_ptr<const AnimationClip> m_DamageClip;
     std::shared_ptr<const AnimationClip> m_DeathClip;
     EnemyRobotAnimationDefinitionSet m_Definitions;

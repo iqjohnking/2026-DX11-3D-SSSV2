@@ -27,7 +27,7 @@ namespace
 
 bool EnemyRobotAnimationController::Initialize(
     const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimationDefinitionSet& settings,
-    bool hasElectricDischarge, std::string& error)
+    bool hasElectricDischarge, bool hasJumpKick, std::string& error)
 {
     error.clear();
     EnemyRobotAnimationController next;
@@ -41,6 +41,11 @@ bool EnemyRobotAnimationController::Initialize(
     if (hasElectricDischarge && !IsValid(settings.ElectricDischarge, "Discharge"))
     {
         error = "Robot animation animations.ElectricDischarge is invalid.";
+        return false;
+    }
+    if (hasJumpKick && (!IsValid(settings.JumpKick, "Takeoff") || !IsValid(settings.JumpKickLand)))
+    {
+        error = "Robot animation animations.JumpKick or JumpKickLand is invalid.";
         return false;
     }
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -69,6 +74,15 @@ bool EnemyRobotAnimationController::Initialize(
     {
         next.m_ElectricDischargeClip = resources->LoadAnimationClip(modelPath, directory + settings.ElectricDischarge.AnimationFile, error);
         if (!next.m_ElectricDischargeClip) return false;
+    }
+
+    if (hasJumpKick)
+    {
+        next.m_JumpKickClip = resources->LoadAnimationClip(modelPath, directory + settings.JumpKick.AnimationFile, error);
+        if (!next.m_JumpKickClip) return false;
+
+        next.m_JumpKickLandClip = resources->LoadAnimationClip(modelPath, directory + settings.JumpKickLand.AnimationFile, error);
+        if (!next.m_JumpKickLandClip) return false;
     }
 
     next.m_DamageClip = resources->LoadAnimationClip(modelPath, directory + settings.Damage.AnimationFile, error);
@@ -116,6 +130,8 @@ std::shared_ptr<const AnimationClip> EnemyRobotAnimationController::FindClip(Sta
     case State::Run: return m_RunClip;
     case State::Shoot: return m_ShootClip;
     case State::ElectricDischarge: return m_ElectricDischargeClip;
+    case State::JumpKick: return m_JumpKickClip;
+    case State::JumpKickLand: return m_JumpKickLandClip;
     case State::Damage: return m_DamageClip;
     case State::Death: return m_DeathClip;
     }

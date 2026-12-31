@@ -13,7 +13,7 @@ class CollisionSystem;
 class EnemyRobotMelee;
 class EnemyRobotActionControllerBase;
 
-/// 近戦ロボットの AI。標的へ近づき、放電の開始を要求する。見失った後は、最後に見た位置へしばらく歩き、それから元の場所へ戻る。
+/// 近戦ロボットの AI。標的へ近づき、離れていれば跳び蹴り、近ければ放電の開始を要求する。見失った後は、最後に見た位置へしばらく歩き、それから元の場所へ戻る。
 /// 順番が来るまでは標的の周りを回り、反撃の距離に入られたら順番を待たずに詰める。
 /// 更新は 出手中 → 感知 → 感嘆符の待ち → 帰還 → 出手 → 休息 → 走位 の順。出手中は感知もしない。実行可否と動作の実行は行動層が判断する。
 class EnemyRobotMeleeAIController final
@@ -53,7 +53,8 @@ private:
     void ResetMovement();
     // 進み具合の記録だけを捨てる。自分の意思で進まない間に、移動の失敗を数えないため。
     void ResetProgress();
-    bool TryAttack(const EnemyTargetSight& sight);
+    // 近ければ放電、順番か反撃で詰めている間に届く距離なら跳び蹴り。
+    bool TryAttack(const StageCollisionData& collision, const EnemyTargetSight& sight);
     // 進めなくなった後の休み。
     bool UpdateRest(const EnemyRobotMeleeAISettings& settings, float deltaTime);
     void UpdateMovement(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings,
