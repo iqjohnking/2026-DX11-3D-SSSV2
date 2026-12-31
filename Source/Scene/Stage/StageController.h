@@ -88,6 +88,8 @@ private:
     void UpdateGameplay(Game& game);
 
     // ===== 勝敗 =====
+    // 世界の外へ落ちたキャラクターを、敵も主役も倒す。倒れた後は被弾で倒れた時と同じ流れで進む。
+    void KillFallenCharacters(Game& game);
     // 死亡演出が終わって敗北へ進んだら true。
     bool CheckDefeat();
     // 待っている演出を始める。もう待ちがなく、勝ちが決まっていれば勝利演出を始める。死亡は勝利より優先する。

@@ -108,11 +108,11 @@ bool StageController::Initialize(Game& game, std::string& error)
         selection ? selection->Environment : definition.EnvironmentProfiles.at(definition.DefaultEnvironmentProfileId), 0.0f,
         selection ? selection->Weather : definition.DefaultWeather };
 
-    // 訓練場では敵を動かさず、登場演出も省いてすぐに操作を始める。
+    // 訓練場では登場演出を省き、すぐに戦闘を始める。
     m_RespawnWaitSeconds.clear();
     if (definition.Training)
     {
-        game.GetEnemies().SetCombatEnabled(false);
+        game.GetEnemies().SetCombatEnabled(true);
         return true;
     }
 
@@ -174,6 +174,7 @@ void StageController::UpdateGameplay(Game& game)
     if (!game.IsPaused())
 #endif
     {
+        KillFallenCharacters(game);
         if (CheckDefeat()) return;
     }
     bool isLightingSnapRequested = false;
@@ -202,6 +203,27 @@ void StageController::UpdateCutsceneSkip(const CutsceneSkipSettings& settings, f
 }
 
 // ===== 勝敗 =====
+
+void StageController::KillFallenCharacters(Game& game)
+{
+    const std::optional<StageBoundarySettings>& boundary = GetDefinition().Boundary;
+    if (!boundary) return;
+
+    // 倒す処理が物体の一覧を変えても安全なよう、先に集める。
+    std::vector<std::shared_ptr<CharacterBase>> fallen;
+    for (const std::shared_ptr<ObjectBase>& object : game.GetObjectManager().GetObjects())
+    {
+        const std::shared_ptr<CharacterBase> character = std::dynamic_pointer_cast<CharacterBase>(object);
+        if (character && character->IsAlive() && character->GetWorldPosition().y < boundary->FallDeathHeight)
+        {
+            fallen.push_back(character);
+        }
+    }
+    for (const std::shared_ptr<CharacterBase>& character : fallen)
+    {
+        character->Kill();
+    }
+}
 
 bool StageController::CheckDefeat()
 {

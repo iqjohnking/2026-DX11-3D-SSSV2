@@ -137,15 +137,17 @@ struct StageWindSettings
     bool operator==(const StageWindSettings&) const = default;
 };
 
-/// 見えない壁で囲む XZ の範囲。Vector2 の y はワールドの Z。壁は周囲の地形を変更しない。
+/// 世界の範囲。見えない壁で囲む XZ と、落ちたキャラクターが倒れる高さ。Vector2 の y はワールドの Z。壁は周囲の地形を変更しない。
 struct StageBoundarySettings
 {
     DirectX::SimpleMath::Vector2 Min;
     DirectX::SimpleMath::Vector2 Max;
+    /// 足元がこのワールド Y より下へ落ちたキャラクターは、敵も主役もその場で倒れる。
+    float FallDeathHeight = 0.0f;
     bool operator==(const StageBoundarySettings&) const = default;
 };
 
-/// 動作を試す関卡の設定。敵は行動せず、倒されると配置した場所へ新しく現れる。
+/// 訓練場の設定。倒した敵は配置した場所に再出現する。
 struct StageTrainingSettings
 {
     /// 敵が消えてから、次の敵が現れるまでの秒数。

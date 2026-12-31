@@ -406,7 +406,8 @@
         "max": [
             38.0,
             38.0
-        ]
+        ],
+        "fallDeathHeight": -30.0
     },
     "defaultMinimap": {
         "minFloorHeight": -0.5,

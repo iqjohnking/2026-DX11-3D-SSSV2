@@ -25,6 +25,8 @@ public:
     int GetMaxHealth() const { return m_MaxHealth; }
     bool IsAlive() const { return IsActive() && m_Health > 0; }
     void TakeHit(const HitInfo& hit);
+    /// 攻撃によらず体力を 0 にして倒す。世界の外へ落ちた時に使う。倒れた後の流れは被弾で倒れた時と同じ。
+    void Kill();
     /// 有効な被弾を体力へ反映した後に呼ばれる通知。受け取る側（カメラの揺れなど）は外から接続し、基底は相手を知らない。
     using HitListener = std::function<void(const CharacterBase&, const HitInfo&)>;
     void SetHitListener(HitListener listener) { m_HitListener = std::move(listener); }

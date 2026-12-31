@@ -65,6 +65,14 @@ void CharacterBase::TakeHit(const HitInfo& hit)
     }
 }
 
+void CharacterBase::Kill()
+{
+    if (!IsAlive()) return;
+
+    m_Health = 0;
+    OnDeath();
+}
+
 void CharacterBase::StartLift(HitStrength strength, float height, float riseSeconds, float holdSeconds)
 {
     if (GetHitReaction(strength, GetHitWeight()) != HitReaction::Launch) return;

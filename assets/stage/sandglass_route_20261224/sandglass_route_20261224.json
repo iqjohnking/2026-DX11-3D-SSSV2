@@ -3607,7 +3607,7 @@
             "transform": {
                 "position": [
                     86.0,
-                    15.0,
+                    15.188686,
                     -42.0
                 ],
                 "rotationDegrees": [
@@ -4154,11 +4154,11 @@
             "transform": {
                 "position": [
                     29.0,
-                    0.5,
+                    0.16627604,
                     -54.64
                 ],
                 "rotationDegrees": [
-                    -4.999998,
+                    -1.9999993,
                     0.0,
                     0.0
                 ],
@@ -13463,7 +13463,7 @@
             "transform": {
                 "position": [
                     69.0,
-                    13.0,
+                    16.0,
                     -40.0
                 ],
                 "rotationDegrees": [
@@ -13574,7 +13574,7 @@
             "transform": {
                 "position": [
                     18.0,
-                    0.5,
+                    0.28259504,
                     -54.8
                 ],
                 "rotationDegrees": [
@@ -13623,43 +13623,6 @@
                     0.51,
                     1.0
                 ]
-            }
-        },
-        {
-            "id": 261,
-            "name": "depot_south_shop",
-            "type": "StageBuilding",
-            "active": true,
-            "transform": {
-                "position": [
-                    9.0,
-                    0.5,
-                    -47.0
-                ],
-                "rotationDegrees": [
-                    0.0,
-                    180.0,
-                    0.0
-                ],
-                "scale": [
-                    0.28,
-                    0.28,
-                    0.28
-                ]
-            },
-            "properties": {
-                "size": [
-                    1.0,
-                    1.0,
-                    1.0
-                ],
-                "buildingIndex": 7
-            },
-            "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
             }
         },
         {
@@ -15361,7 +15324,8 @@
         "max": [
             160.0,
             160.0
-        ]
+        ],
+        "fallDeathHeight": -30.0
     },
     "defaultMinimap": {
         "minFloorHeight": 0.5,

@@ -1131,7 +1131,7 @@ static bool DecodeStage(const Json& source, const std::string& stagePath, SceneD
         {
             const std::string context = "Level.boundary";
             const Json& value = JsonData::Object(document, "boundary", "Level");
-            JsonData::CheckKeys(value, {"min", "max"}, true, context);
+            JsonData::CheckKeys(value, {"min", "max", "fallDeathHeight"}, true, context);
             const auto readXZ = [&context](const Json& point, const char* key)
             {
                 Require(point.is_array() && point.size() == 2, context + "." + key + " must be [x, z].");
@@ -1140,6 +1140,7 @@ static bool DecodeStage(const Json& source, const std::string& stagePath, SceneD
             StageBoundarySettings boundary{readXZ(value.at("min"), "min"), readXZ(value.at("max"), "max")};
             Require(boundary.Min.x < boundary.Max.x && boundary.Min.y < boundary.Max.y,
                 context + ".min must be smaller than max on both axes.");
+            boundary.FallDeathHeight = Number(value.at("fallDeathHeight"));
             result.Boundary = boundary;
         }
         if (document.contains("defaultMinimap"))

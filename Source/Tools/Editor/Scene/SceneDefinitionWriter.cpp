@@ -529,7 +529,8 @@ nlohmann::ordered_json SceneDefinitionWriter::EncodeWithoutObjects(const SceneDe
     {
         const StageBoundarySettings& boundary = *definition.Boundary;
         document["boundary"] = {{"min", Json::array({Number(boundary.Min.x), Number(boundary.Min.y)})},
-            {"max", Json::array({Number(boundary.Max.x), Number(boundary.Max.y)})}};
+            {"max", Json::array({Number(boundary.Max.x), Number(boundary.Max.y)})},
+            {"fallDeathHeight", Number(boundary.FallDeathHeight)}};
     }
     if (definition.DefaultMinimap)
     {
