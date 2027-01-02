@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -229,7 +230,20 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 
         if (const auto cameras = CameraManager::GetInstance())
         {
-            cameras->StartShotByName(GetLucianActionEventResourceName(name), nullptr, m_ActionState == ActionState::DashForward);
+            // 続けて弾いた分では運鏡を始めない。
+            if (m_ActionState == ActionState::JustParry && !m_IsParryShotEnabled) return;
+
+            // 精密防御の運鏡は、弾いた敵も画面に収める。
+            std::optional<DirectX::SimpleMath::Vector3> focusTarget;
+            if (m_ActionState == ActionState::JustParry)
+            {
+                if (const CharacterBase* enemy = m_Character.FindJustEvadeTarget(m_ParriedEnemyId, LucianCharacter::EvadeTarget::Exact))
+                {
+                    const BoundingCapsule& capsule = enemy->GetMovement().GetCapsule();
+                    focusTarget = (capsule.StartPoint + capsule.EndPoint) * 0.5f;
+                }
+            }
+            cameras->StartShotByName(GetLucianActionEventResourceName(name), nullptr, m_ActionState == ActionState::DashForward, focusTarget);
         }
     }
     else if (kind == LucianActionEventKind::Expression)

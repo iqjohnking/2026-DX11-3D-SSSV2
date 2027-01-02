@@ -45,7 +45,7 @@ bool EnemyShotSequence::Update(const EnemyTargetSight& sight, float deltaTime)
 
     // 被弾・死亡で射撃動作が中断されたか標的を失ったら、残りの波は撃たない。
     const State state = m_Action.GetState();
-    if (!sight.IsSeen || state == State::Damaged || state == State::Dead)
+    if (!sight.IsSeen || state == State::Damaged || state == State::Vulnerable || state == State::Dead)
     {
         End();
         return false;

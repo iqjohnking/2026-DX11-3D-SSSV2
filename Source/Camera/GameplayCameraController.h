@@ -39,9 +39,17 @@ public:
     /// 次の Update で、水平角 yaw・俯角 pitch（設定の範囲に収める）で主役を見る位置へ、補間せずに置く（演出の終わり用）。
     /// 壁の回避は通常どおり Arm が行う。角度固定の区域では区域の向き、視角を回せない区域では今の角度に置く。
     void SnapToAngles(float yaw, float pitch);
+    /// seconds（実時間）かけて、水平角 yaw・俯角 pitch（設定の範囲に収める）へ回す。その間は視線の入力を受けない。
+    /// 視角を回せない区域では何もしない。ロックオン中はロックの構図が優先し、途中で打ち切る。
+    void TurnToAngles(float yaw, float pitch, float seconds);
+    /// CameraManager が毎フレーム Update の前に渡す。false の間は、プレイヤーの視線の入力と自動旋回で角度を変えない。
+    void SetLookEnabled(bool isEnabled) { m_IsLookEnabled = isEnabled; }
 
 private:
     // ===== 細部 =====
+
+    // 今の角度から、水平角 yaw・俯角 pitch への補間を始める。
+    void StartTurn(float yaw, float pitch, float seconds);
 
     // 1 フレームの間だけ使う値。定義は .cpp に置く。
     struct FrameInputs;
@@ -90,13 +98,16 @@ private:
     bool m_IsResetBehindTarget = true;
     // SnapToAngles の予約。次の Update で Arm を即座に置き、角度は入力で動かさない。
     bool m_IsSnapPending = false;
-    // ボタンによる回正の途中。この間は視線の入力を受けず、開始時の角度から背後の角度へ補間する。
+    bool m_IsLookEnabled = true;
+    // ボタンによる回正か TurnToAngles の途中。この間は視線の入力を受けず、開始時の角度から目標の角度へ補間する。
     bool m_IsResetTransition = false;
     float m_ResetElapsedSeconds = 0.0f;
     float m_ResetStartYaw = 0.0f;
     float m_ResetStartPitch = 0.0f;
-    // 押した瞬間の主役の背後。回正中は追い直さない。
+    // 始めた時に決めた目標（ボタンなら、押した瞬間の主役の背後）。途中では追い直さない。
     float m_ResetTargetYaw = 0.0f;
+    float m_ResetTargetPitch = 0.0f;
+    float m_ResetSeconds = 0.0f;
     // 解除後も通常の注視方向へ戻り終えるまで補間する。
     bool m_IsLockLookTransition = false;
     // 通常の視線との差。解除中は入力に関係なく 0 へ戻す。

@@ -130,6 +130,9 @@
             "animationFile": "DX11_Lucian_SF_Sword_Slam_Anim.fbx",
             "footIKEnabled": false
         },
+        "Guard": {
+            "animationFile": "DX11_Lucian_SF_Sword_GuardHigh_Anim.fbx"
+        },
         "AirFloat": {
             "animationFile": "DX11_Lucian_SF_Air_Float_Anim.fbx",
             "loop": true,

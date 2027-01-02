@@ -92,6 +92,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     m_Body = data.Body;
     m_ModelScale = data.ModelScale;
     m_Waiting = data.Waiting;
+    m_Parry = data.Parry;
     m_TargetMemory.SetChaseSeconds(data.ChaseSeconds);
     m_ReturnStuckSeconds = data.ReturnStuckSeconds;
     m_ReturnArrivalDistance = data.ReturnArrivalDistance;
@@ -557,8 +558,23 @@ Vector3 EnemyRobotBase::ClampToAreaBounds(const Vector3& position) const
     return nearest;
 }
 
+bool EnemyRobotBase::OnAttackParried()
+{
+    if (!IsAlive() || m_Parry.RequiredCount <= 0) return false;
+
+    ++m_ParriedCount;
+    if (m_ParriedCount < m_Parry.RequiredCount) return false;
+
+    m_ParriedCount = 0;
+    m_MoveSound.Stop();
+    GetActionController().StartVulnerable(m_Parry.VulnerableSeconds);
+    return true;
+}
+
 CharacterWeight EnemyRobotBase::GetHitWeight() const
 {
+    if (GetActionState() == ActionState::Vulnerable) return CharacterWeight::None;
+
     const CharacterWeight weight = EnemyBase::GetHitWeight();
     return (GetActionState() == ActionState::ElectricAttack) ? std::max(weight, CharacterWeight::Medium) : weight;
 }
@@ -592,10 +608,10 @@ void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
     GetActionController().OnDamaged();
 }
 
-// 撃ちかけの攻撃もここで終わる。既に被弾中なら、動作をやり直さない。
+// 撃ちかけの攻撃もここで終わる。既に被弾中か崩れているなら、動作をやり直さない。
 void EnemyRobotBase::OnMovedByAttack()
 {
-    if (IsAlive() && GetActionState() != ActionState::Damaged)
+    if (IsAlive() && GetActionState() != ActionState::Damaged && GetActionState() != ActionState::Vulnerable)
     {
         GetActionController().OnDamaged();
     }

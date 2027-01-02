@@ -84,11 +84,7 @@ public:
     std::optional<SpecialCooldown> GetSpecialCooldown() const override;
     float GetGameTimeScale() const override
     {
-        if (m_ActionController.IsSlowMotionActive())
-        {
-            return m_JustEvadeSettings.SlowTimeScale;
-        }
-        return 1.0f;
+        return m_ActionController.GetSlowMotionTimeScale();
     }
 
     // ===== ロックオン・カメラ =====
@@ -211,6 +207,8 @@ protected:
     void OnBodyPushed() override;
     void OnDeath() override;
     void ApplyHitReaction(const HitInfo& hit, bool isSurvived) override;
+    std::optional<int> GuardHit(const HitInfo& hit) override;
+    bool IsBulletBlocked() const override { return CanJustParry(); }
 
 private:
     friend class LucianActionController;
@@ -260,6 +258,13 @@ private:
     // isKill はこの一撃で相手が倒れた場合で、撃破用の効果があればそちらを出す。
     void EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider, const DirectX::SimpleMath::Vector3& direction,
         const DirectX::SimpleMath::Vector3& knockbackVelocity, bool isKill);
+
+    // ===== 防御 =====
+    // 今、近接攻撃に触れれば弾くか。構え終わるまでと、一度弾いた後に続けて弾ける間。
+    bool CanJustParry() const;
+    void OnJustParry(const CollisionEvent& event);
+    // 攻撃を受けた側の体の表面に、防御の火花を出す。
+    void EmitGuardEffect(ParticleEffect* effect, const DirectX::SimpleMath::Vector3& hitDirection);
 
     // ===== 精密回避 =====
     bool IsJustEvading() const;
@@ -324,6 +329,8 @@ private:
     std::vector<EvadedAttack> m_EvadedAttacks;
     float m_JustEvadeMessageRemainingSeconds = 0.0f;
     float m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    // 一度弾いてから、追加の無敵が終わるか別のActionを始めるまで。押し直さなくても次の攻撃を弾く。
+    bool m_IsParryChainActive = false;
     // 中・重の被弾の後に受撃判定を閉じる長さと、その残り時間（ゲーム時間）。
     float m_HitInvincibleSeconds = 0.0f;
     float m_HitInvincibilityRemainingSeconds = 0.0f;
@@ -396,6 +403,8 @@ private:
     // 剣の命中効果。設定の hitEffect が空なら作らない。
     std::unique_ptr<ParticleEffect> m_SwordHitEffect;
     std::unique_ptr<ParticleEffect> m_SwordKillHitEffect;
+    std::unique_ptr<ParticleEffect> m_GuardHitEffect;
+    std::unique_ptr<ParticleEffect> m_JustParryEffect;
 
     // ----- 足跡 -----
     struct FootstepEvent

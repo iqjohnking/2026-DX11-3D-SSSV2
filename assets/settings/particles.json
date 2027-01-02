@@ -1837,6 +1837,19 @@
                 "HitFlash"
             ]
         },
+        "GuardHit": {
+            "emitters": [
+                "HitSparks",
+                "HitFlash"
+            ]
+        },
+        "JustParryHit": {
+            "emitters": [
+                "HitSparks",
+                "HitFlash",
+                "WarpFlashGlow"
+            ]
+        },
         "LucianJogSandDust": {
             "emitters": [
                 "LucianJogSandDust"

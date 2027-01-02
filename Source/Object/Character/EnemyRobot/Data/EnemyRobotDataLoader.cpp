@@ -315,10 +315,25 @@ namespace
 
 namespace
 {
+    EnemyRobotParrySettings ReadParry(const Json& document, const std::string& context)
+    {
+        const std::string parryContext = context + ".parry";
+        const Json& object = JsonData::Object(document, "parry", context);
+        JsonData::CheckKeys(object, {"requiredCount", "vulnerableSeconds"}, true, parryContext);
+        EnemyRobotParrySettings settings;
+        JsonData::Read(object, "requiredCount", settings.RequiredCount, parryContext);
+        JsonData::ReadPositive(object, "vulnerableSeconds", settings.VulnerableSeconds, parryContext);
+        if (settings.RequiredCount < 1)
+        {
+            JsonData::Fail(parryContext + ".requiredCount", "must be 1 or more.");
+        }
+        return settings;
+    }
+
     EnemyRobotData DecodeMelee(const Json& document, const std::string& context)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "deathEffect", "rodArcEffect", "rodChargeEffect", "electricAttack", "jumpKick", "meleeAI", "waiting"},
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "actionDefaults", "actions", "deathEffect", "rodArcEffect", "rodChargeEffect", "electricAttack", "jumpKick", "parry", "meleeAI", "waiting"},
             true, context);
         EnemyRobotData data = ReadCharacter(document, context);
         JsonData::Read(document, "rodArcEffect", data.RodArcEffect, context);
@@ -328,6 +343,7 @@ namespace
         const std::string attackContext = context + ".electricAttack";
         data.ElectricAttack = ReadElectricAttack(JsonData::Object(document, "electricAttack", context), attackContext);
         data.JumpKick = ReadJumpKick(JsonData::Object(document, "jumpKick", context), context + ".jumpKick");
+        data.Parry = ReadParry(document, context);
         if (data.Movement.Gravity >= 0.0f)
         {
             JsonData::Fail(context + ".movement.gravity", "must be negative to land after jumpKick.");
@@ -440,7 +456,7 @@ namespace
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "chaseSeconds", "returnStuckSeconds", "returnArrivalDistance", "returnProgressDistance", "movement", "body", "modelScale", "tint",
-            "actionDefaults", "actions", "deathEffect", "shooting", "electricAttack", "restSeconds"}, true, context);
+            "actionDefaults", "actions", "deathEffect", "shooting", "electricAttack", "parry", "restSeconds"}, true, context);
         EnemyRobotData data = ReadCharacter(document, context);
         JsonData::ReadPositive(document, "modelScale", data.ModelScale, context);
         JsonData::Read(document, "tint", outBoss.Tint, context);
@@ -452,6 +468,7 @@ namespace
         outShooting = ReadShooting(JsonData::Object(document, "shooting", context), context + ".shooting");
         const std::string attackContext = context + ".electricAttack";
         data.ElectricAttack = ReadElectricAttack(JsonData::Object(document, "electricAttack", context), attackContext);
+        data.Parry = ReadParry(document, context);
         // 歩いて止まる位置で放電でき、放電の距離より遠くから撃てること。
         if (data.ElectricAttack.TriggerRange <= data.Actions.Walk.StopDistance)
         {
@@ -669,6 +686,12 @@ namespace
         AttackSettingsLoader::Write(kick["attack"], settings.Attack);
     }
 
+    void WriteParry(OrderedJson& parry, const EnemyRobotParrySettings& settings)
+    {
+        parry["requiredCount"] = settings.RequiredCount;
+        parry["vulnerableSeconds"] = JsonData::Number(settings.VulnerableSeconds);
+    }
+
     // ファイルは度。ラジアンから戻した端数（29.999998 など）を残さない。
     double Degrees(float radians)
     {
@@ -686,6 +709,7 @@ bool EnemyRobotDataLoader::SaveCharacter(const EnemyRobotData& data, std::string
         WriteCharacter(document, data);
         WriteElectricAttack(document["electricAttack"], data.ElectricAttack);
         WriteJumpKick(document["jumpKick"], data.JumpKick);
+        WriteParry(document["parry"], data.Parry);
         DecodeMelee(document, kCharacterPath);
         JsonFile::Save(path, document);
         return true;
@@ -758,6 +782,7 @@ bool EnemyRobotDataLoader::SaveBossCharacter(const EnemyRobotData& data, const E
         WriteCharacter(document, data);
         WriteShooting(document["shooting"], shooting);
         WriteElectricAttack(document["electricAttack"], data.ElectricAttack);
+        WriteParry(document["parry"], data.Parry);
         document["modelScale"] = JsonData::Number(data.ModelScale);
         document["tint"] = JsonData::Numbers(boss.Tint);
         document["restSeconds"] = JsonData::Number(boss.RestSeconds);

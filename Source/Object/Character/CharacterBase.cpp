@@ -51,9 +51,16 @@ void CharacterBase::TakeHit(const HitInfo& hit)
     // 死亡済みや無効な命中を再処理しない。
     if (!IsAlive() || !hit.Attack.IsValid()) return;
 
-    const bool isSurvived = (m_Health - hit.Attack.Damage) > 0;
+    const std::optional<int> guardedDamage = GuardHit(hit);
+    const int damage = guardedDamage.value_or(hit.Attack.Damage);
+    const bool isSurvived = (m_Health - damage) > 0;
+    if (guardedDamage && isSurvived)
+    {
+        m_Health -= damage;
+        return;
+    }
     ApplyHitReaction(hit, isSurvived);
-    m_Health = std::max(0, m_Health - hit.Attack.Damage);
+    m_Health = std::max(0, m_Health - damage);
     // 撃破した一撃も含め、有効な命中ごとに外部の受け手へ通知する。
     if (m_HitListener)
     {

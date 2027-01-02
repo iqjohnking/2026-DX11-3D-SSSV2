@@ -117,6 +117,7 @@ namespace
         {UiTextId::PauseControlsDash, "pause.controls.dash"},
         {UiTextId::PauseControlsJump, "pause.controls.jump"},
         {UiTextId::PauseControlsLockOn, "pause.controls.lockOn"},
+        {UiTextId::PauseControlsGuard, "pause.controls.guard"},
         {UiTextId::PauseControlsSelfDestruct, "pause.controls.selfDestruct"},
         {UiTextId::PauseControlsInteract, "pause.controls.interact"},
         {UiTextId::PauseControlsCameraReset, "pause.controls.cameraReset"},

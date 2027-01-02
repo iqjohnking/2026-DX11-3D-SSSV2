@@ -33,7 +33,8 @@ struct EnemyRobotActionSettingsSet
         case EnemyRobotActionState::Shoot: return &Shoot;
         // 専用の設定を使う。
         case EnemyRobotActionState::ElectricAttack:
-        case EnemyRobotActionState::JumpKick: return nullptr;
+        case EnemyRobotActionState::JumpKick:
+        case EnemyRobotActionState::Vulnerable: return nullptr;
         case EnemyRobotActionState::Damaged: return &Damaged;
         case EnemyRobotActionState::Dead: return &Dead;
         default: return nullptr;

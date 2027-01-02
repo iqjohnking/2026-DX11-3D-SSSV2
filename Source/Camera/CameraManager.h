@@ -65,6 +65,7 @@ public:
     /// worldDirection を画面へ写した向きに沿って、seconds（実時間）かけて往復しながら弱まる揺れ。被弾の揺れは止める。演出中も使える。
     void StartDirectionalShake(const DirectX::SimpleMath::Vector3& worldDirection, float amplitudeDegrees, float seconds, float cycles);
     /// 動作の運鏡を始める。Game が UpdateShots で進める。
+    /// 主役の運鏡が相手の方向を向くもの（TargetAxis）なら、その裏で追従カメラも相手と主役が一緒に映る角度へ回し、終わりをそこへつなぐ。
     void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false, const CharacterBase* owner = nullptr,
         std::optional<DirectX::SimpleMath::Vector3> focusTarget = std::nullopt);
     void StartShotByName(std::string_view name, const CharacterBase* owner = nullptr, bool canHoldThroughRun = false,
@@ -100,6 +101,11 @@ private:
     bool CreateGameplayController();
     const CameraShakeSettings::Profile& GetHitShakeProfile(HitStrength strength) const;
     void AdvanceDirectionalShake(float deltaTime);
+    // 主役の背後の水平角 yaw から、target と主役の足元が一緒に映る俯角を求める。今の俯角から浅くしていき、映らなければ std::nullopt。
+    // 追従カメラの写しで試すので、今の視点は変わらない。base は視野角などの元になるカメラ。
+    std::optional<float> FindFramingPitch(const Camera& base, float yaw, const DirectX::SimpleMath::Vector3& target) const;
+    // 追従カメラを、主役の背後から target を見る角度へ回し始める。
+    void TurnGameplayCamera(const DirectX::SimpleMath::Vector3& target, float seconds);
 
     Camera m_Camera;
     GameplayCameraSettings m_GameplayCameraSettings{};

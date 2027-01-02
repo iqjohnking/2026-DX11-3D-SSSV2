@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <utility>
 #include "Object/ObjectBase.h"
 #include "Object/Character/CharacterFaction.h"
@@ -25,6 +26,8 @@ public:
     int GetMaxHealth() const { return m_MaxHealth; }
     bool IsAlive() const { return IsActive() && m_Health > 0; }
     void TakeHit(const HitInfo& hit);
+    /// 感知の判定に触れた弾を、すり抜けさせずに消すか。通知の後に弾の側が調べる。
+    virtual bool IsBulletBlocked() const { return false; }
     /// 攻撃によらず体力を 0 にして倒す。世界の外へ落ちた時に使う。倒れた後の流れは被弾で倒れた時と同じ。
     void Kill();
     /// 有効な被弾を体力へ反映した後に呼ばれる通知。受け取る側（カメラの揺れなど）は外から接続し、基底は相手を知らない。
@@ -66,6 +69,9 @@ protected:
     // survived は被弾後も生存する場合に true。死亡する被弾では OnDeath が続けて呼ばれる。
     // 既定は揺れと移動の開始だけで、特定の攻撃者を参照しない。派生側は基底を呼んでから固有の反応を足す。
     virtual void ApplyHitReaction(const HitInfo& hit, bool isSurvived);
+    // 攻撃を防いだ時は、それでも通るダメージを返す。防がなければ空。防いだ攻撃は ApplyHitReaction と被弾の通知を起こさない。
+    // 被弾の反応より先に、有効な攻撃ごとに一度だけ呼ぶ。防いだ側の演出もこの中で始める。
+    virtual std::optional<int> GuardHit(const HitInfo&) { return std::nullopt; }
     void UpdateHitReaction(float deltaTime);
     DirectX::SimpleMath::Matrix GetHitModelWorld() const;
     // 自分の攻撃判定が相手の受擊判定に触れた時、相手が生きている敵キャラクターならその相手を返す。

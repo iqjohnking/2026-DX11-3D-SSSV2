@@ -47,8 +47,11 @@ bool EnemyRobotActionControllerBase::TryStart(State state)
     // 被弾中は硬直が解けるまで次の行動を受け付けない。
     if (m_State == State::Damaged && !CanFinishDamage()) return false;
 
-    // 被弾と死亡は体力側の通知だけから開始する。
-    if (state == State::Damaged || state == State::Dead) return false;
+    // 崩れた状態は秒数が過ぎるまで終わらない。
+    if (m_State == State::Vulnerable) return false;
+
+    // 被弾と死亡は体力側の通知、崩れた状態は精密防御の通知だけから開始する。
+    if (state == State::Damaged || state == State::Vulnerable || state == State::Dead) return false;
 
     if (IsAttack(state) && !CanStartAttack(state)) return false;
 
@@ -61,7 +64,22 @@ bool EnemyRobotActionControllerBase::TryStart(State state)
 
 void EnemyRobotActionControllerBase::OnDamaged()
 {
+    if (m_State == State::Vulnerable)
+    {
+        // 残り秒数を変えずに、被弾の動作だけをやり直す。
+        EnemyRobotAnimationController& animation = m_Character.GetAnimationController();
+        animation.TransitionTo(Animation::Damage, true);
+        m_ActionPlaybackId = animation.GetPlaybackId();
+        return;
+    }
     ChangeState(State::Damaged);
+}
+
+void EnemyRobotActionControllerBase::StartVulnerable(float seconds)
+{
+    ChangeState(State::Vulnerable);
+    m_VulnerableRemaining = seconds;
+    m_HasVulnerableLanded = false;
 }
 
 void EnemyRobotActionControllerBase::OnDeath()
@@ -125,6 +143,11 @@ void EnemyRobotActionControllerBase::EnterState(State state)
     case State::ElectricAttack:
     case State::JumpKick: break;
     case State::Damaged: animation.TransitionTo(Animation::Damage, true); break;
+    // 専用の素材がないので被弾の動作を使い、終わった姿勢のまま待つ。
+    case State::Vulnerable:
+        m_Character.GetMovement().StopHorizontalMovement();
+        animation.TransitionTo(Animation::Damage, true);
+        break;
     case State::Dead:
         m_Character.GetMovement().StopHorizontalMovement();
         animation.TransitionTo(Animation::Death);
@@ -172,6 +195,22 @@ Vector3 EnemyRobotActionControllerBase::UpdateState(float deltaTime)
             ChangeState(State::Idle);
         }
         return Vector3::Zero;
+    case State::Vulnerable:
+    {
+        // 空中で崩れた時は、着地してから数える。その後に打ち上げられても数え続け、着地するまでは終えない。
+        const CharacterMovementComponent& movement = m_Character.GetMovement();
+        const bool isGrounded = movement.IsGrounded() && !movement.IsForcedMoveActive();
+        m_HasVulnerableLanded |= isGrounded;
+        if (m_HasVulnerableLanded)
+        {
+            m_VulnerableRemaining -= deltaTime;
+        }
+        if (isGrounded && m_VulnerableRemaining <= 0.0f)
+        {
+            ChangeState(State::Idle);
+        }
+        return Vector3::Zero;
+    }
     // 死亡は DeathRemove の通知で終わる。
     case State::Dead:
     default:

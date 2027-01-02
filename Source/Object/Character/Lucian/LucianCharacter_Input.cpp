@@ -80,6 +80,7 @@ LucianActionController::Input LucianCharacter::ReadActionInput(const InputAction
     result.IsHeavyAttackPressed = IsActionPressed(*input, InputAction::HeavyAttack);
     result.IsLightAttackHeld = input->IsDown(InputAction::LightAttack);
     result.IsHeavyAttackHeld = input->IsDown(InputAction::HeavyAttack);
+    result.IsGuardHeld = input->IsDown(InputAction::Guard);
     result.IsPodProgramPressed = IsActionPressed(*input, InputAction::PodProgram);
     return result;
 }

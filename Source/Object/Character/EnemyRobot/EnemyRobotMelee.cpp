@@ -89,7 +89,7 @@ bool EnemyRobotMelee::IsEngaging() const
     const ActionState state = GetActionState();
     if (state == ActionState::ElectricAttack || state == ActionState::JumpKick) return true;
 
-    return state != ActionState::Damaged && state != ActionState::Dead && m_AIController.IsEngaging();
+    return state != ActionState::Damaged && state != ActionState::Vulnerable && state != ActionState::Dead && m_AIController.IsEngaging();
 }
 
 void EnemyRobotMelee::Update(float deltaTime)

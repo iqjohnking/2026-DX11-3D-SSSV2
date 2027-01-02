@@ -117,6 +117,11 @@ void CameraShotPlayer::ReleaseShots(ShotRelease release, const CharacterBase* ow
 
 // ===== 細部 =====
 
+bool CameraShotPlayer::IsFacingTarget() const
+{
+    return std::ranges::any_of(m_Shots, [](const ActiveShot& active) { return active.HasTargetAxis && !active.IsReleased; });
+}
+
 CameraShotOffset CameraShotPlayer::GetShotOffset() const
 {
     CameraShotOffset total{};

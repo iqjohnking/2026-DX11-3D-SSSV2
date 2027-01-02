@@ -170,7 +170,9 @@ namespace
         {"jumpHeld", LucianTransitionInput::JumpHeld},
         {"dashPressed", LucianTransitionInput::DashPressed},
         {"podProgramPressed", LucianTransitionInput::PodProgramPressed},
+        {"guardHeld", LucianTransitionInput::GuardHeld},
         {"justEvadeSucceeded", LucianTransitionInput::JustEvadeSucceeded},
+        {"justParrySucceeded", LucianTransitionInput::JustParrySucceeded},
         {"move", LucianTransitionInput::Move},
     };
 
@@ -553,6 +555,59 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
             }
             entry.erase("warp");
         }
+        if (member == &LucianActionSettingsSet::Guard)
+        {
+            const std::string guardContext = actionContext + ".guard";
+            const Json& guard = JsonData::Object(entry, "guard", actionContext);
+            LucianGuardSettings& guardHit = result.GuardHit;
+            JsonData::CheckKeys(guard, {"damageRatio", "hitEffect", "parryEffect"}, true, guardContext);
+            JsonData::ReadNonNegative(guard, "damageRatio", guardHit.DamageRatio, guardContext);
+            JsonData::Read(guard, "hitEffect", guardHit.HitEffect, guardContext);
+            JsonData::Read(guard, "parryEffect", guardHit.ParryEffect, guardContext);
+            if (guardHit.DamageRatio > 1.0f) JsonData::Fail(guardContext + ".damageRatio", "must not exceed 1.");
+            if (guardHit.HitEffect.empty()) JsonData::Fail(guardContext + ".hitEffect", "must not be empty.");
+            if (guardHit.ParryEffect.empty()) JsonData::Fail(guardContext + ".parryEffect", "must not be empty.");
+            const std::vector<LucianActionPhaseSettings>& phases = actionSettings.Phases;
+            const bool isPosed = phases.size() == 2 && phases[0].Animation == LucianAnimationState::Guard && phases[1].Animation == LucianAnimationState::Guard;
+            if (!isPosed || phases[0].End != LucianPhaseEnd::Animation || phases[1].End != LucianPhaseEnd::Input ||
+                phases[0].Playback.StopClipRatio >= 1.0f || phases[1].Playback.StopClipRatio < phases[0].Playback.StopClipRatio)
+            {
+                JsonData::Fail(actionContext + ".phases", "requires Charge (Animation) and Main (Input) playing Guard, with the holdClipRatio of Charge below 1 and not after that of Main.");
+            }
+            entry.erase("guard");
+        }
+        if (member == &LucianActionSettingsSet::JustParry)
+        {
+            const std::string slowContext = actionContext + ".slowMotion";
+            const Json& slow = JsonData::Object(entry, "slowMotion", actionContext);
+            JsonData::CheckKeys(slow, {"timeScale", "seconds", "chainSeconds", "turnIntervalSeconds"}, true, slowContext);
+            JsonData::ReadPositive(slow, "timeScale", result.JustParrySlowMotion.TimeScale, slowContext);
+            JsonData::ReadPositive(slow, "seconds", result.JustParrySlowMotion.Seconds, slowContext);
+            JsonData::ReadPositive(slow, "chainSeconds", result.JustParrySlowMotion.ChainSeconds, slowContext);
+            JsonData::ReadPositive(slow, "turnIntervalSeconds", result.JustParrySlowMotion.TurnIntervalSeconds, slowContext);
+            if (result.JustParrySlowMotion.TimeScale > 1.0f) JsonData::Fail(slowContext + ".timeScale", "must not exceed 1.");
+            const LucianActionPhaseSettings& phase = actionSettings.Phases.front();
+            if (phase.Animation != LucianAnimationState::Guard || phase.End != LucianPhaseEnd::SlowMotion || phase.DurationSeconds != 0.0f)
+            {
+                JsonData::Fail(actionContext + ".phases[0]", "must play Guard and end with SlowMotion without durationSeconds.");
+            }
+            entry.erase("slowMotion");
+        }
+        if (member == &LucianActionSettingsSet::ParryCounter)
+        {
+            const std::string dashContext = actionContext + ".dash";
+            const Json& dash = JsonData::Object(entry, "dash", actionContext);
+            JsonData::CheckKeys(dash, {"stopDistance"}, true, dashContext);
+            JsonData::ReadPositive(dash, "stopDistance", result.ParryCounterDash.StopDistance, dashContext);
+            const std::vector<LucianActionPhaseSettings>& phases = actionSettings.Phases;
+            if (phases.size() != 2 || phases[0].End != LucianPhaseEnd::Time || phases[0].DurationSeconds <= 0.0f ||
+                phases[1].End != LucianPhaseEnd::Animation || phases[0].Animation != phases[1].Animation ||
+                phases[1].Playback.StartClipRatio != phases[0].Playback.StopClipRatio)
+            {
+                JsonData::Fail(actionContext + ".phases", "requires Charge (Time) and Main (Animation) with the same animation, and Main must start at the holdClipRatio of Charge.");
+            }
+            entry.erase("dash");
+        }
         if (member == &LucianActionSettingsSet::DroneBeam)
         {
             const std::string beamContext = actionContext + ".beam";
@@ -890,6 +945,17 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
     document["actions"]["JustEvadeWarp"]["warp"] = {
         {"maxDistance", JsonData::Number(actionSettingsSet.JustEvadeWarpMove.MaxDistance)},
         {"stopDistance", JsonData::Number(actionSettingsSet.JustEvadeWarpMove.StopDistance)}};
+    document["actions"]["Guard"]["guard"] = {
+        {"damageRatio", JsonData::Number(actionSettingsSet.GuardHit.DamageRatio)},
+        {"hitEffect", actionSettingsSet.GuardHit.HitEffect},
+        {"parryEffect", actionSettingsSet.GuardHit.ParryEffect}};
+    document["actions"]["JustParry"]["slowMotion"] = {
+        {"timeScale", JsonData::Number(actionSettingsSet.JustParrySlowMotion.TimeScale)},
+        {"seconds", JsonData::Number(actionSettingsSet.JustParrySlowMotion.Seconds)},
+        {"chainSeconds", JsonData::Number(actionSettingsSet.JustParrySlowMotion.ChainSeconds)},
+        {"turnIntervalSeconds", JsonData::Number(actionSettingsSet.JustParrySlowMotion.TurnIntervalSeconds)}};
+    // 値が一つだけの一覧は配列と区別が付かないため、項目へ直接書く。
+    document["actions"]["ParryCounter"]["dash"]["stopDistance"] = JsonData::Number(actionSettingsSet.ParryCounterDash.StopDistance);
     document["actions"]["LaunchAttack"]["launch"] = {
         {"riseHeight", JsonData::Number(actionSettingsSet.Launch.RiseHeight)},
         {"riseSeconds", JsonData::Number(actionSettingsSet.Launch.RiseSeconds)},

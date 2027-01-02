@@ -2403,6 +2403,305 @@
                 }
             ]
         },
+        "Guard": {
+            "guard": {
+                "damageRatio": 0.2,
+                "hitEffect": "GuardHit",
+                "parryEffect": "JustParryHit"
+            },
+            "events": [
+                {
+                    "name": "Expression:Glare",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 0.0
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "justParrySucceeded",
+                    "target": "JustParry",
+                    "phase": "Charge",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0
+                },
+                {
+                    "input": "justParrySucceeded",
+                    "target": "JustParry",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "phase": "Charge",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "phase": "Charge",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "jumpPressed",
+                    "target": "JumpStart",
+                    "phase": "Charge",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0
+                },
+                {
+                    "input": "heavyAttackPressed",
+                    "target": "HeavyAttack",
+                    "phase": "Charge",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true
+                },
+                {
+                    "input": "attackPressed",
+                    "target": "AttackA",
+                    "phase": "Charge",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "jumpPressed",
+                    "target": "JumpStart",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0
+                },
+                {
+                    "input": "heavyAttackPressed",
+                    "target": "HeavyAttack",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true
+                },
+                {
+                    "input": "attackPressed",
+                    "target": "AttackA",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Charge",
+                    "animation": "Guard",
+                    "end": "Animation",
+                    "allowLedgeFall": false,
+                    "playback": {
+                        "playbackSpeed": 1.0,
+                        "holdClipRatio": 0.4
+                    }
+                },
+                {
+                    "name": "Main",
+                    "animation": "Guard",
+                    "end": "Input",
+                    "allowLedgeFall": false,
+                    "playback": {
+                        "playbackSpeed": 1.0,
+                        "holdClipRatio": 1.0
+                    }
+                }
+            ]
+        },
+        "JustParry": {
+            "slowMotion": {
+                "timeScale": 0.2,
+                "seconds": 0.8,
+                "chainSeconds": 0.8,
+                "turnIntervalSeconds": 0.12
+            },
+            "events": [
+                {
+                    "name": "Camera:JustParry",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Expression:Angry",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "attackPressed",
+                    "target": "AttackA",
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
+                    "isEndExclusive": true
+                },
+                {
+                    "input": "heavyAttackPressed",
+                    "target": "HeavyAttack",
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
+                    "isEndExclusive": true
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "Guard",
+                    "end": "SlowMotion",
+                    "allowLedgeFall": false,
+                    "playback": {
+                        "playbackSpeed": 8.0,
+                        "holdClipRatio": 0.4
+                    }
+                }
+            ]
+        },
+        "ParryCounter": {
+            "dash": {
+                "stopDistance": 0.8
+            },
+            "attack": {
+                "damage": 20,
+                "knockbackSpeed": 30.0,
+                "launchSpeed": 5.0,
+                "knockbackSeconds": 0.45,
+                "strength": "Heavy",
+                "hitStopSeconds": 0.1
+            },
+            "swordTrail": "WarpSlash",
+            "events": [
+                {
+                    "name": "Effect:WarpTrail",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 0.0,
+                    "offset": [
+                        0.0,
+                        0.9,
+                        0.0
+                    ]
+                },
+                {
+                    "name": "Expression:Shout",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Sound:AttackC",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Camera:AttackCPunch",
+                    "phase": "Main",
+                    "atClipRatio": 0.2222222,
+                    "repeat": "once"
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atClipRatio": 0.2222222,
+                    "repeat": "once"
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atClipRatio": 0.7222222,
+                    "repeat": "once"
+                },
+                {
+                    "name": "Expression:Angry",
+                    "phase": "Main",
+                    "atClipRatio": 0.7222222,
+                    "repeat": "once"
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "jumpPressed",
+                    "target": "JumpStart",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "bufferSeconds": 0.15
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Charge",
+                    "animation": "AttackC",
+                    "end": "Time",
+                    "durationSeconds": 0.12,
+                    "allowLedgeFall": false,
+                    "playback": {
+                        "playbackSpeed": 3.5,
+                        "holdClipRatio": 0.2
+                    }
+                },
+                {
+                    "name": "Main",
+                    "animation": "AttackC",
+                    "end": "Animation",
+                    "allowLedgeFall": false,
+                    "playback": {
+                        "playbackSpeed": 1.2,
+                        "startClipRatio": 0.2
+                    }
+                }
+            ]
+        },
         "SpinAttack": {
             "maxSpeed": 5.0,
             "attackHitboxRadius": 1.5,
@@ -2466,6 +2765,11 @@
         }
     },
     "freeTransitions": [
+        {
+            "input": "justParrySucceeded",
+            "target": "JustParry",
+            "grounded": true
+        },
         {
             "input": "podProgramPressed",
             "target": "DroneBeam",
@@ -2549,6 +2853,11 @@
             "target": "DroneHold",
             "grounded": false,
             "holdSeconds": 0.25
+        },
+        {
+            "input": "guardHeld",
+            "target": "Guard",
+            "grounded": true
         },
         {
             "input": "move",

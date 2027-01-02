@@ -48,7 +48,7 @@ public:
     Step UpdateTimers(float deltaTime);
     /// 放電動作の Discharge 通知。この攻撃で初めてなら判定を開いて true。
     bool OnDischargeMarker();
-    /// 攻撃の状態を抜けた。蓄電の途中で止めた場合だけ充電音を止める。放電の判定は残り時間で閉じる。
+    /// 攻撃の状態を抜けた。蓄電の途中で止めた場合だけ充電音を止める。放電の判定が残っていれば閉じる。
     void End();
     /// 蓄電の進み（0〜1）。蓄電中だけ値を返す。
     std::optional<float> GetChargeProgress() const;

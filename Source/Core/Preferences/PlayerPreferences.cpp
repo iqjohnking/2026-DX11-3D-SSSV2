@@ -57,6 +57,28 @@ namespace
     constexpr const char* kDeviceKeys[] = {"keyboard", "mouse", "gamepad"};
     static_assert(std::size(kDeviceKeys) == static_cast<std::size_t>(BindingDevice::Count));
 
+    // 防御がまだ無かった頃のファイルでは、防御の既定の入力を別の操作が使っていることがある。
+    // 重なったままだとファイル全体が無効になるため、未実装の「調べる」は譲り、それ以外なら防御を未割り当てにする。
+    void ResolveMissingGuard(ControlBindingsData& data)
+    {
+        for (int index = 0; index < static_cast<int>(BindingDevice::Count); ++index)
+        {
+            const BindingDevice device = static_cast<BindingDevice>(index);
+            const std::uint32_t value = data.Get(RebindableAction::Guard, device);
+            if (value == 0) continue;
+
+            for (const ControlBindings::ActionInfo& other : ControlBindings::GetActions())
+            {
+                // 組み合わせの操作は単独のボタンと重ならない。
+                const bool isCombo = device == BindingDevice::Gamepad && other.IsGamepadCombo;
+                if (other.Action == RebindableAction::Guard || isCombo || data.Get(other.Action, device) != value) continue;
+
+                const bool isInteract = other.Action == RebindableAction::Interact;
+                data.Set(isInteract ? RebindableAction::Interact : RebindableAction::Guard, device, 0);
+            }
+        }
+    }
+
     // 書かれていない操作と列は既定値のまま。値は入力の名前か "none"。
     ControlBindingsData DecodeControls(const nlohmann::json& controls, const std::string& context)
     {
@@ -89,6 +111,10 @@ namespace
                 }
                 data.Set(info.Action, device, *value);
             }
+        }
+        if (!controls.contains(ControlBindings::GetAction(RebindableAction::Guard).Key))
+        {
+            ResolveMissingGuard(data);
         }
         return data;
     }

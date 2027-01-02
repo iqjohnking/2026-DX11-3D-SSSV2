@@ -29,6 +29,7 @@ struct CollisionPair
     bool IsBNotified = false;
     bool IsSwept = false;
     float HitT = 1.0f;
+    Vector3 SweepMove{};
 };
 
 /// 全接触の収集、オブジェクトごとの採否判定、通知を順に実行する。

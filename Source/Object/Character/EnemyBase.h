@@ -24,6 +24,9 @@ public:
     /// attackId が精密回避を促す攻撃の判定で、その攻撃が始まったフレームなら true。既定では持たない。
     virtual bool IsJustEvadeAttackStart(ColliderId) const { return false; }
 
+    /// 自分の攻撃が精密防御された時に呼ばれる。攻撃を中断して隙を見せたら true。既定では何もしない。
+    virtual bool OnAttackParried() { return false; }
+
 protected:
     explicit EnemyBase(int maxHealth) : CharacterBase(maxHealth, Faction::Enemy) {}
 };

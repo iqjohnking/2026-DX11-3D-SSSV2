@@ -932,6 +932,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_HeavyAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_LaunchAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_SlamAttack.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Guard.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustParry.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_ParryCounter.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirHeavyAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_DroneHold.cpp" />

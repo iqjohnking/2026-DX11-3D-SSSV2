@@ -39,6 +39,8 @@ public:
         /// 弱攻撃入力を押している間 true。長押しで次の動作へ移る規則に使う。
         bool IsLightAttackHeld = false;
         bool IsHeavyAttackHeld = false;
+        /// 防御入力を押している間 true。離すと防御を解く。
+        bool IsGuardHeld = false;
         /// 子機の特殊射撃を押した瞬間だけ true。
         bool IsPodProgramPressed = false;
     };
@@ -72,6 +74,9 @@ public:
     /// イベントは次の BeginFrame で消去し、動作を切り替える要求は HandleInput で処理する。
     /// attackerId は回避した攻撃の持ち主。弾のように分からないときは 0。
     void NotifyJustEvade(std::uint64_t attackerId);
+    /// 精密防御に成功した時に呼ぶ。すぐにスローを始め（続けて弾いた分は chainSeconds まで延ばし）、次の HandleInput で待機へ移る。
+    /// 運鏡は isFirst の成功だけが始める。続けて弾いた分では映す敵を変えない。
+    void NotifyJustParry(std::uint64_t enemyId, bool isFirst);
 
     // ===== 毎フレーム =====
     void BeginFrame()
@@ -80,7 +85,7 @@ public:
         m_StartedEffects.clear();
         m_MoveTurnRadiansThisFrame = 0.0f;
     }
-    /// 精密回避のスロー。実時間で数え、待機 Phase の長さと世界の時間倍率に使う。
+    /// 精密回避・精密防御のスロー。実時間で数え、待機 Phase の長さと世界の時間倍率に使う。
     void UpdateSlowMotion(float realDeltaTime)
     {
         m_SlowMotionRemainingSeconds = std::max(0.0f, m_SlowMotionRemainingSeconds - realDeltaTime);
@@ -105,6 +110,18 @@ public:
     std::span<const Event> GetTriggeredEvents() const { return m_TriggeredEvents; }
     bool IsWarpSlashActive() const { return m_IsWarpSlashActive; }
     bool IsSlowMotionActive() const { return m_SlowMotionRemainingSeconds > 0.0f; }
+    /// スロー中の世界の時間倍率。スロー中でなければ 1。
+    float GetSlowMotionTimeScale() const { return IsSlowMotionActive() ? m_SlowMotionTimeScale : 1.0f; }
+    /// 防御中か。精密防御に成功し、次の更新で待機へ移るまでの間も含む。
+    bool IsGuarding() const { return m_ActionState == ActionState::Guard; }
+    /// 防御の構えが定まる前か。この間は無敵で、精密回避と同じ判定に攻撃が触れると精密防御になる。
+    bool IsGuardRaising() const { return IsGuarding() && m_ActionPhase == ActionPhase::Charge; }
+    /// 防いだ攻撃の来た方へ、すぐに向き直る。attackDirection は攻撃が進む向き（ワールド座標）。
+    void FaceGuardedAttack(const DirectX::SimpleMath::Vector3& attackDirection);
+    /// 弾いた攻撃の来た方へ向き直る。同時に弾いた分は、スローの間に一つずつ順に向く。
+    void FaceParriedAttack(const DirectX::SimpleMath::Vector3& attackDirection);
+    /// 精密防御に成功した後の待機と反撃の間か。この間は無敵。
+    bool IsParryProtected() const { return m_ActionState == ActionState::JustParry || m_ActionState == ActionState::ParryCounter; }
     std::span<const EffectStart> GetStartedEffects() const { return m_StartedEffects; }
     /// Actionのイベントを終えるたびに変わる番号。Action全体に属する循環エフェクトは、この番号が変わったら止める。
     std::uint64_t GetActionEventSerial() const { return m_ActionEventSerial; }
@@ -213,6 +230,10 @@ private:
     enum class LiftedEnemies { Release, Keep };
 
     // ===== 細部（LucianActionController.cpp）=====
+    // seconds は実時間。
+    void StartSlowMotion(float seconds, float timeScale);
+    // まだActionへ移っていない、ジャスト回避・ジャストパリィの成功の知らせを取り消す。
+    void CancelSuccessRequests();
     // ----- 接続規則（assets/settings/lucian.json の transitions／freeTransitions） -----
     bool CanHandleActionInput(const DirectX::SimpleMath::Vector3& direction) const;
     const std::vector<LucianTransitionRule>& GetCurrentTransitionRules() const;
@@ -404,6 +425,24 @@ private:
     bool BeginSlamAttack(const DirectX::SimpleMath::Vector3& direction);
     void UpdateSlamAttack(const Input& input);
 
+    // 防御（LucianAction_Guard.cpp）。
+    bool BeginGuard();
+    void UpdateGuard(const Input& input);
+    void MoveGuard(MoveStep& step);
+    // 終わる時機が入力で決まる防御と、敵次第の精密防御は、終了先を予告しない。
+    void SelectGuardEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
+
+    // 精密防御に成功した後の待機（LucianAction_JustParry.cpp）。
+    bool BeginJustParry();
+    void UpdateJustParry(const Input& input);
+    void UpdateParryTurns(float realDeltaTime);
+    void MoveJustParry(MoveStep& step);
+
+    // 精密防御からの反撃（LucianAction_ParryCounter.cpp）。
+    bool BeginParryCounter();
+    void UpdateParryCounter(const Input& input);
+    void MoveParryCounter(MoveStep& step);
+
     // 子機を掴む（LucianAction_DroneHold.cpp）。
     bool BeginDroneHold();
     void UpdateDroneHold(const Input& input);
@@ -450,7 +489,8 @@ private:
     static bool IsHeldTransitionInput(LucianTransitionInput transitionInput)
     {
         return transitionInput == LucianTransitionInput::LightAttackHeld || transitionInput == LucianTransitionInput::HeavyAttackHeld ||
-            transitionInput == LucianTransitionInput::JumpHeld || transitionInput == LucianTransitionInput::Move;
+            transitionInput == LucianTransitionInput::JumpHeld || transitionInput == LucianTransitionInput::GuardHeld ||
+            transitionInput == LucianTransitionInput::Move;
     }
     // Hold Phaseの入力を押し続けているか（LucianAction_HeavyAttack.cpp）。
     bool IsHoldInputHeld(const Input& input) const;
@@ -498,6 +538,19 @@ private:
     DirectX::SimpleMath::Vector3 m_JustEvadeWarpDirection{};
     bool m_IsWarpSlashActive = false;
     float m_SlowMotionRemainingSeconds = 0.0f;
+    // 始めたスローの全体の長さと時間倍率。
+    float m_SlowMotionSeconds = 0.0f;
+    float m_SlowMotionTimeScale = 1.0f;
+    bool m_IsJustParryRequested = false;
+    // 次に始まる待機で運鏡を出すか。待機が始まる時に m_IsParryShotEnabled へ移す。
+    bool m_IsParryShotRequested = false;
+    bool m_IsParryShotEnabled = false;
+    std::uint64_t m_ParriedEnemyId = 0;
+    // まだ向いていない、弾いた攻撃の進む向きと、次に向くまでの実時間。
+    std::vector<DirectX::SimpleMath::Vector3> m_PendingParryDirections;
+    float m_ParryTurnRemainingSeconds = 0.0f;
+    // 反撃で詰める全体の移動量（ワールド座標、水平）。
+    DirectX::SimpleMath::Vector3 m_ParryCounterDisplacement{};
     DirectX::SimpleMath::Vector3 m_DashDirection{};
     // 回避開始時の水平速度。踏み込みの間にこの速度から 0 へ落とす。
     DirectX::SimpleMath::Vector3 m_DashEntryVelocity{};

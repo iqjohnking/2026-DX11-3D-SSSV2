@@ -87,6 +87,7 @@ enum class UiTextId
     PauseControlsDash,
     PauseControlsJump,
     PauseControlsLockOn,
+    PauseControlsGuard,
     PauseControlsSelfDestruct,
     PauseControlsInteract,
     PauseControlsCameraReset,

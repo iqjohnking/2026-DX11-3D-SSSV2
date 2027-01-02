@@ -35,6 +35,8 @@ public:
     virtual void Update(const StageCollisionData& collision, float deltaTime);
     /// 被弾動作を開始する。DamageEnd を受け、吹き飛び・打ち上げ・引き寄せが終わって接地すると次の行動へ移れる。
     void OnDamaged();
+    /// 今の攻撃をやめて崩れた状態に入る。seconds は接地してから動けない秒数で、その間に被弾しても縮まらない。
+    void StartVulnerable(float seconds);
     /// 死亡動作を開始する。DeathRemove の通知で削除を予約する。
     void OnDeath();
     /// 攻撃と移動をやめて待機に戻す。被弾中と死亡中はそのまま。
@@ -69,4 +71,7 @@ protected:
     State m_State = State::Idle;
     AnimationPlaybackId m_ActionPlaybackId = 0;
     bool m_IsDamageAnimationFinished = false;
+    // 崩れた状態の残り秒数。接地するまでは減らない。
+    float m_VulnerableRemaining = 0.0f;
+    bool m_HasVulnerableLanded = false;
 };

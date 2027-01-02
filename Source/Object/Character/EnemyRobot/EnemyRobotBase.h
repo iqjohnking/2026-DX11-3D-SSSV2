@@ -144,7 +144,9 @@ public:
     void SetActive(bool isActive) override;
     void OnTransformApplied() override;
     void Update(float deltaTime) override;
-    /// 放電している間は踏ん張り、少なくとも Medium として受ける。
+    /// 決まった回数だけ精密防御されると、攻撃をやめて崩れる。
+    bool OnAttackParried() override;
+    /// 放電している間は踏ん張り、少なくとも Medium として受ける。崩れている間は重さが効かない。
     CharacterWeight GetHitWeight() const override;
     void Draw() override;
     void DrawShadow() override;
@@ -188,6 +190,9 @@ private:
     std::function<void(std::uint64_t)> m_DefeatListener;
     std::function<bool()> m_TurnQuery;
     EnemyRobotWaitingSettings m_Waiting{};
+    EnemyRobotParrySettings m_Parry{};
+    // 前に崩れてから精密防御された回数。
+    int m_ParriedCount = 0;
     friend class EnemyRobotActionControllerBase;
     void UpdateBodyAndHurtColliders();
     // 区域の範囲の中で、position に水平に一番近い点。範囲の制限がなければ position のまま。

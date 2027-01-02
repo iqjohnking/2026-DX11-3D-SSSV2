@@ -122,6 +122,12 @@ bool EnemyRobotElectricAttack::OnDischargeMarker()
 void EnemyRobotElectricAttack::End()
 {
     m_IsCharging = false;
+    // 放電の途中で中断されたら、残りの判定も消す。
+    m_ActiveRemainingSeconds = 0.0f;
+    if (Collider* attack = m_Owner.FindCollider(m_ColliderId))
+    {
+        attack->IsEnabled = false;
+    }
     // 蓄電の途中で被弾・死亡・無効化された場合だけ、充電音を止める。
     if (m_IsChargeSoundActive)
     {
@@ -230,5 +236,8 @@ void EnemyRobotElectricAttack::OnCollision(ObjectBase&, ColliderId ownColliderId
     // Hurt が複数あっても、一回の放電でプレイヤーに一度だけ当てる。
     m_HasHit = true;
     const Vector3 direction = otherCollider.GetCenter() - ownCollider.GetCenter();
-    target->TakeHit(MakeHitInfo(ownCollider, otherCollider, direction));
+    HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
+    hit.AttackerId = m_Owner.GetId();
+    // 精密防御されると、この中で攻撃が中断される。
+    target->TakeHit(hit);
 }

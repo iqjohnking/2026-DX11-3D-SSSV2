@@ -143,6 +143,8 @@ void CameraManager::Update(float deltaTime)
     if (m_GameplayController)
     {
         m_GameplayController->SetShotOffset(m_Shots.GetShotOffset());
+        // 運鏡に隠れて見えない間の操作で、終わった後の向きがずれないようにする。
+        m_GameplayController->SetLookEnabled(!m_Shots.IsFacingTarget());
         m_GameplayController->Update(m_Camera, deltaTime);
     }
 
@@ -300,7 +302,6 @@ std::optional<Camera> CameraManager::PlaceGameplayCamera(const Vector3& position
 
     // 主役・見せていた物・カメラが一直線に並ぶ向き。見せていた物が主役自身なら、演出の視線の向きを使う。
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     Vector3 forward = target - position;
     if (player)
     {
@@ -308,29 +309,59 @@ std::optional<Camera> CameraManager::PlaceGameplayCamera(const Vector3& position
         const Vector3 toTarget = target - player->GetWorldPosition();
         if (toTarget.x * toTarget.x + toTarget.z * toTarget.z > kMinFocusDistance * kMinFocusDistance) forward = toTarget;
     }
-    if (player && renderer && forward.x * forward.x + forward.z * forward.z > 1.0e-6f)
+    if (forward.x * forward.x + forward.z * forward.z > 1.0e-6f)
     {
-        const float width = static_cast<float>(renderer->GetWidth());
-        const float height = static_cast<float>(renderer->GetHeight());
         const float yaw = std::atan2(forward.x, forward.z);
-        const float minPitch = DirectX::XMConvertToRadians(m_GameplayController->GetSettings().MinPitchDegrees);
-        constexpr float kPitchStep = DirectX::XMConvertToRadians(5.0f);
-        // 映るまで俯角を浅くしていく（視線を見せていた物の側へ上げる）。
-        for (float pitch = previousPitch; ; pitch = std::max(pitch - kPitchStep, minPitch))
-        {
-            const Camera camera = place(yaw, pitch);
-            if (camera.ProjectToScreen(target, width, height) && camera.ProjectToScreen(player->GetWorldPosition(), width, height))
-            {
-                return camera;
-            }
-            if (pitch <= minPitch) break;
-        }
+        if (const std::optional<float> pitch = FindFramingPitch(*m_SavedCutsceneCamera, yaw, target)) return place(yaw, *pitch);
     }
     // 一緒に映せない時は、演出前の角度へ戻す。
     return place(previousYaw, previousPitch);
 }
 
 // ===== 細部 =====
+
+std::optional<float> CameraManager::FindFramingPitch(const Camera& base, float yaw, const Vector3& target) const
+{
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    if (!player || !renderer || !m_GameplayController) return std::nullopt;
+
+    const float width = static_cast<float>(renderer->GetWidth());
+    const float height = static_cast<float>(renderer->GetHeight());
+    const float minPitch = DirectX::XMConvertToRadians(m_GameplayController->GetSettings().MinPitchDegrees);
+    constexpr float kPitchStep = DirectX::XMConvertToRadians(5.0f);
+    // 映るまで俯角を浅くしていく（視線を target の側へ上げる）。
+    for (float pitch = m_GameplayController->GetPitch(); ; pitch = std::max(pitch - kPitchStep, minPitch))
+    {
+        GameplayCameraController trial = *m_GameplayController;
+        Camera camera = base;
+        trial.SnapToAngles(yaw, pitch);
+        trial.SetShotOffset({});
+        trial.Update(camera, 0.0f);
+        if (camera.ProjectToScreen(target, width, height) && camera.ProjectToScreen(player->GetWorldPosition(), width, height))
+        {
+            return pitch;
+        }
+        if (pitch <= minPitch) return std::nullopt;
+    }
+}
+
+void CameraManager::TurnGameplayCamera(const Vector3& target, float seconds)
+{
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    if (!player || !m_GameplayController || !IsGameplayCameraActive()) return;
+
+    // ロックオン中は、ロックの構図が向きを決める。
+    if (player->GetLockOnTargetPosition().has_value()) return;
+
+    const Vector3 forward = target - player->GetWorldPosition();
+    if (forward.x * forward.x + forward.z * forward.z <= 1.0e-6f) return;
+
+    const float yaw = std::atan2(forward.x, forward.z);
+    // 一緒に映せない時も、向きだけは合わせる。
+    const float pitch = FindFramingPitch(m_Camera, yaw, target).value_or(m_GameplayController->GetPitch());
+    m_GameplayController->TurnToAngles(yaw, pitch, seconds);
+}
 
 std::optional<float> CameraManager::GetGameplayMovementYaw() const
 {
@@ -474,6 +505,11 @@ void CameraManager::StartShot(const CameraShotSettings& shot, bool isHeldThrough
         }
     }
     m_Shots.StartShot(shot, current, player.get(), isHeldThroughRun, owner, focusTarget);
+    if (!owner && shot.CharacterRelative.has_value() && shot.CharacterRelative->IsTargetAxisEnabled && focusTarget.has_value())
+    {
+        // 運鏡が画面を覆うまでの間に回し終える。
+        TurnGameplayCamera(*focusTarget, shot.BlendInSeconds);
+    }
     if (shot.Shake.Cycles > 0.0f)
     {
         StartDirectionalShake(Vector3::Up, shot.Shake.AmplitudeDegrees, shot.Shake.DurationSeconds, shot.Shake.Cycles);

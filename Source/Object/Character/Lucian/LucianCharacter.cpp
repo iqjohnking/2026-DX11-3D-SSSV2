@@ -86,6 +86,10 @@ bool LucianCharacter::Initialize(std::string& error)
         m_SwordKillHitEffect = ParticleEffectLoader::Create(data.Sword.KillHitEffect, error);
         if (!m_SwordKillHitEffect) return false;
     }
+    m_GuardHitEffect = ParticleEffectLoader::Create(data.ActionSettings.GuardHit.HitEffect, error);
+    if (!m_GuardHitEffect) return false;
+    m_JustParryEffect = ParticleEffectLoader::Create(data.ActionSettings.GuardHit.ParryEffect, error);
+    if (!m_JustParryEffect) return false;
 
     const auto initializeFootEffect = [&error](const std::string& name, std::unique_ptr<ParticleEffect>& effect)
     {
@@ -281,6 +285,8 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
     }
     if (!data.Sword.HitEffect.empty() && !ParticleEffectLoader::Preload(data.Sword.HitEffect, cancelled, error)) return false;
     if (!data.Sword.KillHitEffect.empty() && !ParticleEffectLoader::Preload(data.Sword.KillHitEffect, cancelled, error)) return false;
+    if (!ParticleEffectLoader::Preload(data.ActionSettings.GuardHit.HitEffect, cancelled, error) ||
+        !ParticleEffectLoader::Preload(data.ActionSettings.GuardHit.ParryEffect, cancelled, error)) return false;
     const std::string& droneHitEffect = data.Drone.Shooting.HitEffect;
     if (!droneHitEffect.empty() && !ParticleEffectLoader::Preload(droneHitEffect, cancelled, error)) return false;
     const std::string& droneMuzzleEffect = data.Drone.Shooting.MuzzleEffect;
@@ -398,7 +404,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     const StageCollisionData& collision = CollisionSystem::GetInstance()->CollectStageCollision();
 
     // ===== 3. 入力とAction（Actionの処理はすべてここから LucianActionController へ入る） =====
-    const bool isJustEvadingAtFrameStart = IsJustEvading();
+    const bool isEvadeOrParryAtFrameStart = IsJustEvading() || m_ActionController.IsParryProtected();
     const Vector3 velocityBeforeMovement = GetMovement().GetVelocity();
     if (m_AnimationController.IsPreviewing())
     {
@@ -429,10 +435,17 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     m_LatchedActions.clear();
     m_PresentationHoldRemainingSeconds = std::max(0.0f, m_PresentationHoldRemainingSeconds - gameDeltaTime);
 
-    // 回避と反撃の無敵が終わった次のフレームから、追加分をゲーム時間で数える。
-    if (!isJustEvadingAtFrameStart && !IsJustEvading())
+    // 回避・精密防御と反撃の無敵が終わった次のフレームから、追加分をゲーム時間で数える。
+    if (!isEvadeOrParryAtFrameStart && !IsJustEvading() && !m_ActionController.IsParryProtected())
     {
         m_PostEvadeInvincibilityRemainingSeconds = std::max(0.0f, m_PostEvadeInvincibilityRemainingSeconds - gameDeltaTime);
+    }
+    const ActionState parryState = GetActionState();
+    if (m_PostEvadeInvincibilityRemainingSeconds <= 0.0f ||
+        (parryState != ActionState::JustParry && parryState != ActionState::Guard &&
+        parryState != ActionState::Locomotion && parryState != ActionState::CombatIdle))
+    {
+        m_IsParryChainActive = false;
     }
     m_HitInvincibilityRemainingSeconds = std::max(0.0f, m_HitInvincibilityRemainingSeconds - gameDeltaTime);
     if (!IsEngaged())

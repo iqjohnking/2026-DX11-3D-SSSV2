@@ -93,6 +93,15 @@ struct EnemyRobotJumpKickSettings
     AttackSettings Attack{};
 };
 
+/// 精密防御された時の崩れ方。近戦と王だけが読む。
+struct EnemyRobotParrySettings
+{
+    // 崩れるまでに必要な精密防御の回数。崩れると数え直す。0 は崩れない。
+    int RequiredCount = 0;
+    // 崩れて動けない秒数。空中で防がれた時は着地してから数える。
+    float VulnerableSeconds = 0.0f;
+};
+
 /// 近戦の局所回避。距離と時間の調整値は JSON だけから読む。
 struct EnemyRobotMeleeAISettings
 {
@@ -139,6 +148,7 @@ struct EnemyRobotData
     std::string DeathEffect;
     EnemyRobotElectricAttackSettings ElectricAttack{};
     EnemyRobotJumpKickSettings JumpKick{};
+    EnemyRobotParrySettings Parry{};
     EnemyRobotMeleeAISettings MeleeAI{};
     // 近接型の電極に付ける常時発生と充電時のエフェクト。
     std::string RodArcEffect;

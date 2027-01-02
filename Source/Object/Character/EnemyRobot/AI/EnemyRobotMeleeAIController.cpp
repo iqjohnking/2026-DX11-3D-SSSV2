@@ -58,7 +58,8 @@ void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, co
 bool EnemyRobotMeleeAIController::UpdateOngoingAttack(State current)
 {
     const bool isAttacking = current == State::ElectricAttack || current == State::JumpKick;
-    if (!isAttacking && current != State::Damaged && current != State::Dead && m_Character.GetMovement().IsGrounded()) return false;
+    const bool isStunned = current == State::Damaged || current == State::Vulnerable;
+    if (!isAttacking && !isStunned && current != State::Dead && m_Character.GetMovement().IsGrounded()) return false;
 
     // 跳び蹴りの溜めの間は、動く標的を向き続ける。
     if (current == State::JumpKick)
@@ -66,7 +67,7 @@ bool EnemyRobotMeleeAIController::UpdateOngoingAttack(State current)
         m_Action.SetMoveTarget(FindEnemyTargetPosition(m_Character, EnemyTargetPoint::Feet));
     }
     // 攻撃か被弾で順番を手放し、しばらく次を取らない。
-    if (isAttacking || current == State::Damaged)
+    if (isAttacking || isStunned)
     {
         m_HasTurn = false;
         m_IsEngaging = false;

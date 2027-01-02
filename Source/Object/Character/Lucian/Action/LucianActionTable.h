@@ -63,6 +63,9 @@ namespace LucianActionTable
         {"LaunchAttack", &LucianActionSettingsSet::LaunchAttack, true},
         {"LaunchRiseAttack", &LucianActionSettingsSet::LaunchRiseAttack, true},
         {"SlamAttack", &LucianActionSettingsSet::SlamAttack, true},
+        {"Guard", &LucianActionSettingsSet::Guard, true},
+        {"JustParry", &LucianActionSettingsSet::JustParry, false},
+        {"ParryCounter", &LucianActionSettingsSet::ParryCounter, false},
     };
 
     // ===== 攻撃判定の形 =====
@@ -127,6 +130,9 @@ namespace LucianActionTable
         {LucianActionState::LaunchAttack, "LaunchAttack", &LucianActionSettingsSet::LaunchAttack, true, false, LucianAttackShape::Sword, true},
         {LucianActionState::LaunchRiseAttack, "LaunchRiseAttack", &LucianActionSettingsSet::LaunchRiseAttack, true, true, LucianAttackShape::Sword, true},
         {LucianActionState::SlamAttack, "SlamAttack", &LucianActionSettingsSet::SlamAttack, true, false, LucianAttackShape::Sword, true},
+        {LucianActionState::Guard, "Guard", &LucianActionSettingsSet::Guard, true, false, LucianAttackShape::None, true},
+        {LucianActionState::JustParry, "JustParry", &LucianActionSettingsSet::JustParry, true, false, LucianAttackShape::None, true},
+        {LucianActionState::ParryCounter, "ParryCounter", &LucianActionSettingsSet::ParryCounter, true, false, LucianAttackShape::Sword, true},
     };
 
     // ===== Animation（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
@@ -172,6 +178,7 @@ namespace LucianActionTable
         {LucianAnimationState::LaunchAttack, "LaunchAttack", &LucianAnimationDefinitionSet::LaunchAttack},
         {LucianAnimationState::LaunchRiseAttack, "LaunchRiseAttack", &LucianAnimationDefinitionSet::LaunchRiseAttack},
         {LucianAnimationState::SlamAttack, "SlamAttack", &LucianAnimationDefinitionSet::SlamAttack},
+        {LucianAnimationState::Guard, "Guard", &LucianAnimationDefinitionSet::Guard},
     };
 
     // ===== 表の整合性（ビルド時に確認する） =====
@@ -232,7 +239,7 @@ namespace LucianActionTable
         return kActionStates[static_cast<std::size_t>(actionState)];
     }
 
-    // 演出は方向入力や回避成功通知を送らない。接地など再生時の条件は TryStart で判定する。
+    // 演出は方向入力や、回避・防御の成功通知を送らない。接地など再生時の条件は TryStart で判定する。
     inline bool CanPlayPresentationAction(const std::vector<LucianTransitionRule>& rules, std::string_view name)
     {
         const auto state = FindActionStateByName(name);
@@ -242,8 +249,10 @@ namespace LucianActionTable
         {
             if (rule.Target != state || rule.HasDirection.value_or(false)) continue;
             // 演出の長押しは強攻撃だけ。ジャンプを押し続ける DroneHold などは開始できない。
-            if (rule.Input == LucianTransitionInput::JumpHeld || rule.Input == LucianTransitionInput::LightAttackHeld) continue;
-            if (rule.Input == LucianTransitionInput::Move || rule.Input == LucianTransitionInput::JustEvadeSucceeded) continue;
+            if (rule.Input == LucianTransitionInput::JumpHeld || rule.Input == LucianTransitionInput::LightAttackHeld ||
+                rule.Input == LucianTransitionInput::GuardHeld) continue;
+            if (rule.Input == LucianTransitionInput::Move || rule.Input == LucianTransitionInput::JustEvadeSucceeded ||
+                rule.Input == LucianTransitionInput::JustParrySucceeded) continue;
             return true;
         }
         return false;

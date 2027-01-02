@@ -60,6 +60,7 @@ namespace
         {ControlsLineKind::Action, UiTextId::PauseControlsDash, RebindableAction::Dash},
         {ControlsLineKind::Action, UiTextId::PauseControlsJump, RebindableAction::Jump},
         {ControlsLineKind::Action, UiTextId::PauseControlsLockOn, RebindableAction::LockOn},
+        {ControlsLineKind::Action, UiTextId::PauseControlsGuard, RebindableAction::Guard},
         {ControlsLineKind::Group, UiTextId::PauseControlsGroupGeneral},
         {ControlsLineKind::Action, UiTextId::PauseControlsInteract, RebindableAction::Interact},
         {ControlsLineKind::Action, UiTextId::PauseControlsCameraReset, RebindableAction::CameraReset},

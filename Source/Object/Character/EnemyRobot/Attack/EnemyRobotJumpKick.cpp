@@ -203,7 +203,10 @@ void EnemyRobotJumpKick::OnCollision(ColliderId ownColliderId, const Collider& o
 
     // Hurt が複数あっても、一回の蹴りでプレイヤーに一度だけ当てる。
     m_HasHit = true;
-    target->TakeHit(MakeHitInfo(ownCollider, otherCollider, m_Direction));
+    HitInfo hit = MakeHitInfo(ownCollider, otherCollider, m_Direction);
+    hit.AttackerId = m_Owner.GetId();
+    // 精密防御されると、この中で攻撃が中断される。
+    target->TakeHit(hit);
 }
 
 // ===== 細部 =====

@@ -46,8 +46,8 @@ void EnemyRobotBossAIController::Update(float deltaTime)
     {
         StartRest();
     }
-    // 放電・被弾・死亡の間は行動層に任せる。
-    if (state == State::ElectricAttack || state == State::Damaged || state == State::Dead) return;
+    // 放電・被弾・崩れ・死亡の間は行動層に任せる。
+    if (state == State::ElectricAttack || state == State::Damaged || state == State::Vulnerable || state == State::Dead) return;
     if (m_ReturnHome.Update(sight, deltaTime)) return;
     if (TryAttack(sight)) return;
     UpdateMovement();

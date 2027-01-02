@@ -209,6 +209,86 @@
             "targetStartClipRatio": 0.0
         },
         {
+            "from": "CombatIdle",
+            "to": "Guard",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.05,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "Idle",
+            "to": "Guard",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.05,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "Walk",
+            "to": "Guard",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.05,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "Jog",
+            "to": "Guard",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.05,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "Run",
+            "to": "Guard",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.05,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "RunTurn180",
+            "to": "Guard",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.05,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "RunToStop",
+            "to": "Guard",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.05,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "Land",
+            "to": "Guard",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.05,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
             "from": "RunToStop",
             "to": "Idle",
             "startMode": "BeforeEnd",

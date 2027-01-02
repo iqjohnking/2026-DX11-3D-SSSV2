@@ -25,13 +25,15 @@ struct CombatFeedback
     static void OnHit(const CharacterBase& victim, const HitInfo& hit);
     /// 主役が剣で敵を倒した。swingDirection はワールド座標の剣の振りの向き。
     static void OnSwordKill(const DirectX::SimpleMath::Vector3& swingDirection);
+    /// 攻撃を防御した。isJust は構え終わる前に受けた精密防御か。
+    static void OnGuard(bool isJust);
     /// 精密回避に成功した。worldPosition は波紋の中心にする主役の位置。
     static void OnJustEvade(const DirectX::SimpleMath::Vector3& worldPosition);
 
     // ----- 毎フレーム。暫停中は呼ばない -----
 
     /// 世界の更新より先に呼び、このフレームの命中が始める効果を始めから減らさない。
-    /// isSlowMotion は精密回避のスロー中か。
+    /// isSlowMotion は精密回避・精密防御のスロー中か。
     static void UpdateBeforeWorld(float realDeltaTime, bool isSlowMotion);
     static void UpdateAfterWorld(float realDeltaTime);
     /// 命中の時間停止で世界を止めているか。止めている間は、世界の更新の代わりに TickWorldStop を呼ぶ。

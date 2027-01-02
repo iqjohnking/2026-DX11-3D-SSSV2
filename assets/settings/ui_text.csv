@@ -80,6 +80,7 @@ pause.controls.heavyAttack,Heavy Attack,強攻撃,重攻擊
 pause.controls.dash,Dash,ダッシュ,衝刺
 pause.controls.jump,Jump,ジャンプ,跳躍
 pause.controls.lockOn,Lock On,ロックオン,鎖定
+pause.controls.guard,Guard,ガード,防禦
 pause.controls.selfDestruct,Self-Destruct,自爆,自爆
 pause.controls.interact,Interact,調べる,互動
 pause.controls.cameraReset,Reset Camera,カメラリセット,鏡頭重置

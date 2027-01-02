@@ -492,6 +492,16 @@ namespace
         return isChanged;
     }
 
+    // 主役に精密防御された時の崩れ方。
+    bool DrawParry(EnemyRobotParrySettings& parry)
+    {
+        ImGui::SeparatorText("When just parried");
+        bool isChanged = ImGui::DragInt("Parries to break", &parry.RequiredCount, 0.05f, 1, 20, "%d", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("崩れるまでに必要な精密防御の回数。時間が経っても減らず、崩れると数え直す。");
+        isChanged |= Float("Vulnerable seconds", parry.VulnerableSeconds, 0.05f, 0.05f, 60.0f, "%.2f", "崩れて動けない秒数。空中で防がれた時は着地してから数える。");
+        return isChanged;
+    }
+
     // 近戦の跳び蹴り。溜めの長さと当たる時刻は Enemy animations の JumpKick の通知で決める。
     bool DrawJumpKick(EnemyRobotJumpKickSettings& kick)
     {
@@ -607,6 +617,7 @@ void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
         ImGui::TreePop();
     }
 
+    isChanged |= DrawParry(data.Parry);
     isChanged |= DrawJumpKick(data.JumpKick);
     isChanged |= DrawElectricAttack(data.ElectricAttack);
     s_Melee.IsModified |= isChanged;
@@ -740,6 +751,7 @@ void ImGui_CombatSettings::DrawEnemyBoss(SceneEditor& editor)
     ImGui::SeparatorText("Attack interval");
     isChanged |= Float("Rest seconds", s_Boss.Data.Boss.RestSeconds, 0.05f, 0.0f, 60.0f, "%.2f", "一つの技を終えてから次の技を始めるまでの秒数。主役が攻めに転じる隙になる。");
 
+    isChanged |= DrawParry(data.Parry);
     isChanged |= DrawElectricAttack(data.ElectricAttack);
     isChanged |= DrawShooting(editor, s_Boss.Data.Shooting, false);
     s_Boss.IsModified |= isChanged;

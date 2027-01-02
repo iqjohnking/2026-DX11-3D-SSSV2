@@ -223,6 +223,33 @@ void GameplayCameraController::SnapToAngles(float yaw, float pitch)
     ResetMouseTurn();
 }
 
+void GameplayCameraController::TurnToAngles(float yaw, float pitch, float seconds)
+{
+    if (m_AreaSettings.Mode != AreaCameraMode::Orbit || m_AreaSettings.InputMode != AreaCameraInputMode::Orbit) return;
+
+    if (seconds <= 0.0f)
+    {
+        SnapToAngles(yaw, pitch);
+        return;
+    }
+    m_IsResetBehindTarget = false;
+    StartTurn(yaw, std::clamp(pitch, DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
+        DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees)), seconds);
+}
+
+void GameplayCameraController::StartTurn(float yaw, float pitch, float seconds)
+{
+    m_IsResetTransition = true;
+    m_ResetElapsedSeconds = 0.0f;
+    m_ResetSeconds = seconds;
+    m_ResetStartYaw = m_Yaw;
+    m_ResetStartPitch = m_Pitch;
+    m_ResetTargetYaw = yaw;
+    m_ResetTargetPitch = pitch;
+    m_IsLockLookTransition = false;
+    m_LockLookOffset = Vector2::Zero;
+}
+
 // ===== 毎フレーム =====
 
 // 手法の用語は機能説明書 04_camera の 4.10 を参照。
@@ -308,14 +335,11 @@ GameplayCameraController::ResetFlags GameplayCameraController::PrepareReset(
     }
     if (isSmoothReset)
     {
-        m_IsResetTransition = true;
-        m_ResetElapsedSeconds = 0.0f;
-        m_ResetStartYaw = m_Yaw;
-        m_ResetStartPitch = m_Pitch;
         // 押した瞬間の主役の背後で固定する。回正中の移動は向きが旋回中のカメラ基準で変わるため、毎フレーム追うと回り過ぎる。
-        m_ResetTargetYaw = player.GetWorldRotation().y + DirectX::XM_PI;
-        m_IsLockLookTransition = false;
-        m_LockLookOffset = Vector2::Zero;
+        StartTurn(player.GetWorldRotation().y + DirectX::XM_PI, DirectX::XMConvertToRadians(std::clamp(
+            m_Settings.InitialPitchDegrees,
+            m_Settings.MinPitchDegrees,
+            m_Settings.MaxPitchDegrees)), m_Settings.ResetSeconds);
     }
     // 回正の角度は曲線で決め済みなので、Arm の位置遅延を旋回に重ねない。
     reset.IsResetRotating = m_IsResetTransition && m_AreaSettings.Mode != AreaCameraMode::FixedAngle;
@@ -332,7 +356,7 @@ GameplayCameraController::ResetFlags GameplayCameraController::PrepareReset(
 bool GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player, const InputActions& input,
     const FrameInputs& frame, const ResetFlags& reset, float deltaTime)
 {
-    const bool canOrbit = !frame.IsLocked && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit;
+    const bool canOrbit = !frame.IsLocked && m_IsLookEnabled && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit;
     if (!canOrbit || reset.IsReset || m_IsResetTransition || reset.IsSnap)
     {
         ResetMouseTurn();
@@ -369,17 +393,12 @@ bool GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
     {
         // 回正の間は右スティックもマウスも読まない（視線を操作できない）。
         m_ResetElapsedSeconds += deltaTime;
-        const float ratio = std::min(m_ResetElapsedSeconds / m_Settings.ResetSeconds, 1.0f);
+        const float ratio = std::min(m_ResetElapsedSeconds / m_ResetSeconds, 1.0f);
         // 4.2 押した瞬間から回り始め、終わりだけを緩やかにする（2 次の ease-out）。
         const float eased = 1.0f - (1.0f - ratio) * (1.0f - ratio);
-        // 回る先は押した瞬間の主役の背後。水平角は最短側へ回る。
-        const float targetYaw = m_ResetTargetYaw;
-        const float targetPitch = DirectX::XMConvertToRadians(std::clamp(
-            m_Settings.InitialPitchDegrees,
-            m_Settings.MinPitchDegrees,
-            m_Settings.MaxPitchDegrees));
-        m_Yaw = std::remainder(m_ResetStartYaw + std::remainder(targetYaw - m_ResetStartYaw, DirectX::XM_2PI) * eased, DirectX::XM_2PI);
-        m_Pitch = m_ResetStartPitch + (targetPitch - m_ResetStartPitch) * eased;
+        // 水平角は最短側へ回る。
+        m_Yaw = std::remainder(m_ResetStartYaw + std::remainder(m_ResetTargetYaw - m_ResetStartYaw, DirectX::XM_2PI) * eased, DirectX::XM_2PI);
+        m_Pitch = m_ResetStartPitch + (m_ResetTargetPitch - m_ResetStartPitch) * eased;
         m_IsResetTransition = ratio < 1.0f;
     }
     else if (canOrbit)

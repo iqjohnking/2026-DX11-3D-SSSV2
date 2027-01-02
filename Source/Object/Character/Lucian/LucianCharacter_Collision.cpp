@@ -2,6 +2,7 @@
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -55,8 +56,13 @@ void LucianCharacter::UpdateHurtAndEvadeColliders()
     // 空中の精密回避は成功すると空中反撃へ移るので、空中反撃の設定があるときだけ受け付ける。
     const bool hasAirCounter = !m_ActionSettings.AirJustEvadeAttack.Phases.empty();
 
-    const bool isHurtOpen = isPlaying && !isDashInvincible && !isEvadeProtected && !isHitProtected && !isHeavyRushing && !isDroneBeamActive;
-    // 精密回避の判定は、回避の無敵時間の間だけ開く。
+    // 精密防御の受付中は無敵。成功した後は、待機と追加の無敵の間も続けて受け付け、次の攻撃も弾く。
+    const bool isJustParryOpen = isPlaying && CanJustParry();
+    const bool isParryProtected = isJustParryOpen || m_ActionController.IsParryProtected();
+
+    const bool isHurtOpen = isPlaying && !isDashInvincible && !isEvadeProtected && !isHitProtected && !isHeavyRushing &&
+        !isDroneBeamActive && !isParryProtected;
+    // 精密回避の判定は、回避の無敵時間の間だけ開く。同じ判定を精密防御の受付にも使う。
     const bool isJustEvadeOpen = isDashInvincible && (isGroundDash || (isAirDash && hasAirCounter));
 
     if (Collider* hurt = FindCollider(m_HurtColliderId))
@@ -67,8 +73,11 @@ void LucianCharacter::UpdateHurtAndEvadeColliders()
 
     if (Collider* just = FindCollider(m_JustEvadeColliderId))
     {
+        // 回避は体の中心の球。防御は受撃判定の代わりなので、体と同じ大きさにする。
+        just->shape = isJustParryOpen ? ColliderShape::Capsule : ColliderShape::Sphere;
+        just->capsule = capsule;
         just->sphere = {(capsule.StartPoint + capsule.EndPoint) * 0.5f, capsule.Radius * m_JustEvadeSettings.RadiusScale};
-        just->IsEnabled = isJustEvadeOpen;
+        just->IsEnabled = isJustEvadeOpen || isJustParryOpen;
     }
 
     if (Collider* justStart = FindCollider(m_JustEvadeStartColliderId))
@@ -122,6 +131,21 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
     if ((!isStartSensor && event.OwnColliderId != m_JustEvadeColliderId) || event.OtherCollider.type != ColliderType::Hitbox) return;
     if (isStartSensor && (!m_ActionController.GetDashStartCapsule().has_value() || !m_ActionController.IsDashInvincible())) return;
 
+    if (CanJustParry())
+    {
+        // 弾は精密防御の成功に数えないので、続く近接攻撃をまだ弾ける。
+        if (event.Other)
+        {
+            OnJustParry(event);
+        }
+        else
+        {
+            m_ActionController.FaceParriedAttack(event.SweepMove);
+            EmitGuardEffect(m_GuardHitEffect.get(), event.SweepMove);
+        }
+        return;
+    }
+
     const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
     // 一回の回避で複数の弾に触れても、成功演出・イベントは一度だけ。
     if (m_LastJustEvadeActionInstanceId == actionId) return;
@@ -129,8 +153,8 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
     // 同じ回避で同時に触れた別の攻撃は記録しない。
     m_EvadedAttacks.push_back({event.OtherColliderId, event.OtherCollider.Activation});
     m_LastJustEvadeActionInstanceId = actionId;
-    m_JustEvadeMessageRemainingSeconds = m_JustEvadeSettings.MessageSeconds;
     m_PostEvadeInvincibilityRemainingSeconds = m_JustEvadeSettings.PostInvincibilitySeconds;
+    m_JustEvadeMessageRemainingSeconds = m_JustEvadeSettings.MessageSeconds;
     m_ActionController.NotifyJustEvade(event.Other ? event.Other->GetId() : event.OtherCollider.ShooterId);
     // 波紋は足元ではなく体の高さから広げる。
     CombatFeedback::OnJustEvade(GetWorldPosition() + Vector3(0.0f, 1.0f, 0.0f));
@@ -320,6 +344,67 @@ void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
         m_HitInvincibilityRemainingSeconds = m_HitInvincibleSeconds;
     }
     m_ActionController.OnKnockback();
+}
+
+bool LucianCharacter::CanJustParry() const
+{
+    return m_ActionController.IsGuardRaising() || (m_IsParryChainActive && GetMovement().IsGrounded());
+}
+
+// 近接攻撃を弾いた時。弾くたびにスローと無敵を数え直し、同時に来た攻撃を一つずつ弾けるようにする。
+void LucianCharacter::OnJustParry(const CollisionEvent& event)
+{
+    m_EvadedAttacks.push_back({event.OtherColliderId, event.OtherCollider.Activation});
+    m_PostEvadeInvincibilityRemainingSeconds = m_JustEvadeSettings.PostInvincibilitySeconds;
+    const bool isFirst = !m_IsParryChainActive;
+    m_IsParryChainActive = true;
+
+    const Vector3 attackDirection = GetWorldPosition() - event.Other->GetWorldPosition();
+    m_ActionController.FaceParriedAttack(attackDirection);
+    EmitGuardEffect(m_JustParryEffect.get(), attackDirection);
+    constexpr bool kIsJust = true;
+    CombatFeedback::OnGuard(kIsJust);
+    if (EnemyBase* attacker = dynamic_cast<EnemyBase*>(event.Other))
+    {
+        attacker->OnAttackParried();
+        // 運鏡が映す最初の敵へロックも移し、終わった後に前の敵へ振り戻さない。
+        if (isFirst)
+        {
+            m_LockOn.SwitchTarget(*attacker);
+        }
+    }
+    m_ActionController.NotifyJustParry(event.Other->GetId(), isFirst);
+}
+
+// 構えた後の防御。向きを問わず防ぎ、ダメージの一部だけ受ける。構え終わる前は受撃判定が閉じ、ここへは来ない。
+std::optional<int> LucianCharacter::GuardHit(const HitInfo& hit)
+{
+    if (!m_ActionController.IsGuarding() || hit.AttackerId == 0) return std::nullopt;
+
+    m_ActionController.FaceGuardedAttack(hit.Direction);
+    EmitGuardEffect(m_GuardHitEffect.get(), hit.Direction);
+    if (hit.Attack.Type == AttackType::Melee)
+    {
+        constexpr bool kIsJust = false;
+        CombatFeedback::OnGuard(kIsJust);
+    }
+    return static_cast<int>(std::lround(static_cast<float>(hit.Attack.Damage) * m_ActionSettings.GuardHit.DamageRatio));
+}
+
+void LucianCharacter::EmitGuardEffect(ParticleEffect* effect, const Vector3& hitDirection)
+{
+    if (!effect) return;
+
+    const BoundingCapsule& capsule = GetMovement().GetCapsule();
+    Vector3 outward(-hitDirection.x, 0.0f, -hitDirection.z);
+    if (outward.LengthSquared() <= 1.0e-6f)
+    {
+        outward = Vector3::TransformNormal(Vector3::Forward, GetWorldMatrix());
+    }
+    outward.Normalize();
+    effect->SetDirection(outward);
+    effect->SetVelocity(Vector3::Zero);
+    effect->EmitAt((capsule.StartPoint + capsule.EndPoint) * 0.5f + outward * capsule.Radius);
 }
 
 // ===== ジャスト回避の反撃 =====

@@ -130,6 +130,14 @@ bool LucianLockOn::ChangeTarget(const Vector2& switchDirection, const Camera* ca
     return true;
 }
 
+void LucianLockOn::SwitchTarget(const CharacterBase& target)
+{
+    if (m_TargetId == 0 || !IsCandidate(target, m_Settings.ReleaseDistance)) return;
+
+    m_TargetId = target.GetId();
+    m_HiddenSeconds = 0.0f;
+}
+
 // 移動モードを問わず、範囲内の生存している敵だけを候補にする。
 bool LucianLockOn::IsCandidate(const CharacterBase& targetCharacter, float maxDistance) const
 {

@@ -472,7 +472,7 @@ void CollisionSystem::AddSweptPairs(const std::vector<Entry>& entries, const std
             attack.ShooterId = sweep.ShooterId;
             attack.sphere = {Vector3::Lerp(sweep.Path.StartPoint, sweep.Path.EndPoint, hitT), sweep.Radius};
             m_Pairs.push_back({sweep.OwnerObjectId, target.Object, sweep.Id, target.Id, attack, target.Shape,
-                target.Shape.IsTrigger(), false, false, true, hitT});
+                target.Shape.IsTrigger(), false, false, true, hitT, sweep.Path.EndPoint - sweep.Path.StartPoint});
         }
     }
 }
@@ -615,7 +615,7 @@ void CollisionSystem::NotifyPending(std::vector<PendingPair>& pending, const std
             if (const SweptAttack* sweep = FindSweep(sweeps, pair.ColliderA); sweep && sweep->OnHit)
             {
                 sweep->OnHit({entry.ObjectB, pair.ObjectB, pair.ColliderA, pair.ColliderB,
-                    pair.ShapeA, pair.ShapeB, CollisionEventType::Enter, pair.HitT});
+                    pair.ShapeA, pair.ShapeB, CollisionEventType::Enter, pair.HitT, pair.SweepMove});
             }
         }
     }
@@ -657,7 +657,7 @@ void CollisionSystem::Notify(CollisionPair& pair, CollisionEventType type, Objec
     isNotified = type != CollisionEventType::Exit;
     const CollisionEvent data{other, isFirst ? pair.ObjectB : pair.ObjectA,
         isFirst ? pair.ColliderA : pair.ColliderB, isFirst ? pair.ColliderB : pair.ColliderA,
-        isFirst ? pair.ShapeA : pair.ShapeB, isFirst ? pair.ShapeB : pair.ShapeA, sideType, pair.HitT};
+        isFirst ? pair.ShapeA : pair.ShapeB, isFirst ? pair.ShapeB : pair.ShapeA, sideType, pair.HitT, pair.SweepMove};
     // 採用済みの通知は、先の回呼による無効化・削除要求で取り消さない。
     if (pair.IsTrigger)
     {

@@ -101,6 +101,7 @@ void LucianCharacter::EndCombatForPresentation()
     m_LockOn.Clear();
     m_JustEvadeMessageRemainingSeconds = 0.0f;
     m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    m_IsParryChainActive = false;
     m_EvadedAttacks.clear();
     m_HitInvincibilityRemainingSeconds = 0.0f;
     m_ActionController.StopSlowMotion();

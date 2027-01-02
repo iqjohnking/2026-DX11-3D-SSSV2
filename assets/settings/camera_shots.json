@@ -176,7 +176,7 @@
                 "lookAtHeight": 1.1,
                 "fieldOfViewDegrees": 57.0,
                 "direction": "TargetAxis",
-                "axisAngleDegrees": 25.0,
+                "axisAngleDegrees": 65.0,
                 "targetRatio": 0.3
             },
             "shake": {

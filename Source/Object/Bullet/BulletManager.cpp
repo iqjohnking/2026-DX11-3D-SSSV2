@@ -80,6 +80,13 @@ void BulletManager::Update(float deltaTime)
 
             if (event.OtherCollider.type == ColliderType::Sensor)
             {
+                // 回避した弾は通り抜け、精密防御で弾いた弾は消える。
+                const CharacterBase* evader = dynamic_cast<const CharacterBase*>(event.Other);
+                if (evader && evader->IsBulletBlocked())
+                {
+                    current->RemainingSeconds = 0.0f;
+                    current->IsCharacterHit = true;
+                }
                 return;
             }
             const Vector3 impact = event.OwnCollider.sphere.Center;
@@ -92,7 +99,7 @@ void BulletManager::Update(float deltaTime)
             Vector3 knockbackVelocity = Vector3::Zero;
             if (target)
             {
-                target->TakeHit({event.OwnCollider.Attack, velocity});
+                target->TakeHit({event.OwnCollider.Attack, velocity, event.OwnCollider.ShooterId});
                 knockbackVelocity = target->GetMovement().GetKnockbackVelocity();
                 if (!type->HitSound.empty())
                 {

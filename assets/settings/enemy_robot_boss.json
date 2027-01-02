@@ -64,6 +64,10 @@
             "hitStopSeconds": 0.0
         }
     },
+    "parry": {
+        "requiredCount": 3,
+        "vulnerableSeconds": 1.5
+    },
     "electricAttack": {
         "triggerRange": 3.0,
         "radius": 4.0,

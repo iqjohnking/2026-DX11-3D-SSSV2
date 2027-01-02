@@ -29,4 +29,5 @@ struct CollisionEvent
     const Collider& OtherCollider;
     CollisionEventType Type = CollisionEventType::Enter;
     float HitT = 1.0f; // 移動区間の命中位置。通常の重なりは 1。
+    DirectX::SimpleMath::Vector3 SweepMove{}; // 弾が今回動いた向きと距離。通常の重なりは 0。
 };

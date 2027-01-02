@@ -80,6 +80,16 @@ void CombatFeedback::OnSwordKill(const Vector3& swingDirection)
     SwordKillFeedback::Request(swingDirection);
 }
 
+void CombatFeedback::OnGuard(bool isJust)
+{
+    // 被弾の振動と区別するため、敵へ当てた時の振動を使う。
+    HitVibration::Request(CharacterFaction::Enemy, isJust ? HitStrength::Heavy : HitStrength::Light, false);
+    if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+    {
+        cameras->RequestShake(isJust ? HitStrength::Heavy : HitStrength::Medium);
+    }
+}
+
 void CombatFeedback::OnJustEvade(const Vector3& worldPosition)
 {
     JustEvadeFeedback::Request(worldPosition);

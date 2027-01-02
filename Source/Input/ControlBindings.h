@@ -12,7 +12,7 @@ enum class InputAction;
 /// プレイヤーが割り当てを変えられる操作。並びは設定画面の行の順。
 enum class RebindableAction
 {
-    LightAttack, HeavyAttack, Dash, Jump, LockOn,
+    LightAttack, HeavyAttack, Dash, Jump, LockOn, Guard,
     Interact, CameraReset, Walk,
     DroneFire,
     ComboModifier, SelfDestruct, DroneProgram,

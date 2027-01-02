@@ -26,6 +26,8 @@ public:
     void UpdateShots(float gameDeltaTime, float realDeltaTime);
     /// 維持の残りを飛ばし、今の重みから退出を始める。
     void ReleaseShots(ShotRelease release, const CharacterBase* owner = nullptr);
+    /// 主役から相手への向きに視点を固定する運鏡が、まだ退出を始めていないか。
+    bool IsFacingTarget() const;
     /// 働いている運鏡のずらしを重みで足し合わせたもの。
     CameraShotOffset GetShotOffset() const;
     /// 操作の基準に影響させない傾き、ズーム、注視点の補正を描画用のコピーへ加える。

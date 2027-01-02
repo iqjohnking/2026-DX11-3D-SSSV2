@@ -316,7 +316,7 @@ namespace
         usage.IsDroneHold = &actionSettings == &actionSettingsSet.DroneHold;
         usage.IsDashCurveUsed = IsOneOf(actionSettings, {&actionSettingsSet.DashForward, &actionSettingsSet.DashBackward, &actionSettingsSet.AirDashForward, &actionSettingsSet.AirDashBackward});
         usage.IsTurnRateUsed = usage.IsGroundTurnUsed || usage.IsDroneHold || usage.IsDashCurveUsed ||
-            &actionSettings == &actionSettingsSet.DroneBeam;
+            &actionSettings == &actionSettingsSet.DroneBeam || &actionSettings == &actionSettingsSet.Guard;
         usage.IsTimeoutUsed = &actionSettings == &actionSettingsSet.CombatIdle;
         usage.IsDirectionMemoryUsed = &actionSettings == &actionSettingsSet.Run;
         usage.IsRootMotionDelayUsed = &actionSettings == &actionSettingsSet.RunToStop;
@@ -326,7 +326,7 @@ namespace
         usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack, &actionSettingsSet.AirAttackB, &actionSettingsSet.AirAttackC, &actionSettingsSet.AirDroneBeam});
         usage.IsJumpGraceUsed = &actionSettings == &actionSettingsSet.JumpStart;
         usage.IsAttack = IsAttackActionSettings(actionSettingsSet, actionSettings);
-        usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.LaunchAttack, &actionSettingsSet.SlamAttack});
+        usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.LaunchAttack, &actionSettingsSet.SlamAttack, &actionSettingsSet.ParryCounter});
         const auto* state = FindActionStateEntry(actionSettingsSet, actionSettings);
         usage.IsAirborne = (state && state->IsAirAction) || &actionSettings == &actionSettingsSet.AirIdle ||
             &actionSettings == &actionSettingsSet.DoubleJump;
@@ -742,7 +742,9 @@ namespace
         {LucianTransitionInput::JumpHeld, "Jump held"},
         {LucianTransitionInput::DashPressed, "Dash pressed"},
         {LucianTransitionInput::PodProgramPressed, "Drone program pressed"},
+        {LucianTransitionInput::GuardHeld, "Guard held"},
         {LucianTransitionInput::JustEvadeSucceeded, "Just evade succeeded"},
+        {LucianTransitionInput::JustParrySucceeded, "Just parry succeeded"},
         {LucianTransitionInput::Move, "Move"},
     };
     static_assert(std::size(kTransitionInputNames) == static_cast<std::size_t>(LucianTransitionInput::Move) + 1, "kTransitionInputNames must list every LucianTransitionInput.");
@@ -1380,6 +1382,28 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= Number("Max distance", warp.MaxDistance);
         isChanged |= Number("Stop distance", warp.StopDistance);
         ImGui::SetItemTooltip("Measured from the surface of the enemy body. Move time is the phase duration.");
+    }
+    if (&actionSettings == &editor.ActionSettings.Guard && ImGui::CollapsingHeader("Guard", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        LucianGuardSettings& guard = editor.ActionSettings.GuardHit;
+        isChanged |= ImGui::DragFloat("Damage ratio", &guard.DamageRatio, 0.01f, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("構えた後に受けた時、通るダメージの割合。端数は四捨五入する。\n構え終わるまで（Charge）に受けると精密防御になり、ダメージを受けない。受付の長さは Charge の再生速度で変わる。");
+    }
+    if (&actionSettings == &editor.ActionSettings.JustParry && ImGui::CollapsingHeader("Slow motion", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        LucianParrySlowMotionSettings& slow = editor.ActionSettings.JustParrySlowMotion;
+        isChanged |= ImGui::DragFloat("Slow time scale", &slow.TimeScale, 0.01f, 0.01f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Slow duration (sec)", &slow.Seconds, 0.05f, 0.05f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("実時間の秒数。この間に別の行動へ移ると、スローはそこで終わる。");
+        isChanged |= ImGui::DragFloat("Chain slow duration (sec)", &slow.ChainSeconds, 0.05f, 0.05f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("続けて弾いた時（2 回目から）に、そこから保つスローの実時間の秒数。残りの方が長ければ縮めない。");
+        isChanged |= ImGui::DragFloat("Turn interval (sec)", &slow.TurnIntervalSeconds, 0.01f, 0.01f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("別々の方向から同時に来た攻撃を弾いた時、一つずつ向き直る間隔（実時間の秒数）。");
+    }
+    if (&actionSettings == &editor.ActionSettings.ParryCounter && ImGui::CollapsingHeader("Dash to enemy", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        isChanged |= Number("Stop distance", editor.ActionSettings.ParryCounterDash.StopDistance);
+        ImGui::SetItemTooltip("敵の体の表面から止まる位置までの距離。詰める時間は Charge の長さ。");
     }
     if ((&actionSettings == &editor.ActionSettings.LaunchAttack || &actionSettings == &editor.ActionSettings.LaunchRiseAttack) &&
         ImGui::CollapsingHeader("Launch", ImGuiTreeNodeFlags_DefaultOpen))

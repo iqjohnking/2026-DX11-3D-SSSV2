@@ -34,6 +34,8 @@ public:
     bool Toggle(const Camera* camera);
     /// 画面上の単位方向を受け取る。対象が変わらなかった時は false。
     bool ChangeTarget(const DirectX::SimpleMath::Vector2& switchDirection, const Camera* camera);
+    /// ロック中だけ、対象を target へ移す。未ロックなら何もしない。
+    void SwitchTarget(const CharacterBase& target);
     void Clear() { m_TargetId = 0; m_HiddenSeconds = 0.0f; }
     /// 現在の対象が失効した場合に true。対象が死亡または見つからないときは次の候補を探し、距離などの条件を外れた場合と、
     /// カメラから一定時間見えなかった場合は解除する。

@@ -76,8 +76,27 @@ void LucianActionController::NotifyJustEvade(std::uint64_t attackerId)
     m_HeavyCounterTargetId = target ? target->GetId() : 0;
     // 成功した瞬間に決め、敵があとから入っても反撃を有効にしない。
     m_CanCounterFromJustEvade = target && m_Character.CanCounterJustEvadeTarget(*target, IsAirAction(m_ActionState));
-    m_SlowMotionRemainingSeconds = m_Character.m_JustEvadeSettings.SlowSeconds;
+    StartSlowMotion(m_Character.m_JustEvadeSettings.SlowSeconds, m_Character.m_JustEvadeSettings.SlowTimeScale);
     m_TriggeredEvents.push_back({m_ActionState, m_ActionPhase, "JustEvade"});
+}
+
+void LucianActionController::NotifyJustParry(std::uint64_t enemyId, bool isFirst)
+{
+    m_IsJustParryRequested = true;
+    if (isFirst)
+    {
+        m_ParriedEnemyId = enemyId;
+        m_IsParryShotRequested = true;
+    }
+    const LucianParrySlowMotionSettings& slow = m_Character.m_ActionSettings.JustParrySlowMotion;
+    StartSlowMotion(isFirst ? slow.Seconds : std::max(slow.ChainSeconds, m_SlowMotionRemainingSeconds), slow.TimeScale);
+}
+
+void LucianActionController::StartSlowMotion(float seconds, float timeScale)
+{
+    m_SlowMotionSeconds = seconds;
+    m_SlowMotionRemainingSeconds = seconds;
+    m_SlowMotionTimeScale = timeScale;
 }
 
 // ===== 毎フレーム =====
@@ -102,6 +121,7 @@ void LucianActionController::HandleInput(const Input& input, float gameDeltaTime
         // 被弾・プレビュー中は先行入力も押し続けも引き継がない。操作が戻ってから数え直す。
         ClearBufferedAction();
         m_TransitionHoldRules = nullptr;
+        CancelSuccessRequests();
         return;
     }
     if (m_BufferedAction.has_value())
@@ -134,6 +154,24 @@ void LucianActionController::HandleInput(const Input& input, float gameDeltaTime
             StopSlowMotion();
         }
     }
+    if (m_IsJustParryRequested)
+    {
+        const std::vector<LucianTransitionRule>& successRules = GetCurrentTransitionRules();
+        for (std::size_t ruleIndex = 0; ruleIndex < successRules.size(); ++ruleIndex)
+        {
+            if (successRules[ruleIndex].Input == LucianTransitionInput::JustParrySucceeded &&
+                TryTransition(successRules[ruleIndex], ruleIndex, input))
+            {
+                break;
+            }
+        }
+        m_IsJustParryRequested = false;
+        if (m_ActionState != ActionState::JustParry)
+        {
+            StopSlowMotion();
+        }
+    }
+    UpdateParryTurns(realDeltaTime);
     // 派生の長押しは、スロー中も実際にボタンを押した長さで判定する。
     UpdateTransitionHoldSeconds(input, realDeltaTime);
     const std::vector<LucianTransitionRule>& transitionRules = GetCurrentTransitionRules();
@@ -285,15 +323,25 @@ void LucianActionController::ClearBufferedAction()
     m_BufferedAction.reset();
 }
 
-// 行動を中断する被弾（HitReaction の Stagger と Launch）による強制中断。Action・先行入力・先行表示をすべて捨てる。
-// ノックバック中は CanHandleActionInput が入力を拒否するため、終わるまで新しいActionは始まらない。
-void LucianActionController::OnKnockback()
+// 成功のActionへ移る前なら、成功と一緒に始めたスローも止める。移った後のスローは EndCurrentAction が止める。
+void LucianActionController::CancelSuccessRequests()
 {
-    if (m_IsJustEvadeRequested)
+    if (m_IsJustEvadeRequested || m_IsJustParryRequested)
     {
         StopSlowMotion();
     }
     m_IsJustEvadeRequested = false;
+    m_IsJustParryRequested = false;
+    m_IsParryShotRequested = false;
+    m_PendingParryDirections.clear();
+    m_ParryTurnRemainingSeconds = 0.0f;
+}
+
+// 行動を中断する被弾（HitReaction の Stagger と Launch）による強制中断。Action・先行入力・先行表示をすべて捨てる。
+// ノックバック中は CanHandleActionInput が入力を拒否するため、終わるまで新しいActionは始まらない。
+void LucianActionController::OnKnockback()
+{
+    CancelSuccessRequests();
     m_Character.m_AnimationController.CancelEarlyTransition();
     FinishAction();
     m_IsDoubleJumpRequested = false;
@@ -308,7 +356,7 @@ void LucianActionController::OnKnockback()
 void LucianActionController::OnDeath()
 {
     EndCurrentAction(LiftedEnemies::Release);
-    m_IsJustEvadeRequested = false;
+    CancelSuccessRequests();
     m_CanCounterFromJustEvade = false;
     StopSlowMotion();
     EndActionEvents();
@@ -395,7 +443,9 @@ bool LucianActionController::IsTransitionInputActive(const LucianTransitionRule&
     case LucianTransitionInput::JumpHeld: return input.IsJumpHeld;
     case LucianTransitionInput::DashPressed: return input.IsDashPressed;
     case LucianTransitionInput::PodProgramPressed: return input.IsPodProgramPressed;
+    case LucianTransitionInput::GuardHeld: return input.IsGuardHeld;
     case LucianTransitionInput::JustEvadeSucceeded: return m_IsJustEvadeRequested;
+    case LucianTransitionInput::JustParrySucceeded: return m_IsJustParryRequested;
     case LucianTransitionInput::Move: return HasDirection(input.Direction) && !input.IsWalkRequested;
     }
     return false;
@@ -551,6 +601,10 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     case ActionState::JustEvadeWarp:
         if (m_ActionState != ActionState::JustEvade) return false;
         return m_Character.FindJustEvadeTarget(m_JustEvadeAttackerId, LucianCharacter::EvadeTarget::LockFirst) != nullptr;
+    case ActionState::JustParry: return m_IsJustParryRequested;
+    case ActionState::ParryCounter:
+        if (m_ActionState != ActionState::JustParry) return false;
+        return m_Character.FindJustEvadeTarget(m_ParriedEnemyId, LucianCharacter::EvadeTarget::Exact) != nullptr;
     case ActionState::Run: return isGrounded && HasDirection(direction);
     case ActionState::JumpStart: return isGrounded || m_JumpGraceRemainingSeconds > 0.0f;
     // ノックバック中は CanHandleActionInput が拒否するため、空中ジャンプの回数も消費しない。
@@ -576,6 +630,7 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     case ActionState::LaunchAttack:
     case ActionState::LaunchRiseAttack:
     case ActionState::SlamAttack:
+    case ActionState::Guard:
     case ActionState::DroneHold: return true;
     // 総表で移り先にしていない状態。上の確認でここには来ない。SelfDestruct は未実装。
     case ActionState::Locomotion:
@@ -671,6 +726,9 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::LaunchAttack: return BeginLaunchAttack(horizontal);
     case ActionState::LaunchRiseAttack: return BeginLaunchRiseAttack();
     case ActionState::SlamAttack: return BeginSlamAttack(horizontal);
+    case ActionState::Guard: return BeginGuard();
+    case ActionState::JustParry: return BeginJustParry();
+    case ActionState::ParryCounter: return BeginParryCounter();
     case ActionState::DroneHold: return BeginDroneHold();
     case ActionState::DroneBeam:
     case ActionState::AirDroneBeam: return BeginDroneBeam(actionState, horizontal);
@@ -872,6 +930,9 @@ const LucianActionController::ActionHooks& LucianActionController::GetActionHook
         {ActionState::LaunchAttack,    &C::UpdateLaunchAttack,    &C::MoveSwordAttack,       &C::CheckGroundForGroundAction},
         {ActionState::LaunchRiseAttack, &C::UpdateLaunchRiseAttack, &C::MoveLaunchRiseAttack, &C::CheckGroundJustEvadeAttack, &C::SelectJustEvadeAttackEarlyTransition},
         {ActionState::SlamAttack,      &C::UpdateSlamAttack,      &C::MoveSwordAttack,       &C::CheckGroundForGroundAction},
+        {ActionState::Guard,           &C::UpdateGuard,           &C::MoveGuard,             &C::CheckGroundForGroundAction,    &C::SelectGuardEarlyTransition},
+        {ActionState::JustParry,       &C::UpdateJustParry,       &C::MoveJustParry,         &C::CheckGroundForGroundAction,    &C::SelectGuardEarlyTransition},
+        {ActionState::ParryCounter,    &C::UpdateParryCounter,    &C::MoveParryCounter,      &C::CheckGroundForGroundAction},
     };
     static_assert(std::size(kHooks) == static_cast<std::size_t>(ActionState::Count), "kHooks must have one row for every LucianActionState.");
     static_assert(LucianActionTable::IsOrderedByEnum(kHooks, &ActionHooks::State), "kHooks must follow the LucianActionState order.");
@@ -1105,7 +1166,8 @@ void LucianActionController::EndCurrentAction(LiftedEnemies liftedEnemies)
     m_IsWarpSlashActive = false;
     switch (m_ActionState)
     {
-    case ActionState::JustEvade: StopSlowMotion(); break;
+    case ActionState::JustEvade:
+    case ActionState::JustParry: StopSlowMotion(); break;
     case ActionState::JustEvadeAttack: EndJustEvadeAttack(liftedEnemies); break;
     case ActionState::AirJustEvadeAttack: m_Character.m_PhantomSwords.End(m_Character.m_Sword); break;
     case ActionState::JustEvadeWarp: EndJustEvadeWarp(); break;
@@ -1215,7 +1277,7 @@ float LucianActionController::GetCurrentPhaseElapsedSeconds() const
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (phase && phase->End == LucianPhaseEnd::SlowMotion)
     {
-        return std::max(0.0f, m_Character.m_JustEvadeSettings.SlowSeconds - m_SlowMotionRemainingSeconds);
+        return std::max(0.0f, m_SlowMotionSeconds - m_SlowMotionRemainingSeconds);
     }
     if (phase)
     {
@@ -1240,7 +1302,7 @@ float LucianActionController::GetPhaseDurationSeconds(const LucianActionPhaseSet
 {
     if (phase.End == LucianPhaseEnd::SlowMotion)
     {
-        return m_Character.m_JustEvadeSettings.SlowSeconds;
+        return m_SlowMotionSeconds;
     }
     // 回避は放すと短くなる。受付範囲・進度が実際の終了に合うよう、進行中の回避Phaseだけ実際の長さを返す。
     if (IsDash(m_ActionState) && &phase == GetCurrentPhaseSettings())

@@ -69,6 +69,7 @@ enum class InputAction : int
     Interact,
     LightAttack,
     HeavyAttack,
+    Guard,
     LockOn,
     // 通常の視点キーを、3D ロック中だけ対象切替として使う。
     LockTargetLookPrevious,

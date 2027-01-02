@@ -23,13 +23,14 @@ enum class LucianActionState
     HeavyAttack, AirHeavyAttack, AirAttack, AirAttackB, AirAttackC, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
     DroneHold, SelfDestruct, Dead,
     JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack, JustEvadeWarp, DroneBeam, AirDroneBeam, LaunchAttack, LaunchRiseAttack, SlamAttack,
+    Guard, JustParry, ParryCounter,
     Count,
 };
 
 /// Phaseの終了条件。TimeAndStop は時間を過ぎ、素材が停止位置（StopClipRatio）に達したら終える（JSON は "TimeAndHold"）。
 /// Input／Grounded／TimeAndStop／Hold は全体の長さが未確定なので、Action全体の進度を持たない。
 /// Hold はActionを始めた入力を放し、素材が停止位置に達したら終える。
-/// SlowMotion は精密回避のスロー残り時間を使い、独立した秒数を持たない。
+/// SlowMotion は精密回避・精密防御のスロー残り時間を使い、独立した秒数を持たない。
 enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndStop, Hold, SlowMotion };
 enum class LucianPhase { Main, Recovery, Rise, Hover, Fall, Landing, Charge };
 
@@ -117,7 +118,7 @@ struct LucianActionWindowSettings
 };
 
 // 接続規則の入力。Pressed は押した瞬間、Held は押し続けている間、Move は移動入力がある間（歩き指定を除く）。
-enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAttackPressed, HeavyAttackHeld, JumpPressed, JumpHeld, DashPressed, PodProgramPressed, JustEvadeSucceeded, Move };
+enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAttackPressed, HeavyAttackHeld, JumpPressed, JumpHeld, DashPressed, PodProgramPressed, GuardHeld, JustEvadeSucceeded, JustParrySucceeded, Move };
 
 /// 「この時間の範囲で、この入力があり、条件を満たせば Target へ移る」という一行。
 /// 規則の一覧は上から順に試し、最初に始まった（または先行入力として保存した）規則で終える。上の行ほど優先。
@@ -245,6 +246,34 @@ struct LucianJustEvadeWarpSettings
     float StopDistance = 0.0f;
 };
 
+/// 防御で受けた時の結果。
+struct LucianGuardSettings
+{
+    // 構え終えてから受けた時に通るダメージの割合。
+    float DamageRatio = 0.0f;
+    // 受けた位置に出すエフェクト。ParryEffect は構え終わる前に受けた時。
+    std::string HitEffect;
+    std::string ParryEffect;
+};
+
+/// 精密防御に成功した時のスロー。長さは実時間。
+struct LucianParrySlowMotionSettings
+{
+    float TimeScale = 1.0f;
+    float Seconds = 0.0f;
+    // 続けて弾いた時に、そこから保つ長さ。残りの方が長ければ縮めない。
+    float ChainSeconds = 0.0f;
+    // 同時に弾いた攻撃へ一つずつ向き直る間隔。
+    float TurnIntervalSeconds = 0.0f;
+};
+
+/// 精密防御からの反撃で敵へ詰める動き。詰める時間は Charge の durationSeconds。
+struct LucianParryCounterDashSettings
+{
+    // 敵の体の表面から止まる位置までの距離。
+    float StopDistance = 0.0f;
+};
+
 /// 切り上げで浮かせる高さと時間。主役（LaunchRiseAttack だけ）と敵は同じ高さへ同じ時間で上がる。
 struct LucianLaunchSettings
 {
@@ -351,6 +380,15 @@ struct LucianActionSettingsSet
     LucianActionSettings LaunchRiseAttack;
     // 連段 B の途中の重攻撃で出す叩きつけ。小さく跳ぶ動きは素材だけが持ち、Action は地上のまま進む。
     LucianActionSettings SlamAttack;
+    // 防御。構え終わるまで（Charge）に受けると精密防御、構えた後（Main）は通常の防御になる。
+    LucianActionSettings Guard;
+    LucianGuardSettings GuardHit;
+    // 精密防御に成功した後、スローの間だけ構えを保って反撃を待つ。
+    LucianActionSettings JustParry;
+    LucianParrySlowMotionSettings JustParrySlowMotion;
+    // 精密防御からの反撃。弾いた敵の手前へ詰め（Charge）、斬る（Main）。
+    LucianActionSettings ParryCounter;
+    LucianParryCounterDashSettings ParryCounterDash;
 
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;
