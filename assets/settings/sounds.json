@@ -213,6 +213,14 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "JustParry": {
+            "files": ["assets/sound/se/JustParry.wav"],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.75,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "JustParryWarning": {
             "files": ["assets/sound/se/melee_attack_warning.wav"],
             "category": "SE",

@@ -365,6 +365,11 @@ void LucianCharacter::OnJustParry(const CollisionEvent& event)
     EmitGuardEffect(m_JustParryEffect.get(), attackDirection);
     constexpr bool kIsJust = true;
     CombatFeedback::OnGuard(kIsJust);
+    // 待機の開始ではなくここで鳴らし、続けて弾いた分も一回ずつ聞こえるようにする。
+    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+    {
+        sounds->PlayOneShot("JustParry");
+    }
     if (EnemyBase* attacker = dynamic_cast<EnemyBase*>(event.Other))
     {
         attacker->OnAttackParried();
