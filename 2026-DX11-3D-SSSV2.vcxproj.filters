@@ -176,7 +176,7 @@
     <ClCompile Include="Source\Camera\CameraInteractionSettingsLoader.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Object\Character\CounterWarningSettingsLoader.cpp">
+    <ClCompile Include="Source\Object\Character\AttackWarningSettingsLoader.cpp">
       <Filter>Source\Object\Character</Filter>
     </ClCompile>
     <ClCompile Include="Source\Collision\AttackSettingsLoader.cpp">
@@ -1051,10 +1051,10 @@
     <ClInclude Include="Source\Object\Character\VictoryAnimationSettings.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Character\CounterWarningSettings.h">
+    <ClInclude Include="Source\Object\Character\AttackWarningSettings.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Character\CounterWarningSettingsLoader.h">
+    <ClInclude Include="Source\Object\Character\AttackWarningSettingsLoader.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Character\EnemyBase.h">
@@ -2307,7 +2307,7 @@
     <ClInclude Include="Source\UI\HUD\MinimapUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
-    <ClInclude Include="Source\UI\HUD\CounterWarningUI.h">
+    <ClInclude Include="Source\UI\HUD\AttackWarningUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
     <ClInclude Include="Source\UI\HUD\VictoryUI.h">
@@ -2352,7 +2352,7 @@
     <ClCompile Include="Source\UI\HUD\MinimapUI.cpp">
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
-    <ClCompile Include="Source\UI\HUD\CounterWarningUI.cpp">
+    <ClCompile Include="Source\UI\HUD\AttackWarningUI.cpp">
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\VictoryUI.cpp">
@@ -2672,7 +2672,7 @@
     <None Include="assets\settings\enemy_robot_flying.json">
       <Filter>assets\settings</Filter>
     </None>
-    <None Include="assets\settings\attack_warning.json">
+    <None Include="assets\settings\ground_attack_warning.json">
       <Filter>assets\settings</Filter>
     </None>
     <None Include="assets\settings\ground_indicator.json">

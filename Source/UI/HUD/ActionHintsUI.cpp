@@ -33,7 +33,7 @@ namespace
         {ActionHintId::AirAttack, UiTextId::HudHintAirAttack},
         {ActionHintId::Jump, UiTextId::HudHintJump},
         {ActionHintId::DoubleJump, UiTextId::HudHintDoubleJump},
-        {ActionHintId::Dodge, UiTextId::HudHintDodge},
+        {ActionHintId::Dash, UiTextId::HudHintDash},
         {ActionHintId::ContinueRun, UiTextId::HudHintContinueRun},
         {ActionHintId::JustEvadeCounter, UiTextId::HudHintJustEvadeCounter},
         {ActionHintId::JustEvadeWarp, UiTextId::HudHintJustEvadeWarp},

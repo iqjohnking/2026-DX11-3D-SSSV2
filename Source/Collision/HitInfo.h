@@ -9,6 +9,6 @@ struct HitInfo
 {
     AttackSettings Attack;
     DirectX::SimpleMath::Vector3 Direction = DirectX::SimpleMath::Vector3::Forward;
-    /// 攻撃したキャラクター。弾は撃った側。0 は攻撃者のいない被弾で、防御できない。
+    /// 攻撃したキャラクター。弾は撃った側。0 は攻撃者のいない被弾で、ガードできない。
     std::uint64_t AttackerId = 0;
 };

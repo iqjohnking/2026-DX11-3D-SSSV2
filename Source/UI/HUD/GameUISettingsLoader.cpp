@@ -25,7 +25,7 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
 GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
 {
     const std::string path = kPath;
-    JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade", "counterWarning", "cutsceneSkip", "droneCooldown", "minimap", "banners"}, true, path);
+    JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade", "attackWarning", "cutsceneSkip", "droneCooldown", "minimap", "banners"}, true, path);
     JsonData::RequireFormatVersion(document, 1, path);
     GameUISettings settings;
     JsonData::ReadPositive(document, "referenceWidth", settings.ReferenceWidth, path);
@@ -46,12 +46,12 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     JsonData::ReadColor01(lockOn, "startColor", settings.LockOn.StartColor, lockPath);
     JsonData::ReadColor01(lockOn, "lockedColor", settings.LockOn.LockedColor, lockPath);
 
-    const std::string warningPath = path + ".counterWarning";
-    const nlohmann::json& warning = JsonData::Object(document, "counterWarning", path);
+    const std::string warningPath = path + ".attackWarning";
+    const nlohmann::json& warning = JsonData::Object(document, "attackWarning", path);
     JsonData::CheckKeys(warning, {"texture", "justEvadeColor", "justParryColor", "startLength", "thinThickness", "peakThickness",
         "outwardOffset", "opacity"}, false, warningPath);
-    JsonData::Read(warning, "texture", settings.CounterWarning.Texture, warningPath);
-    if (settings.CounterWarning.Texture.empty())
+    JsonData::Read(warning, "texture", settings.AttackWarning.Texture, warningPath);
+    if (settings.AttackWarning.Texture.empty())
     {
         JsonData::Fail(warningPath + ".texture", "must not be empty.");
     }
@@ -59,18 +59,18 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     {
         JsonData::Fail(warningPath, "justEvadeColor and justParryColor are required.");
     }
-    JsonData::ReadColor01(warning, "justEvadeColor", settings.CounterWarning.JustEvadeColor, warningPath);
-    JsonData::ReadColor01(warning, "justParryColor", settings.CounterWarning.JustParryColor, warningPath);
-    JsonData::ReadPositive(warning, "startLength", settings.CounterWarning.StartLength, warningPath);
-    JsonData::ReadPositive(warning, "thinThickness", settings.CounterWarning.ThinThickness, warningPath);
-    JsonData::ReadPositive(warning, "peakThickness", settings.CounterWarning.PeakThickness, warningPath);
-    JsonData::ReadNonNegative(warning, "outwardOffset", settings.CounterWarning.OutwardOffset, warningPath);
-    JsonData::ReadNonNegative(warning, "opacity", settings.CounterWarning.Opacity, warningPath);
-    if (settings.CounterWarning.Opacity > 1.0f)
+    JsonData::ReadColor01(warning, "justEvadeColor", settings.AttackWarning.JustEvadeColor, warningPath);
+    JsonData::ReadColor01(warning, "justParryColor", settings.AttackWarning.JustParryColor, warningPath);
+    JsonData::ReadPositive(warning, "startLength", settings.AttackWarning.StartLength, warningPath);
+    JsonData::ReadPositive(warning, "thinThickness", settings.AttackWarning.ThinThickness, warningPath);
+    JsonData::ReadPositive(warning, "peakThickness", settings.AttackWarning.PeakThickness, warningPath);
+    JsonData::ReadNonNegative(warning, "outwardOffset", settings.AttackWarning.OutwardOffset, warningPath);
+    JsonData::ReadNonNegative(warning, "opacity", settings.AttackWarning.Opacity, warningPath);
+    if (settings.AttackWarning.Opacity > 1.0f)
     {
         JsonData::Fail(warningPath + ".opacity", "must be 0 to 1.");
     }
-    if (settings.CounterWarning.PeakThickness < settings.CounterWarning.ThinThickness)
+    if (settings.AttackWarning.PeakThickness < settings.AttackWarning.ThinThickness)
     {
         JsonData::Fail(warningPath + ".peakThickness", "must be at least thinThickness.");
     }

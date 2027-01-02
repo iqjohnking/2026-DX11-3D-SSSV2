@@ -199,9 +199,11 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
         TryInteract();
     }
     std::optional<DirectX::SimpleMath::Vector2> switchDirection;
+    int wheelStep = 0;
     if (GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D && GetLockOnTargetPosition().has_value())
     {
         switchDirection = input->GetLockTargetSwitchDirection(m_LockOn.GetSettings().SwitchStickDeadZone);
+        wheelStep = input->GetLockTargetWheelStep();
     }
     if (input->IsPressed(InputAction::CameraReset))
     {
@@ -210,6 +212,10 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     else if (switchDirection.has_value())
     {
         TryChangeLockOnTarget(*switchDirection);
+    }
+    else if (wheelStep != 0)
+    {
+        TryCycleLockOnTarget(wheelStep < 0);
     }
     else if (IsActionPressed(*input, InputAction::LockOn))
     {
@@ -268,6 +274,13 @@ LucianCharacter::ActionResult LucianCharacter::TryChangeLockOnTarget(const Direc
         return ActionResult::Started;
     }
     return ActionResult::Rejected;
+}
+
+LucianCharacter::ActionResult LucianCharacter::TryCycleLockOnTarget(bool isReversed)
+{
+    if (!IsAlive() || !IsInputEnabled()) return ActionResult::Rejected;
+
+    return m_LockOn.ChangeTargetInOrder(isReversed, GetGameplayCamera()) ? ActionResult::Started : ActionResult::Rejected;
 }
 
 void LucianCharacter::UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime)

@@ -100,7 +100,7 @@ public:
 
     // ===== 終了 =====
     void StopLift();
-    /// 上下速度を 0 にする。空中回避の開始時などに、直前の上昇や落下を止める。
+    /// 上下速度を 0 にする。空中ダッシュの開始時などに、直前の上昇や落下を止める。
     void ResetVerticalVelocity() { m_Velocity.y = 0.0f; }
     void StopHorizontalMovement()
     {

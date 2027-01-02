@@ -11,7 +11,7 @@ struct FootprintStepSettings
     // 歩き（水平速度が WalkSpeed 以下）は足を前へ伸ばして踏むため、凹みを進む向きへ WalkLead だけ前に押す。
     float WalkSpeed = 0.0f;
     float WalkLead = 0.0f;
-    // この水平速度以上は滑り（衝刺・ノックバック）として、大きな凹みを密に連ねて溝にする。
+    // この水平速度以上は滑り（ダッシュ・ノックバック）として、大きな凹みを密に連ねて溝にする。
     float SlideSpeed = 0.0f;
     float SlideRadius = 0.0f;
     float SlideSpacing = 0.0f;

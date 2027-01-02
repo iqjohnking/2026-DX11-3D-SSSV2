@@ -142,7 +142,7 @@ namespace
         {UiTextId::HudHintAirAttack, "hud.hint.airAttack"},
         {UiTextId::HudHintJump, "hud.hint.jump"},
         {UiTextId::HudHintDoubleJump, "hud.hint.doubleJump"},
-        {UiTextId::HudHintDodge, "hud.hint.dodge"},
+        {UiTextId::HudHintDash, "hud.hint.dash"},
         {UiTextId::HudHintContinueRun, "hud.hint.continueRun"},
         {UiTextId::HudHintJustEvadeCounter, "hud.hint.justEvadeCounter"},
         {UiTextId::HudHintJustEvadeWarp, "hud.hint.justEvadeWarp"},

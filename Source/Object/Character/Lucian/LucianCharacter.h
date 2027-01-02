@@ -90,6 +90,8 @@ public:
     // ===== ロックオン・カメラ =====
     ActionResult TryToggleLockOn();
     ActionResult TryChangeLockOnTarget(const DirectX::SimpleMath::Vector2& switchDirection);
+    /// 右、いなければ下の敵へ切り替える。isReversed なら左、いなければ上。
+    ActionResult TryCycleLockOnTarget(bool isReversed);
     /// 保存しているロックオン対象の ID。対象が未設定なら 0。
     std::uint64_t GetLockOnTargetId() const override { return m_LockOn.GetTargetId(); }
     /// 保存した ID で対象を探し、有効な受撃判定の中心を返す。受撃判定がなければ体のカプセルの中心を使う。
@@ -102,8 +104,8 @@ public:
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 
     // ===== 衝突 =====
-    /// 衝突通知を送る前に、精密回避の判定を受け付けるか決め、通常の命中より先に処理するよう優先度を設定する。
-    /// 回避済みの攻撃の同じ発動は、回避を再び起こさず、設定により受撃判定にも当てない。
+    /// 衝突通知を送る前に、ジャスト回避の判定を受け付けるか決め、通常の命中より先に処理するよう優先度を設定する。
+    /// ジャスト回避済みの攻撃の同じ発動は、ジャスト回避を再び起こさず、設定により受撃判定にも当てない。
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnTriggerEnter(const CollisionEvent& event) override;
     void OnTriggerStay(const CollisionEvent& event) override { OnTriggerEnter(event); }
@@ -222,14 +224,14 @@ private:
     Vector3 BuildMoveDirection(const Vector3& moveInput) const;
     // 区画の切替でカメラ基準の方向が変わっても、スティックを大きく変えるまで元の移動方向を保つ。
     void UpdateAreaMovementInput(const Vector3& moveInput, float deltaTime);
-    // 方向保持は歩行だけに使い、攻撃・回避の新しい方向入力は置き換えない。
+    // 方向保持は歩行だけに使い、攻撃・ダッシュの新しい方向入力は置き換えない。
     Vector3 GetLocomotionMoveDirection(const Vector3& inputDirection) const;
     void UpdateIndependentInput(float deltaTime);
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
     void UpdateLockOn(float realDeltaTime);
 
     // ===== 演出 =====
-    // 行動・子機の射撃・ロックオン・回避と無敵の残りを終わらせる。画面に残った光線は消さない。
+    // 行動・子機の射撃・ロックオン・ジャスト回避と無敵の残りを終わらせる。画面に残った光線は消さない。
     void EndCombatForPresentation();
 
     // ===== 装備 =====
@@ -259,25 +261,25 @@ private:
     void EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider, const DirectX::SimpleMath::Vector3& direction,
         const DirectX::SimpleMath::Vector3& knockbackVelocity, bool isKill);
 
-    // ===== 防御 =====
-    // 今、近接攻撃に触れれば弾くか。構え終わるまでと、一度弾いた後に続けて弾ける間。
+    // ===== ガード =====
+    // 今、近接攻撃に触れれば弾くか。ガードの受付の間と、一度弾いた後に続けて弾ける間。
     bool CanJustParry() const;
     void OnJustParry(const CollisionEvent& event);
-    // 攻撃を受けた側の体の表面に、防御の火花を出す。
+    // 攻撃を受けた側の体の表面に、ガードの火花を出す。
     void EmitGuardEffect(ParticleEffect* effect, const DirectX::SimpleMath::Vector3& hitDirection);
 
-    // ===== 精密回避 =====
+    // ===== ジャスト回避 =====
     bool IsJustEvading() const;
     bool CanCounterJustEvadeTarget(CharacterBase& enemy, bool isAirCounter) const;
-    /// 追撃で手前へ移れる敵。届く敵がいなければ nullptr。
+    /// 軽攻撃の反撃で手前へ移れる敵。届く敵がいなければ nullptr。
     enum class EvadeTarget { LockFirst, AttackerFirst, Exact };
     CharacterBase* FindJustEvadeTarget(std::uint64_t targetId, EvadeTarget priority) const;
     bool IsEvadedAttack(ColliderId id, std::uint32_t activation) const;
     /// 生きていて AI が動いている敵のうち、Lucian を見ているか追っているものがいれば交戦中。
     bool IsEngaged() const;
-    // 精密回避の追撃で、敵の手前へ移っている間。体と剣を隠す。
+    // ジャスト回避の反撃で、敵の手前へ移っている間。体と剣を隠す。
     bool IsJustEvadeWarping() const { return m_ActionController.GetActionState() == ActionState::JustEvadeWarp; }
-    // 追撃の移動中と、反撃の前半（分身が斬っている間）だけ姿を消す。分身の演出が終われば姿が戻る。
+    // 軽攻撃の反撃の移動中と、重攻撃の反撃の前半（分身が斬っている間）だけ姿を消す。分身の演出が終われば姿が戻る。
     bool IsBodyHidden() const
     {
         const ActionState state = m_ActionController.GetActionState();
@@ -285,7 +287,7 @@ private:
     }
     // 反撃の判定を閉じる。isReleasingEnemies なら浮かせた敵の浮遊も解除する。
     void EndJustEvadeAttackLaunch(bool isReleasingEnemies);
-    // 精密回避の残像を、今の位置と向きから始める。
+    // ジャスト回避の残像を、今の位置と向きから始める。
     void StartAfterimages();
 
     // ===== 足跡・死亡・描画 =====
@@ -316,11 +318,11 @@ private:
     Mode m_Mode = Mode::Normal;
     LucianActionController m_ActionController;
 
-    // ----- 精密回避・無敵 -----
+    // ----- ジャスト回避・無敵 -----
     LucianJustEvadeSettings m_JustEvadeSettings{};
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;
     std::uint64_t m_LastCounterSoundActionId = 0;
-    // 精密回避した攻撃。同じ判定の同じ発動からは、回避を再び起こさず、設定により被弾もしない。交戦が終わったら消す。
+    // ジャスト回避した攻撃。同じ判定の同じ発動からは、ジャスト回避を再び起こさず、設定により被弾もしない。交戦が終わったら消す。
     struct EvadedAttack
     {
         ColliderId Id = 0;
@@ -328,7 +330,7 @@ private:
     };
     std::vector<EvadedAttack> m_EvadedAttacks;
     float m_JustEvadeMessageRemainingSeconds = 0.0f;
-    float m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    float m_PostInvincibilityRemainingSeconds = 0.0f;
     // 一度弾いてから、追加の無敵が終わるか別のActionを始めるまで。押し直さなくても次の攻撃を弾く。
     bool m_IsParryChainActive = false;
     // 中・重の被弾の後に受撃判定を閉じる長さと、その残り時間（ゲーム時間）。
@@ -394,7 +396,7 @@ private:
     // ----- 演出 -----
     // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。
     LucianPhantomSwords m_PhantomSwords;
-    // 精密回避の残像。独立した半透明オブジェクトとして世界へ登録し、寿命は動作と別に走る。
+    // ジャスト回避の残像。独立した半透明オブジェクトとして世界へ登録し、寿命は動作と別に走る。
     std::shared_ptr<LucianAfterimages> m_Afterimages;
     // 子機の光線一式。Initialize の最後に作るまでは nullptr。
     std::shared_ptr<LucianDroneBeam> m_DroneBeam;

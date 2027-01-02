@@ -159,7 +159,7 @@ bool LucianAnimationController::Initialize(
         error = "Lucian skeleton is missing the Hips node required for RunTurn180.";
         return false;
     }
-    // 止まる演出の出だしの速さを素材から量る。回避からこの速さで受け渡し、素材の移動へつなぐ。
+    // 止まる演出の出だしの速さを素材から量る。ダッシュからこの速さで受け渡し、素材の移動へつなぐ。
     {
         constexpr float kStartWindowSeconds = 0.1f;
         Animator sampler;
@@ -583,7 +583,7 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
     }
     // ここから Animator は次の候補を表示する。正式Actionの時間はAction時計がそのまま数え続ける。
     m_IsEarlyDisplay = true;
-    // 前方回避 → RunToStop の先行表示：この間 Actor はまだ回避の速度（RunToStop の出だしの速さまで減速）で進む。
+    // 前方ダッシュ → RunToStop の先行表示：この間 Actor はまだダッシュの速度（RunToStop の出だしの速さまで減速）で進む。
     // 表示の RunToStop の腰は今の位置に固定し、素材の前進は Actor の移動に任せる（腰が前へ出たり後ろへ戻ったりしない）。
     m_EarlyStopRootAnchor.reset();
     if (m_AnimationState == State::DashForward && *nextAnimation == State::RunToStop && m_RootMotionNodeIndex >= 0)
@@ -801,7 +801,7 @@ std::optional<DirectX::SimpleMath::Vector3> LucianAnimationController::FindHipsA
 {
     if (!IsRootMotionAnimation(state)) return std::nullopt;
 
-    // 前方回避から先行表示した RunToStop は、先行表示を始めたときの腰の位置に固定する。
+    // 前方ダッシュから先行表示した RunToStop は、先行表示を始めたときの腰の位置に固定する。
     // 正式な RunToStop が始まってもこの表示を使い続けるため、こちらを優先する。
     const bool isEarlyStopDisplay = m_IsEarlyDisplay && state == State::RunToStop;
     if (isEarlyStopDisplay && m_EarlyStopRootAnchor)

@@ -50,7 +50,7 @@ bool EnemyRobotActionControllerBase::TryStart(State state)
     // 崩れた状態は秒数が過ぎるまで終わらない。
     if (m_State == State::Vulnerable) return false;
 
-    // 被弾と死亡は体力側の通知、崩れた状態は精密防御の通知だけから開始する。
+    // 被弾と死亡は体力側の通知、崩れた状態はジャストパリィの通知だけから開始する。
     if (state == State::Damaged || state == State::Vulnerable || state == State::Dead) return false;
 
     if (IsAttack(state) && !CanStartAttack(state)) return false;

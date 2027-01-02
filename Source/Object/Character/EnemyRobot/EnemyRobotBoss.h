@@ -26,10 +26,9 @@ public:
     bool Initialize(std::string& error) override;
     void SetActive(bool isActive) override;
     void Update(float deltaTime) override;
-    bool IsJustEvadeAttackStart(ColliderId attackId) const override { return m_ElectricAttack.IsJustEvadeStart(attackId); }
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider) override;
-    std::optional<CounterWarning> GetCounterWarning() const override { return m_ElectricAttack.GetCounterWarning(); }
+    std::optional<AttackWarning> GetAttackWarning() const override { return m_ElectricAttack.GetAttackWarning(); }
 
 protected:
     EnemyRobotBossActionController& GetActionController() override { return m_ActionController; }

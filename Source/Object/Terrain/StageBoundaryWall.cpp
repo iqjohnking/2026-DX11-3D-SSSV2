@@ -4,9 +4,9 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    // 高速の衝刺でも一フレームで抜けない厚み。
+    // 高速のダッシュでも一フレームで抜けない厚み。
     constexpr float kThickness = 10.0f;
-    // 跳躍や空中衝刺で越えられない高さ。地形の起伏（最大 14）より十分に下から始める。
+    // 跳躍や空中ダッシュで越えられない高さ。地形の起伏（最大 14）より十分に下から始める。
     constexpr float kBottomY = -100.0f;
     constexpr float kTopY = 300.0f;
 }

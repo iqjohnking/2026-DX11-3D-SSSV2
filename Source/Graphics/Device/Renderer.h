@@ -89,7 +89,7 @@ public:
     void BindAlphaDitherWithoutFarFade(float cameraOpacity = 1.0f);
     void SetDepthMode(DepthMode mode);
     /// ReadWrite で深度を書いた画素へ、同時に書く stencil 値。既定は 0。
-    /// 地形は kStencilGroundDecalReceiver を書き、地面へ投影する予告圈はその画素だけに映る。
+    /// 地形は kStencilGroundDecalReceiver を書き、地面へ投影する攻撃予告はその画素だけに映る。
     void SetStencilReference(UINT reference);
     static constexpr UINT kStencilGroundDecalReceiver = 1;
     void SetBlendMode(BlendMode mode);

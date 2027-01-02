@@ -13,6 +13,12 @@
 
 using namespace DirectX::SimpleMath;
 
+namespace
+{
+    // 足元からこの高さまでの差は、同じ足場とみなす。
+    constexpr float kLevelTolerance = 0.5f;
+}
+
 // ===== 準備 =====
 
 EnemyRobotJumpKick::EnemyRobotJumpKick(EnemyRobotBase& owner)
@@ -30,14 +36,14 @@ EnemyRobotJumpKick::EnemyRobotJumpKick(EnemyRobotBase& owner)
 bool EnemyRobotJumpKick::CanReach(const StageCollisionData& collision, const Vector3& targetPosition) const
 {
     Vector3 toward = targetPosition - m_Owner.GetWorldPosition();
-    // 足の高さより上下に離れた相手には当たらない。
-    if (std::abs(toward.y) > m_Settings.HitHeight) return false;
+    // 同じ高さの足場にいる相手だけを狙う。
+    if (std::abs(toward.y) > kLevelTolerance) return false;
 
     toward.y = 0.0f;
     const float distance = toward.Length();
     if (distance < m_Settings.MinRange || distance > m_Settings.MaxRange) return false;
 
-    // 足が届く分だけは、標的の手前に降りてよい。
+    // 判定が届く分だけは、標的の手前に降りてよい。
     const float neededDistance = distance - (m_Settings.MaxRange - m_Settings.MoveDistance);
     return FindFloorDistance(collision, toward / distance, std::min(distance, m_Settings.MoveDistance)) >= neededDistance;
 }
@@ -59,7 +65,7 @@ void EnemyRobotJumpKick::Begin(float kickEventSeconds)
     m_Phase = Phase::Windup;
     m_SecondsUntilKick = kickEventSeconds;
     m_CooldownRemainingSeconds = m_Settings.CooldownSeconds;
-    m_HasPlayedCounterWarning = false;
+    m_HasPlayedAttackWarning = false;
 }
 
 void EnemyRobotJumpKick::TakeOff(const std::optional<Vector3>& targetPosition)
@@ -94,7 +100,6 @@ void EnemyRobotJumpKick::StartHit()
         attack->Attack = m_Settings.Attack;
         attack->IsEnabled = true;
         ++attack->Activation;
-        m_HasHitStartedThisFrame = true;
         m_HasHit = false;
     }
 }
@@ -155,27 +160,22 @@ void EnemyRobotJumpKick::End()
 
 void EnemyRobotJumpKick::UpdatePresentation()
 {
-    if (m_HasPlayedCounterWarning) return;
+    if (m_HasPlayedAttackWarning) return;
 
-    if (const std::optional<EnemyBase::CounterWarning> warning = GetCounterWarning())
+    if (const std::optional<EnemyBase::AttackWarning> warning = GetAttackWarning())
     {
-        m_HasPlayedCounterWarning = true;
-        EnemyRobotBase::PlayCounterWarningSound(warning->Type);
+        m_HasPlayedAttackWarning = true;
+        EnemyRobotBase::PlayAttackWarningSound(warning->Type);
     }
 }
 
-std::optional<EnemyBase::CounterWarning> EnemyRobotJumpKick::GetCounterWarning() const
+std::optional<EnemyBase::AttackWarning> EnemyRobotJumpKick::GetAttackWarning() const
 {
-    const CounterWarningSettings& warning = m_Settings.CounterWarning;
+    const AttackWarningSettings& warning = m_Settings.AttackWarning;
     const bool isBeforeKick = (m_Phase == Phase::Windup || IsInAir()) && m_SecondsUntilKick > 0.0f;
     if (!m_Owner.IsAlive() || !isBeforeKick || m_SecondsUntilKick > warning.Seconds) return std::nullopt;
 
-    return EnemyBase::CounterWarning{m_Owner.GetBodyCenter(), 1.0f - m_SecondsUntilKick / warning.Seconds, warning.Type};
-}
-
-bool EnemyRobotJumpKick::IsJustEvadeStart(ColliderId attackId) const
-{
-    return m_HasHitStartedThisFrame && attackId == m_ColliderId && m_Settings.CounterWarning.Type == CounterWarningType::JustEvade;
+    return EnemyBase::AttackWarning{m_Owner.GetBodyCenter(), 1.0f - m_SecondsUntilKick / warning.Seconds, warning.Type};
 }
 
 void EnemyRobotJumpKick::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
@@ -205,7 +205,7 @@ void EnemyRobotJumpKick::OnCollision(ColliderId ownColliderId, const Collider& o
     m_HasHit = true;
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, m_Direction);
     hit.AttackerId = m_Owner.GetId();
-    // 精密防御されると、この中で攻撃が中断される。
+    // ジャストパリィされると、この中で攻撃が中断される。
     target->TakeHit(hit);
 }
 
@@ -213,8 +213,6 @@ void EnemyRobotJumpKick::OnCollision(ColliderId ownColliderId, const Collider& o
 
 float EnemyRobotJumpKick::FindFloorDistance(const StageCollisionData& collision, const Vector3& direction, float distance) const
 {
-    // 足元からこの高さまでの差は、同じ足場とみなす。
-    constexpr float kLevelTolerance = 0.5f;
     const CharacterMovementComponent& movement = m_Owner.GetMovement();
     // 縁から体がはみ出さないよう、体の半径だけ先の床まで確かめる。
     const float radius = movement.GetCapsule().Radius;
@@ -251,7 +249,6 @@ void EnemyRobotJumpKick::UpdateHitbox()
 {
     if (Collider* attack = m_Owner.FindCollider(m_ColliderId))
     {
-        attack->sphere = {m_Owner.GetWorldPosition() + m_Direction * m_Settings.HitForward + Vector3::Up * m_Settings.HitHeight,
-            m_Settings.HitRadius};
+        attack->sphere = {m_Owner.GetBodyCenter(), m_Settings.Radius};
     }
 }

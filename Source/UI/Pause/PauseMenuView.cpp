@@ -75,6 +75,17 @@ namespace
         {ControlsLineKind::Move, UiTextId::PauseControlsMove},
         {ControlsLineKind::Look, UiTextId::PauseControlsLook},
     };
+    // 選択の番号。見出しは選べないので -1。
+    constexpr int GetControlsRow(const ControlsLine& line)
+    {
+        switch (line.Kind)
+        {
+        case ControlsLineKind::Action: return static_cast<int>(line.Action);
+        case ControlsLineKind::Move: return kControlsMoveRow;
+        case ControlsLineKind::Look: return kControlsLookRow;
+        default: return -1;
+        }
+    }
     // 操作の行を探す。見出しと固定操作の行は Action を使わないので除く。
     constexpr const ControlsLine* FindActionLine(RebindableAction action)
     {
@@ -93,6 +104,8 @@ namespace
         return true;
     }
     static_assert(HasEveryActionLine(), "kControlsLines must list every RebindableAction.");
+    // 選択中の行の下に、いつも見せておく行数。端に着く前に送り始める。
+    constexpr int kControlsScrollLead = 3;
     const Color kLockedText(0.45f, 0.45f, 0.45f, 1.0f);
 }
 
@@ -446,16 +459,14 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
     int selectedLine = 0;
     for (int line = 0; line < lineCount; ++line)
     {
-        if (kControlsLines[line].Kind == ControlsLineKind::Action &&
-            static_cast<int>(kControlsLines[line].Action) == c.State.SelectedOption)
+        if (GetControlsRow(kControlsLines[line]) == c.State.SelectedOption)
         {
             selectedLine = line;
         }
     }
-    // 先頭の操作を選んだときは上の見出し、最後の操作を選んだときは下の固定の行も見えるようにする。
     const int maxScroll = std::max(0, lineCount - visibleCount);
-    const bool isLastAction = c.State.SelectedOption == static_cast<int>(RebindableAction::Count) - 1;
-    const int scroll = isLastAction ? maxScroll : std::clamp(selectedLine - (visibleCount - 2), 0, maxScroll);
+    const int lastUnscrolledLine = std::max(0, visibleCount - 1 - kControlsScrollLead);
+    const int scroll = std::clamp(selectedLine - lastUnscrolledLine, 0, maxScroll);
     for (int line = scroll; line < std::min(lineCount, scroll + visibleCount); ++line)
     {
         const ControlsLine& entry = kControlsLines[line];
@@ -466,7 +477,7 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
             if (!isIconPass) Text(c, label.c_str(), left, top, w * s.ControlsCellOffset, cellHeight, s.Selected);
             continue;
         }
-        const bool isSelectedRow = entry.Kind == ControlsLineKind::Action && line == selectedLine;
+        const bool isSelectedRow = line == selectedLine;
         // 未実装の操作は割り当てを見せるだけで、固定の行と同じく灰色にする。
         const bool isUnimplemented = entry.Kind == ControlsLineKind::Action && ControlBindings::GetAction(entry.Action).IsUnimplemented;
         if (!isIconPass)
@@ -479,16 +490,28 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
             const bool isActive = entry.Kind == ControlsLineKind::Action && !isUnimplemented;
             Text(c, label.c_str(), labelLeft, top, labelWidth, cellHeight, isActive ? s.Text : kLockedText);
         }
+        const auto drawCell = [&](int column, bool isSelected, bool isEditable, bool isWaiting)
+        {
+            Band(c, cellLeft(column), top, cellWidth, cellHeight,
+                isSelected ? s.Selected : (isEditable ? s.Unselected : s.Unselected * Color(1.0f, 1.0f, 1.0f, 0.5f)));
+            if (!isSelected || isWaiting) return;
+
+            // アイコンは白いので、選択中は白い縁だけを残して内側を暗くする。
+            const float border = h * s.FocusTopInset * 0.5f;
+            const float inset = border * (1.0f + s.BandSlope);
+            Band(c, cellLeft(column) + inset, top + border, cellWidth - inset * 2.0f, cellHeight - border * 2.0f, s.Unselected);
+        };
         for (int column = 0; column < columnCount; ++column)
         {
             const BindingDevice device = static_cast<BindingDevice>(column);
+            const bool isSelectedCell = isSelectedRow && column == c.State.SelectedColumn;
             const Vector2 center{cellLeft(column) + cellWidth * 0.5f, top + cellHeight * 0.5f};
             if (entry.Kind != ControlsLineKind::Action)
             {
                 // 固定の操作は表示だけ。視点のキーは一枚の画像がないので文字で出す。
                 if (!isIconPass)
                 {
-                    Band(c, cellLeft(column), top, cellWidth, cellHeight, s.Unselected * Color(1.0f, 1.0f, 1.0f, 0.5f));
+                    drawCell(column, isSelectedCell, false, false);
                     const bool isLookKeys = entry.Kind == ControlsLineKind::Look && device == BindingDevice::Keyboard;
                     const bool isEmpty = entry.Kind == ControlsLineKind::Move && device == BindingDevice::Mouse;
                     if (isLookKeys || isEmpty)
@@ -505,19 +528,19 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
                 }
                 else
                 {
-                    // 視点はマウスの右ドラッグ。
-                    if (device == BindingDevice::Mouse) icons.Draw(KeyboardMouseControl::MouseRight, center, iconSize, opacity);
+                    if (device == BindingDevice::Mouse) icons.Draw(KeyboardMouseControl::MouseMove, center, iconSize, opacity);
                     if (device == BindingDevice::Gamepad) icons.Draw(GamepadControl::RightStick, center, iconSize, opacity);
                 }
                 continue;
             }
 
             const bool isEditable = !isUnimplemented && ControlBindings::IsEditable(entry.Action, device);
-            const bool isSelectedCell = isSelectedRow && column == c.State.SelectedColumn;
             const bool isWaiting = isSelectedCell && c.State.IsCapturing;
-            const std::uint32_t value = c.Preferences.Controls.Get(entry.Action, device);
+            const ControlBindings::ActionInfo& info = ControlBindings::GetAction(entry.Action);
+            const bool isFixedChord = device == BindingDevice::Gamepad && info.FixedGamepadChord[0] != 0;
+            const std::uint32_t value = isFixedChord ? info.FixedGamepadChord[1] : c.Preferences.Controls.Get(entry.Action, device);
             // 組み合わせは「組み合わせボタン + 後のボタン」を並べる。変えるのは後のボタンだけ。
-            const bool isCombo = device == BindingDevice::Gamepad && value != 0 && ControlBindings::GetAction(entry.Action).IsGamepadCombo;
+            const bool isCombo = isFixedChord || (device == BindingDevice::Gamepad && value != 0 && info.IsGamepadCombo);
             if (isIconPass)
             {
                 if (isWaiting) continue;
@@ -525,20 +548,14 @@ void PauseMenuView::DrawControls(const DrawContext& c, GamepadIcons& icons, bool
                 const Vector2 offset{isCombo ? iconSize : 0.0f, 0.0f};
                 if (isCombo)
                 {
-                    icons.DrawBinding(device, c.Preferences.Controls.Get(RebindableAction::ComboModifier, device), center - offset, iconSize, opacity);
+                    const std::uint32_t modifier = isFixedChord ? info.FixedGamepadChord[0]
+                        : c.Preferences.Controls.Get(RebindableAction::ComboModifier, device);
+                    icons.DrawBinding(device, modifier, center - offset, iconSize, opacity);
                 }
                 icons.DrawBinding(device, value, center + offset, iconSize, opacity);
                 continue;
             }
-            Band(c, cellLeft(column), top, cellWidth, cellHeight,
-                isSelectedCell ? s.Selected : (isEditable ? s.Unselected : s.Unselected * Color(1.0f, 1.0f, 1.0f, 0.5f)));
-            if (isSelectedCell && !isWaiting)
-            {
-                // アイコンは白いので、選択中は白い縁だけを残して内側を暗くする。
-                const float border = h * s.FocusTopInset * 0.5f;
-                const float inset = border * (1.0f + s.BandSlope);
-                Band(c, cellLeft(column) + inset, top + border, cellWidth - inset * 2.0f, cellHeight - border * 2.0f, s.Unselected);
-            }
+            drawCell(column, isSelectedCell, isEditable, isWaiting);
             if (isWaiting)
             {
                 Text(c, c.Texts.GetText(UiTextId::PauseControlsWaiting).c_str(), cellLeft(column), top, cellWidth, cellHeight, s.SelectedText, true);

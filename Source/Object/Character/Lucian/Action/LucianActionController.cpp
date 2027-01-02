@@ -15,7 +15,7 @@
 // 処理の流れ（全体図は README「Lucian アクションコントローラー」節の「読み方ガイド」）：
 //   HandleInput … 当フレームの入力を、現在の状態の接続規則（JSON）に当て、開始か先行入力の保存をする。
 //   Update      … Actionの終了判定 → 移動 → 通常状態 → 時間を進めた後の終了判定 → 次のAnimationの予約。
-// Actionごとの細かい処理（攻撃・回避・旋回・移動）は LucianAction_*.cpp に置く。
+// Actionごとの細かい処理（攻撃・ダッシュ・旋回・移動）は LucianAction_*.cpp に置く。
 
 namespace
 {
@@ -110,7 +110,7 @@ void LucianActionController::HandleInput(const Input& input, float gameDeltaTime
     m_IsWalkRequested = input.IsWalkRequested;
     m_HasMoveInput = HasDirection(input.Direction);
     m_IsGroundJumpRequested = false;
-    // 回避の Run 接続は終了時の入力で決めるため、ここでは消さない（方向なしで始まる後方回避もつなぐ）。
+    // ダッシュの Run 接続は終了時の入力で決めるため、ここでは消さない（方向なしで始まる後方ダッシュもつなぐ）。
     if (!m_Character.IsInputEnabled() || !m_HasMoveInput || m_IsWalkRequested)
     {
         m_HasRunIntent = false;
@@ -505,7 +505,7 @@ std::optional<float> LucianActionController::GetSecondsUntilTransitionOpens(cons
     }
     if (!windowSeconds.has_value() || !IsGroundDash(rule.Target)) return windowSeconds;
 
-    // 地上回避の冷却は回避が終わってから数えるため、地上回避中は窓が開いた後にさらに冷却秒数を待つ。
+    // 地上ダッシュの冷却はダッシュが終わってから数えるため、地上ダッシュ中は窓が開いた後にさらに冷却秒数を待つ。
     const LucianActionSettings* settings = GetCurrentActionSettings();
     if (IsGroundDash(m_ActionState) && settings)
     {
@@ -791,7 +791,7 @@ void LucianActionController::InitializeActionState(ActionState actionState)
     {
         m_CanCounterFromJustEvade = false;
     }
-    // 密着時は移動を省く。開始時の音イベントより先に追撃を区別する。
+    // 密着時は移動を省く。開始時の音イベントより先に反撃を区別する。
     const bool isFromEvade = m_ActionState == ActionState::JustEvade || m_ActionState == ActionState::JustEvadeWarp;
     m_IsWarpSlashActive = isFromEvade && (actionState == ActionState::AttackA || actionState == ActionState::AirAttack);
     m_ActionState = actionState;
@@ -803,7 +803,7 @@ void LucianActionController::InitializeActionState(ActionState actionState)
     m_PreviousMoveDirection = Vector3::Zero;
 }
 
-// 地上回避を離れるときに冷却を始める。
+// 地上ダッシュを離れるときに冷却を始める。
 void LucianActionController::StartDashCooldown()
 {
     if (!IsGroundDash(m_ActionState)) return;
@@ -1176,7 +1176,7 @@ void LucianActionController::EndCurrentAction(LiftedEnemies liftedEnemies)
     }
 }
 
-// Actionを終えて通常状態へ戻す。先行入力も捨てる（冷却を待つ地上回避だけは残す）。
+// Actionを終えて通常状態へ戻す。先行入力も捨てる（冷却を待つ地上ダッシュだけは残す）。
 void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEnemies liftedEnemies)
 {
     EndCurrentAction(liftedEnemies);
@@ -1194,7 +1194,7 @@ void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEne
     m_PreviousPhaseSeconds = 0.0f;
     m_ChargeLevelIndex.reset();
     m_HoldReleaseSeconds.reset();
-    // 冷却中に押した地上回避は、冷却が明けるまで残す。
+    // 冷却中に押した地上ダッシュは、冷却が明けるまで残す。
     if (!m_BufferedAction.has_value() || !IsGroundDash(m_BufferedAction->Rule.Target))
     {
         ClearBufferedAction();
@@ -1304,7 +1304,7 @@ float LucianActionController::GetPhaseDurationSeconds(const LucianActionPhaseSet
     {
         return m_SlowMotionSeconds;
     }
-    // 回避は放すと短くなる。受付範囲・進度が実際の終了に合うよう、進行中の回避Phaseだけ実際の長さを返す。
+    // ダッシュは放すと短くなる。受付範囲・進度が実際の終了に合うよう、進行中のダッシュPhaseだけ実際の長さを返す。
     if (IsDash(m_ActionState) && &phase == GetCurrentPhaseSettings())
     {
         return m_DashEndSeconds;
@@ -1361,7 +1361,7 @@ std::optional<float> LucianActionController::GetSecondsUntilPhaseEnd() const
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (!phase) return std::nullopt;
 
-    // 回避・スローの実際の長さは GetPhaseDurationSeconds が持つ。停止位置で待つPhaseは時間と停止位置の遅い方で終わる。
+    // ダッシュ・スローの実際の長さは GetPhaseDurationSeconds が持つ。停止位置で待つPhaseは時間と停止位置の遅い方で終わる。
     std::optional<float> durationSeconds;
     if (phase->IsTimed())
     {

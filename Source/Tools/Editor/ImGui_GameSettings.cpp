@@ -1050,7 +1050,7 @@ namespace
             ImGui::SetItemTooltip("歩きの足跡の半径。");
             isChanged |= ImGui::SliderFloat("Slide radius", &step->SlideRadius, 0.02f, 2.0f, "%.2f",
                 ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
-            ImGui::SetItemTooltip("衝刺やノックバックで残る溝の半径。");
+            ImGui::SetItemTooltip("ダッシュやノックバックで残る溝の半径。");
             isChanged |= ImGui::SliderFloat("Landing scale", &step->LandingScale, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             ImGui::SetItemTooltip("着地の足跡は Step radius のこの倍率。0 は残さない。");
             ImGui::PopID();
@@ -1383,7 +1383,7 @@ namespace
     {
         if (Category("Player"))
         {
-            PageItem(Page::JustEvade, "Just Evade", "lucian dodge evade slow motion detection radius time scale invincibility shake character relative target axis angle ratio ripple radial blur clone afterimage warp slash roll camera fov hit stop", IsEvadeModified());
+            PageItem(Page::JustEvade, "Just Evade", "lucian dash evade slow motion detection radius time scale invincibility shake character relative target axis angle ratio ripple radial blur clone afterimage warp slash roll camera fov hit stop", IsEvadeModified());
             PageItem(Page::LucianFootsteps, "Footsteps & foot IK", "lucian foot contact effect landing dash dust ik sole pelvis",
                 ImGui_LucianSettings::IsCombatModified());
             PageItem(Page::LucianAppearance, "Appearance", "lucian look face sdf shadow dither fade outline",

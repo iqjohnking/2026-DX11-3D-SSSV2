@@ -57,28 +57,6 @@ namespace
     constexpr const char* kDeviceKeys[] = {"keyboard", "mouse", "gamepad"};
     static_assert(std::size(kDeviceKeys) == static_cast<std::size_t>(BindingDevice::Count));
 
-    // 防御がまだ無かった頃のファイルでは、防御の既定の入力を別の操作が使っていることがある。
-    // 重なったままだとファイル全体が無効になるため、未実装の「調べる」は譲り、それ以外なら防御を未割り当てにする。
-    void ResolveMissingGuard(ControlBindingsData& data)
-    {
-        for (int index = 0; index < static_cast<int>(BindingDevice::Count); ++index)
-        {
-            const BindingDevice device = static_cast<BindingDevice>(index);
-            const std::uint32_t value = data.Get(RebindableAction::Guard, device);
-            if (value == 0) continue;
-
-            for (const ControlBindings::ActionInfo& other : ControlBindings::GetActions())
-            {
-                // 組み合わせの操作は単独のボタンと重ならない。
-                const bool isCombo = device == BindingDevice::Gamepad && other.IsGamepadCombo;
-                if (other.Action == RebindableAction::Guard || isCombo || data.Get(other.Action, device) != value) continue;
-
-                const bool isInteract = other.Action == RebindableAction::Interact;
-                data.Set(isInteract ? RebindableAction::Interact : RebindableAction::Guard, device, 0);
-            }
-        }
-    }
-
     // 書かれていない操作と列は既定値のまま。値は入力の名前か "none"。
     ControlBindingsData DecodeControls(const nlohmann::json& controls, const std::string& context)
     {
@@ -112,10 +90,6 @@ namespace
                 data.Set(info.Action, device, *value);
             }
         }
-        if (!controls.contains(ControlBindings::GetAction(RebindableAction::Guard).Key))
-        {
-            ResolveMissingGuard(data);
-        }
         return data;
     }
 
@@ -125,7 +99,7 @@ namespace
         JsonData::RequireObject(document, context);
         int formatVersion = 0;
         JsonData::Read(document, "formatVersion", formatVersion, context);
-        if (formatVersion != 1 && formatVersion != 2)
+        if (formatVersion < 1 || formatVersion > 3)
         {
             JsonData::Fail(context + ".formatVersion", "unsupported or missing version.");
         }
@@ -170,7 +144,8 @@ namespace
                 }
             }
         }
-        if (document.contains("controls"))
+        // 版 2 までの操作は配置を見直す前のもの。新しい既定と混ざると重なるため、まとめて既定値にする。
+        if (formatVersion >= 3 && document.contains("controls"))
         {
             data.Controls = DecodeControls(JsonData::Object(document, "controls", context), context + ".controls");
         }
@@ -330,7 +305,7 @@ bool PlayerPreferences::Save(const PlayerPreferencesData& data, std::span<const 
         const std::filesystem::path path = Resolve();
         SetAsideUnreadableFile(path, options);
         // 頁と項目は kBindings の順、つまり選択画面と同じ順で書く。
-        nlohmann::ordered_json document = {{"formatVersion", 2}};
+        nlohmann::ordered_json document = {{"formatVersion", 3}};
         for (const PreferenceBinding& binding : kBindings)
         {
             nlohmann::ordered_json& value = document[GetPageKey(binding.Page)][binding.Key];

@@ -28,7 +28,7 @@ namespace
     }
 
     // V1 の加速・減速曲線。踏み込みが終わった startSeconds から加速し、endSeconds で endSpeed まで減速する。
-    // 短い回避で両方が重なるときは遅い方を使う。区間の中点で速度を評価する。
+    // 短いダッシュで両方が重なるときは遅い方を使う。区間の中点で速度を評価する。
     float GetDashSpeedAt(float seconds, const LucianActionSettings& dashSettings, float startSeconds, float endSeconds, float endSpeed)
     {
         if (seconds < startSeconds) return 0.0f;
@@ -55,7 +55,7 @@ bool LucianActionController::BeginDashForward(const Vector3& direction)
 
     // 終了時に方向を入れていれば Run へつなぐ。反推で止めたときだけ取り消す。
     m_IsDashReversed = false;
-    // 回避の終わりは毎回同じ姿勢で、元の止まる演出と合わせてある。走行から止まったときの鏡像の選択を残さない。
+    // ダッシュの終わりは毎回同じ姿勢で、元の止まる演出と合わせてある。走行から止まったときの鏡像の選択を残さない。
     m_Character.m_AnimationController.SelectOriginalClip(LucianAnimationState::RunToStop);
     InitializeActionState(ActionState::DashForward);
     ResetForActionStart();
@@ -86,7 +86,7 @@ void LucianActionController::UpdateDash(const Input& input)
 
     if (HasDirection(input.Direction))
     {
-        // 後方回避は背中側へ進むため、回避の向きではなく入力の向きを走行方向にする。
+        // 後方ダッシュは背中側へ進むため、ダッシュの向きではなく入力の向きを走行方向にする。
         Vector3 runDirection(input.Direction.x, 0.0f, input.Direction.z);
         runDirection.Normalize();
         m_HasRunIntent = true;
@@ -98,7 +98,7 @@ void LucianActionController::UpdateDash(const Input& input)
     FinishAction(isKeepingRunCameraShot);
 }
 
-// 2D では回避中もレールへ戻す補正を掛ける。
+// 2D ではダッシュ中もレールへ戻す補正を掛ける。
 void LucianActionController::MoveDash(MoveStep& step)
 {
     step.IsRailAlignRequested = IsAxisConstrained(m_Character.GetMovement());
@@ -109,9 +109,9 @@ void LucianActionController::MoveDash(MoveStep& step)
         m_Character.m_IsRushDustActiveThisFrame && m_PreviousPhaseSeconds <= m_DashPlantSeconds;
 }
 
-// 回避の後に接ぐAnimationを選ぶ。方向を入れていれば Run、方向を放した前方回避なら RunToStop。
-// いつ先に混ぜ始めるかは遷移設定（BeforeEnd：回避の終わりの earlySeconds 前）が決める。Actionは元の時間で終える。
-// RunToStop の先行表示では Actor は回避の速度のまま進み、表示の腰の位置は LucianAnimationController が固定する（m_EarlyStopRootAnchor）。
+// ダッシュの後に接ぐAnimationを選ぶ。方向を入れていれば Run、方向を放した前方ダッシュなら RunToStop。
+// いつ先に混ぜ始めるかは遷移設定（BeforeEnd：ダッシュの終わりの earlySeconds 前）が決める。Actionは元の時間で終える。
+// RunToStop の先行表示では Actor はダッシュの速度のまま進み、表示の腰の位置は LucianAnimationController が固定する（m_EarlyStopRootAnchor）。
 void LucianActionController::SelectDashEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const
 {
     earlyTransitionTarget.Animation.reset();
@@ -125,9 +125,9 @@ void LucianActionController::SelectDashEarlyTransition(const Input& input, Early
     }
 }
 
-// ----- 空中回避（前後共通）。Update と開始は LucianAction_AirDashForward.cpp／LucianAction_AirDashBackward.cpp -----
+// ----- 空中ダッシュ（前後共通）。Update と開始は LucianAction_AirDashForward.cpp／LucianAction_AirDashBackward.cpp -----
 
-// 回避の間は高度を保つ（上下速度 0）。終わった後は通常の重力が速さ 0 から始まり、跳躍の頂点のように落ち始める。
+// ダッシュの間は高度を保つ（上下速度 0）。終わった後は通常の重力が速さ 0 から始まり、跳躍の頂点のように落ち始める。
 void LucianActionController::MoveAirDash(MoveStep& step)
 {
     CharacterMovementComponent& movement = m_Character.GetMovement();
@@ -211,8 +211,8 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime, const Moveme
     {
         targetDirection.Normalize();
     }
-    // 前方回避の反推：DirectionDot を超えて一気に倒したら加速をやめて減速する。終了時に入力があれば走行へつなぐ。
-    // 少しずつ回した入力は下の旋回が追い付くため、ここには来ない。後方回避は反推を扱わない。
+    // 前方ダッシュの反推：DirectionDot を超えて一気に倒したら加速をやめて減速する。終了時に入力があれば走行へつなぐ。
+    // 少しずつ回した入力は下の旋回が追い付くため、ここには来ない。後方ダッシュは反推を扱わない。
     const bool isReversed = m_ActionState == ActionState::DashForward && !m_IsDashReversed && hasTargetDirection &&
         m_DashDirection.Dot(targetDirection) <= settings->DirectionDot;
     if (isReversed)
@@ -220,8 +220,8 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime, const Moveme
         m_IsDashReversed = true;
         m_DashEndSeconds = std::min(m_DashEndSeconds, m_PreviousPhaseSeconds + settings->DecelerationSeconds);
     }
-    // 入力の方向へ TurnDegreesPerSecond の角速度で曲がる。速さは落とさない。止めている前方回避は曲げない。
-    // 後方回避は進む向きの反対を向いたまま曲がり、背中から下がる見た目を保つ。
+    // 入力の方向へ TurnDegreesPerSecond の角速度で曲がる。速さは落とさない。止めている前方ダッシュは曲げない。
+    // 後方ダッシュは進む向きの反対を向いたまま曲がり、背中から下がる見た目を保つ。
     if (hasTargetDirection && (!m_IsDashReversed || IsAirAction(m_ActionState)))
     {
         const float currentYaw = std::atan2(-m_DashDirection.x, -m_DashDirection.z);
@@ -255,7 +255,7 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime, const Moveme
     else if (IsAirAction(m_ActionState))
     {
         // 空中には地面の抵抗がないため、0 まで落とさず空中移動の速さで受け渡す。
-        // 0 まで落とすと、衝刺 → 失速 → 空中移動で再加速、と速さが上下して見える。
+        // 0 まで落とすと、ダッシュ → 失速 → 空中移動で再加速、と速さが上下して見える。
         const LucianActionSettingsSet& actions = m_Character.m_ActionSettings;
         endSpeed = std::min({actions.Run.MaxSpeed, actions.AirIdle.MaxSpeed, settings->MaxSpeed});
     }
@@ -275,16 +275,16 @@ bool LucianActionController::CanContinueDashAsRun(const Vector3& direction) cons
     return IsDash(m_ActionState) && !IsAirAction(m_ActionState) && !m_IsDashReversed && HasDirection(direction);
 }
 
-// 方向を放して終わる前方回避は、止まる演出（RunToStop）へ受け渡す。反推で止めた回避は除く。
+// 方向を放して終わる前方ダッシュは、止まる演出（RunToStop）へ受け渡す。反推で止めたダッシュは除く。
 bool LucianActionController::CanStopDashWithRunToStop(const Vector3& direction) const
 {
     return m_ActionState == ActionState::DashForward && !m_IsDashReversed && !HasDirection(direction);
 }
 
-// 回避の長さ（地上・空中の前後とも共通）。
-// 最短の長さ（MinDurationSeconds、無敵の区間）は必ず進む。その後は「回避ボタンを押したまま」かつ「方向を入れたまま」の間だけ
+// ダッシュの長さ（地上・空中の前後とも共通）。
+// 最短の長さ（MinDurationSeconds、無敵の区間）は必ず進む。その後は「ダッシュボタンを押したまま」かつ「方向を入れたまま」の間だけ
 // Phase の長さまで伸びる。どちらかを放したら減速して終え、入れ直しても伸ばさない（m_DashEndSeconds は縮むだけ）。
-// 最短の回避が減速に入る時点までは入力を見ない。方向なしで始めた後方回避も、その後に方向を入れれば伸ばせる。
+// 最短のダッシュが減速に入る時点までは入力を見ない。方向なしで始めた後方ダッシュも、その後に方向を入れれば伸ばせる。
 void LucianActionController::UpdateDashLength(const Input& input)
 {
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_ActionState);

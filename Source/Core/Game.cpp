@@ -140,7 +140,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     const HRESULT groundDecalResult = m_GroundDecalPass->Initialize(*m_Renderer);
     if (FAILED(groundDecalResult))
     {
-        outError = "地面の予告表示を初期化できませんでした。";
+        outError = "地面の攻撃予告表示を初期化できませんでした。";
         return groundDecalResult;
     }
 
@@ -949,7 +949,7 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
 // isGameplayActive は開発版のデバッグ死亡だけが使う。
 float Game::PreparePlayer(ControlMode controlMode, [[maybe_unused]] bool isGameplayActive, bool isHitStopFrame)
 {
-    // 主役の精密回避によるスロー。世界の更新にだけ掛け、カメラと UI は実時間のまま。
+    // 主役のジャスト回避によるスロー。世界の更新にだけ掛け、カメラと UI は実時間のまま。
     float gameTimeScale = 1.0f;
     if (const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer();
         player && player->IsActive() && m_ObjectManager->FindObject(player->GetId()) == player.get())

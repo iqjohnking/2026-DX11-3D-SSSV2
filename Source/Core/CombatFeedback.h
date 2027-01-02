@@ -9,7 +9,7 @@ class Camera;
 class CharacterBase;
 struct HitInfo;
 
-/// 命中・撃破・精密回避の手応え（時間停止、振動、画面の乱れ、ぼかし、鏡頭の揺れ）をまとめて出す窓口。
+/// 命中・撃破・ジャスト回避の手応え（時間停止、振動、画面の乱れ、ぼかし、鏡頭の揺れ）をまとめて出す窓口。
 /// 戦う側は起きた出来事を On* で知らせるだけで、どの効果を出すかはここが決める。進行と描画への受け渡しは Game が行う。
 /// 効果ごとの計算と設定は HitStop、HitVibration、PlayerHitFeedback、SwordKillFeedback、JustEvadeFeedback が持つ。
 struct CombatFeedback
@@ -25,15 +25,15 @@ struct CombatFeedback
     static void OnHit(const CharacterBase& victim, const HitInfo& hit);
     /// 主役が剣で敵を倒した。swingDirection はワールド座標の剣の振りの向き。
     static void OnSwordKill(const DirectX::SimpleMath::Vector3& swingDirection);
-    /// 攻撃を防御した。isJust は構え終わる前に受けた精密防御か。
+    /// 攻撃をガードした。isJust はジャストパリィか。
     static void OnGuard(bool isJust);
-    /// 精密回避に成功した。worldPosition は波紋の中心にする主役の位置。
+    /// ジャスト回避に成功した。worldPosition は波紋の中心にする主役の位置。
     static void OnJustEvade(const DirectX::SimpleMath::Vector3& worldPosition);
 
     // ----- 毎フレーム。暫停中は呼ばない -----
 
     /// 世界の更新より先に呼び、このフレームの命中が始める効果を始めから減らさない。
-    /// isSlowMotion は精密回避・精密防御のスロー中か。
+    /// isSlowMotion はジャスト回避・ジャストパリィのスロー中か。
     static void UpdateBeforeWorld(float realDeltaTime, bool isSlowMotion);
     static void UpdateAfterWorld(float realDeltaTime);
     /// 命中の時間停止で世界を止めているか。止めている間は、世界の更新の代わりに TickWorldStop を呼ぶ。

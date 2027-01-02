@@ -39,13 +39,13 @@ public:
         /// 弱攻撃入力を押している間 true。長押しで次の動作へ移る規則に使う。
         bool IsLightAttackHeld = false;
         bool IsHeavyAttackHeld = false;
-        /// 防御入力を押している間 true。離すと防御を解く。
+        /// ガード入力を押している間 true。離すとガードを解く。
         bool IsGuardHeld = false;
         /// 子機の特殊射撃を押した瞬間だけ true。
         bool IsPodProgramPressed = false;
     };
 
-    /// このフレームに発生した動作イベント。精密回避の成功もここに記録する。
+    /// このフレームに発生した動作イベント。ジャスト回避の成功もここに記録する。
     struct Event
     {
         // イベントが起きたときのAction状態とPhase。
@@ -70,11 +70,11 @@ public:
     // ===== 開始 =====
     /// 今すぐ開始できる動作を要求する。先行入力には保存しない。自爆は操作可能なら NotImplemented を返す。
     StartResult TryStart(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
-    /// 衝突通知で精密回避の成功を記録し、すぐにスローを始める。
+    /// 衝突通知でジャスト回避の成功を記録し、すぐにスローを始める。
     /// イベントは次の BeginFrame で消去し、動作を切り替える要求は HandleInput で処理する。
-    /// attackerId は回避した攻撃の持ち主。弾のように分からないときは 0。
+    /// attackerId はジャスト回避した攻撃の持ち主。弾のように分からないときは 0。
     void NotifyJustEvade(std::uint64_t attackerId);
-    /// 精密防御に成功した時に呼ぶ。すぐにスローを始め（続けて弾いた分は chainSeconds まで延ばし）、次の HandleInput で待機へ移る。
+    /// ジャストパリィに成功した時に呼ぶ。すぐにスローを始め（続けて弾いた分は chainSeconds まで延ばし）、次の HandleInput で待機へ移る。
     /// 運鏡は isFirst の成功だけが始める。続けて弾いた分では映す敵を変えない。
     void NotifyJustParry(std::uint64_t enemyId, bool isFirst);
 
@@ -85,7 +85,7 @@ public:
         m_StartedEffects.clear();
         m_MoveTurnRadiansThisFrame = 0.0f;
     }
-    /// 精密回避・精密防御のスロー。実時間で数え、待機 Phase の長さと世界の時間倍率に使う。
+    /// ジャスト回避・ジャストパリィのスロー。実時間で数え、待機 Phase の長さと世界の時間倍率に使う。
     void UpdateSlowMotion(float realDeltaTime)
     {
         m_SlowMotionRemainingSeconds = std::max(0.0f, m_SlowMotionRemainingSeconds - realDeltaTime);
@@ -112,15 +112,15 @@ public:
     bool IsSlowMotionActive() const { return m_SlowMotionRemainingSeconds > 0.0f; }
     /// スロー中の世界の時間倍率。スロー中でなければ 1。
     float GetSlowMotionTimeScale() const { return IsSlowMotionActive() ? m_SlowMotionTimeScale : 1.0f; }
-    /// 防御中か。精密防御に成功し、次の更新で待機へ移るまでの間も含む。
+    /// ガード中か。ジャストパリィに成功し、次の更新で待機へ移るまでの間も含む。
     bool IsGuarding() const { return m_ActionState == ActionState::Guard; }
-    /// 防御の構えが定まる前か。この間は無敵で、精密回避と同じ判定に攻撃が触れると精密防御になる。
-    bool IsGuardRaising() const { return IsGuarding() && m_ActionPhase == ActionPhase::Charge; }
+    /// ガードを始めてからジャストパリィの受付秒数の間か。この間は無敵で、ジャスト回避と同じ判定に攻撃が触れるとジャストパリィになる。
+    bool IsJustParryWindowOpen() const;
     /// 防いだ攻撃の来た方へ、すぐに向き直る。attackDirection は攻撃が進む向き（ワールド座標）。
     void FaceGuardedAttack(const DirectX::SimpleMath::Vector3& attackDirection);
     /// 弾いた攻撃の来た方へ向き直る。同時に弾いた分は、スローの間に一つずつ順に向く。
     void FaceParriedAttack(const DirectX::SimpleMath::Vector3& attackDirection);
-    /// 精密防御に成功した後の待機と反撃の間か。この間は無敵。
+    /// ジャストパリィに成功した後の待機と反撃の間か。この間は無敵。
     bool IsParryProtected() const { return m_ActionState == ActionState::JustParry || m_ActionState == ActionState::ParryCounter; }
     std::span<const EffectStart> GetStartedEffects() const { return m_StartedEffects; }
     /// Actionのイベントを終えるたびに変わる番号。Action全体に属する循環エフェクトは、この番号が変わったら止める。
@@ -130,10 +130,10 @@ public:
 
     ActionState GetActionState() const { return m_ActionState; }
     float GetMoveTurnRadiansThisFrame() const { return m_MoveTurnRadiansThisFrame; }
-    /// 地上・空中の前後回避中、現在の段階の経過時間が MinDurationSeconds 未満なら true。
-    /// この間は受撃判定を閉じる。この間は精密回避の判定も有効にできる。
+    /// 地上・空中の前後ダッシュ中、現在の段階の経過時間が MinDurationSeconds 未満なら true。
+    /// この間は受撃判定を閉じる。この間はジャスト回避の判定も有効にできる。
     bool IsDashInvincible() const;
-    /// 前後回避の開始位置で放電を判定するため、移動前のワールド座標の受撃カプセルを返す。記録がなければ空。
+    /// 敵の攻撃がダッシュの出発位置に届くかを判定するため、移動前のワールド座標の受撃カプセルを返す。記録がなければ空。
     const std::optional<BoundingCapsule>& GetDashStartCapsule() const { return m_DashStartCapsule; }
     // 溜めきった重攻撃を放した後、構えのまま敵へ詰め寄っている間か。この間も無敵。
     bool IsHeavyRushing() const { return m_IsHeavyRushing && m_ActionState == ActionState::HeavyAttack && m_ActionPhase == ActionPhase::Charge; }
@@ -157,7 +157,7 @@ public:
     /// 前の段階の時間も含めた動作全体の進度（0～1）。全体の長さが確定しない場合は nullopt。
     std::optional<float> GetActionRatio() const;
     std::optional<float> GetTotalActionSeconds() const;
-    /// 現在のPhaseが終わるまでの残り秒数（放して短くなった回避も実際の終わりで数える）。終わりが決まらないPhaseは nullopt。
+    /// 現在のPhaseが終わるまでの残り秒数（放して短くなったダッシュも実際の終わりで数える）。終わりが決まらないPhaseは nullopt。
     std::optional<float> GetSecondsUntilPhaseEnd() const;
     /// 操作判定を読むだけで、入力・時間・回数を消費しない。outHints は毎回作り直す。
     void GetActionHints(const Input& input, std::vector<ActionHint>& outHints) const;
@@ -333,7 +333,7 @@ private:
         float deltaTime);
     void RebaseRunTurnBlend(const DirectX::SimpleMath::Matrix& worldBeforeMovement);
 
-    // 地上回避と、空中回避の前後共通の移動・接地（LucianAction_Dash.cpp）。
+    // 地上ダッシュと、空中ダッシュの前後共通の移動・接地（LucianAction_Dash.cpp）。
     bool BeginDashForward(const DirectX::SimpleMath::Vector3& direction);
     bool BeginDashBackward(const DirectX::SimpleMath::Vector3& direction);
     void UpdateDash(const Input& input);
@@ -345,16 +345,16 @@ private:
     DirectX::SimpleMath::Vector3 UpdateDashVelocity(float deltaTime, const MovementInput& movementInput);
     void UpdateDashLength(const Input& input);
     bool CanContinueDashAsRun(const DirectX::SimpleMath::Vector3& direction) const;
-    // 方向を放して終わる前方回避は、止まる演出へ受け渡す。反推で止めたときと後方回避は待機へ戻す。
+    // 方向を放して終わる前方ダッシュは、止まる演出へ受け渡す。反推で止めたときと後方ダッシュは待機へ戻す。
     bool CanStopDashWithRunToStop(const DirectX::SimpleMath::Vector3& direction) const;
 
-    // 空中回避（LucianAction_AirDashForward.cpp／LucianAction_AirDashBackward.cpp）。
+    // 空中ダッシュ（LucianAction_AirDashForward.cpp／LucianAction_AirDashBackward.cpp）。
     bool BeginAirDashForward(const DirectX::SimpleMath::Vector3& direction);
     bool BeginAirDashBackward(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAirDashForward(const Input& input);
     void UpdateAirDashBackward(const Input& input);
 
-    // 精密回避と反撃（LucianAction_JustEvade.cpp／LucianAction_JustEvadeAttack.cpp）。
+    // ジャスト回避と反撃（LucianAction_JustEvade.cpp／LucianAction_JustEvadeAttack.cpp）。
     bool BeginJustEvade();
     void FaceJustEvadeTarget();
     bool BeginJustEvadeAttack();
@@ -371,7 +371,7 @@ private:
     void SelectJustEvadeAttackEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
     void EndJustEvadeAttack(LiftedEnemies liftedEnemies);
 
-    // 精密回避から姿を消して敵の手前へ移る追撃（LucianAction_JustEvadeWarp.cpp）。
+    // ジャスト回避から姿を消して敵の手前へ移る反撃（LucianAction_JustEvadeWarp.cpp）。
     bool BeginJustEvadeWarp();
     bool BeginJustEvadeWarpAttack();
     void UpdateJustEvadeWarp(const Input& input);
@@ -425,20 +425,20 @@ private:
     bool BeginSlamAttack(const DirectX::SimpleMath::Vector3& direction);
     void UpdateSlamAttack(const Input& input);
 
-    // 防御（LucianAction_Guard.cpp）。
+    // ガード（LucianAction_Guard.cpp）。
     bool BeginGuard();
     void UpdateGuard(const Input& input);
     void MoveGuard(MoveStep& step);
-    // 終わる時機が入力で決まる防御と、敵次第の精密防御は、終了先を予告しない。
+    // 終わる時機が入力で決まるガードと、敵次第のジャストパリィは、終了先を予告しない。
     void SelectGuardEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
 
-    // 精密防御に成功した後の待機（LucianAction_JustParry.cpp）。
+    // ジャストパリィに成功した後の待機（LucianAction_JustParry.cpp）。
     bool BeginJustParry();
     void UpdateJustParry(const Input& input);
     void UpdateParryTurns(float realDeltaTime);
     void MoveJustParry(MoveStep& step);
 
-    // 精密防御からの反撃（LucianAction_ParryCounter.cpp）。
+    // ジャストパリィからの反撃（LucianAction_ParryCounter.cpp）。
     bool BeginParryCounter();
     void UpdateParryCounter(const Input& input);
     void MoveParryCounter(MoveStep& step);
@@ -552,14 +552,14 @@ private:
     // 反撃で詰める全体の移動量（ワールド座標、水平）。
     DirectX::SimpleMath::Vector3 m_ParryCounterDisplacement{};
     DirectX::SimpleMath::Vector3 m_DashDirection{};
-    // 回避開始時の水平速度。踏み込みの間にこの速度から 0 へ落とす。
+    // ダッシュ開始時の水平速度。踏み込みの間にこの速度から 0 へ落とす。
     DirectX::SimpleMath::Vector3 m_DashEntryVelocity{};
-    // 放電が回避の出発位置に届くかを調べるため、移動前の受撃形状を残す。
+    // 敵の攻撃がダッシュの出発位置に届くかを調べるため、移動前の受撃形状を残す。
     std::optional<BoundingCapsule> m_DashStartCapsule;
     float m_DashPlantSeconds = 0.0f;
-    // 回避の実際の終了秒数。ボタンを放すと Phase の長さより短くなる。
+    // ダッシュの実際の終了秒数。ボタンを放すと Phase の長さより短くなる。
     float m_DashEndSeconds = 0.0f;
-    // 衝刺攻撃（地上の回避中に出した AttackA）。距離 0 は通常の A。開始時の水平の速さから踏み込みを始める。
+    // ダッシュ攻撃（地上のダッシュ中に出した AttackA）。距離 0 は通常の A。開始時の水平の速さから踏み込みを始める。
     float m_DashAttackDistance = 0.0f;
     float m_DashAttackStartSpeed = 0.0f;
     // 溜めきった重攻撃の詰め寄り。段階は放した時点で決まる（m_HoldReleaseSeconds）。
@@ -572,7 +572,7 @@ private:
     DirectX::SimpleMath::Vector3 m_HeavyRushDirection = DirectX::SimpleMath::Vector3::Zero;
     // 走り続ける意図（入力が Run でなくても走る）。Actionとは独立し、停止・Walk・攻撃開始で解除する。
     bool m_HasRunIntent = false;
-    // 地上の前方回避で反推による減速を始めたか。
+    // 地上の前方ダッシュで反推による減速を始めたか。
     bool m_IsDashReversed = false;
     bool m_IsWalkRequested = false;
     bool m_HasMoveInput = false;
@@ -584,10 +584,10 @@ private:
     float m_RunDirectionMemorySeconds = 0.0f;
     // 走行・Jog を最後に表示してからの猶予。放す途中で浅い傾き（Walk）を通っても止まる演出にする。
     float m_RunToStopGraceSeconds = 0.0f;
-    // 前方回避の終了で止まる演出を要求した。次の通常状態の選択で一度だけ使う。
+    // 前方ダッシュの終了で止まる演出を要求した。次の通常状態の選択で一度だけ使う。
     bool m_IsRunToStopRequested = false;
     // 走行・Jog から止まる演出へ移るときの受け渡し。前の素材との混合中は Root Motion を使わず、
-    // 放したときの速さから素材の出だしの速さへ滑らかに減速して運ぶ（前方回避の収束と同じ考え方）。
+    // 放したときの速さから素材の出だしの速さへ滑らかに減速して運ぶ（前方ダッシュの収束と同じ考え方）。
     bool m_IsRunToStopCarrying = false;
     float m_RunToStopCarrySpeed = 0.0f;
     DirectX::SimpleMath::Vector3 m_RunToStopCarryDirection = DirectX::SimpleMath::Vector3::Zero;
@@ -607,7 +607,7 @@ private:
     bool m_HasUsedAirAttack = false;
     bool m_HasUsedAirAttackB = false;
     bool m_HasUsedAirAttackC = false;
-    // 地上回避が終わってからの冷却の残り。0 になるまで次の地上回避は先行入力として待つ。
+    // 地上ダッシュが終わってからの冷却の残り。0 になるまで次の地上ダッシュは先行入力として待つ。
     float m_DashCooldownRemainingSeconds = 0.0f;
     float m_DroneBeamCooldownRemainingSeconds = 0.0f;
     bool m_IsDoubleJumpRequested = false;

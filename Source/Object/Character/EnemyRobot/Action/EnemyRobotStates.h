@@ -4,7 +4,7 @@
 #include <string_view>
 #include <utility>
 
-/// 行動の状態と、表示するアニメーションを別々に管理する。Vulnerable は攻撃を精密防御されて崩れ、決まった秒数だけ動けない状態。
+/// 行動の状態と、表示するアニメーションを別々に管理する。Vulnerable は攻撃をジャストパリィされて崩れ、決まった秒数だけ動けない状態。
 enum class EnemyRobotActionState { Idle, Walk, WalkBack, Run, Shoot, ElectricAttack, JumpKick, Damaged, Vulnerable, Dead };
 enum class EnemyRobotAnimationState { Idle, Walk, WalkBack, Run, Shoot, ElectricDischarge, JumpKick, JumpKickLand, Damage, Death };
 

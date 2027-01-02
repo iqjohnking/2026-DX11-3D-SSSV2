@@ -385,7 +385,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ===== 2. Actionと無関係な計時と、このフレームの準備 =====
     // 「ジャスト回避」の表示の残り時間（実時間）。
     m_JustEvadeMessageRemainingSeconds = std::max(0.0f, m_JustEvadeMessageRemainingSeconds - realDeltaTime);
-    // 精密回避のスロー（実時間）。
+    // ジャスト回避のスロー（実時間）。
     m_ActionController.UpdateSlowMotion(realDeltaTime);
     // Light の被弾による揺れの残り時間。
     UpdateHitReaction(gameDeltaTime);
@@ -415,7 +415,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     {
         // ボタンの状態を、このフレームのAction入力（方向・押下・押し続け）にまとめる。
         const LucianActionController::Input input = ReadActionInput(actions.get(), moveInput);
-        // 先に「何を始めるか」を決める（回避・跳躍・攻撃・子機を掴むなど）。
+        // 先に「何を始めるか」を決める（ダッシュ・跳躍・攻撃・子機を掴むなど）。
         m_ActionController.HandleInput(input, gameDeltaTime, realDeltaTime);
         if (m_IsActionPresentationActive && m_PresentationAction.has_value())
         {
@@ -435,13 +435,13 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     m_LatchedActions.clear();
     m_PresentationHoldRemainingSeconds = std::max(0.0f, m_PresentationHoldRemainingSeconds - gameDeltaTime);
 
-    // 回避・精密防御と反撃の無敵が終わった次のフレームから、追加分をゲーム時間で数える。
+    // ジャスト回避・ジャストパリィと反撃の無敵が終わった次のフレームから、追加分をゲーム時間で数える。
     if (!isEvadeOrParryAtFrameStart && !IsJustEvading() && !m_ActionController.IsParryProtected())
     {
-        m_PostEvadeInvincibilityRemainingSeconds = std::max(0.0f, m_PostEvadeInvincibilityRemainingSeconds - gameDeltaTime);
+        m_PostInvincibilityRemainingSeconds = std::max(0.0f, m_PostInvincibilityRemainingSeconds - gameDeltaTime);
     }
     const ActionState parryState = GetActionState();
-    if (m_PostEvadeInvincibilityRemainingSeconds <= 0.0f ||
+    if (m_PostInvincibilityRemainingSeconds <= 0.0f ||
         (parryState != ActionState::JustParry && parryState != ActionState::Guard &&
         parryState != ActionState::Locomotion && parryState != ActionState::CombatIdle))
     {
@@ -494,7 +494,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     }
     // 攻撃判定。HitboxOn の間だけ有効。
     UpdateAttackColliders();
-    // 被弾判定。回避中はジャスト回避の検出範囲に切り替える。
+    // 被弾判定。ダッシュ中はジャスト回避の検出範囲に切り替える。
     UpdateHurtAndEvadeColliders();
 
     // ===== 6. 子機の射撃（このフレームの子機の位置と照準を使う） =====

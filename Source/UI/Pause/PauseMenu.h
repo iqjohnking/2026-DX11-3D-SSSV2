@@ -43,8 +43,8 @@ private:
     Command UpdateControls(const InputActions& input, int vertical, int horizontal, bool isConfirm);
     // 割り当て変更の入力待ち。押された入力を割り当てる。
     Command UpdateCapture(const InputActions& input, const PlayerPreferencesData& current, PlayerPreferencesData& outProposed);
-    // 選択中の操作が変えられない列なら、変えられる列へ移す。
-    void ClampControlsColumn();
+    // 選択中の行が、設定を変えられる操作なら true。未実装の操作と固定の行は選べるだけ。
+    bool IsControlsRowEditable() const;
     PauseMenuDefinition m_Definition;
     PauseMenuView m_View;
     Screen m_Screen = Screen::Closed;

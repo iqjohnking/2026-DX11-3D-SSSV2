@@ -239,7 +239,7 @@ namespace LucianActionTable
         return kActionStates[static_cast<std::size_t>(actionState)];
     }
 
-    // 演出は方向入力や、回避・防御の成功通知を送らない。接地など再生時の条件は TryStart で判定する。
+    // 演出は方向入力や、ジャスト回避・ジャストパリィの成功通知を送らない。接地など再生時の条件は TryStart で判定する。
     inline bool CanPlayPresentationAction(const std::vector<LucianTransitionRule>& rules, std::string_view name)
     {
         const auto state = FindActionStateByName(name);

@@ -107,7 +107,7 @@ struct GameplayCameraController::FrameInputs
 {
     // 4.7 ロックオンの構図を使える区域か。
     bool CanLockCamera = false;
-    // 4.9 回避などの運鏡。
+    // 4.9 ダッシュなどの運鏡。
     CameraShotOffset Shot;
     // ロック中の敵の位置。
     std::optional<Vector3> LockPosition;
@@ -300,7 +300,7 @@ GameplayCameraController::FrameInputs GameplayCameraController::BeginFrame(const
         m_LockLookOffset = Vector2::Zero;
         m_LockArmLengthOffset = 0.0f;
     }
-    // 4.9 回避などのカメラ演出は、ロックオン中を含む 3D のオービットカメラに適用する。
+    // 4.9 ダッシュなどのカメラ演出は、ロックオン中を含む 3D のオービットカメラに適用する。
     // 再生は CameraManager の CameraShotPlayer が行い、SmoothStep でフェードした分を SetShotOffset で受け取る。
     frame.Shot = frame.CanLockCamera ? m_ShotOffset : CameraShotOffset{};
     if (frame.CanLockCamera)
@@ -806,7 +806,7 @@ void GameplayCameraController::UpdateFieldOfView(Camera& camera, const FrameInpu
             m_IsFovTransition = false;
         }
     }
-    // 4.9 camera_shots.json で指定する回避などの視野角オフセットを、エリアの基準値に重ねる。
+    // 4.9 camera_shots.json で指定するダッシュなどの視野角オフセットを、エリアの基準値に重ねる。
     const float shotFov = std::clamp(fov + DirectX::XMConvertToRadians(frame.Shot.FieldOfViewDegrees),
         DirectX::XMConvertToRadians(1.0f), DirectX::XMConvertToRadians(179.0f));
     // 範囲で切った後の実際の差を覚え、次のフレームに正しく引けるようにする。

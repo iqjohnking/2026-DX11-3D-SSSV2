@@ -11,7 +11,7 @@
 #include "UI/HUD/LockOnUI.h"
 #include "UI/HUD/MinimapUI.h"
 #include "UI/HUD/HealthUI.h"
-#include "UI/HUD/CounterWarningUI.h"
+#include "UI/HUD/AttackWarningUI.h"
 #include "UI/HUD/VictoryUI.h"
 #include "UI/HUD/GameOverUI.h"
 
@@ -36,10 +36,10 @@ struct GameUIState
     std::optional<DirectX::SimpleMath::Vector3> LockOnPosition;
     std::uint64_t LockOnTargetId = 0;
     std::optional<DirectX::SimpleMath::Vector3> LockOnCandidatePosition;
-    // 攻撃の命中直前の予告。Progress は 0 で開始、1 で命中。
-    std::optional<DirectX::SimpleMath::Vector3> CounterWarningPosition;
-    float CounterWarningProgress = 0.0f;
-    CounterWarningType CounterWarningKind = CounterWarningType::JustEvade;
+    // 攻撃の命中直前の攻撃予告。Progress は 0 で開始、1 で命中。
+    std::optional<DirectX::SimpleMath::Vector3> AttackWarningPosition;
+    float AttackWarningProgress = 0.0f;
+    AttackWarningType AttackWarningKind = AttackWarningType::JustEvade;
     // 特殊射撃の再使用待ち。待っていなければ位置を持たない。
     std::optional<DirectX::SimpleMath::Vector3> DroneCooldownPosition;
     float DroneCooldownRemainingSeconds = 0.0f;
@@ -77,7 +77,7 @@ public:
 private:
     void ApplySettings(const GameUISettings& settings, const UiTextData& texts);
     ActionHintsUI m_ActionHintsUI;
-    CounterWarningUI m_CounterWarningUI;
+    AttackWarningUI m_AttackWarningUI;
     LockOnUI m_LockOnUI;
     HealthUI m_HealthUI;
     VictoryUI m_VictoryUI;

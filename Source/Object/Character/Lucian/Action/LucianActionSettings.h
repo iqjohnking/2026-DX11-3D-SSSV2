@@ -30,7 +30,7 @@ enum class LucianActionState
 /// Phaseの終了条件。TimeAndStop は時間を過ぎ、素材が停止位置（StopClipRatio）に達したら終える（JSON は "TimeAndHold"）。
 /// Input／Grounded／TimeAndStop／Hold は全体の長さが未確定なので、Action全体の進度を持たない。
 /// Hold はActionを始めた入力を放し、素材が停止位置に達したら終える。
-/// SlowMotion は精密回避・精密防御のスロー残り時間を使い、独立した秒数を持たない。
+/// SlowMotion はジャスト回避・ジャストパリィのスロー残り時間を使い、独立した秒数を持たない。
 enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndStop, Hold, SlowMotion };
 enum class LucianPhase { Main, Recovery, Rise, Hover, Fall, Landing, Charge };
 
@@ -173,13 +173,13 @@ struct LucianActionSettings
     float MinimumTurnSpeedScale = 0.0f;
     float AccelerationSeconds = 0.0f;
     float DecelerationSeconds = 0.0f;
-    // 回避：地面を踏み込む秒数。開始時の速度をこの間に 0 へ落としてから蹴り出す。静止からでも同じ長さ。0 は踏み込まない。
+    // ダッシュ：地面を踏み込む秒数。開始時の速度をこの間に 0 へ落としてから蹴り出す。静止からでも同じ長さ。0 は踏み込まない。
     float PlantSeconds = 0.0f;
-    // 回避：最短の長さで、この間だけ無敵。回避ボタンと方向を入れ続けると Phase の長さまで伸びる（伸びた分は無敵ではない）。
+    // ダッシュ：最短の長さで、この間だけ無敵。ダッシュボタンと方向を入れ続けると Phase の長さまで伸びる（伸びた分は無敵ではない）。
     float MinDurationSeconds = 0.0f;
-    // 回避：この回避の途中で攻撃したときの衝刺攻撃（AttackA の動作）の前進距離。0 は使わない。
+    // ダッシュ：このダッシュの途中で攻撃したときのダッシュ攻撃（AttackA の動作）の前進距離。0 は使わない。
     float DashAttackDistance = 0.0f;
-    // 地上回避：終わってから次の地上回避を始められるまでの秒数。冷却中の入力は先行入力として残る。
+    // 地上ダッシュ：終わってから次の地上ダッシュを始められるまでの秒数。冷却中の入力は先行入力として残る。
     // DroneBeam：光線を放ってから次に始められるまでの秒数。放つ前に中断したら冷却しない。
     float CooldownSeconds = 0.0f;
 
@@ -238,7 +238,7 @@ struct LucianAirCounterPullSettings
     float Seconds = 0.0f;
 };
 
-/// 精密回避後の軽攻撃で、敵の手前へ移る範囲。移動の長さは Phase の durationSeconds。
+/// ジャスト回避後の軽攻撃で、敵の手前へ移る範囲。移動の長さは Phase の durationSeconds。
 struct LucianJustEvadeWarpSettings
 {
     float MaxDistance = 0.0f;
@@ -246,17 +246,19 @@ struct LucianJustEvadeWarpSettings
     float StopDistance = 0.0f;
 };
 
-/// 防御で受けた時の結果。
+/// ガードで受けた時の結果。
 struct LucianGuardSettings
 {
-    // 構え終えてから受けた時に通るダメージの割合。
+    // 押してからこの秒数（ゲーム時間）の間に受けると、ジャストパリィになる。
+    float JustParrySeconds = 0.0f;
+    // 受付が終わってから受けた時に通るダメージの割合。
     float DamageRatio = 0.0f;
-    // 受けた位置に出すエフェクト。ParryEffect は構え終わる前に受けた時。
+    // 受けた位置に出すエフェクト。ParryEffect はジャストパリィの時。
     std::string HitEffect;
     std::string ParryEffect;
 };
 
-/// 精密防御に成功した時のスロー。長さは実時間。
+/// ジャストパリィに成功した時のスロー。長さは実時間。
 struct LucianParrySlowMotionSettings
 {
     float TimeScale = 1.0f;
@@ -267,7 +269,7 @@ struct LucianParrySlowMotionSettings
     float TurnIntervalSeconds = 0.0f;
 };
 
-/// 精密防御からの反撃で敵へ詰める動き。詰める時間は Charge の durationSeconds。
+/// ジャストパリィからの反撃で敵へ詰める動き。詰める時間は Charge の durationSeconds。
 struct LucianParryCounterDashSettings
 {
     // 敵の体の表面から止まる位置までの距離。
@@ -380,13 +382,13 @@ struct LucianActionSettingsSet
     LucianActionSettings LaunchRiseAttack;
     // 連段 B の途中の重攻撃で出す叩きつけ。小さく跳ぶ動きは素材だけが持ち、Action は地上のまま進む。
     LucianActionSettings SlamAttack;
-    // 防御。構え終わるまで（Charge）に受けると精密防御、構えた後（Main）は通常の防御になる。
+    // ガード。押してから受付秒数の間に受けるとジャストパリィ、その後は通常のガード。
     LucianActionSettings Guard;
     LucianGuardSettings GuardHit;
-    // 精密防御に成功した後、スローの間だけ構えを保って反撃を待つ。
+    // ジャストパリィに成功した後、スローの間だけ構えを保って反撃を待つ。
     LucianActionSettings JustParry;
     LucianParrySlowMotionSettings JustParrySlowMotion;
-    // 精密防御からの反撃。弾いた敵の手前へ詰め（Charge）、斬る（Main）。
+    // ジャストパリィからの反撃。弾いた敵の手前へ詰め（Charge）、斬る（Main）。
     LucianActionSettings ParryCounter;
     LucianParryCounterDashSettings ParryCounterDash;
 

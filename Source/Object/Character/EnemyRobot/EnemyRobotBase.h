@@ -135,8 +135,8 @@ public:
     bool PlaceForPresentation(const DirectX::SimpleMath::Vector3& position, float yawRadians);
     /// 爆発して世界から消える。死亡動作の終わりか、演出が呼ぶ。
     void Explode();
-    /// 命中直前の予告の音。対処の種類で鳴らし分ける。
-    static void PlayCounterWarningSound(CounterWarningType type);
+    /// 命中直前の攻撃予告の音。対処の種類で鳴らし分ける。
+    static void PlayAttackWarningSound(AttackWarningType type);
     /// 足元から体の高さの半分だけ上の位置。
     DirectX::SimpleMath::Vector3 GetBodyCenter() const;
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);
@@ -144,7 +144,7 @@ public:
     void SetActive(bool isActive) override;
     void OnTransformApplied() override;
     void Update(float deltaTime) override;
-    /// 決まった回数だけ精密防御されると、攻撃をやめて崩れる。
+    /// 決まった回数だけジャストパリィされると、攻撃をやめて崩れる。
     bool OnAttackParried() override;
     /// 放電している間は踏ん張り、少なくとも Medium として受ける。崩れている間は重さが効かない。
     CharacterWeight GetHitWeight() const override;
@@ -191,7 +191,7 @@ private:
     std::function<bool()> m_TurnQuery;
     EnemyRobotWaitingSettings m_Waiting{};
     EnemyRobotParrySettings m_Parry{};
-    // 前に崩れてから精密防御された回数。
+    // 前に崩れてからジャストパリィされた回数。
     int m_ParriedCount = 0;
     friend class EnemyRobotActionControllerBase;
     void UpdateBodyAndHurtColliders();

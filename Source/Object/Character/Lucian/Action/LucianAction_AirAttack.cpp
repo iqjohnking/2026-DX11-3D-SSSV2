@@ -22,7 +22,7 @@ bool LucianActionController::BeginAirAttack(ActionState actionState, const Vecto
     ResetForActionStart();
     EnterSwordAttack(direction);
     m_IsAirAttackHopRequested = false;
-    // 一段目は連携の始まり。精密回避の瞬間移動から出したときも、二段目へつなげるようにする。
+    // 一段目は連携の始まり。ジャスト回避の瞬間移動から出したときも、二段目へつなげるようにする。
     m_HasUsedAirAttack = true;
     m_HasUsedAirAttackB = actionState != ActionState::AirAttack;
     m_HasUsedAirAttackC = actionState == ActionState::AirAttackC;

@@ -4,7 +4,7 @@
 
 struct JustEvadeFeedbackSettings;
 
-/// 精密回避の画面演出の設定を just_evade_feedback.json から読み込む。
+/// ジャスト回避の画面演出の設定を just_evade_feedback.json から読み込む。
 namespace JustEvadeFeedbackSettingsLoader
 {
     constexpr const char* kPath = "assets/settings/just_evade_feedback.json";

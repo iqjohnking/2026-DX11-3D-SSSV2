@@ -4,7 +4,7 @@
 #include <SimpleMath.h>
 #include "Object/Character/CharacterMovementComponent.h"
 #include "Collision/AttackSettings.h"
-#include "Object/Character/CounterWarningSettings.h"
+#include "Object/Character/AttackWarningSettings.h"
 #include "Object/Character/EnemyRobot/Action/EnemyRobotActionSettings.h"
 
 /// 判定円柱の大きさと被弾時の点滅。距離はワールド単位。
@@ -66,7 +66,7 @@ struct EnemyRobotElectricAttackSettings
     float ActiveSeconds = 0.0f;
     float RecoverySeconds = 0.0f;
     DirectX::SimpleMath::Color WarningColor{1.0f, 1.0f, 1.0f, 1.0f};
-    CounterWarningSettings CounterWarning{};
+    AttackWarningSettings AttackWarning{};
     // 放電した瞬間に足元で出すエフェクト（particles.json の effects）。
     std::string DischargeEffect;
     AttackSettings Attack{};
@@ -85,18 +85,16 @@ struct EnemyRobotJumpKickSettings
     float RecoverySeconds = 0.0f;
     // 蹴り始めてから、次に蹴れるまでの秒数。
     float CooldownSeconds = 0.0f;
-    // 足先の判定の球。位置は足元から正面と上へ測る。
-    float HitForward = 0.0f;
-    float HitHeight = 0.0f;
-    float HitRadius = 0.0f;
-    CounterWarningSettings CounterWarning{};
+    // 機体を包む判定の球の半径。中心は体の中心で、跳んでいる体と一緒に動く。
+    float Radius = 0.0f;
+    AttackWarningSettings AttackWarning{};
     AttackSettings Attack{};
 };
 
-/// 精密防御された時の崩れ方。近戦と王だけが読む。
+/// ジャストパリィされた時の崩れ方。近戦と王だけが読む。
 struct EnemyRobotParrySettings
 {
-    // 崩れるまでに必要な精密防御の回数。崩れると数え直す。0 は崩れない。
+    // 崩れるまでに必要なジャストパリィの回数。崩れると数え直す。0 は崩れない。
     int RequiredCount = 0;
     // 崩れて動けない秒数。空中で防がれた時は着地してから数える。
     float VulnerableSeconds = 0.0f;

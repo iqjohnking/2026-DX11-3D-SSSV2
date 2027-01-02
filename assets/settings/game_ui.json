@@ -2,8 +2,8 @@
     "formatVersion": 1,
     "referenceWidth": 1920.0,
     "referenceHeight": 1080.0,
-    "counterWarning": {
-        "texture": "assets/texture/ui/counter_warning_line.png",
+    "attackWarning": {
+        "texture": "assets/texture/ui/attack_warning_line.png",
         "justEvadeColor": [1.0, 0.25, 0.2, 1.0],
         "justParryColor": [1.0, 0.75, 0.25, 1.0],
         "startLength": 50.0,

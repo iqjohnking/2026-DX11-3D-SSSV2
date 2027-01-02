@@ -1,5 +1,5 @@
 ﻿/// @file
-/// @brief 精密防御からの反撃。弾いた敵の手前まで一気に詰めて斬る。
+/// @brief ジャストパリィからの反撃。弾いた敵の手前まで一気に詰めて斬る。
 
 #include "Object/Character/Lucian/Action/LucianActionController.h"
 

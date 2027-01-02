@@ -1,5 +1,5 @@
 ﻿/// @file
-/// @brief 精密防御に成功した後の待機。スローの間だけ構えを保ち、反撃の入力を待つ。
+/// @brief ジャストパリィに成功した後の待機。スローの間だけ構えを保ち、反撃の入力を待つ。
 
 #include "Object/Character/Lucian/Action/LucianActionController.h"
 
@@ -15,7 +15,7 @@ using Vector3 = DirectX::SimpleMath::Vector3;
 
 bool LucianActionController::BeginJustParry()
 {
-    // 防御の構えの続きなので、先頭へ戻さない。
+    // ガードの構えの続きなので、先頭へ戻さない。
     if (!BeginActionAnimation(ActionState::JustParry, false)) return false;
 
     InitializeActionState(ActionState::JustParry);

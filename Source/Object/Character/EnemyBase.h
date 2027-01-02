@@ -3,28 +3,25 @@
 #include <optional>
 
 #include "Object/Character/CharacterBase.h"
-#include "Object/Character/CounterWarningSettings.h"
+#include "Object/Character/AttackWarningSettings.h"
 
 /// 敵キャラクターの抽象基底。共通の体力は CharacterBase を利用する。
 /// 攻撃や移動、外見は、具体的な敵キャラクターが実装する。
 class EnemyBase : public CharacterBase
 {
 public:
-    /// 攻撃の命中直前に出す十字の予告。秒数と種類は各攻撃の設定が決める。
-    struct CounterWarning
+    /// 攻撃の命中直前に出す十字の攻撃予告。秒数と種類は各攻撃の設定が決める。
+    struct AttackWarning
     {
         DirectX::SimpleMath::Vector3 Position;
         /// 予告開始を 0、命中予定の時刻を 1 とする進み具合。
         float Progress = 0.0f;
-        CounterWarningType Type = CounterWarningType::JustEvade;
+        AttackWarningType Type = AttackWarningType::JustEvade;
     };
     /// 予告中だけ値を返す。予告する攻撃を持たない敵は返さない。
-    virtual std::optional<CounterWarning> GetCounterWarning() const { return std::nullopt; }
+    virtual std::optional<AttackWarning> GetAttackWarning() const { return std::nullopt; }
 
-    /// attackId が精密回避を促す攻撃の判定で、その攻撃が始まったフレームなら true。既定では持たない。
-    virtual bool IsJustEvadeAttackStart(ColliderId) const { return false; }
-
-    /// 自分の攻撃が精密防御された時に呼ばれる。攻撃を中断して隙を見せたら true。既定では何もしない。
+    /// 自分の攻撃がジャストパリィされた時に呼ばれる。攻撃を中断して隙を見せたら true。既定では何もしない。
     virtual bool OnAttackParried() { return false; }
 
 protected:

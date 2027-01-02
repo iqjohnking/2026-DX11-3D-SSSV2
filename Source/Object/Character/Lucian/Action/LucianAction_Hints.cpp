@@ -42,7 +42,7 @@ namespace
         case ActionState::DashForward:
         case ActionState::DashBackward:
         case ActionState::AirDashForward:
-        case ActionState::AirDashBackward: return ActionHintId::Dodge;
+        case ActionState::AirDashBackward: return ActionHintId::Dash;
         default: return std::nullopt;
         }
     }

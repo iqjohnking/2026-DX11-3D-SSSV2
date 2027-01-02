@@ -22,7 +22,7 @@ enum class GamepadControl
 /// 操作提示に使うキーボード・マウスの画像。
 enum class KeyboardMouseControl
 {
-    Enter, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ArrowKeys, Wasd, Q, E, R, T, H, Space, Shift, MouseLeft, MouseRight, Count
+    Enter, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ArrowKeys, Wasd, Q, E, R, T, H, Space, Shift, MouseLeft, MouseRight, MouseMove, Count
 };
 
 /// 文中の !input(名前) に出す画像。装置ごとに最大 2 枚、0 枚は割り当てなし。
@@ -84,7 +84,6 @@ enum class InputAction : int
     // 実装前の機能も入力先だけを予約する。
     UseItem,
     ToggleLight,
-    Special1,
     ItemSlotLeft,
     ItemSlotRight,
     // ポーズはプレイヤー操作とメニューの両方で使う。
@@ -142,6 +141,8 @@ public:
     bool IsReleased(InputAction action) const;
     /// ロック対象の切替キーを押した時か、右スティックがデッドゾーンを越えた時に画面上の単位方向を返す。
     std::optional<DirectX::SimpleMath::Vector2> GetLockTargetSwitchDirection(float stickDeadZone) const;
+    /// ロック対象を順に切り替えるホイールの向き。手前（下）へ回すと 1、奥（上）へ回すと -1、回していなければ 0。
+    int GetLockTargetWheelStep() const;
     /// プレイヤーの割り当てを使う。以後の Update から反映する。
     void SetBindings(const ControlBindingsData& bindings);
     const ControlBindingsData& GetBindings() const { return m_Bindings; }
@@ -200,11 +201,13 @@ private:
         const KeyboardMouseButtons& keyboardMouse, const GamepadFrame& gamepad);
     void UpdatePressedBindingInputs(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured, const GamepadFrame& gamepad);
     // Button を Modifier と同時に押すと Action になる。Modifier が 0 なら単独。
+    // 通常は Modifier を先に押す。IsAnyOrder ならどちらが先でもよい。
     struct GamepadBinding
     {
         InputAction Action;
         std::uint32_t Button;
         std::uint32_t Modifier;
+        bool IsAnyOrder = false;
     };
     ControlBindingsData m_Bindings = ControlBindings::GetDefaults();
     // 固定の割り当てと m_Bindings から作る。組み合わせを先に並べる。
@@ -217,6 +220,7 @@ private:
     bool m_IsTransitionResetPending = false;
     InputMode m_InputMode = InputMode::Player;
     bool m_IsGamepadAvailable = false;
+    int m_WheelStep = 0;
     bool m_IsGamepadLastUsed = true;
     DirectX::SimpleMath::Vector2 m_RightStick{};
     DirectX::SimpleMath::Vector2 m_PreviousRightStick{};

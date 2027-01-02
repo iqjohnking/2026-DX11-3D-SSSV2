@@ -95,7 +95,6 @@ bool EnemyRobotMelee::IsEngaging() const
 void EnemyRobotMelee::Update(float deltaTime)
 {
     m_ElectricAttack.BeginFrame(deltaTime);
-    m_JumpKick.BeginFrame();
     EnemyRobotBase::Update(deltaTime);
     if (std::isfinite(deltaTime) && deltaTime >= 0.0f && IsAlive())
     {
@@ -105,10 +104,10 @@ void EnemyRobotMelee::Update(float deltaTime)
     m_JumpKick.UpdatePresentation();
 }
 
-std::optional<EnemyBase::CounterWarning> EnemyRobotMelee::GetCounterWarning() const
+std::optional<EnemyBase::AttackWarning> EnemyRobotMelee::GetAttackWarning() const
 {
-    const std::optional<CounterWarning> electric = m_ElectricAttack.GetCounterWarning();
-    return electric ? electric : m_JumpKick.GetCounterWarning();
+    const std::optional<AttackWarning> electric = m_ElectricAttack.GetAttackWarning();
+    return electric ? electric : m_JumpKick.GetAttackWarning();
 }
 
 // ===== 細部 =====

@@ -62,7 +62,7 @@ public:
     /// 素材の開始時に前へ振り出している足が同じ方にする。位置だけで選ぶと、着地して後ろへ蹴っている足を
     /// 前へ蹴り戻すことがある。鏡像版が無ければ何もしない。
     void SelectClipBySwingFoot(State state);
-    // 元の素材に戻す（前方回避の終わりは毎回同じ姿勢なので、元の素材で整えてある）。
+    // 元の素材に戻す（前方ダッシュの終わりは毎回同じ姿勢なので、元の素材で整えてある）。
     void SelectOriginalClip(State state) { m_IsMirrorSelected[static_cast<std::size_t>(state)] = false; }
     // RunToStop の出だし（先頭 0.1 秒の平均）の水平の速さ。モデル空間の単位/秒で、適用中の再生速度を掛ける。
     float GetRunToStopStartSpeed() const { return m_RunToStopStartSpeed * GetPlaybackSpeed(State::RunToStop); }
@@ -227,8 +227,8 @@ private:
     // Action時計と Animator のずれを、素材を切り替えるまでに一度だけ報告したか。
     bool m_IsClockMismatchReported = false;
 #endif
-    // 前方回避の終わり際に RunToStop を先行表示するときの、Hips の水平の固定位置（モデル空間）。
-    // 先行表示の間 Actor は回避の速度で動いているため、素材の腰の前進を表示に出すと二重に進む。
+    // 前方ダッシュの終わり際に RunToStop を先行表示するときの、Hips の水平の固定位置（モデル空間）。
+    // 先行表示の間 Actor はダッシュの速度で動いているため、素材の腰の前進を表示に出すと二重に進む。
     // 先行表示を始めた瞬間の腰の位置に固定し、正式な RunToStop の間もこの表示を使い続けて位置を飛ばさない。
     std::optional<DirectX::SimpleMath::Vector3> m_EarlyStopRootAnchor;
     FootIK m_FootIK;
@@ -251,6 +251,6 @@ private:
     float m_RootYaw = 0.0f;
     // 今回の Update で生じた差分。Action が ConsumeRootMotionDelta で一度だけ受け取る。
     RootMotionDelta m_RootMotionDelta{};
-    // RunToStop の出だしの速さ（モデル空間、再生速度 1）。回避をこの速さまで減速して受け渡す。
+    // RunToStop の出だしの速さ（モデル空間、再生速度 1）。ダッシュをこの速さまで減速して受け渡す。
     float m_RunToStopStartSpeed = 0.0f;
 };

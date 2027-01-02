@@ -2405,6 +2405,7 @@
         },
         "Guard": {
             "guard": {
+                "justParrySeconds": 0.45,
                 "damageRatio": 0.2,
                 "hitEffect": "GuardHit",
                 "parryEffect": "JustParryHit"
@@ -2412,7 +2413,7 @@
             "events": [
                 {
                     "name": "Expression:Glare",
-                    "phase": "Charge",
+                    "phase": "Main",
                     "atPhaseSeconds": 0.0
                 }
             ],
@@ -2420,59 +2421,9 @@
                 {
                     "input": "justParrySucceeded",
                     "target": "JustParry",
-                    "phase": "Charge",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0
-                },
-                {
-                    "input": "justParrySucceeded",
-                    "target": "JustParry",
                     "phase": "Main",
                     "startPhaseRatio": 0.0,
                     "endPhaseRatio": 1.0
-                },
-                {
-                    "input": "dashPressed",
-                    "target": "DashForward",
-                    "phase": "Charge",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0,
-                    "grounded": true,
-                    "hasDirection": true,
-                    "bufferSeconds": 0.15
-                },
-                {
-                    "input": "dashPressed",
-                    "target": "DashBackward",
-                    "phase": "Charge",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0,
-                    "grounded": true,
-                    "hasDirection": false,
-                    "bufferSeconds": 0.15
-                },
-                {
-                    "input": "jumpPressed",
-                    "target": "JumpStart",
-                    "phase": "Charge",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0
-                },
-                {
-                    "input": "heavyAttackPressed",
-                    "target": "HeavyAttack",
-                    "phase": "Charge",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0,
-                    "grounded": true
-                },
-                {
-                    "input": "attackPressed",
-                    "target": "AttackA",
-                    "phase": "Charge",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0,
-                    "grounded": true
                 },
                 {
                     "input": "dashPressed",
@@ -2519,16 +2470,6 @@
                 }
             ],
             "phases": [
-                {
-                    "name": "Charge",
-                    "animation": "Guard",
-                    "end": "Animation",
-                    "allowLedgeFall": false,
-                    "playback": {
-                        "playbackSpeed": 1.0,
-                        "holdClipRatio": 0.4
-                    }
-                },
                 {
                     "name": "Main",
                     "animation": "Guard",

@@ -23,7 +23,7 @@ bool LucianActionController::BeginDroneBeam(ActionState actionState, const Vecto
     if (m_ActionState == ActionState::JustEvade)
     {
         StopSlowMotion();
-        // 回避の途中の角度ではなく、回避を始めたときの向きから始める。混合元の姿勢は見た目の向きを保つ。
+        // ダッシュの途中の角度ではなく、ダッシュを始めたときの向きから始める。混合元の姿勢は見た目の向きを保つ。
         const Matrix worldBeforeTurn = m_Character.GetWorldMatrix();
         Vector3 rotation = m_Character.GetWorldRotation();
         rotation.y = m_ActionStartYaw;

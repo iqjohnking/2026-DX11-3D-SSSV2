@@ -139,7 +139,7 @@ void StageBuilding::Draw()
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
 
-    // 屋根や段の上にも地面の予告圈を映す。垂直な壁は予告圈の shader が向きで除く。
+    // 屋根や段の上にも地面の攻撃予告を映す。垂直な壁は攻撃予告の shader が向きで除く。
     renderer->SetStencilReference(Renderer::kStencilGroundDecalReceiver);
     m_Dust.Bind();
     ModelRenderer::Draw(*m_Model, *m_Shader, GetWorldMatrix(), m_Appearance, settings);

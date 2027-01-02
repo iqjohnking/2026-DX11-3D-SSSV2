@@ -1,0 +1,7 @@
+{
+    "formatVersion": 1,
+    "texture": "assets/texture/melee_attack_area.png",
+    "fillTexture": "assets/texture/ground_attack_warning_fill.png",
+    "fillColor": [0.72, 0.03, 0.05, 0.9],
+    "verticalReach": 1.5
+}

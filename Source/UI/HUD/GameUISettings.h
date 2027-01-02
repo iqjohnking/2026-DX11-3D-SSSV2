@@ -17,8 +17,8 @@ struct LockOnUISettings
     DirectX::SimpleMath::Color LockedColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
-/// 十字の予告に使うテクスチャ、種類別の色、線の寸法と不透明度。
-struct CounterWarningUISettings
+/// 十字の攻撃予告に使うテクスチャ、種類別の色、線の寸法と不透明度。
+struct AttackWarningUISettings
 {
     std::string Texture;
     DirectX::SimpleMath::Color JustEvadeColor{0.0f, 0.0f, 0.0f, 0.0f};
@@ -64,7 +64,7 @@ struct GameOverUISettings
     DirectX::SimpleMath::Color SelectedItemColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
-/// 精密回避の通知文字の大きさと、画面の高さに対する位置。
+/// ジャスト回避の通知文字の大きさと、画面の高さに対する位置。
 struct JustEvadeUISettings
 {
     float FontSize = 0.0f;
@@ -194,7 +194,7 @@ struct GameUISettings
     float ReferenceWidth = 0.0f;
     float ReferenceHeight = 0.0f;
     LockOnUISettings LockOn;
-    CounterWarningUISettings CounterWarning;
+    AttackWarningUISettings AttackWarning;
     HealthUISettings Health;
     VictoryUISettings Victory;
     GameOverUISettings GameOver;

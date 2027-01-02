@@ -22,7 +22,7 @@ void LucianCharacter::OnDeath()
         body->IsEnabled = false;
     }
     m_JustEvadeMessageRemainingSeconds = 0.0f;
-    m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    m_PostInvincibilityRemainingSeconds = 0.0f;
     m_IsParryChainActive = false;
     m_HitInvincibilityRemainingSeconds = 0.0f;
     m_ActionEffects.Stop();

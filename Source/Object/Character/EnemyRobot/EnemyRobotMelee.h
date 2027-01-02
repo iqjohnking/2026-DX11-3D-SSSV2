@@ -27,15 +27,11 @@ public:
     const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttack.GetSettings(); }
     const EnemyRobotJumpKick& GetJumpKick() const { return m_JumpKick; }
     bool Initialize(std::string& error) override;
-    bool IsJustEvadeAttackStart(ColliderId attackId) const override
-    {
-        return m_ElectricAttack.IsJustEvadeStart(attackId) || m_JumpKick.IsJustEvadeStart(attackId);
-    }
     void SetActive(bool isActive) override;
     void Update(float deltaTime) override;
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider) override;
-    std::optional<CounterWarning> GetCounterWarning() const override;
+    std::optional<AttackWarning> GetAttackWarning() const override;
 
 protected:
     EnemyRobotMeleeActionController& GetActionController() override { return m_ActionController; }

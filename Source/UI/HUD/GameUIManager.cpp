@@ -21,7 +21,7 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
     m_IsHealthFailureReported = false;
     GameUISettings settings;
     if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error) ||
-        !m_CounterWarningUI.Initialize(settings.CounterWarning, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error) ||
+        !m_AttackWarningUI.Initialize(settings.AttackWarning, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error) ||
         !m_DroneCooldownUI.Initialize(settings.DroneCooldown, error) || !m_MinimapUI.Initialize(settings.Minimap, error) ||
         !m_BannerUI.Initialize(settings.Banners, error)) return false;
 
@@ -79,10 +79,10 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
     if (state.IsHudHidden) return;
 
     // HUD より奥に見せるため最初に描く。
-    if (state.CounterWarningPosition)
+    if (state.AttackWarningPosition)
     {
-        m_CounterWarningUI.Draw(renderer, camera, *state.CounterWarningPosition, state.CounterWarningProgress,
-            state.CounterWarningKind, scale);
+        m_AttackWarningUI.Draw(renderer, camera, *state.AttackWarningPosition, state.AttackWarningProgress,
+            state.AttackWarningKind, scale);
     }
 #if defined(_DEBUG)
     if (state.LockOnPreviewProgress.has_value())
@@ -158,7 +158,7 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
 void GameUIManager::ApplySettings(const GameUISettings& settings, const UiTextData& texts)
 {
     m_HealthUI.Initialize(settings.Health, texts.GetText(UiTextId::HudHealthLabel));
-    m_CounterWarningUI.SetSettings(settings.CounterWarning);
+    m_AttackWarningUI.SetSettings(settings.AttackWarning);
     m_VictoryUI.Initialize(settings.Victory);
     m_GameOverUI.Initialize(settings.GameOver);
     m_JustEvadeSettings = settings.JustEvade;

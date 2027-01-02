@@ -41,14 +41,15 @@ namespace
         {RebindableAction::Dash, InputAction::Dash, "dash", {VK_SHIFT, kNone, ControlBindings::kGamepadRightTrigger}, false, false},
         {RebindableAction::Jump, InputAction::Jump, "jump", {VK_SPACE, kNone, kPadA}, false, false},
         {RebindableAction::LockOn, InputAction::LockOn, "lockOn", {'Q', kNone, ControlBindings::kGamepadLeftTrigger}, false, false},
-        {RebindableAction::Guard, InputAction::Guard, "guard", {'G', kNone, kPadB}, false, false},
+        {RebindableAction::Guard, InputAction::Guard, "guard", {'E', kNone, kPadLeftShoulder}, false, false},
         {RebindableAction::Interact, InputAction::Interact, "interact", {'F', kNone, kNone}, false, false},
         {RebindableAction::CameraReset, InputAction::CameraReset, "cameraReset", {'C', kMouseMiddle, kPadRightThumbstick}, false, false},
         {RebindableAction::Walk, InputAction::Walk, "walk", {VK_CONTROL, kNone, kNone}, false, true},
-        {RebindableAction::DroneFire, InputAction::PodFireToggle, "droneFire", {'E', kNone, kPadLeftShoulder}, false, false},
+        {RebindableAction::DroneFire, InputAction::PodFireToggle, "droneFire", {VK_TAB, kNone, kPadB}, false, false},
         {RebindableAction::ComboModifier, InputAction::GamepadCombo, "comboModifier", {kNone, kNone, kPadRightShoulder}, false, false, false, true},
-        {RebindableAction::SelfDestruct, InputAction::SelfDestruct, "selfDestruct", {'B', kNone, kPadRightThumbstick}, true, false, true},
-        {RebindableAction::DroneProgram, InputAction::PodProgram, "droneProgram", {'R', kNone, kPadY}, true, false},
+        {RebindableAction::SelfDestruct, InputAction::SelfDestruct, "selfDestruct", {'B', kNone, kNone}, false, true, true, false,
+            {kPadLeftThumbstick, kPadRightThumbstick}},
+        {RebindableAction::DroneProgram, InputAction::PodProgram, "droneProgram", {'R', kMouseButton4, kPadY}, true, false},
     };
     static_assert(std::size(kActions) == static_cast<std::size_t>(RebindableAction::Count));
 
@@ -79,12 +80,10 @@ namespace
         {kPadView, "minus"}, {kPadDPadUp, "dpadUp"}, {kPadDPadDown, "dpadDown"}, {kPadDPadLeft, "dpadLeft"},
         {kPadDPadRight, "dpadRight"},
     };
-    // 移動・視点・特殊技 1・道具が使うキー。
-    constexpr std::uint32_t kReservedKeys[] = {'W', 'A', 'S', 'D', 'I', 'J', 'K', 'L', 'T', '1', '2', '3', '4'};
+    // 移動・視点・道具が使うキー。
+    constexpr std::uint32_t kReservedKeys[] = {'W', 'A', 'S', 'D', 'I', 'J', 'K', 'L', '1', '2', '3', '4'};
     // 十字キーは道具。
     constexpr std::uint32_t kReservedGamepad[] = {kPadDPadUp, kPadDPadDown, kPadDPadLeft, kPadDPadRight};
-    // 組み合わせボタン + X は特殊技 1。
-    constexpr std::uint32_t kReservedGamepadCombo = kPadX;
 
     template <std::size_t N>
     bool Contains(const std::uint32_t (&values)[N], std::uint32_t value)
@@ -183,11 +182,11 @@ bool ControlBindings::IsReserved(const ControlBindingsData& data, RebindableActi
     // 組み合わせボタンと後のボタンが同じだと押せない。
     if (GetAction(action).IsGamepadCombo)
     {
-        return value == kReservedGamepadCombo || value == data.Get(RebindableAction::ComboModifier, device);
+        return value == data.Get(RebindableAction::ComboModifier, device);
     }
     if (action != RebindableAction::ComboModifier) return false;
 
-    return value == kReservedGamepadCombo || std::any_of(std::begin(kActions), std::end(kActions),
+    return std::any_of(std::begin(kActions), std::end(kActions),
         [&](const ActionInfo& info) { return info.IsGamepadCombo && data.Get(info.Action, device) == value; });
 }
 

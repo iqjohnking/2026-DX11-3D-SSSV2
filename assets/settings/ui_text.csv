@@ -105,7 +105,7 @@ hud.hint.airHeavyAttack,Air Heavy Attack,空中強攻撃,空中重攻擊
 hud.hint.airAttack,Air Attack,空中攻撃,空中攻擊
 hud.hint.jump,Jump,ジャンプ,跳躍
 hud.hint.doubleJump,Double Jump,二段ジャンプ,二段跳
-hud.hint.dodge,Dodge,回避,閃避
+hud.hint.dash,Dash,ダッシュ,衝刺
 hud.hint.continueRun,Keep Dashing,ダッシュを続ける,持續衝刺
 hud.hint.justEvadeCounter,Special Counter,特殊反撃,特殊反擊
 hud.hint.justEvadeWarp,Warp Strike,瞬間追撃,瞬間追擊

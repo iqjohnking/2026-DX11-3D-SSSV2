@@ -150,7 +150,7 @@ void LucianActionController::DispatchActionEvents(float previousPhaseSeconds)
 void LucianActionController::EndActionEvents(bool isKeepingRunCameraShot)
 {
     StopEventSounds(true);
-    // 前方回避から走行へ渡す運鏡だけ残す。中断時はすべて退出する。
+    // 前方ダッシュから走行へ渡す運鏡だけ残す。中断時はすべて退出する。
     using ShotRelease = CameraShotPlayer::ShotRelease;
     if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
     {
@@ -233,7 +233,7 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
             // 続けて弾いた分では運鏡を始めない。
             if (m_ActionState == ActionState::JustParry && !m_IsParryShotEnabled) return;
 
-            // 精密防御の運鏡は、弾いた敵も画面に収める。
+            // ジャストパリィの運鏡は、弾いた敵も画面に収める。
             std::optional<DirectX::SimpleMath::Vector3> focusTarget;
             if (m_ActionState == ActionState::JustParry)
             {
@@ -263,7 +263,7 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     {
         if (m_Character.IsActionPresentationActive()) return;
 
-        // 追撃は剣が当たった時だけ鳴らす。
+        // 反撃は剣が当たった時だけ鳴らす。
         if (m_IsWarpSlashActive) return;
 
         const std::string sound(GetLucianActionEventResourceName(name));

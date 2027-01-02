@@ -15,7 +15,7 @@ class PlayableCharacterBase;
 class CameraShotPlayer final
 {
 public:
-    /// Action の終了で退出させる運鏡。ExceptRun は前方回避から走行へ渡す運鏡を残し、RunOnly はそれだけを退出させる。
+    /// Action の終了で退出させる運鏡。ExceptRun は前方ダッシュから走行へ渡す運鏡を残し、RunOnly はそれだけを退出させる。
     enum class ShotRelease { All, ExceptRun, RunOnly };
 
     /// そのフレームの最初の運鏡が、それまでの運鏡を置き換える。新しい運鏡は前の最大の重みを引き継ぎ、同じフレームに始まったものは足し合わせる。

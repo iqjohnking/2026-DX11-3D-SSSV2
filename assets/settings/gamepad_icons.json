@@ -33,7 +33,8 @@
         "space": "assets/texture/ui/keyboard-input-icons/key-space.png",
         "shift": "assets/texture/ui/keyboard-input-icons/key-shift.png",
         "mouseLeft": "assets/texture/ui/mouse-input-icons/mouse-left.png",
-        "mouseRight": "assets/texture/ui/mouse-input-icons/mouse-right.png"
+        "mouseRight": "assets/texture/ui/mouse-input-icons/mouse-right.png",
+        "mouseMove": "assets/texture/ui/mouse-input-icons/mouse-move-hor.png"
     },
     "iconTextGapRatio": 0.2,
     "promptGapRatio": 0.65,

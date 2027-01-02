@@ -75,9 +75,9 @@
         "activeSeconds": 0.3,
         "recoverySeconds": 1.0,
         "warningColor": [0.68, 0.33, 1.0, 0.88],
-        "counterWarning": {
+        "attackWarning": {
             "type": "justEvade",
-            "seconds": 0.3
+            "seconds": 0.55
         },
         "dischargeEffect": "RobotElectricDischarge",
         "attack": {

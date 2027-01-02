@@ -272,7 +272,7 @@ void StageTerrainBase::DrawAt(const Matrix& world, const Collider* collider)
         context->PSSetConstantBuffers(ShaderSlots::kTerrainBlend, 1, &buffer);
     }
     m_Dust.Bind();
-    // 地面の予告圈は、この値が残った画素（手前に角色などが無い地形）だけに映る。
+    // 地面の攻撃予告は、この値が残った画素（手前に角色などが無い地形）だけに映る。
     renderer->SetStencilReference(Renderer::kStencilGroundDecalReceiver);
     ModelRenderer::Draw(*m_Model, *m_Shader, world, m_Appearance, settings);
     renderer->SetStencilReference(0);

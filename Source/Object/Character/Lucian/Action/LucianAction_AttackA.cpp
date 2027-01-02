@@ -12,8 +12,8 @@ bool LucianActionController::BeginAttackA(const DirectX::SimpleMath::Vector3& di
 {
     if (!BeginActionAnimation(ActionState::AttackA)) return false;
 
-    // 地上の回避中に出した A は衝刺攻撃：回避の dashAttackDistance だけ前進し、今の速さから続けて踏み込む。
-    // 煞車など回避が終わった後の A は通常の A。
+    // 地上のダッシュ中に出した A はダッシュ攻撃：ダッシュの dashAttackDistance だけ前進し、今の速さから続けて踏み込む。
+    // 煞車などダッシュが終わった後の A は通常の A。
     m_DashAttackDistance = 0.0f;
     if (m_ActionState == ActionState::DashForward || m_ActionState == ActionState::DashBackward)
     {
@@ -24,7 +24,7 @@ bool LucianActionController::BeginAttackA(const DirectX::SimpleMath::Vector3& di
     m_HasRunIntent = false;
     ResetForActionStart();
     EnterSwordAttack(direction);
-    // 回避の速さのうち攻撃方向の成分（符号付き）。後方回避は後ろへ動いているので負になる。
+    // ダッシュの速さのうち攻撃方向の成分（符号付き）。後方ダッシュは後ろへ動いているので負になる。
     m_DashAttackStartSpeed = m_Character.GetMovement().GetVelocity().Dot(m_AttackMoveDirection);
     BeginActionEvents(true);
     return true;

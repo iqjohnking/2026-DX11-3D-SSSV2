@@ -25,7 +25,7 @@ namespace
     static_assert(std::size(kIconKeys) == static_cast<std::size_t>(GamepadControl::Count));
     constexpr const char* kKeyboardMouseIconKeys[] =
     {
-        "enter", "escape", "arrowUp", "arrowDown", "arrowLeft", "arrowRight", "arrowKeys", "wasd", "q", "e", "r", "t", "h", "space", "shift", "mouseLeft", "mouseRight"
+        "enter", "escape", "arrowUp", "arrowDown", "arrowLeft", "arrowRight", "arrowKeys", "wasd", "q", "e", "r", "t", "h", "space", "shift", "mouseLeft", "mouseRight", "mouseMove"
     };
     static_assert(std::size(kKeyboardMouseIconKeys) == static_cast<std::size_t>(KeyboardMouseControl::Count));
     constexpr const char* kDefinitionPath = "assets/settings/gamepad_icons.json";

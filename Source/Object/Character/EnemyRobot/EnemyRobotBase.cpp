@@ -668,11 +668,11 @@ void EnemyRobotBase::Explode()
     ObjectManager::GetInstance()->Remove(*this);
 }
 
-void EnemyRobotBase::PlayCounterWarningSound(CounterWarningType type)
+void EnemyRobotBase::PlayAttackWarningSound(AttackWarningType type)
 {
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
-        sounds->PlayOneShot((type == CounterWarningType::JustParry) ? "JustParryWarning" : "JustEvadeWarning");
+        sounds->PlayOneShot((type == AttackWarningType::JustParry) ? "JustParryWarning" : "JustEvadeWarning");
     }
 }
 

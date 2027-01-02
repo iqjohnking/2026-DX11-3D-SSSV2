@@ -1,5 +1,5 @@
 ﻿/// @file
-/// @brief 空中精密回避の反撃。敵を少し引き寄せてから連続で斬る。
+/// @brief 空中ジャスト回避の反撃。敵を少し引き寄せてから連続で斬る。
 
 #include "Object/Character/Lucian/Action/LucianActionController.h"
 

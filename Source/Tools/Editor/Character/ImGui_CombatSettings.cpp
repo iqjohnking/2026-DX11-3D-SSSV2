@@ -455,19 +455,19 @@ namespace
         return isChanged;
     }
 
-    // 命中直前の十字の予告。
-    bool DrawCounterWarning(CounterWarningSettings& warning)
+    // 命中直前の十字の攻撃予告。
+    bool DrawAttackWarning(AttackWarningSettings& warning)
     {
-        constexpr const char* kCounterWarningTypes[] = {"Just evade", "Just parry"};
+        constexpr const char* kAttackWarningTypes[] = {"Just evade", "Just parry"};
         bool isChanged = false;
         int type = static_cast<int>(warning.Type);
-        if (ImGui::Combo("Counter warning", &type, kCounterWarningTypes, 2))
+        if (ImGui::Combo("Attack warning", &type, kAttackWarningTypes, 2))
         {
-            warning.Type = static_cast<CounterWarningType>(type);
+            warning.Type = static_cast<AttackWarningType>(type);
             isChanged = true;
         }
-        ImGui::SetItemTooltip("命中直前の十字の予告で勧める対処。精密回避と弾きで十字の色が変わる（色は game_ui.json）。");
-        isChanged |= Float("Counter warning seconds", warning.Seconds, 0.01f, 0.01f, 5.0f, "%.2f", "命中の何秒前から十字の予告と警告音を出すか。");
+        ImGui::SetItemTooltip("命中直前の十字の攻撃予告で勧める対処。ジャスト回避とジャストパリィで十字の色が変わる（色は game_ui.json）。");
+        isChanged |= Float("Attack warning seconds", warning.Seconds, 0.01f, 0.01f, 5.0f, "%.2f", "命中の何秒前から十字の攻撃予告と予告音を出すか。");
         return isChanged;
     }
 
@@ -475,16 +475,16 @@ namespace
     bool DrawElectricAttack(EnemyRobotElectricAttackSettings& electric)
     {
         ImGui::SeparatorText("Electric attack");
-        ImGui::TextDisabled("Order: charge (warning circle grows) -> discharge (hit is active) -> recovery (cannot attack again).");
+        ImGui::TextDisabled("Order: charge (inner warning circle grows) -> discharge (hit is active) -> recovery (cannot attack again).");
         bool isChanged = Float("Trigger range", electric.TriggerRange, 0.01f, 0.01f, 1000.0f, "%.2f", "標的がこの距離に入ると充電を始める。\n歩いて止まる位置から届くよう、Walk の Stop distance より大きくする（小さいと保存できない）。");
-        isChanged |= Float("Hit radius", electric.Radius, 0.01f, 0.01f, 1000.0f, "%.2f", "放電が当たる球の半径（ワールド単位）。球の中心は体の中心。\n地面の警告円も同じ半径で出る。Trigger range より大きくすると、近づいた相手が逃げにくい。");
-        isChanged |= Float("Charge seconds", electric.ChargeSeconds, 0.01f, 0.01f, 60.0f, "%.2f", "充電にかける秒数。この間は動かず、地面の警告円が広がる。主役が逃げられる猶予になる。");
+        isChanged |= Float("Hit radius", electric.Radius, 0.01f, 0.01f, 1000.0f, "%.2f", "放電が当たる球の半径（ワールド単位）。球の中心は体の中心。\n地面の攻撃予告の円も同じ半径で出る。Trigger range より大きくすると、近づいた相手が逃げにくい。");
+        isChanged |= Float("Charge seconds", electric.ChargeSeconds, 0.01f, 0.01f, 60.0f, "%.2f", "充電にかける秒数。この間は動かず、地面の攻撃予告の内側の円が広がる。主役が逃げられる猶予になる。");
         isChanged |= Float("Active seconds", electric.ActiveSeconds, 0.01f, 0.01f, electric.RecoverySeconds, "%.2f", "放電の当たり判定が出ている秒数。Recovery seconds 以下にする。");
         isChanged |= Float("Recovery seconds", electric.RecoverySeconds, 0.01f, electric.ActiveSeconds, 60.0f, "%.2f", "放電してから、次に動いたり放電したりできるまでの秒数。主役が反撃できる隙になる。");
         const bool isColorChanged = ImGui::ColorEdit4("Warning color", &electric.WarningColor.x);
-        ImGui::SetItemTooltip("充電中に地面へ出す警告円の色と不透明度（各 0～1）。");
+        ImGui::SetItemTooltip("充電中に地面へ出す攻撃予告の外側の円の色と不透明度（各 0～1）。内側の円の色は全敵人共通で ground_attack_warning.json。");
         isChanged |= isColorChanged;
-        isChanged |= DrawCounterWarning(electric.CounterWarning);
+        isChanged |= DrawAttackWarning(electric.AttackWarning);
         ImGui::TextDisabled("What a hit does to the player:");
         ImGui::PushID("ElectricAttack");
         isChanged |= DrawAttack(electric.Attack);
@@ -492,12 +492,12 @@ namespace
         return isChanged;
     }
 
-    // 主役に精密防御された時の崩れ方。
+    // 主役にジャストパリィされた時の崩れ方。
     bool DrawParry(EnemyRobotParrySettings& parry)
     {
         ImGui::SeparatorText("When just parried");
         bool isChanged = ImGui::DragInt("Parries to break", &parry.RequiredCount, 0.05f, 1, 20, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("崩れるまでに必要な精密防御の回数。時間が経っても減らず、崩れると数え直す。");
+        ImGui::SetItemTooltip("崩れるまでに必要なジャストパリィの回数。時間が経っても減らず、崩れると数え直す。");
         isChanged |= Float("Vulnerable seconds", parry.VulnerableSeconds, 0.05f, 0.05f, 60.0f, "%.2f", "崩れて動けない秒数。空中で防がれた時は着地してから数える。");
         return isChanged;
     }
@@ -508,13 +508,14 @@ namespace
         ImGui::SeparatorText("Jump kick");
         ImGui::TextDisabled("Used when the player is too far for the electric attack. Its timing is in Enemy animations > JumpKick.");
         bool isChanged = Float("Min range", kick.MinRange, 0.05f, 0.01f, kick.MaxRange - 0.01f, "%.2f", "標的がこれより近いと跳び蹴りを使わず、歩いて近づいて放電する。");
-        isChanged |= Float("Max range", kick.MaxRange, 0.05f, kick.MinRange + 0.01f, kick.MoveDistance + kick.HitForward + kick.HitRadius, "%.2f", "標的がこの距離まで近づくと跳び蹴りを使う。Move distance に足の届く長さを足した距離まで。");
+        isChanged |= Float("Max range", kick.MaxRange, 0.05f, kick.MinRange + 0.01f, kick.MoveDistance + kick.Radius, "%.2f", "標的がこの距離まで近づくと跳び蹴りを使う。Move distance に Kick hit radius を足した距離まで。");
         isChanged |= Float("Move distance", kick.MoveDistance, 0.05f, 0.01f, 100.0f, "%.2f", "跳んで進む距離の上限。標的の位置は跳び越さない。足場の縁を越える時は自動で短くなる。");
+        isChanged |= Float("Kick hit radius", kick.Radius, 0.01f, 0.01f, 1000.0f, "%.2f", "蹴りが当たる球の半径（ワールド単位）。球の中心は体の中心で、跳んでいる体と一緒に動く。\n小さくしすぎて Max range に届かなくなると保存できない。");
         isChanged |= Float("Jump height", kick.JumpHeight, 0.01f, 0.01f, 100.0f, "%.2f", "足元が上がる高さ。高いほど空中にいる時間も長くなり、同じ距離をゆっくり進む。");
         isChanged |= Float("Kick recovery seconds", kick.RecoverySeconds, 0.01f, 0.01f, 60.0f, "%.2f", "着地してから次に動けるまでの秒数。主役が反撃できる隙になる。");
         isChanged |= Float("Kick cooldown seconds", kick.CooldownSeconds, 0.05f, 0.0f, 600.0f, "%.2f", "蹴り始めてから、次に跳び蹴りを使えるまでの秒数。この間は歩いて近づいて放電する。");
         ImGui::PushID("JumpKick");
-        isChanged |= DrawCounterWarning(kick.CounterWarning);
+        isChanged |= DrawAttackWarning(kick.AttackWarning);
         ImGui::TextDisabled("What a hit does to the player:");
         isChanged |= DrawAttack(kick.Attack);
         ImGui::PopID();

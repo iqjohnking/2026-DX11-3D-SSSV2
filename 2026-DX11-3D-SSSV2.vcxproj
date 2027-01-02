@@ -108,7 +108,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\File\AssetPath.cpp" />
     <ClCompile Include="Source\Camera\CameraInteractionSettingsLoader.cpp" />
     <ClCompile Include="Source\Collision\AttackSettingsLoader.cpp" />
-    <ClCompile Include="Source\Object\Character\CounterWarningSettingsLoader.cpp" />
+    <ClCompile Include="Source\Object\Character\AttackWarningSettingsLoader.cpp" />
     <ClCompile Include="Source\File\IniFile.cpp" />
     <ClCompile Include="third_party\imgui\imgui.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
@@ -258,8 +258,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\CharacterWeight.h" />
     <ClInclude Include="Source\Object\Character\PlayableCharacterBase.h" />
     <ClInclude Include="Source\Object\Character\VictoryAnimationSettings.h" />
-    <ClInclude Include="Source\Object\Character\CounterWarningSettings.h" />
-    <ClInclude Include="Source\Object\Character\CounterWarningSettingsLoader.h" />
+    <ClInclude Include="Source\Object\Character\AttackWarningSettings.h" />
+    <ClInclude Include="Source\Object\Character\AttackWarningSettingsLoader.h" />
     <ClInclude Include="Source\Object\Character\EnemyBase.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotBase.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotMelee.h" />
@@ -1105,7 +1105,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\UI\HUD\CutsceneSkipUI.h" />
     <ClInclude Include="Source\UI\HUD\DroneCooldownUI.h" />
     <ClInclude Include="Source\UI\HUD\MinimapUI.h" />
-    <ClInclude Include="Source\UI\HUD\CounterWarningUI.h" />
+    <ClInclude Include="Source\UI\HUD\AttackWarningUI.h" />
     <ClInclude Include="Source\UI\HUD\VictoryUI.h" />
     <ClInclude Include="Source\UI\HUD\BannerUI.h" />
     <ClInclude Include="Source\UI\HUD\GameOverUI.h" />
@@ -1120,7 +1120,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\UI\HUD\CutsceneSkipUI.cpp" />
     <ClCompile Include="Source\UI\HUD\DroneCooldownUI.cpp" />
     <ClCompile Include="Source\UI\HUD\MinimapUI.cpp" />
-    <ClCompile Include="Source\UI\HUD\CounterWarningUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\AttackWarningUI.cpp" />
     <ClCompile Include="Source\UI\HUD\VictoryUI.cpp" />
     <ClCompile Include="Source\UI\HUD\BannerUI.cpp" />
     <ClCompile Include="Source\UI\HUD\GameOverUI.cpp" />
@@ -1315,7 +1315,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\settings\enemy_robot.json" />
     <None Include="assets\settings\enemy_robot_ranged.json" />
     <None Include="assets\settings\enemy_robot_flying.json" />
-    <None Include="assets\settings\attack_warning.json" />
+    <None Include="assets\settings\ground_attack_warning.json" />
     <None Include="assets\settings\ground_indicator.json" />
     <None Include="assets\settings\offscreen_enemy_indicator.json" />
     <None Include="assets\settings\enemy_alert_sign.json" />

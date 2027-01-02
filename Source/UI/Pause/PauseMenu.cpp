@@ -282,37 +282,33 @@ void PauseMenu::UpdateControlsRibbon(float realDeltaTime)
 
 PauseMenu::Command PauseMenu::UpdateControls(const InputActions& input, int vertical, int horizontal, bool isConfirm)
 {
-    const int rowCount = static_cast<int>(RebindableAction::Count);
-    const int columnCount = static_cast<int>(BindingDevice::Count);
     if (vertical || horizontal)
     {
         m_ControlsNotice = {};
     }
-    m_SelectedOption = (m_SelectedOption + rowCount + vertical) % rowCount;
-    // 未実装の行は飛ばす。動かしていないときは下へ送る。
-    while (ControlBindings::GetAction(static_cast<RebindableAction>(m_SelectedOption)).IsUnimplemented)
-    {
-        m_SelectedOption = (m_SelectedOption + rowCount + (vertical < 0 ? -1 : 1)) % rowCount;
-    }
-    if (horizontal)
-    {
-        // 変えられない列は飛ばす。端では止める。
-        int column = m_SelectedColumn + horizontal;
-        while (column >= 0 && column < columnCount &&
-            !ControlBindings::IsEditable(static_cast<RebindableAction>(m_SelectedOption), static_cast<BindingDevice>(column)))
-        {
-            column += horizontal;
-        }
-        if (column >= 0 && column < columnCount) m_SelectedColumn = column;
-    }
-    ClampControlsColumn();
+    // 変えられない行と列も、割り当てを見られるように選べる。
+    m_SelectedOption = (m_SelectedOption + kControlsRowCount + vertical) % kControlsRowCount;
+    m_SelectedColumn = std::clamp(m_SelectedColumn + horizontal, 0, static_cast<int>(BindingDevice::Count) - 1);
     if (isConfirm)
     {
         m_ControlsNotice = {};
-        m_IsCapturing = true;
+        if (IsControlsRowEditable() &&
+            ControlBindings::IsEditable(static_cast<RebindableAction>(m_SelectedOption), static_cast<BindingDevice>(m_SelectedColumn)))
+        {
+            m_IsCapturing = true;
+        }
+        else
+        {
+            m_ControlsNotice = {PauseControlsNotice::Kind::Reserved};
+        }
     }
     else if (input.IsPressed(InputAction::MenuResetItem))
     {
+        if (!IsControlsRowEditable())
+        {
+            m_ControlsNotice = {PauseControlsNotice::Kind::Reserved};
+            return Command::None;
+        }
         m_IsConfirmYes = false;
         m_Screen = Screen::ConfirmResetItem;
     }
@@ -357,19 +353,10 @@ PauseMenu::Command PauseMenu::UpdateCapture(const InputActions& input, const Pla
     return Command::PreferencesChanged;
 }
 
-void PauseMenu::ClampControlsColumn()
+bool PauseMenu::IsControlsRowEditable() const
 {
-    const RebindableAction action = static_cast<RebindableAction>(m_SelectedOption);
-    while (m_SelectedColumn > 0 && !ControlBindings::IsEditable(action, static_cast<BindingDevice>(m_SelectedColumn)))
-    {
-        --m_SelectedColumn;
-    }
-    // 左に変えられる列がなければ右へ送る。
-    while (m_SelectedColumn < static_cast<int>(BindingDevice::Count) - 1 &&
-        !ControlBindings::IsEditable(action, static_cast<BindingDevice>(m_SelectedColumn)))
-    {
-        ++m_SelectedColumn;
-    }
+    return m_SelectedOption < static_cast<int>(RebindableAction::Count) &&
+        !ControlBindings::GetAction(static_cast<RebindableAction>(m_SelectedOption)).IsUnimplemented;
 }
 
 std::vector<const PreferenceOption*> PauseMenu::GetPageOptions() const

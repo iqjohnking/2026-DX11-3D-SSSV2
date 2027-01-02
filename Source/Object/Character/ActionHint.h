@@ -7,7 +7,7 @@ enum class InputAction;
 enum class ActionHintId
 {
     AttackA, AttackB, AttackC, HeavyAttack, AirHeavyAttack, AirAttack,
-    Jump, DoubleJump, Dodge, ContinueRun, JustEvadeCounter, JustEvadeWarp, Count
+    Jump, DoubleJump, Dash, ContinueRun, JustEvadeCounter, JustEvadeWarp, Count
 };
 
 /// ゲーム中に表示する操作の種類と表示文を関連付ける。

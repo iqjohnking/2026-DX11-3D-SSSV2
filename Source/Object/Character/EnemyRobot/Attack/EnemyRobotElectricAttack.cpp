@@ -41,7 +41,7 @@ bool EnemyRobotElectricAttack::Initialize(const EnemyRobotElectricAttackSettings
 
 bool EnemyRobotElectricAttack::CreateGroundWarning(std::string& error)
 {
-    // 蓄電の範囲を地面へ出す予告。
+    // 蓄電の範囲を地面へ出す攻撃予告。
     std::shared_ptr<GroundAttackWarning> warning = std::make_shared<GroundAttackWarning>();
     if (!warning->Initialize(m_Owner.weak_from_this(), error)) return false;
     ObjectManager::GetInstance()->Add(warning);
@@ -65,11 +65,12 @@ bool EnemyRobotElectricAttack::CanStart() const
 void EnemyRobotElectricAttack::Begin(float dischargeEventSeconds)
 {
     m_ChargeRemainingSeconds = m_Settings.ChargeSeconds;
-    m_DischargeRemainingSeconds = m_ChargeRemainingSeconds + dischargeEventSeconds;
+    m_SecondsToDischarge = m_ChargeRemainingSeconds + dischargeEventSeconds;
+    m_DischargeRemainingSeconds = m_SecondsToDischarge;
     m_IsCharging = true;
     m_IsDischargeAnimationStarted = false;
     m_HasDischarged = false;
-    m_HasPlayedCounterWarning = false;
+    m_HasPlayedAttackWarning = false;
     m_IsChargeSoundActive = m_ChargeSound.Play("RobotElectricCharge");
 }
 
@@ -108,7 +109,6 @@ bool EnemyRobotElectricAttack::OnDischargeMarker()
         attack->IsEnabled = true;
         m_ActiveRemainingSeconds = m_Settings.ActiveSeconds;
         ++attack->Activation;
-        m_HasDischargedThisFrame = true;
         m_HasHit = false;
     }
     m_DischargeParticles.EmitAt(m_Owner.GetWorldPosition());
@@ -143,7 +143,7 @@ void EnemyRobotElectricAttack::End()
 std::optional<float> EnemyRobotElectricAttack::GetChargeProgress() const
 {
     if (!m_IsCharging || m_HasDischarged) return std::nullopt;
-    return std::clamp(1.0f - m_ChargeRemainingSeconds / m_Settings.ChargeSeconds, 0.0f, 1.0f);
+    return std::clamp(1.0f - m_DischargeRemainingSeconds / m_SecondsToDischarge, 0.0f, 1.0f);
 }
 
 std::optional<float> EnemyRobotElectricAttack::GetSecondsUntilDischarge() const
@@ -156,7 +156,6 @@ std::optional<float> EnemyRobotElectricAttack::GetSecondsUntilDischarge() const
 
 void EnemyRobotElectricAttack::BeginFrame(float deltaTime)
 {
-    m_HasDischargedThisFrame = false;
     // 放電の判定は activeSeconds の間だけ残す。命中は一回の放電につき一度まで。
     m_ActiveRemainingSeconds = std::max(0.0f, m_ActiveRemainingSeconds - deltaTime);
     if (m_ActiveRemainingSeconds <= 0.0f)
@@ -170,12 +169,12 @@ void EnemyRobotElectricAttack::BeginFrame(float deltaTime)
 
 void EnemyRobotElectricAttack::UpdatePresentation()
 {
-    if (!m_HasPlayedCounterWarning)
+    if (!m_HasPlayedAttackWarning)
     {
-        if (const std::optional<EnemyBase::CounterWarning> warning = GetCounterWarning())
+        if (const std::optional<EnemyBase::AttackWarning> warning = GetAttackWarning())
         {
-            m_HasPlayedCounterWarning = true;
-            EnemyRobotBase::PlayCounterWarningSound(warning->Type);
+            m_HasPlayedAttackWarning = true;
+            EnemyRobotBase::PlayAttackWarningSound(warning->Type);
         }
     }
     const std::optional<float> chargeProgress = GetChargeProgress();
@@ -188,7 +187,6 @@ void EnemyRobotElectricAttack::UpdatePresentation()
 void EnemyRobotElectricAttack::Reset()
 {
     m_ActiveRemainingSeconds = 0.0f;
-    m_HasDischargedThisFrame = false;
     if (Collider* attack = m_Owner.FindCollider(m_ColliderId))
     {
         attack->IsEnabled = false;
@@ -196,18 +194,12 @@ void EnemyRobotElectricAttack::Reset()
     m_DischargeParticles.ClearParticles();
 }
 
-std::optional<EnemyBase::CounterWarning> EnemyRobotElectricAttack::GetCounterWarning() const
+std::optional<EnemyBase::AttackWarning> EnemyRobotElectricAttack::GetAttackWarning() const
 {
-    const CounterWarningSettings& warning = m_Settings.CounterWarning;
+    const AttackWarningSettings& warning = m_Settings.AttackWarning;
     const std::optional<float> seconds = GetSecondsUntilDischarge();
     if (!m_Owner.IsAlive() || !seconds || *seconds > warning.Seconds) return std::nullopt;
-    return EnemyBase::CounterWarning{m_Owner.GetBodyCenter(), 1.0f - *seconds / warning.Seconds, warning.Type};
-}
-
-// 回避の出発位置は、精密回避を促す放電が始まったフレームだけ調べる。
-bool EnemyRobotElectricAttack::IsJustEvadeStart(ColliderId attackId) const
-{
-    return m_HasDischargedThisFrame && attackId == m_ColliderId && m_Settings.CounterWarning.Type == CounterWarningType::JustEvade;
+    return EnemyBase::AttackWarning{m_Owner.GetBodyCenter(), 1.0f - *seconds / warning.Seconds, warning.Type};
 }
 
 void EnemyRobotElectricAttack::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
@@ -238,6 +230,6 @@ void EnemyRobotElectricAttack::OnCollision(ObjectBase&, ColliderId ownColliderId
     const Vector3 direction = otherCollider.GetCenter() - ownCollider.GetCenter();
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
     hit.AttackerId = m_Owner.GetId();
-    // 精密防御されると、この中で攻撃が中断される。
+    // ジャストパリィされると、この中で攻撃が中断される。
     target->TakeHit(hit);
 }

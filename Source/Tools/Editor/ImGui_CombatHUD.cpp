@@ -19,8 +19,8 @@
 namespace
 {
     enum Section { Health, LockOn, Warning, JustEvade, Victory, GameOver, Count };
-    constexpr std::array<const char*, Count> kLabels{"Health", "Lock-on", "Counter warning", "Just evade", "Victory", "Game over"};
-    constexpr std::array<const char*, Count> kKeys{"health", "lockOn", "counterWarning", "justEvade", "victory", "gameOver"};
+    constexpr std::array<const char*, Count> kLabels{"Health", "Lock-on", "Attack warning", "Just evade", "Victory", "Game over"};
+    constexpr std::array<const char*, Count> kKeys{"health", "lockOn", "attackWarning", "justEvade", "victory", "gameOver"};
     // 再生の長さ。実際の予告秒数は各敵人の攻撃設定にあり、ここでは見た目の確認だけに使う。
     constexpr float kWarningPreviewSeconds = 0.3f;
 
@@ -113,9 +113,9 @@ namespace
         if (Apply(document, hud, texts))
         {
             // 旧設定にも、ゲームで使う初期値のスライダーを表示する。
-            if (!document.at("counterWarning").contains("opacity"))
+            if (!document.at("attackWarning").contains("opacity"))
             {
-                document.at("counterWarning")["opacity"] = CounterWarningUISettings{}.Opacity;
+                document.at("attackWarning")["opacity"] = AttackWarningUISettings{}.Opacity;
             }
             s_Saved = document;
             s_Draft = std::move(document);
@@ -284,9 +284,9 @@ void ImGui_CombatHUD::Draw(GameUIManager& hud, const UiTextData& texts, const Ca
                 s_IsPreviewEnabled = false;
             }
         }
-        state.CounterWarningPosition = camera.GetTarget();
-        state.CounterWarningProgress = s_WarningProgress;
-        state.CounterWarningKind = s_IsParryWarningPreviewed ? CounterWarningType::JustParry : CounterWarningType::JustEvade;
+        state.AttackWarningPosition = camera.GetTarget();
+        state.AttackWarningProgress = s_WarningProgress;
+        state.AttackWarningKind = s_IsParryWarningPreviewed ? AttackWarningType::JustParry : AttackWarningType::JustEvade;
     }
 }
 

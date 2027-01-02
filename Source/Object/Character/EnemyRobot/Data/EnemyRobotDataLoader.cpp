@@ -19,7 +19,7 @@
 #endif
 
 #include "Object/Character/CharacterMovementSettingsLoader.h"
-#include "Object/Character/CounterWarningSettingsLoader.h"
+#include "Object/Character/AttackWarningSettingsLoader.h"
 
 // ===== 読み込み =====
 
@@ -195,7 +195,7 @@ namespace
 
     EnemyRobotElectricAttackSettings ReadElectricAttack(const Json& object, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"triggerRange", "radius", "chargeSeconds", "activeSeconds", "recoverySeconds", "warningColor", "counterWarning", "dischargeEffect", "attack"},
+        JsonData::CheckKeys(object, {"triggerRange", "radius", "chargeSeconds", "activeSeconds", "recoverySeconds", "warningColor", "attackWarning", "dischargeEffect", "attack"},
             true, context);
         EnemyRobotElectricAttackSettings settings;
         JsonData::ReadPositive(object, "triggerRange", settings.TriggerRange, context);
@@ -208,8 +208,8 @@ namespace
             JsonData::Fail(context + ".activeSeconds", "must not exceed recoverySeconds.");
         }
         JsonData::ReadColor01(object, "warningColor", settings.WarningColor, context);
-        CounterWarningSettingsLoader::Read(JsonData::Object(object, "counterWarning", context), settings.CounterWarning,
-            context + ".counterWarning");
+        AttackWarningSettingsLoader::Read(JsonData::Object(object, "attackWarning", context), settings.AttackWarning,
+            context + ".attackWarning");
         JsonData::Read(object, "dischargeEffect", settings.DischargeEffect, context);
         if (settings.DischargeEffect.empty()) JsonData::Fail(context + ".dischargeEffect", "must not be empty.");
         AttackSettingsLoader::Read(JsonData::Object(object, "attack", context), settings.Attack, true, context + ".attack");
@@ -223,7 +223,7 @@ namespace
     EnemyRobotJumpKickSettings ReadJumpKick(const Json& object, const std::string& context)
     {
         JsonData::CheckKeys(object, {"minRange", "maxRange", "moveDistance", "jumpHeight", "recoverySeconds", "cooldownSeconds",
-            "hitForward", "hitHeight", "hitRadius", "counterWarning", "attack"}, true, context);
+            "radius", "attackWarning", "attack"}, true, context);
         EnemyRobotJumpKickSettings settings;
         JsonData::ReadPositive(object, "minRange", settings.MinRange, context);
         JsonData::ReadPositive(object, "maxRange", settings.MaxRange, context);
@@ -231,20 +231,18 @@ namespace
         JsonData::ReadPositive(object, "jumpHeight", settings.JumpHeight, context);
         JsonData::ReadPositive(object, "recoverySeconds", settings.RecoverySeconds, context);
         JsonData::ReadNonNegative(object, "cooldownSeconds", settings.CooldownSeconds, context);
-        JsonData::ReadPositive(object, "hitForward", settings.HitForward, context);
-        JsonData::ReadPositive(object, "hitHeight", settings.HitHeight, context);
-        JsonData::ReadPositive(object, "hitRadius", settings.HitRadius, context);
+        JsonData::ReadPositive(object, "radius", settings.Radius, context);
         if (settings.MinRange >= settings.MaxRange)
         {
             JsonData::Fail(context + ".minRange", "must be less than maxRange.");
         }
-        // 一番遠くから跳んでも足が届くこと。
-        if (settings.MaxRange > settings.MoveDistance + settings.HitForward + settings.HitRadius)
+        // 一番遠くから跳んでも判定が届くこと。
+        if (settings.MaxRange > settings.MoveDistance + settings.Radius)
         {
-            JsonData::Fail(context + ".maxRange", "must not exceed moveDistance + hitForward + hitRadius.");
+            JsonData::Fail(context + ".maxRange", "must not exceed moveDistance + radius.");
         }
-        CounterWarningSettingsLoader::Read(JsonData::Object(object, "counterWarning", context), settings.CounterWarning,
-            context + ".counterWarning");
+        AttackWarningSettingsLoader::Read(JsonData::Object(object, "attackWarning", context), settings.AttackWarning,
+            context + ".attackWarning");
         AttackSettingsLoader::Read(JsonData::Object(object, "attack", context), settings.Attack, true, context + ".attack");
         if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Melee)
         {
@@ -667,7 +665,7 @@ namespace
         electric["activeSeconds"] = JsonData::Number(attack.ActiveSeconds);
         electric["recoverySeconds"] = JsonData::Number(attack.RecoverySeconds);
         electric["warningColor"] = JsonData::Numbers(attack.WarningColor);
-        CounterWarningSettingsLoader::Write(electric["counterWarning"], attack.CounterWarning);
+        AttackWarningSettingsLoader::Write(electric["attackWarning"], attack.AttackWarning);
         AttackSettingsLoader::Write(electric["attack"], attack.Attack);
     }
 
@@ -679,10 +677,8 @@ namespace
         kick["jumpHeight"] = JsonData::Number(settings.JumpHeight);
         kick["recoverySeconds"] = JsonData::Number(settings.RecoverySeconds);
         kick["cooldownSeconds"] = JsonData::Number(settings.CooldownSeconds);
-        kick["hitForward"] = JsonData::Number(settings.HitForward);
-        kick["hitHeight"] = JsonData::Number(settings.HitHeight);
-        kick["hitRadius"] = JsonData::Number(settings.HitRadius);
-        CounterWarningSettingsLoader::Write(kick["counterWarning"], settings.CounterWarning);
+        kick["radius"] = JsonData::Number(settings.Radius);
+        AttackWarningSettingsLoader::Write(kick["attackWarning"], settings.AttackWarning);
         AttackSettingsLoader::Write(kick["attack"], settings.Attack);
     }
 

@@ -112,7 +112,7 @@ enum class UiTextId
     HudHintAirAttack,
     HudHintJump,
     HudHintDoubleJump,
-    HudHintDodge,
+    HudHintDash,
     HudHintContinueRun,
     HudHintJustEvadeCounter,
     HudHintJustEvadeWarp,

@@ -16,7 +16,7 @@ using Vector3 = DirectX::SimpleMath::Vector3;
 namespace
 {
     // 通常移動の速さを目標へ近づける。停止・低速からは歩法の StartSpeed で踏み出し、Acceleration で目標まで上げる。
-    // 目標より速いとき（Run から Walk へ、回避の直後など）は Deceleration で下げる。0 はどちらも即座に目標へ。
+    // 目標より速いとき（Run から Walk へ、ダッシュの直後など）は Deceleration で下げる。0 はどちらも即座に目標へ。
     float StepLocomotionSpeed(float currentSpeed, float targetSpeed, const LucianActionSettings& gait, float deltaTime)
     {
         if (currentSpeed < targetSpeed)
@@ -252,7 +252,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     // 止まる演出（RunToStop）を挟む三つの場合。どれも移動入力がないときだけ使う（下の選択を参照）。
     // ・走行から放した：放す途中で浅い傾き（Walk）を数フレーム通っても、猶予が残っていれば止まる演出にする。
     //   Jog からは入らない。素材は全速の走行用で、出だしが Jog より速く、止まるときに逆に加速して見えるため。
-    // ・方向を放して終わった前方回避：UpdateDash が m_IsRunToStopRequested を立てて終わる。
+    // ・方向を放して終わった前方ダッシュ：UpdateDash が m_IsRunToStopRequested を立てて終わる。
     // ・再生中の RunToStop：最後まで続ける。移動入力が入れば通常の選択に戻り、そこで取り消される。
     const bool isReleasedFromRun = m_RunToStopGraceSeconds > 0.0f &&
         (currentAnimation == Animation::Run || currentAnimation == Animation::Walk);
@@ -287,7 +287,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         nextAnimation = Animation::Land;
     }
-    // 止まる演出の間の Actionの入力（攻撃・回避など）は、通常状態の規則でそのまま始まる。
+    // 止まる演出の間の Actionの入力（攻撃・ダッシュなど）は、通常状態の規則でそのまま始まる。
     else if (!movementInput.HasMoveInput && (isReleasedFromRun || isDashStopping || isStopPlaying))
     {
         nextAnimation = Animation::RunToStop;
@@ -361,7 +361,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         }
     }
     // ----- 走行方向を覚える -----
-    // Action終了時の切替では今回の移動方向がまだない。回避から引き継いだ走行方向を保持する。
+    // Action終了時の切替では今回の移動方向がまだない。ダッシュから引き継いだ走行方向を保持する。
     if (nextAnimation == Animation::Run && movementInput.HasMoveInput && !isInAir &&
         HasDirection(m_PreviousMoveDirection))
     {
@@ -432,12 +432,12 @@ void LucianActionController::PrepareRunToStop(Animation currentAnimation, const 
 {
     // ===== 特例：止まる演出の「姿勢が先に止まり、体が少し滑ってから止まる」 =====
     // 素材（DX11_Lucian_SF_Run_To_Stop）の腰は、姿勢が止まる前にほぼ止まっていて、そのままでは釘付けのように見える。
-    // 前方回避から入ると、以前は先行表示の分だけ姿勢が移動より先に進み、偶然この滑りが出ていた。
+    // 前方ダッシュから入ると、以前は先行表示の分だけ姿勢が移動より先に進み、偶然この滑りが出ていた。
     // それを設定（actions.RunToStop.rootMotionDelaySeconds）として明示し、走行から入ったときにも同じ滑りを出す。
     // 素材の移動を姿勢の後ろに作り直せば、この特例は要らなくなる。
     // 経緯と調整方法：docs/トラブルシューティング/root-motion-run-to-stop.md「姿勢が止まってから体が滑る」。
     m_Character.m_AnimationController.SetRootMotionDelaySeconds(m_Character.m_ActionSettings.RunToStop.RootMotionDelaySeconds);
-    // 前方回避から先行表示していた分は、すでに再生済み。Phaseの時計も Action時計の位置から数え、
+    // 前方ダッシュから先行表示していた分は、すでに再生済み。Phaseの時計も Action時計の位置から数え、
     // 停止位置で待つ長さを走行から入ったときと同じにする（走行からは 0 秒から）。
     if (nextPhaseSettings)
     {
@@ -447,7 +447,7 @@ void LucianActionController::PrepareRunToStop(Animation currentAnimation, const 
     }
     m_ActionStartYaw = m_Character.GetWorldRotation().y;
     // 走行（放す途中の Walk も）から入るときは、混合の間を今の速さで運ぶ。
-    // 前方回避からは回避自身が出だしの速さまで減速済みで、先行表示も済んでいるため運ばない。
+    // 前方ダッシュからはダッシュ自身が出だしの速さまで減速済みで、先行表示も済んでいるため運ばない。
     m_IsRunToStopCarrying = currentAnimation == Animation::Run || currentAnimation == Animation::Walk;
     m_RunToStopCarrySpeed = m_LocomotionSpeed;
     m_RunToStopCarryDirection = m_LocomotionDirection;
@@ -536,7 +536,7 @@ Vector3 LucianActionController::UpdateMoveInputVelocity(const MovementInput& mov
     return velocity;
 }
 
-// 接地していれば、空中で使った二段ジャンプ・空中衝刺・空中攻撃を戻す。
+// 接地していれば、空中で使った二段ジャンプ・空中ダッシュ・空中攻撃を戻す。
 void LucianActionController::ResetAirAbilitiesIfGrounded()
 {
     if (m_Character.GetMovement().IsGrounded())

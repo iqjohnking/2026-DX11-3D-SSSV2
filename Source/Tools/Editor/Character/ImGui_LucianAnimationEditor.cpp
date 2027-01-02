@@ -87,7 +87,7 @@ namespace
         return nullptr;
     }
 
-    // A の Phase の長さ（ゲーム時間の秒）。終わりが決まらない Phase は nullopt。回避は最長の長さ。
+    // A の Phase の長さ（ゲーム時間の秒）。終わりが決まらない Phase は nullopt。ダッシュは最長の長さ。
     std::optional<float> GetSourcePhaseSeconds(const LucianCharacter& character, State animationState)
     {
         const LucianActionPhaseSettings* phase = FindTimedPhase(character.GetActionSettings(), animationState);

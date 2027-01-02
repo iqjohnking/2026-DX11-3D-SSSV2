@@ -22,6 +22,11 @@ struct PauseControlsNotice
     RebindableAction SwappedAction = RebindableAction::LightAttack;
 };
 
+/// 操作ページで選べる行。RebindableAction の番号の後に、表示だけの移動と視点が続く。
+constexpr int kControlsMoveRow = static_cast<int>(RebindableAction::Count);
+constexpr int kControlsLookRow = kControlsMoveRow + 1;
+constexpr int kControlsRowCount = kControlsLookRow + 1;
+
 /// 描画に必要な選択状態だけを渡す。操作の判断は PauseMenu が行う。
 struct PauseMenuViewState
 {

@@ -13,7 +13,7 @@ class EnemyRobotBase;
 struct Collider;
 struct StageCollisionData;
 
-/// 踏み切って前へ跳び、両足で蹴る攻撃。溜め・空中・着地後の硬直の進み、水平の移動、足先の判定、十字の予告を持つ。
+/// 踏み切って前へ跳び、両足で蹴る攻撃。溜め・空中・着地後の硬直の進み、水平の移動、体を包む球の判定、十字の攻撃予告を持つ。
 /// 上下の動きは重力に任せ、動作には高さを含めない。足場の外へ出ない距離だけ跳ぶ。
 /// 行動層が Begin・TakeOff・StartHit・EndHit・Update・End で進め、持ち主は毎フレームの更新と衝突をここへ渡す。
 class EnemyRobotJumpKick final
@@ -27,7 +27,7 @@ public:
     void Initialize(const EnemyRobotJumpKickSettings& settings) { m_Settings = settings; }
 
     // ===== AI から =====
-    /// 今の場所から targetPosition（足元）へ跳んで、足場から落ちずに足が届くか。
+    /// 今の場所から targetPosition（足元）へ跳んで、足場から落ちずに蹴りが届くか。
     bool CanReach(const StageCollisionData& collision, const DirectX::SimpleMath::Vector3& targetPosition) const;
 
     // ===== 行動層から =====
@@ -54,13 +54,9 @@ public:
     void End();
 
     // ===== 持ち主から =====
-    /// 持ち主の Update の前。
-    void BeginFrame() { m_HasHitStartedThisFrame = false; }
-    /// 持ち主の Update の後。十字の予告の音を一度だけ鳴らす。
+    /// 持ち主の Update の後。十字の攻撃予告の音を一度だけ鳴らす。
     void UpdatePresentation();
-    std::optional<EnemyBase::CounterWarning> GetCounterWarning() const;
-    /// attackId が精密回避を促す蹴りの判定で、判定を開いたフレームなら true。
-    bool IsJustEvadeStart(ColliderId attackId) const;
+    std::optional<EnemyBase::AttackWarning> GetAttackWarning() const;
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const;
     /// target は持ち主が FindHitTarget で選んだ相手。この判定でなければ何もしない。
     void OnCollision(ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider, CharacterBase* target);
@@ -85,7 +81,6 @@ private:
     float m_MoveSpeed = 0.0f;
     float m_RemainingDistance = 0.0f;
     // ----- 判定 -----
-    bool m_HasHitStartedThisFrame = false;
     bool m_HasHit = false;
-    bool m_HasPlayedCounterWarning = false;
+    bool m_HasPlayedAttackWarning = false;
 };

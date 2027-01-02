@@ -176,7 +176,7 @@ struct CharacterMovementComponent::MovementStep
     // maxDescentSpeed を指定すると、滑り落ちる速さの下向き成分をその値までに抑える。gravity は負の重力加速度。
     void ApplySteepSlide(float deltaTime, float gravity, std::optional<float> maxDescentSpeed);
     void UpdateGroundProbe();
-    // 高度を保つ間（空中回避など）も、歩ける面に足が埋まったら面の上へ持ち上げて接地にする。下へは追従しない。
+    // 高度を保つ間（空中ダッシュなど）も、歩ける面に足が埋まったら面の上へ持ち上げて接地にする。下へは追従しない。
     void LiftOntoWalkableGround();
     // 崖際の停止。進んだ先に歩ける床がなければ、この小ステップを startPosition へ戻す。
     void PreventLedgeFall(const Vector3& startPosition);

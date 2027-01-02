@@ -507,7 +507,7 @@ std::vector<CollisionSystem::PendingPair> CollisionSystem::BuildPendingPairs(std
 
 void CollisionSystem::ResolveResponses(const std::vector<std::shared_ptr<ObjectBase>>& objects, std::vector<PendingPair>& pending)
 {
-    // 各オブジェクトは全接触から防御や命中対象を選ぶ。全員の判定が終わるまで効果を実行しない。
+    // 各オブジェクトは全接触からガードや命中対象を選ぶ。全員の判定が終わるまで効果を実行しない。
     for (const std::shared_ptr<ObjectBase>& object : objects)
     {
         std::vector<CollisionEvent> events;

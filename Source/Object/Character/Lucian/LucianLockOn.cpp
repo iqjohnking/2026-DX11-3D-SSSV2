@@ -16,8 +16,6 @@ using namespace DirectX::SimpleMath;
 namespace
 {
     constexpr float kSwitchMinDirectionDot = 0.70710678f; // cos(45°)
-    // 45° 内に候補が無い時だけ使う範囲。反対側の敵へは切り替えない。
-    constexpr float kSwitchFallbackDirectionDot = -0.17364818f; // cos(100°)
     constexpr float kSwitchAnglePenalty = 2.0f;
     // 鎖定できる視野。画面端 (NDC ±1) の外側にこれだけ余白を足す。1.25 で上下左右に画面半分の 1/4 ずつ広い。
     constexpr float kViewMarginNdc = 1.25f;
@@ -130,6 +128,23 @@ bool LucianLockOn::ChangeTarget(const Vector2& switchDirection, const Camera* ca
     return true;
 }
 
+bool LucianLockOn::ChangeTargetInOrder(bool isReversed, const Camera* camera)
+{
+    // 方向の側に一体でもいればそこから選ぶ。NDC は上が正。
+    constexpr float kSameSideDot = 0.0f;
+    const float sign = isReversed ? -1.0f : 1.0f;
+    for (const Vector2& direction : {Vector2(sign, 0.0f), Vector2(0.0f, -sign)})
+    {
+        const std::uint64_t targetId = SelectTarget(camera, direction, std::nullopt, kSameSideDot);
+        if (targetId == 0 || targetId == m_TargetId) continue;
+
+        m_TargetId = targetId;
+        m_HiddenSeconds = 0.0f;
+        return true;
+    }
+    return false;
+}
+
 void LucianLockOn::SwitchTarget(const CharacterBase& target)
 {
     if (m_TargetId == 0 || !IsCandidate(target, m_Settings.ReleaseDistance)) return;
@@ -166,7 +181,8 @@ std::optional<Vector3> LucianLockOn::GetCandidatePosition(const Camera* camera) 
     return GetLockOnPosition(*candidate);
 }
 
-std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std::optional<Vector2>& switchDirection, const std::optional<Vector3>& sightOrigin) const
+std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std::optional<Vector2>& switchDirection, const std::optional<Vector3>& sightOrigin,
+    float minDirectionDot) const
 {
     if (!gameplayCamera) return 0;
 
@@ -219,7 +235,7 @@ std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std
             if (distance <= 0.0f) continue;
 
             const float directionDot = (offset / distance).Dot(*switchDirection);
-            if (directionDot < kSwitchFallbackDirectionDot) continue;
+            if (directionDot < minDirectionDot) continue;
 
             const float score = distance * (1.0f + (1.0f - directionDot) * kSwitchAnglePenalty);
             if (directionDot >= kSwitchMinDirectionDot && score < bestSwitchScore)

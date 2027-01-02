@@ -67,12 +67,10 @@
         "jumpHeight": 0.6,
         "recoverySeconds": 0.8,
         "cooldownSeconds": 6.0,
-        "hitForward": 0.85,
-        "hitHeight": 0.55,
-        "hitRadius": 0.4,
-        "counterWarning": {
+        "radius": 1.25,
+        "attackWarning": {
             "type": "justEvade",
-            "seconds": 0.3
+            "seconds": 0.55
         },
         "attack": {
             "damage": 10,
@@ -100,9 +98,9 @@
         "activeSeconds": 0.3,
         "recoverySeconds": 1.0,
         "warningColor": [0.68, 0.33, 1.0, 0.88],
-        "counterWarning": {
+        "attackWarning": {
             "type": "justEvade",
-            "seconds": 0.3
+            "seconds": 0.55
         },
         "dischargeEffect": "RobotElectricDischarge",
         "attack": {

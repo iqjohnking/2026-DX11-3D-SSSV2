@@ -70,7 +70,7 @@ Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float d
     return m_AttackMoveDirection * speed;
 }
 
-// ===== 回転（回転派生・精密回避で共用） =====
+// ===== 回転（回転派生・ジャスト回避で共用） =====
 
 // 開始時の向きから、Phaseの長さで SpinTurns 回だけ水平に回す。整数回なら回り終えたときに元の向きへ戻る。
 void LucianActionController::ApplySpinRotation(bool isEased)
@@ -126,10 +126,10 @@ float LucianActionController::GetAttackDistanceAt(float clipRatio, const LucianA
     return phase.ForwardDistance * moveRatio;
 }
 
-// 衝刺攻撃の、指定した再生位置までの前進距離。揮刀の素材全体（0.4 秒ほど）で m_DashAttackDistance 進む。
+// ダッシュ攻撃の、指定した再生位置までの前進距離。揮刀の素材全体（0.4 秒ほど）で m_DashAttackDistance 進む。
 // 通常 A の前進窓（0.1～0.3、0.1 秒ほど）では距離 3～5 を全速で一気に走ってしまうため、窓は使わない。
-// 速さは三次エルミート曲線：開始は回避の速さ（攻撃方向の成分、符号付き）、終わりは 0。
-// 前方回避は回避の速さのまま踏み込んで減速する。後方回避は開始の速さが負（後ろへ動いている）なので、
+// 速さは三次エルミート曲線：開始はダッシュの速さ（攻撃方向の成分、符号付き）、終わりは 0。
+// 前方ダッシュはダッシュの速さのまま踏み込んで減速する。後方ダッシュは開始の速さが負（後ろへ動いている）なので、
 // 少し後ろへ流れて止まり、踏み直して前へ加速し、また止まる（いきなり全速で前へ飛ばない）。
 // 距離 = D × (h10(u)·a + h01(u))、u は 0～1、a = 開始の速さ × 素材秒 ÷ D（±3 に収め、行き過ぎて戻らない）。
 float LucianActionController::GetDashAttackDistanceAt(float clipRatio, const LucianActionPhaseSettings& phase) const

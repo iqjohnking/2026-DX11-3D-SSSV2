@@ -308,7 +308,7 @@ namespace
     FieldUsage GetFieldUsage(const LucianActionSettingsSet& actionSettingsSet, const LucianActionSettings& actionSettings)
     {
         FieldUsage usage;
-        // 地上移動の速度は Walk／Jog／Run、空中の上限は AirIdle、回避と回転派生は自身の値を読む。
+        // 地上移動の速度は Walk／Jog／Run、空中の上限は AirIdle、ダッシュと回転派生は自身の値を読む。
         usage.IsMaxSpeedUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run, &actionSettingsSet.AirIdle, &actionSettingsSet.DashForward, &actionSettingsSet.DashBackward, &actionSettingsSet.AirDashForward, &actionSettingsSet.AirDashBackward,
             &actionSettingsSet.SpinAttack, &actionSettingsSet.DroneHold, &actionSettingsSet.AirDroneBeam});
         usage.IsGroundTurnUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run});
@@ -1386,8 +1386,10 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     if (&actionSettings == &editor.ActionSettings.Guard && ImGui::CollapsingHeader("Guard", ImGuiTreeNodeFlags_DefaultOpen))
     {
         LucianGuardSettings& guard = editor.ActionSettings.GuardHit;
+        isChanged |= ImGui::DragFloat("Just parry window (sec)", &guard.JustParrySeconds, 0.01f, 0.01f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("ガードを押してからこの秒数の間に受けると、ジャストパリィになる。ボタンを短く押しても長さは同じ。\n構えの動作の長さや再生速度には影響されない。");
         isChanged |= ImGui::DragFloat("Damage ratio", &guard.DamageRatio, 0.01f, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("構えた後に受けた時、通るダメージの割合。端数は四捨五入する。\n構え終わるまで（Charge）に受けると精密防御になり、ダメージを受けない。受付の長さは Charge の再生速度で変わる。");
+        ImGui::SetItemTooltip("ジャストパリィの受付が終わった後に受けた時、通るダメージの割合。端数は四捨五入する。");
     }
     if (&actionSettings == &editor.ActionSettings.JustParry && ImGui::CollapsingHeader("Slow motion", ImGuiTreeNodeFlags_DefaultOpen))
     {

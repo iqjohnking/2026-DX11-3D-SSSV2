@@ -6,7 +6,7 @@
 
 class Camera;
 
-/// 精密回避の画面演出の設定。assets/settings/just_evade_feedback.json に保存する。スローの長さと速さは lucian.json の justEvade が持つ。
+/// ジャスト回避の画面演出の設定。assets/settings/just_evade_feedback.json に保存する。スローの長さと速さは lucian.json の justEvade が持つ。
 struct JustEvadeFeedbackSettings
 {
     /// スロー中の放射ぼかし：入りと戻りの秒数（実時間）と強さ（中心へ寄せる距離の比）。
@@ -17,12 +17,12 @@ struct JustEvadeFeedbackSettings
     float RippleRadius = 0.0f;
     float RippleWidth = 0.0f;
     float RippleStrength = 0.0f;
-    // 通常攻撃で追撃する時の演出。時間はすべて実時間。
+    // 通常攻撃で反撃する時の演出。時間はすべて実時間。
     float WarpHitStopSeconds = 0.0f;
     float CounterBlurOutSeconds = 0.0f;
 };
 
-/// 精密回避の成功時の波紋と、スロー中の放射ぼかしを実時間で進める。
+/// ジャスト回避の成功時の波紋と、スロー中の放射ぼかしを実時間で進める。
 struct JustEvadeFeedback
 {
     static inline JustEvadeFeedbackSettings Settings{};

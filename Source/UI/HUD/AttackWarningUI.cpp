@@ -1,4 +1,4 @@
-﻿#include "UI/HUD/CounterWarningUI.h"
+﻿#include "UI/HUD/AttackWarningUI.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,13 +7,13 @@
 #include "Camera/Camera.h"
 #include "Graphics/Device/Renderer.h"
 
-bool CounterWarningUI::Initialize(const CounterWarningUISettings& settings, std::string& error)
+bool AttackWarningUI::Initialize(const AttackWarningUISettings& settings, std::string& error)
 {
     return m_Line.Initialize(settings.Texture, error);
 }
 
-void CounterWarningUI::Draw(Renderer& renderer, const Camera& camera, const DirectX::SimpleMath::Vector3& position, float progress,
-    CounterWarningType type, float scale)
+void AttackWarningUI::Draw(Renderer& renderer, const Camera& camera, const DirectX::SimpleMath::Vector3& position, float progress,
+    AttackWarningType type, float scale)
 {
     const float width = static_cast<float>(renderer.GetWidth());
     const float height = static_cast<float>(renderer.GetHeight());
@@ -32,7 +32,7 @@ void CounterWarningUI::Draw(Renderer& renderer, const Camera& camera, const Dire
     const float thickness = std::lerp(m_Settings.ThinThickness, m_Settings.PeakThickness, pulse) * scale;
     // 最後の 4 分の 1 で消える。
     const float alpha = m_Settings.Opacity * std::min(1.0f, (1.0f - progress) * 4.0f);
-    DirectX::SimpleMath::Color color = (type == CounterWarningType::JustParry) ? m_Settings.JustParryColor : m_Settings.JustEvadeColor;
+    DirectX::SimpleMath::Color color = (type == AttackWarningType::JustParry) ? m_Settings.JustParryColor : m_Settings.JustEvadeColor;
     color.w *= alpha;
     if (!m_Line.SetSize({length, thickness}) || !m_Line.SetColor(color)) return;
 

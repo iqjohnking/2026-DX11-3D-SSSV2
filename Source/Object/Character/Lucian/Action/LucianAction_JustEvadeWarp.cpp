@@ -1,5 +1,5 @@
 ﻿/// @file
-/// @brief 精密回避後の軽攻撃。姿を消して敵の手前へ移り、現れてから通常攻撃 A か空中攻撃へ続ける。
+/// @brief ジャスト回避後の軽攻撃。姿を消して敵の手前へ移り、現れてから通常攻撃 A か空中攻撃へ続ける。
 
 #include "Object/Character/Lucian/Action/LucianActionController.h"
 

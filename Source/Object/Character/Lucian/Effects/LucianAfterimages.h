@@ -15,7 +15,7 @@
 class Shader;
 class SkinnedModel;
 
-/// 精密回避の残像。調整値は assets/settings/lucian.json の afterimage に置く。
+/// ジャスト回避の残像。調整値は assets/settings/lucian.json の afterimage に置く。
 struct LucianAfterimageSettings
 {
     // 正規化した時間と距離を表すベジェ曲線の制御点。
@@ -23,7 +23,7 @@ struct LucianAfterimageSettings
     DirectX::SimpleMath::Vector2 BrakeControl{};
     // 飛び出す距離（ワールド単位）。
     float Distance = 0.0f;
-    // 飛行・静止・消失の秒数。精密回避のスロー倍率を掛けずに進める。
+    // 飛行・静止・消失の秒数。ジャスト回避のスロー倍率を掛けずに進める。
     float FlightSeconds = 0.0f;
     float HoldSeconds = 0.0f;
     float FadeSeconds = 0.0f;

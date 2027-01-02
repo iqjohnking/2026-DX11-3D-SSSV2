@@ -357,7 +357,7 @@ bool LucianActionSettingsSet::IsValid() const
         {
             if (!HasExactPhaseSequence(actionSettings, {LucianPhase::Rise, LucianPhase::Hover, LucianPhase::Fall, LucianPhase::Landing})) return false;
         }
-        else if (&actionSettings == &HeavyAttack || &actionSettings == &LaunchAttack || &actionSettings == &Guard || &actionSettings == &ParryCounter)
+        else if (&actionSettings == &HeavyAttack || &actionSettings == &LaunchAttack || &actionSettings == &ParryCounter)
         {
             if (!HasExactPhaseSequence(actionSettings, {LucianPhase::Charge, LucianPhase::Main})) return false;
         }
@@ -367,7 +367,7 @@ bool LucianActionSettingsSet::IsValid() const
         }
         else if (!HasExactPhaseSequence(actionSettings, {LucianPhase::Main})) return false;
 
-        // 各 Phase の中身。SlowMotion 終了は精密回避と精密防御だけが使える。
+        // 各 Phase の中身。SlowMotion 終了はジャスト回避とジャストパリィだけが使える。
         for (const LucianActionPhaseSettings& phase : actionSettings.Phases)
         {
             if (!phase.IsValid() || (phase.End == LucianPhaseEnd::SlowMotion && &actionSettings != &JustEvade && &actionSettings != &JustParry)) return false;
@@ -526,19 +526,16 @@ bool LucianActionSettingsSet::IsValid() const
         }
     }
 
-    // 精密回避からの追撃：精密回避の姿勢のまま、決まった時間で敵の手前へ移る。
+    // ジャスト回避からの瞬間移動の反撃：ジャスト回避の姿勢のまま、決まった時間で敵の手前へ移る。
     if (JustEvadeWarp.Phases[0].Animation != LucianAnimationState::JustEvade ||
         JustEvadeWarp.Phases[0].End != End::Time || JustEvadeWarp.Phases[0].DurationSeconds <= 0.0f ||
         !MathUtil::IsNonNegative(JustEvadeWarpMove.MaxDistance) || JustEvadeWarpMove.MaxDistance <= 0.0f ||
         !MathUtil::IsNonNegative(JustEvadeWarpMove.StopDistance) || JustEvadeWarpMove.StopDistance <= 0.0f ||
         JustEvadeWarpMove.StopDistance >= JustEvadeWarpMove.MaxDistance) return false;
 
-    // 防御：同じ素材を構え切る位置まで再生し、続きの沈み込みを経て、放すまで最後の姿勢を保つ。成功後の待機も同じ構えのまま、スローの長さで終える。
-    const LucianActionPhaseSettings& guardRaise = Guard.Phases[0];
-    const LucianActionPhaseSettings& guardKeep = Guard.Phases[1];
-    if (guardRaise.End != End::Animation || guardKeep.End != End::Input ||
-        guardRaise.Animation != LucianAnimationState::Guard || guardKeep.Animation != LucianAnimationState::Guard ||
-        guardRaise.Playback.StopClipRatio >= 1.0f || guardKeep.Playback.StopClipRatio < guardRaise.Playback.StopClipRatio ||
+    // ガード：構えの素材を一度再生し、放すまで最後の姿勢を保つ。成功後の待機も同じ構えのまま、スローの長さで終える。
+    if (Guard.Phases[0].Animation != LucianAnimationState::Guard || Guard.Phases[0].End != End::Input ||
+        !MathUtil::IsNonNegative(GuardHit.JustParrySeconds) || GuardHit.JustParrySeconds <= 0.0f ||
         JustParry.Phases[0].Animation != LucianAnimationState::Guard || JustParry.Phases[0].End != End::SlowMotion ||
         JustParry.Phases[0].DurationSeconds != 0.0f ||
         !MathUtil::IsNonNegative(GuardHit.DamageRatio) || GuardHit.DamageRatio > 1.0f ||
@@ -547,7 +544,7 @@ bool LucianActionSettingsSet::IsValid() const
         !MathUtil::IsNonNegative(JustParrySlowMotion.ChainSeconds) || JustParrySlowMotion.ChainSeconds <= 0.0f ||
         !MathUtil::IsNonNegative(JustParrySlowMotion.TurnIntervalSeconds) || JustParrySlowMotion.TurnIntervalSeconds <= 0.0f) return false;
 
-    // 精密防御からの反撃：同じ素材の構えのまま決まった時間で詰め、続きから斬る。
+    // ジャストパリィからの反撃：同じ素材の構えのまま決まった時間で詰め、続きから斬る。
     const LucianActionPhaseSettings& counterDash = ParryCounter.Phases[0];
     const LucianActionPhaseSettings& counterSlash = ParryCounter.Phases[1];
     if (counterDash.End != End::Time || counterDash.DurationSeconds <= 0.0f || counterSlash.End != End::Animation ||

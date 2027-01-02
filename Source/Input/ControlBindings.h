@@ -49,12 +49,14 @@ namespace ControlBindings
         std::array<std::uint32_t, static_cast<std::size_t>(BindingDevice::Count)> Defaults;
         // ゲームパッドは ComboModifier を押しながらの組み合わせ。ここには後のボタンだけを持つ。
         bool IsGamepadCombo;
-        // ゲームパッドの割り当てがなく、変えられない。
+        // ゲームパッドの割り当てがないか固定で、変えられない。
         bool IsGamepadLocked;
-        // 動作がまだない。設定画面では灰色で出し、選べない。
+        // 動作がまだない。設定画面では灰色で出し、変えられない。
         bool IsUnimplemented = false;
         // ゲームパッドだけの操作。キーボードとマウスの割り当てはなく、変えられない。
         bool IsGamepadOnly = false;
+        // ゲームパッドで同時に押す固定の二つのボタン。押す順は問わない。0 はなし。
+        std::array<std::uint32_t, 2> FixedGamepadChord{};
     };
     /// 割り当てられる入力。Name は設定ファイルの値と、操作アイコンの画像名に使う。
     struct InputName

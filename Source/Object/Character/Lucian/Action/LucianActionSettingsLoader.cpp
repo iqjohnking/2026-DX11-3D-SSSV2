@@ -560,7 +560,8 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
             const std::string guardContext = actionContext + ".guard";
             const Json& guard = JsonData::Object(entry, "guard", actionContext);
             LucianGuardSettings& guardHit = result.GuardHit;
-            JsonData::CheckKeys(guard, {"damageRatio", "hitEffect", "parryEffect"}, true, guardContext);
+            JsonData::CheckKeys(guard, {"justParrySeconds", "damageRatio", "hitEffect", "parryEffect"}, true, guardContext);
+            JsonData::ReadPositive(guard, "justParrySeconds", guardHit.JustParrySeconds, guardContext);
             JsonData::ReadNonNegative(guard, "damageRatio", guardHit.DamageRatio, guardContext);
             JsonData::Read(guard, "hitEffect", guardHit.HitEffect, guardContext);
             JsonData::Read(guard, "parryEffect", guardHit.ParryEffect, guardContext);
@@ -568,11 +569,9 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
             if (guardHit.HitEffect.empty()) JsonData::Fail(guardContext + ".hitEffect", "must not be empty.");
             if (guardHit.ParryEffect.empty()) JsonData::Fail(guardContext + ".parryEffect", "must not be empty.");
             const std::vector<LucianActionPhaseSettings>& phases = actionSettings.Phases;
-            const bool isPosed = phases.size() == 2 && phases[0].Animation == LucianAnimationState::Guard && phases[1].Animation == LucianAnimationState::Guard;
-            if (!isPosed || phases[0].End != LucianPhaseEnd::Animation || phases[1].End != LucianPhaseEnd::Input ||
-                phases[0].Playback.StopClipRatio >= 1.0f || phases[1].Playback.StopClipRatio < phases[0].Playback.StopClipRatio)
+            if (phases.size() != 1 || phases[0].Animation != LucianAnimationState::Guard || phases[0].End != LucianPhaseEnd::Input)
             {
-                JsonData::Fail(actionContext + ".phases", "requires Charge (Animation) and Main (Input) playing Guard, with the holdClipRatio of Charge below 1 and not after that of Main.");
+                JsonData::Fail(actionContext + ".phases", "requires only Main (Input) playing Guard.");
             }
             entry.erase("guard");
         }
@@ -946,6 +945,7 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
         {"maxDistance", JsonData::Number(actionSettingsSet.JustEvadeWarpMove.MaxDistance)},
         {"stopDistance", JsonData::Number(actionSettingsSet.JustEvadeWarpMove.StopDistance)}};
     document["actions"]["Guard"]["guard"] = {
+        {"justParrySeconds", JsonData::Number(actionSettingsSet.GuardHit.JustParrySeconds)},
         {"damageRatio", JsonData::Number(actionSettingsSet.GuardHit.DamageRatio)},
         {"hitEffect", actionSettingsSet.GuardHit.HitEffect},
         {"parryEffect", actionSettingsSet.GuardHit.ParryEffect}};

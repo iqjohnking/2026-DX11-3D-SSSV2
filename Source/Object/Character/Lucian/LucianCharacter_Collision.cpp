@@ -40,10 +40,10 @@ void LucianCharacter::UpdateHurtAndEvadeColliders()
 
     // 生きていて、アニメーションのプレビュー中でない。
     const bool isPlaying = IsAlive() && !m_AnimationController.IsPreviewing();
-    // 回避は最短の長さの間だけ無敵。伸ばした分は通常どおり被弾する。
+    // ダッシュは最短の長さの間だけ無敵。伸ばした分は通常どおり被弾する。
     const bool isDashInvincible = isPlaying && m_ActionController.IsDashInvincible();
 
-    const bool isEvadeProtected = IsJustEvading() || m_PostEvadeInvincibilityRemainingSeconds > 0.0f;
+    const bool isEvadeProtected = IsJustEvading() || m_PostInvincibilityRemainingSeconds > 0.0f;
     const bool isHitProtected = m_HitInvincibilityRemainingSeconds > 0.0f;
     // 溜めきった重攻撃の詰め寄りの間も無敵（振りに入ったら戻る）。
     const bool isHeavyRushing = m_ActionController.IsHeavyRushing();
@@ -53,16 +53,16 @@ void LucianCharacter::UpdateHurtAndEvadeColliders()
 
     const bool isGroundDash = actionState == ActionState::DashForward || actionState == ActionState::DashBackward;
     const bool isAirDash = actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward;
-    // 空中の精密回避は成功すると空中反撃へ移るので、空中反撃の設定があるときだけ受け付ける。
+    // 空中のジャスト回避は成功すると空中反撃へ移るので、空中反撃の設定があるときだけ受け付ける。
     const bool hasAirCounter = !m_ActionSettings.AirJustEvadeAttack.Phases.empty();
 
-    // 精密防御の受付中は無敵。成功した後は、待機と追加の無敵の間も続けて受け付け、次の攻撃も弾く。
+    // ジャストパリィの受付中は無敵。成功した後は、待機と追加の無敵の間も続けて受け付け、次の攻撃も弾く。
     const bool isJustParryOpen = isPlaying && CanJustParry();
     const bool isParryProtected = isJustParryOpen || m_ActionController.IsParryProtected();
 
     const bool isHurtOpen = isPlaying && !isDashInvincible && !isEvadeProtected && !isHitProtected && !isHeavyRushing &&
         !isDroneBeamActive && !isParryProtected;
-    // 精密回避の判定は、回避の無敵時間の間だけ開く。同じ判定を精密防御の受付にも使う。
+    // ジャスト回避の判定は、ダッシュの無敵時間の間だけ開く。同じ判定をジャストパリィの受付にも使う。
     const bool isJustEvadeOpen = isDashInvincible && (isGroundDash || (isAirDash && hasAirCounter));
 
     if (Collider* hurt = FindCollider(m_HurtColliderId))
@@ -73,7 +73,7 @@ void LucianCharacter::UpdateHurtAndEvadeColliders()
 
     if (Collider* just = FindCollider(m_JustEvadeColliderId))
     {
-        // 回避は体の中心の球。防御は受撃判定の代わりなので、体と同じ大きさにする。
+        // ジャスト回避は体の中心の球。ガードは受撃判定の代わりなので、体と同じ大きさにする。
         just->shape = isJustParryOpen ? ColliderShape::Capsule : ColliderShape::Sphere;
         just->capsule = capsule;
         just->sphere = {(capsule.StartPoint + capsule.EndPoint) * 0.5f, capsule.Radius * m_JustEvadeSettings.RadiusScale};
@@ -97,7 +97,7 @@ void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, 
     for (std::size_t index = 0; index < events.size(); ++index)
     {
         const CollisionEvent& event = events[index];
-        // 回避した攻撃の同じ発動は、回避を再び起こさない。設定により受撃判定にも当てない。
+        // ジャスト回避した攻撃の同じ発動は、ジャスト回避を再び起こさない。設定により受撃判定にも当てない。
         const bool isEvadeSensor = event.OwnColliderId == m_JustEvadeColliderId || event.OwnColliderId == m_JustEvadeStartColliderId;
         const bool isHurt = event.OwnColliderId == m_HurtColliderId;
         if ((isEvadeSensor || (isHurt && m_JustEvadeSettings.IsEvadedAttackIgnored)) &&
@@ -108,8 +108,9 @@ void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, 
         }
         if (event.OwnColliderId == m_JustEvadeStartColliderId)
         {
+            // 出発位置も体の判定と同じく、攻撃の判定が有効な間ずっと受け付ける。弾だけは体に触れた時に限る。
             const EnemyBase* enemy = dynamic_cast<const EnemyBase*>(event.Other);
-            responses[index].IsAccepted = enemy && IsEnemyOf(*enemy) && enemy->IsJustEvadeAttackStart(event.OtherColliderId);
+            responses[index].IsAccepted = event.OtherCollider.type == ColliderType::Hitbox && enemy && IsEnemyOf(*enemy);
             responses[index].Priority = 1;
             continue;
         }
@@ -133,7 +134,7 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
 
     if (CanJustParry())
     {
-        // 弾は精密防御の成功に数えないので、続く近接攻撃をまだ弾ける。
+        // 弾はジャストパリィの成功に数えないので、続く近接攻撃をまだ弾ける。
         if (event.Other)
         {
             OnJustParry(event);
@@ -147,13 +148,13 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
     }
 
     const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
-    // 一回の回避で複数の弾に触れても、成功演出・イベントは一度だけ。
+    // 一回のダッシュで複数の弾に触れても、成功演出・イベントは一度だけ。
     if (m_LastJustEvadeActionInstanceId == actionId) return;
 
-    // 同じ回避で同時に触れた別の攻撃は記録しない。
+    // 同じダッシュで同時に触れた別の攻撃は記録しない。
     m_EvadedAttacks.push_back({event.OtherColliderId, event.OtherCollider.Activation});
     m_LastJustEvadeActionInstanceId = actionId;
-    m_PostEvadeInvincibilityRemainingSeconds = m_JustEvadeSettings.PostInvincibilitySeconds;
+    m_PostInvincibilityRemainingSeconds = m_JustEvadeSettings.PostInvincibilitySeconds;
     m_JustEvadeMessageRemainingSeconds = m_JustEvadeSettings.MessageSeconds;
     m_ActionController.NotifyJustEvade(event.Other ? event.Other->GetId() : event.OtherCollider.ShooterId);
     // 波紋は足元ではなく体の高さから広げる。
@@ -348,14 +349,14 @@ void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 
 bool LucianCharacter::CanJustParry() const
 {
-    return m_ActionController.IsGuardRaising() || (m_IsParryChainActive && GetMovement().IsGrounded());
+    return m_ActionController.IsJustParryWindowOpen() || (m_IsParryChainActive && GetMovement().IsGrounded());
 }
 
 // 近接攻撃を弾いた時。弾くたびにスローと無敵を数え直し、同時に来た攻撃を一つずつ弾けるようにする。
 void LucianCharacter::OnJustParry(const CollisionEvent& event)
 {
     m_EvadedAttacks.push_back({event.OtherColliderId, event.OtherCollider.Activation});
-    m_PostEvadeInvincibilityRemainingSeconds = m_JustEvadeSettings.PostInvincibilitySeconds;
+    m_PostInvincibilityRemainingSeconds = m_JustEvadeSettings.PostInvincibilitySeconds;
     const bool isFirst = !m_IsParryChainActive;
     m_IsParryChainActive = true;
 
@@ -376,7 +377,7 @@ void LucianCharacter::OnJustParry(const CollisionEvent& event)
     m_ActionController.NotifyJustParry(event.Other->GetId(), isFirst);
 }
 
-// 構えた後の防御。向きを問わず防ぎ、ダメージの一部だけ受ける。構え終わる前は受撃判定が閉じ、ここへは来ない。
+// ジャストパリィの受付が終わった後のガード。向きを問わず防ぎ、ダメージの一部だけ受ける。受付の間は受撃判定が閉じ、ここへは来ない。
 std::optional<int> LucianCharacter::GuardHit(const HitInfo& hit)
 {
     if (!m_ActionController.IsGuarding() || hit.AttackerId == 0) return std::nullopt;

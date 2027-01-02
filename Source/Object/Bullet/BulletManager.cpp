@@ -80,7 +80,7 @@ void BulletManager::Update(float deltaTime)
 
             if (event.OtherCollider.type == ColliderType::Sensor)
             {
-                // 回避した弾は通り抜け、精密防御で弾いた弾は消える。
+                // ジャスト回避した弾は通り抜け、ジャストパリィで弾いた弾は消える。
                 const CharacterBase* evader = dynamic_cast<const CharacterBase*>(event.Other);
                 if (evader && evader->IsBulletBlocked())
                 {

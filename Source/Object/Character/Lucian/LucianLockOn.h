@@ -34,6 +34,9 @@ public:
     bool Toggle(const Camera* camera);
     /// 画面上の単位方向を受け取る。対象が変わらなかった時は false。
     bool ChangeTarget(const DirectX::SimpleMath::Vector2& switchDirection, const Camera* camera);
+    /// 画面上で今の対象より右の敵へ移る。右に一体もいなければ下の敵へ移る。isReversed なら左、いなければ上。
+    /// 対象が変わらなかった時は false。
+    bool ChangeTargetInOrder(bool isReversed, const Camera* camera);
     /// ロック中だけ、対象を target へ移す。未ロックなら何もしない。
     void SwitchTarget(const CharacterBase& target);
     void Clear() { m_TargetId = 0; m_HiddenSeconds = 0.0f; }
@@ -42,10 +45,13 @@ public:
     bool Update(const Camera* camera, float deltaTime);
 
 private:
+    // 45° 内に候補が無い時だけ使う範囲。反対側の敵へは切り替えない。
+    static constexpr float kSwitchFallbackDirectionDot = -0.17364818f; // cos(100°)
     bool IsCandidate(const CharacterBase& targetCharacter, float maxDistance) const;
     // カメラから壁越しの敵は常に外す。sightOrigin があれば、そこから壁越しの敵も外す。
+    // switchDirection があるときは、その方向との内積が minDirectionDot 以上の敵だけを切替の候補にする。
     std::uint64_t SelectTarget(const Camera* gameplayCamera, const std::optional<DirectX::SimpleMath::Vector2>& switchDirection = std::nullopt,
-        const std::optional<DirectX::SimpleMath::Vector3>& sightOrigin = std::nullopt) const;
+        const std::optional<DirectX::SimpleMath::Vector3>& sightOrigin = std::nullopt, float minDirectionDot = kSwitchFallbackDirectionDot) const;
     // Lucian の借用。Lucian の生存中は有効。
     const CharacterBase& m_Character;
     const EnemyManager& m_Enemies;

@@ -1,5 +1,5 @@
 ﻿/// @file
-/// @brief 押している間だけ構える防御。構え終わる前は無敵で、攻撃が触れると精密防御になる（LucianCharacter::OnJustParry）。構えた後に受けた時は LucianCharacter::GuardHit が扱う。
+/// @brief 押している間だけ構えるガード。押してから受付秒数の間は無敵で、攻撃が触れるとジャストパリィになる（LucianCharacter::OnJustParry）。その後に受けた時は LucianCharacter::GuardHit が扱う。
 
 #include "Object/Character/Lucian/Action/LucianActionController.h"
 
@@ -29,16 +29,17 @@ bool LucianActionController::BeginGuard()
 
 void LucianActionController::UpdateGuard(const Input& input)
 {
-    // 構えの途中でも、離せばすぐ解く。
-    if (!input.IsGuardHeld)
+    // 短く押しても受付の長さが変わらないよう、受付が終わるまでは離しても構えを保つ。
+    if (!input.IsGuardHeld && !IsJustParryWindowOpen())
     {
         FinishAction();
-        return;
     }
-    if (m_ActionPhase == LucianPhase::Charge && IsPhaseFinished())
-    {
-        EnterPhase(1);
-    }
+}
+
+// 構えの見た目とは関係なく、押してからのゲーム時間だけで決める。
+bool LucianActionController::IsJustParryWindowOpen() const
+{
+    return IsGuarding() && GetCurrentPhaseElapsedSeconds() < m_Character.m_ActionSettings.GuardHit.JustParrySeconds;
 }
 
 void LucianActionController::FaceGuardedAttack(const Vector3& attackDirection)
